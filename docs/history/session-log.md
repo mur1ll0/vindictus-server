@@ -4074,3 +4074,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: roteiro `docs/client-tests/B5-social.md` AM3 depois de atualizar os dois clientes pelo launcher.
 - Commits: (este)
 - Pendente / próxima ação: operador atualizar pelo launcher e rodar AM3.
+
+## 2026-11-09 — AM4: usuário virtual do messenger (LoginVirtual)
+- Feito: relato AM3 (versão 6): avisos já entregues (`event code=0x1001 … posted=true`, GetMyInfo ok), mas "Nexon Messenger Character Login failed!" e nenhuma `GetFriendList`; 0x4003 recusado porque a amizade do AM2 já existia (estado 2). Engenharia reversa direcionada (Ghidra `-noanalysis`, subagente; notas em `Tools/ghidra-work/vu-notes.md`, resumo em `docs/messenger-protocol.md` §2.6): o diálogo vem de LoginVirtual 0x1103 = FALSE; a lista só é pedida para a entrada de GetMyVirtualUserList 0x1105 com o virtualId do personagem; eventos 0x1010 exigem esse virtualId como dono. `messenger::virtual_user`: LoginVirtual guarda o virtualId no `Context` (dono das chaves e eventos) e o nome na sessão e manda o evento 0x1003 Refresh {2}; GetMyVirtualUserList devolve `CNMVirtualUserInfo` (`nm::objects::virtual_user`, 0x7576 b6 1) e guarda o game code da chamada; LogoutVirtual limpa; 0x1104/0x1107/0x1108/0x1109 respondem sucesso; antes do login, lista vazia.
+- Verificação: `cargo test --lib -- messenger nm::` 11 ok (novo: login virtual, refresh, lista e logout); imagem reconstruída, `game`/`server` healthy (1 WARN de consulta lenta do conteúdo na subida, sem relação).
+- Cliente: roteiro `docs/client-tests/B5-social.md` AM4 (versão 6 do cliente, sem versão nova).
+- Commits: (este)
+- Pendente / próxima ação: operador rodar AM4.

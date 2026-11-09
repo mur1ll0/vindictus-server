@@ -269,3 +269,12 @@ Pré-condição: versão do cliente com a `nmcogame.dll` nova publicada no paine
 3. [ ] B aceita → os dois aparecem na lista um do outro, online. Repetir recusando com outra conta → nada é criado.
 4. [ ] B fecha o jogo → A vê B offline; B volta → online.
 5. [ ] Envie os dois `nmcogame-lab.log` se algo falhar: as linhas `event code=0x1001/0x1005/0x1010 ... posted=` dizem se o evento chegou à janela.
+
+### AM4 — Login do personagem no Messenger e lista de amigos (09/11)
+Relato de 09/11 (AM3, versão 6): os avisos passaram a chegar, mas o jogo mostrava "Nexon Messenger Character Login failed!" e não carregava a lista. Causa (engenharia reversa do `engine.dll`/`client.dll`, `messenger-protocol.md` §2.6): o servidor recusava `LoginVirtual` 0x1103 (o personagem no messenger) e `GetMyVirtualUserList` 0x1105, de onde o jogo tira o id para pedir a lista. Corrigido só no servidor; a versão 6 do cliente continua valendo.
+Pré-condição: Docker do `game` reconstruído em 09/11 (virtual users); dois clientes na versão 6, abertos pelo launcher.
+1. [ ] A e B entram no jogo → sem a caixa "Character login failed".
+2. [ ] Community > Friend → a lista carrega com o amigo do teste anterior, online.
+3. [ ] Apague essa amizade (ou use outra conta) e repita Add Friend → B vê a caixa de pedido; aceitar → os dois na lista; recusar (outra conta) → nada.
+4. [ ] B fecha o jogo → A vê B offline; B volta → online.
+Se falhar: horário, passo e os dois `nmcogame-lab.log` (linhas `call code=0x1103/0x1105/0x4001` e `event code=0x1003/0x1005/0x1010`).

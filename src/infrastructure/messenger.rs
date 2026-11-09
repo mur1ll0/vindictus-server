@@ -205,6 +205,13 @@ impl Frame {
 /// NMCO function codes the service answers.
 pub mod code {
     pub const REGISTER_CALLBACK: u32 = 0x1002;
+    /// Virtual users (the game character in the messenger; docs/messenger-protocol.md §2.6).
+    pub const LOGIN_VIRTUAL: u32 = 0x1103;
+    pub const LOGOUT_VIRTUAL: u32 = 0x1104;
+    pub const GET_MY_VIRTUAL_USER_LIST: u32 = 0x1105;
+    pub const SEND_REFRESH_MESSAGE: u32 = 0x1107;
+    pub const CHANGE_MY_LEVEL: u32 = 0x1108;
+    pub const REMOVE_MY_VIRTUAL_USER: u32 = 0x1109;
     pub const LOGIN_MESSENGER: u32 = 0x110d;
     pub const LOGOUT_MESSENGER: u32 = 0x110e;
     pub const LOGIN_AUTH: u32 = 0x110f;
@@ -238,6 +245,8 @@ pub mod code {
     pub const EVENT_CS_CHAT_MESSAGE_RECEIVED: u32 = 0xa101;
     /// Event MessengerReply.
     pub const EVENT_MESSENGER_REPLY: u32 = 0x1001;
+    /// Event Refresh: with u32 2 the game asks GetMyVirtualUserList, then GetFriendList.
+    pub const EVENT_REFRESH: u32 = 0x1003;
     /// Event RequestNewFriend (CNMRequestNewFriendData).
     pub const EVENT_REQUEST_NEW_FRIEND: u32 = 0x1005;
     /// Event FriendInfoChanged (CNMFriendInfo, u8 avatar follows).
@@ -254,6 +263,8 @@ pub struct Session {
     /// Logged in by the launcher ticket: online while the game runs (the engine's own
     /// LogoutMessenger calls belong to the Nexon login it does not use).
     pub launcher: bool,
+    /// LoginVirtual's "[server]Name" of the character in game (GetMyVirtualUserList).
+    pub virtual_name: Option<String>,
 }
 impl Session {
     /// A launcher-started game: once its game login is accepted, the ticket logs the session
@@ -323,6 +334,21 @@ pub fn handle(
         code::REGISTER_CALLBACK | code::INITIALIZE | code::SET_LOCALE | code::SET_CODE_PAGE => {
             answer(true)
         }
+        // Character select and level updates (engine glue, no server record).
+        code::LOGOUT_VIRTUAL
+        | code::SEND_REFRESH_MESSAGE
+        | code::CHANGE_MY_LEVEL
+        | code::REMOVE_MY_VIRTUAL_USER => answer(true),
+        code::GET_MY_VIRTUAL_USER_LIST => {
+            // No character logged in: an empty list (no GetFriendList follows).
+            let mut results = nm::Writer::default();
+            results.u32(0);
+            Answer {
+                ok: true,
+                envelope: nm::reply(true, &results),
+                events: Vec::new(),
+            }
+        }
         code::LOGIN_AUTH => {
             let passport = nm::open(envelope).ok().and_then(|body| {
                 let mut call = nm::call(&body).ok()?;
@@ -376,6 +402,75 @@ mod service_tests {
         let mut body = nm::Writer::default();
         body.object(nm::FUNC, 1, &fields);
         nm::seal_v1(&body.bytes, 7)
+    }
+
+    fn func(fields: &nm::Writer) -> Vec<u8> {
+        let mut body = nm::Writer::default();
+        body.object(nm::FUNC, 1, fields);
+        nm::open(&nm::seal_v1(&body.bytes, 7)).unwrap()
+    }
+
+    #[test]
+    fn login_virtual_keeps_the_character_id_and_lists_it() {
+        let context = Context::default();
+        let mut s = Session {
+            online: true,
+            ..Session::default()
+        };
+        // GetMyVirtualUserList before the character logs in: an empty list.
+        let mut list = nm::Writer::default();
+        list.u32(0).u32(0x0300_200b);
+        let body = func(&list);
+        let call = nm::call(&body).unwrap();
+        let empty = virtual_user(
+            &mut s,
+            &context,
+            code::GET_MY_VIRTUAL_USER_LIST,
+            Some(&call),
+        )
+        .unwrap();
+        assert!(empty.ok && empty.events.is_empty());
+        // LoginVirtual("[Vindictus]Murael", 0, 77, "colhen"): ok, then Refresh(2) to the game.
+        let mut login = nm::Writer::default();
+        login
+            .u32(0)
+            .wstring("[Vindictus]Murael", 0x3f)
+            .u32(0)
+            .u32(77)
+            .wstring("colhen", 0x3f);
+        let body = func(&login);
+        let call = nm::call(&body).unwrap();
+        let logged = virtual_user(&mut s, &context, code::LOGIN_VIRTUAL, Some(&call)).unwrap();
+        assert!(logged.ok);
+        assert_eq!(logged.events.len(), 1);
+        assert_eq!(
+            (logged.events[0].0, logged.events[0].1),
+            (0, code::EVENT_REFRESH)
+        );
+        assert_eq!(context.pair(), (0x0300_200b, 77));
+        // The list now carries the character with that id; GetFriendList keys use it.
+        let body = func(&list);
+        let call = nm::call(&body).unwrap();
+        let listed = virtual_user(
+            &mut s,
+            &context,
+            code::GET_MY_VIRTUAL_USER_LIST,
+            Some(&call),
+        )
+        .unwrap();
+        let mut expected = nm::Writer::default();
+        expected.u32(1);
+        nm::objects::virtual_user(&mut expected, 0x0300_200b, 77, "[Vindictus]Murael");
+        assert_eq!(listed.envelope, nm::reply(true, &expected));
+        // LogoutVirtual (character select) clears it; offline sessions fall through.
+        assert!(
+            virtual_user(&mut s, &context, code::LOGOUT_VIRTUAL, None)
+                .unwrap()
+                .ok
+        );
+        assert_eq!(context.pair().1, 0);
+        s.online = false;
+        assert!(virtual_user(&mut s, &context, code::LOGIN_VIRTUAL, Some(&call)).is_none());
     }
 
     #[test]
@@ -705,6 +800,70 @@ fn ok_with(results: &crate::protocol::nm::Writer) -> Answer {
     }
 }
 
+/// The virtual-user calls of an online session (engine RE, `docs/messenger-protocol.md` §2.6):
+/// LoginVirtual keeps the character's virtual id (the owner id of every friend key and event
+/// the game accepts) and asks the game to refresh (event 0x1003 with 2), which runs
+/// GetMyVirtualUserList and then GetFriendList for the entry with that id; LogoutVirtual
+/// clears it. None: not a virtual-user call, or the session is not logged in.
+fn virtual_user(
+    s: &mut Session,
+    context: &Context,
+    code: u32,
+    call: Option<&crate::protocol::nm::Call<'_>>,
+) -> Option<Answer> {
+    use crate::protocol::nm;
+    use std::sync::atomic::Ordering::Relaxed;
+    if !s.online {
+        return None;
+    }
+    match code {
+        code::LOGIN_VIRTUAL => {
+            // wstr(0x40) "[server]Name", u32 0, u32 virtual id, wstr(0x40).
+            let mut f = call?.fields.clone();
+            let (Ok(name), Ok(_), Ok(id)) = (f.wstring(), f.u32(), f.u32()) else {
+                return Some(answer(false));
+            };
+            if id == 0 || name.chars().count() > 0x3f {
+                return Some(answer(false));
+            }
+            context.virtual_id.store(id, Relaxed);
+            s.virtual_name = Some(name);
+            tracing::info!("messenger virtual user logged in; values omitted");
+            let mut refresh = nm::Writer::default();
+            refresh.u32(2);
+            Some(Answer {
+                ok: true,
+                envelope: nm::reply(true, &nm::Writer::default()),
+                events: vec![(0, code::EVENT_REFRESH, nm::event(&refresh))],
+            })
+        }
+        code::LOGOUT_VIRTUAL => {
+            context.virtual_id.store(0, Relaxed);
+            s.virtual_name = None;
+            Some(answer(true))
+        }
+        code::GET_MY_VIRTUAL_USER_LIST => {
+            // u32 game code: the engine's (EnvironmentMatrix), which the friend keys carry.
+            if let Some(game_code) = call.and_then(|c| c.fields.clone().u32().ok()) {
+                context.game_code.store(game_code, Relaxed);
+            }
+            let (game_code, id) = context.pair();
+            let mut results = nm::Writer::default();
+            match (&s.virtual_name, id) {
+                (Some(name), id) if id != 0 => {
+                    results.u32(1);
+                    nm::objects::virtual_user(&mut results, game_code, id, name);
+                }
+                _ => {
+                    results.u32(0);
+                }
+            }
+            Some(ok_with(&results))
+        }
+        _ => None,
+    }
+}
+
 /// A friend entry as `owner` (game code, virtual id) sees it.
 fn view<'a>(
     p: &'a super::messenger_friends::Profile,
@@ -768,6 +927,9 @@ impl Service {
             let mut results = nm::Writer::default();
             results.wstring(SERVER_NAME, 0x7f);
             return ok_with(&results);
+        }
+        if let Some(answer) = virtual_user(s, context, code, call.as_ref()) {
+            return answer;
         }
         let me = s.account.as_ref().filter(|_| s.online).map(|a| a.nexon_sn);
         let (Some(pool), Some(me)) = (self.pool.as_ref(), me) else {

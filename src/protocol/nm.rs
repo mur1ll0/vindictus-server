@@ -97,6 +97,7 @@ pub fn seal_v1(body: &[u8], key: u32) -> Vec<u8> {
 }
 
 /// CNMSerializableDecoder over a body.
+#[derive(Clone)]
 pub struct Reader<'a> {
     rest: &'a [u8],
 }
@@ -328,6 +329,7 @@ pub mod objects {
     pub const CHAT_MESSAGE: u16 = 0x636d;
     pub const SESSION: u16 = 0x7369;
     pub const SESSION_MEMBER: u16 = 0x736d;
+    pub const VIRTUAL_USER: u16 = 0x7576;
     /// DefaultUserInfo status of an online user (0, 13 and 14 are offline).
     pub const ONLINE: u32 = 1;
 
@@ -394,6 +396,19 @@ pub mod objects {
             b.u32(0).u32(0);
         }
         w.object(AVATAR, 2, &b);
+    }
+
+    /// CNMVirtualUserInfo (b6 1), a GetMyVirtualUserList entry (engine writer 0x42364d30,
+    /// reader 0x42364e70): game code, virtual id, "[server]Name", a second name, u8 ×3, u32,
+    /// wstr(1000).
+    pub fn virtual_user(w: &mut Writer, game_code: u32, virtual_id: u32, name: &str) {
+        let mut b = Writer::default();
+        b.u32(game_code).u32(virtual_id);
+        text(&mut b, name, 0x40);
+        text(&mut b, "", 0x40);
+        b.u8(0).u8(0).u8(0).u32(0);
+        text(&mut b, "", 1000);
+        w.object(VIRTUAL_USER, 1, &b);
     }
 
     /// CNMRealUserInfo (b6 2), the GetMyInfo object.

@@ -155,6 +155,27 @@ Layouts read so far [C]:
 - Unknown: the engine's game code and virtualId values (vt+0x84 / vt+0x8c of the interface at 0x4286ad5c), the
   confirm code values and most unnamed fields (zeros are accepted).
 
+### 2.6 Virtual users: the character in the messenger (09/11, targeted decompilation of engine.dll and client.dll) [C unless I]
+
+- Calls (after callArg; replies after bSuccess): 0x1103 LoginVirtual = wstr(0x40) "[server]Name", u32 0, u32 virtualId,
+  wstr(0x40) (the client sends "colhen") -> no fields; 0x1104 LogoutVirtual = u32 0, u32 0; 0x1105 GetMyVirtualUserList
+  = u32 gameCode -> u32 n, n x CNMVirtualUserInfo; 0x1107 SendRefreshMessage = u32; 0x1108 ChangeMyLevel = u32 0, u32 0,
+  u32 (b & 0xffffff) | (a << 24), u32 0; 0x1109 RemoveMyVirtualUser = u32 gameCode, u32 virtualId.
+- CNMVirtualUserInfo 0x7576/b6 1 (ctor 0x42364c40, writer 0x42364d30, reader 0x42364e70): u32 gameCode, u32 virtualId,
+  wstr(0x40) name, wstr(0x40), u8, u8, u8, u32, wstr(1000).
+- Flow: entering the game (client 0x3851cf50, feature "Messenger") builds "[" + GetGameServerName + "]" + character name
+  and virtualId = own character info +0x20 [I: a character id], then HeroesMessenger::SetVirtualLoginInfo (held until
+  MessengerReply). Client 0x386d8600 calls NMCOGame::LoginVirtual (slot 14, 0x423602e0): TRUE stores NMCOGame+0x18 =
+  virtualId (the vt+0x8c value the friend events are checked against) and sends ChangeMyLevel; FALSE shows the
+  `GameUI_LoginVirtualFailed_*` dialog ("Nexon Messenger Character Login failed!"). LoginVirtual does not refresh.
+- Friend refresh (HeroesMessenger slot 5, 0x386e34f0): 0x1105 with the engine's game code, then 0x4001 GetFriendList
+  (gameCode, virtualId) for each entry whose virtualId equals the character's. Triggers (wrapper 0x42374100): event
+  0x1001 MessengerReply {0|1} (also runs a pending LoginVirtual), event 0x1003 Refresh {u32 2}, and a 0x1010 that
+  passes the gameCode/virtualId check. 0x1012 is dropped while vt+0x8c is 0.
+- Game code (vt+0x84, EnvironmentMatrix 0x423f7970 by locale 0x423f73e0): en-US 0x0200200b, en-US-x-gm 0x0200f01c,
+  en-EU 0x0300200b, en-EU-x-gm 0x0300f01c, ko-KR 0x1200b. The server takes it from the 0x1105 call.
+- Unknown: what own character info +0x20 is, the ChangeMyLevel fields, "colhen", the 0x1107 value.
+
 ### 2.5 Chat sessions (MS4, targeted decompilation; switch 0x42374100, session list 0x42e67a78) [C unless I]
 
 - The engine only opens 1:1 sessions with a friend: 0xa00b RequestChatSessionEx (key, u32 0) → reply bSuccess,
