@@ -23,6 +23,11 @@ const EVENT_CONNECTION_CLOSED: u32 = 0x1002;
 
 /// Posts an event buffer to a window: (hWnd, message, event code, envelope) → posted.
 pub type Post = fn(u32, u32, u32, Vec<u8>) -> bool;
+/// Finds the game's main window in this process (the `ffi` module's EnumWindows).
+pub type FindWindow = fn() -> Option<u32>;
+/// The message NMCOGame::RegisterCallbackMessage registers with the game window
+/// (docs/messenger-protocol.md §3); the engine WndProc dispatches it to the NM event handler.
+pub const GAME_WINDOW_MESSAGE: u32 = 0x8001;
 
 #[derive(Default)]
 struct State {
@@ -36,6 +41,7 @@ struct State {
 
 static STATE: OnceLock<Mutex<State>> = OnceLock::new();
 static POST: OnceLock<Post> = OnceLock::new();
+static FIND: OnceLock<FindWindow> = OnceLock::new();
 
 fn state() -> std::sync::MutexGuard<'static, State> {
     STATE
@@ -46,6 +52,32 @@ fn state() -> std::sync::MutexGuard<'static, State> {
 
 pub fn set_post(post: Post) {
     let _ = POST.set(post);
+}
+
+pub fn set_find_window(find: FindWindow) {
+    let _ = FIND.set(find);
+}
+
+/// Where an event goes: its registered window, else, for the game window (target 0), the
+/// process's main window with the RegisterCallback message. With `NGM_disable` (or `-nonmco`)
+/// the engine never calls RegisterCallback 0x1002, so without this fallback every event was
+/// dropped (relato 09/11: no friend request box, no MessengerReply, no friend list).
+pub fn event_window(
+    target: u32,
+    registered: Option<(u32, u32)>,
+    find: impl FnOnce() -> Option<u32>,
+) -> Option<(u32, u32)> {
+    registered.or_else(|| {
+        (target == 0)
+            .then(find)
+            .flatten()
+            .map(|hwnd| (hwnd, GAME_WINDOW_MESSAGE))
+    })
+}
+
+fn window_of(target: u32) -> Option<(u32, u32)> {
+    let registered = state().targets.get(&target).copied();
+    event_window(target, registered, || FIND.get().and_then(|f| f()))
 }
 
 /// A frame with its length prefix.
@@ -146,10 +178,15 @@ fn reader(mut stream: TcpStream, generation: u64) {
                 }
             }
             Some((3, target, code, envelope)) => {
-                let window = state().targets.get(&target).copied();
-                if let (Some((hwnd, msg)), Some(post)) = (window, POST.get()) {
-                    post(hwnd, msg, code, envelope);
-                }
+                let window = window_of(target);
+                let posted = match (window, POST.get()) {
+                    (Some((hwnd, msg)), Some(post)) => post(hwnd, msg, code, envelope),
+                    _ => false,
+                };
+                crate::log(&format!(
+                    "event code=0x{code:04x} target={target} window={} posted={posted}",
+                    window.is_some()
+                ));
             }
             _ => break,
         }
@@ -163,6 +200,7 @@ fn reader(mut stream: TcpStream, generation: u64) {
         s.waiting.clear();
         s.targets.get(&0).copied()
     };
+    let window = event_window(0, window, || FIND.get().and_then(|f| f()));
     crate::log("tunnel closed");
     if let (Some((hwnd, msg)), Some(post)) = (window, POST.get()) {
         post(hwnd, msg, EVENT_CONNECTION_CLOSED, crate::event_reply(0));
@@ -246,6 +284,16 @@ mod tests {
         assert_eq!(launcher_ticket(args(&["Vindictus.exe", "-launcher_ticket", "a b"])), None);
         assert_eq!(launcher_ticket(args(&["Vindictus.exe"])), None);
         assert_eq!(ticket_frame("lt1"), [4, 0, 0, 0, 4, b'l', b't', b'1']);
+    }
+
+    #[test]
+    fn unregistered_game_window_events_go_to_the_found_window() {
+        // A registration wins; target 0 falls back to the found window with 0x8001; other
+        // targets (sessions, rooms) need their own registration.
+        assert_eq!(event_window(0, Some((5, 0x8002)), || Some(9)), Some((5, 0x8002)));
+        assert_eq!(event_window(0, None, || Some(9)), Some((9, GAME_WINDOW_MESSAGE)));
+        assert_eq!(event_window(0, None, || None), None);
+        assert_eq!(event_window(77, None, || Some(9)), None);
     }
 
     #[test]

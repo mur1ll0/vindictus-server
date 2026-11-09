@@ -11,6 +11,73 @@ use std::{
 #[link(name = "user32")]
 unsafe extern "system" {
     fn PostMessageW(hwnd: isize, msg: u32, wparam: usize, lparam: isize) -> i32;
+    fn EnumWindows(callback: unsafe extern "system" fn(isize, isize) -> i32, lparam: isize) -> i32;
+    fn GetWindowThreadProcessId(hwnd: isize, process: *mut u32) -> u32;
+    fn GetWindow(hwnd: isize, command: u32) -> isize;
+    fn IsWindowVisible(hwnd: isize) -> i32;
+    fn GetClassNameW(hwnd: isize, name: *mut u16, capacity: i32) -> i32;
+}
+
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    fn GetCurrentProcessId() -> u32;
+}
+
+const GW_OWNER: u32 = 4;
+/// The Source engine's main window class.
+const GAME_WINDOW_CLASS: &str = "Valve001";
+
+/// What the enumeration found in this process: the engine window, else the first visible
+/// top-level window without an owner.
+struct Found {
+    process: u32,
+    engine: isize,
+    visible: isize,
+}
+
+unsafe extern "system" fn visit(hwnd: isize, lparam: isize) -> i32 {
+    // SAFETY: `lparam` is the address of the `Found` that `game_window` keeps alive during
+    // its synchronous EnumWindows call; no other reference to it exists meanwhile.
+    let found = unsafe { &mut *(lparam as *mut Found) };
+    let mut process = 0u32;
+    // SAFETY: plain Win32 queries on a window handle EnumWindows gave; the class buffer is
+    // local and its capacity is passed.
+    unsafe {
+        GetWindowThreadProcessId(hwnd, &mut process);
+        if process != found.process || GetWindow(hwnd, GW_OWNER) != 0 {
+            return 1;
+        }
+        let mut class = [0u16; 32];
+        let n = GetClassNameW(hwnd, class.as_mut_ptr(), class.len() as i32);
+        if n > 0 && String::from_utf16_lossy(&class[..n as usize]) == GAME_WINDOW_CLASS {
+            found.engine = hwnd;
+            return 0;
+        }
+        if found.visible == 0 && IsWindowVisible(hwnd) != 0 {
+            found.visible = hwnd;
+        }
+    }
+    1
+}
+
+/// The game's main window in this process: where RegisterCallbackMessage would have pointed
+/// the messenger, used when the engine skipped it (`NGM_disable`).
+fn game_window() -> Option<u32> {
+    // SAFETY: no arguments.
+    let process = unsafe { GetCurrentProcessId() };
+    let mut found = Found {
+        process,
+        engine: 0,
+        visible: 0,
+    };
+    // SAFETY: `visit` only dereferences `found`, which outlives this synchronous call.
+    unsafe { EnumWindows(visit, &mut found as *mut Found as isize) };
+    let hwnd = if found.engine != 0 {
+        found.engine
+    } else {
+        found.visible
+    };
+    (hwnd != 0).then_some(hwnd as u32)
 }
 
 /// Buffers handed to the engine (address → length): replies larger than its buffer and event
@@ -84,6 +151,7 @@ pub extern "C" fn NMCO_CallNMFunction(
         unsafe { std::slice::from_raw_parts(call, total) }.to_vec()
     };
     crate::set_post(post);
+    crate::set_find_window(game_window);
     let answer = crate::dispatch(code, &envelope);
     crate::log(&crate::log_line(code, crypt, &envelope, answer.is_some()));
     let Some(bytes) = answer else {

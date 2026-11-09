@@ -260,3 +260,12 @@ Pré-condição: Docker do `game` reconstruído em 09/11; A e B na mesma cidade 
 3. [ ] Character Info com B deslogado (se o menu permitir, pela lista de amigos) → abre com os dados salvos de B.
 Relate se a janela não abrir, se abrir vazia ou se algum campo vier errado (o servidor registra `character view info sent` ou o motivo).
 Limite: a fixture do oráculo C# desta mensagem não foi gerada; o formato é composto de partes já verificadas (resumo, dicionário de stats, QuickSlotInfo, ColoredEquipment) e confirmado só no cliente.
+
+### AM3 — Amigos com a DLL que entrega os eventos (09/11)
+Relato de 09/11 (AM2): Character Info funcionou; Add Friend criava a amizade no servidor (os dois cliques viraram pedido + aceite), mas a caixa de pedido nunca aparecia e a lista não carregava. Causa: com `NGM_disable` o jogo não registra a janela de eventos do messenger (0x1002) e a DLL descartava os eventos. A `nmcogame.dll` nova acha a janela do jogo sozinha.
+Pré-condição: versão do cliente com a `nmcogame.dll` nova publicada no painel e os dois clientes atualizados pelo launcher; Docker do `game` de 09/11. A amizade criada no AM2 continua no banco: para testar o pedido do zero, apague-a antes pela lista (Delete Friend) ou use outra conta.
+1. [ ] A e B entram → Community > Friend carrega a lista (já com o amigo do AM2, se não foi apagado), com o status online.
+2. [ ] A clica em Add Friend no personagem de B → B vê a caixa "pedido de amizade" com aceitar/recusar.
+3. [ ] B aceita → os dois aparecem na lista um do outro, online. Repetir recusando com outra conta → nada é criado.
+4. [ ] B fecha o jogo → A vê B offline; B volta → online.
+5. [ ] Envie os dois `nmcogame-lab.log` se algo falhar: as linhas `event code=0x1001/0x1005/0x1010 ... posted=` dizem se o evento chegou à janela.

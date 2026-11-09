@@ -144,6 +144,11 @@ pub fn set_post(post: tunnel::Post) {
     tunnel::set_post(post);
 }
 
+/// Sets how the game window is found when the engine registered none (`NGM_disable`).
+pub fn set_find_window(find: tunnel::FindWindow) {
+    tunnel::set_find_window(find);
+}
+
 /// One log line of a call: code, crypt version, the envelope's magic and length, and (unless
 /// the code carries credentials) the first 64 bytes of the envelope in hex.
 pub fn log_line(code: u32, crypt: u8, envelope: &[u8], answered: bool) -> String {

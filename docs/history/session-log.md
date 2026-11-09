@@ -4060,3 +4060,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: não necessário (estudo).
 - Commits: este commit.
 - Pendente / próxima ação: decisões do operador da seção 11 de `docs/future/na-content/01-nivel-95-dullahan.md` (copiar arquivos do NA, classe substituta ou reconstruída, Berbhe, EP5 como teste, teto 95, armas sem Combine Craft); depois a etapa N95-1.
+
+## 2026-11-09 — AM3: eventos do messenger sem RegisterCallback (nmcogame.dll)
+- Feito: relato AM2 (Character Info ok; Add Friend sem caixa). Logs: login do messenger por ticket agora ok nos dois clientes, `RequestNewFriend` 0x4003 ok duas vezes, `game_messenger_friends` com as duas linhas em estado 2 (pedido + aceite pelo segundo clique). Mas nenhum `GetFriendList`/`GetMyInfo` depois do MessengerReply e nenhuma caixa: nenhum 0x1002 `RegisterCallback` em todo o `nmcogame-lab.log` (o engine pula o registro com `NGM_disable`, `messenger-protocol.md` §3), e a DLL descartava eventos sem janela registrada. `tools/nmcogame`: `tunnel::event_window` (alvo 0 sem registro → janela do processo com 0x8001), `ffi::game_window` (EnumWindows: classe `Valve001`, senão a primeira janela visível sem dono), log `event code=… window=… posted=…`. DLL instalada em `.cache/play-client` e em `.cache/client-server/inputs/nmcogame.dll` (montagem futura do zero).
+- Verificação: `tools/nmcogame` `cargo test` 7 ok (novo: alvo do evento); `build.ps1` i686 exit 0, sem avisos; DLL SHA-256 903b4a95a3c9b2fe…. Logs em `.cache/verification/nmcogame-*.log`.
+- Cliente: roteiro `docs/client-tests/B5-social.md` AM3; exige publicar a versão do cliente com a DLL nova pelo painel (rascunho: `nmcogame.dll` na raiz).
+- Commits: (este)
+- Pendente / próxima ação: operador publicar a versão com a `nmcogame.dll` nova e rodar AM3.
