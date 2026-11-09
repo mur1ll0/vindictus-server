@@ -4067,3 +4067,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: roteiro `docs/client-tests/B5-social.md` AM3; exige publicar a versão do cliente com a DLL nova pelo painel (rascunho: `nmcogame.dll` na raiz).
 - Commits: (este)
 - Pendente / próxima ação: operador publicar a versão com a `nmcogame.dll` nova e rodar AM3.
+
+## 2026-11-09 — AM3: versão 6 do cliente publicada
+- Feito: pelo painel (sessão do operador, navegador do app): rascunho da versão 6 sobre a 5 com um item, `nmcogame.dll` (put, SHA-256 903b4a95a3c9b2fe…, antes 688457db6b649b7f…, 247.296 bytes), conferido pela API do rascunho; publicado com o título "Amigos: avisos do Messenger (09/11)". Arquivo temporário usado para o envio removido de `.cache/private-content/icons/item`.
+- Verificação: `.cache/client-dist/versao.json` e `http://127.0.0.1:8090/versao.json` com `current: 6`; manifesto 6 com 3.562 arquivos e a `nmcogame.dll` nova.
+- Cliente: roteiro `docs/client-tests/B5-social.md` AM3 depois de atualizar os dois clientes pelo launcher.
+- Commits: (este)
+- Pendente / próxima ação: operador atualizar pelo launcher e rodar AM3.
