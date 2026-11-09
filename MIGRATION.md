@@ -1,6 +1,6 @@
 # Migração Vindictus .NET → Rust — roadmap vivo
 
-Atualizado em 07/11/2026. Este arquivo é a memória de trabalho do projeto: o que já foi feito (checklist curto) e o que falta fazer. Os registros detalhados de cada sessão (relatos, causas, comandos, logs, hashes) ficam em `docs/history/session-log.md`, que só recebe acréscimos e não deve ser lido inteiro (ver `AGENTS.md`). A ordem de trabalho e as regras dos blocos estão em `docs/playable-game-roadmap.md`.
+Atualizado em 09/11/2026. Este arquivo é a memória de trabalho do projeto: o que já foi feito (checklist curto) e o que falta fazer. Os registros detalhados de cada sessão (relatos, causas, comandos, logs, hashes) ficam em `docs/history/session-log.md`, que só recebe acréscimos e não deve ser lido inteiro (ver `AGENTS.md`). A ordem de trabalho e as regras dos blocos estão em `docs/playable-game-roadmap.md`.
 
 ## Objetivo e critério de conclusão
 
@@ -52,6 +52,7 @@ Decisões pendentes:
 - Launcher (`docs/future/game-launcher.md` §5): D-L5 assinatura do exe (D-L2, D-L3, D-L4 e D-L6 decididos em 03/11).
 - Social/PvP (`docs/social-systems.md`, `docs/nexon-services-replacement.md`): D-S1 amigos (Messenger próprio recomendado), D-S2 PvP (host jogador recomendado, ou lançador próprio do DS); I-A4, I-P4 e I-P5 opcionais do operador.
 - Customização: poses animadas e rotação dos atores da grade (opcional, comando `cc_create_character_selection_play_sequence` do NA).
+- Conteúdo do NA, nível 95 (`docs/future/na-content/01-nivel-95-dullahan.md` §11): copiar os arquivos do NA, classe substituta ou reconstruída do Dullahan, Berbhe fora do primeiro corte, EP5 como teste do método, teto 95, como entregar as armas sem Combine Craft.
 
 ## Blocos do roteiro
 
@@ -100,6 +101,9 @@ Decisões pendentes:
   - [x] Delia C2: classe 10 jogável (corpo, armas, guarda, condições, efeitos, Rose Crush, SP), aceita em 29/10.
   - [ ] Delia C3: criação pela grade do NA — falta volta à seleção, G3 e G5.
   - [ ] Miri: M0–M5 feitos; M7a–M7d no cliente (arma, estados, `_ex`, combate básico); M7e (pulos, descanso) e M7f (corrente) aplicados, MI9/MI10 pendentes; mecânicas aceitas no cliente em 02/11; grade MG1/MG2 jogadas, MG3 e MG4 aplicados (`docs/future/miri-creation-grid.md`), MG3/MG4 do C4 pendentes; falta o aceite; decisões de 30/10 (assets do NA, todas as mecânicas, `weapon_greatsword`, modelos v44).
+- Conteúdo do NA que falta no 1.69 (`docs/future/na-content/`, estudo de 09/11, nada implementado):
+  - [x] Inventário: 56 conteúdos (S3 EP5 ao S4 EP15, Redeemers, raids semanais, sistemas), um documento cada, gerados por `scripts/reverse/na_content_inventory.py`; método e bloqueios em `00-metodo-e-bloqueios.md`.
+  - [ ] Nível 95 (Donegal e Dullahan): etapas N95-0 a N95-9 em `01-nivel-95-dullahan.md`; parado nas decisões do operador. Bloqueio: cada chefe é classe nativa (`CNPC_*`) que o `server.dll` 1.69 não tem.
 - Recursos futuros do painel (`docs/playable-game-roadmap.md`, seção "Recursos futuros do painel"):
   - [x] Editor de itens (corte 1 aceito; I2 no cliente pendente; modelo substituto de item existente, I3 pendente).
   - [x] Busca por categoria, editor de refino/scrolls, progressão até um nível (inclui história principal; P3 no cliente pendente).
@@ -132,6 +136,7 @@ Marcar [x] só com evidência fresca da etapa inteira.
 - Código nativo não recuperável pelo ILSpy: NMLinkW, NMServer e componentes de rede/proteção.
 - Regras SQL Server (procedures, tipos, collation) ainda não convertidas além do que os blocos exigiram.
 - Classes 11+ exigem código/assets do cliente NA (`F:\Games\vindictus`, só leitura).
+- Chefes posteriores ao S3 EP4 exigem classe nativa nova: 73 `CNPC_*` só existem no NA; setores, spawns e pesos de drop dessas fases não vêm no cliente NA.
 
 ## Regras de atualização
 
