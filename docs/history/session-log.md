@@ -4088,3 +4088,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: roteiro `docs/client-tests/B5-social.md` AM5 (versão 6, sem versão nova).
 - Commits: (este)
 - Pendente / próxima ação: operador rodar AM5.
+
+## 2026-11-10 — WH / Whisper congelava o jogo (deadlock no hub do messenger)
+- Feito: relato do operador (AM5 aceito; Whisper congela e não manda). `nmcogame-lab.log` do cliente mostrou 0xa00b RequestChatSessionEx sem resposta e todas as chamadas seguintes com timeout de 5 s; o servidor não registrou mais nenhuma chamada. Causa: `MessengerHub::send_with` segurava o mutex do hub enquanto montava o evento 0xa001/0xa002, e `write_members` chamava `hub.is_online` (mutex std não reentrante) → deadlock. `send_with` agora copia as conexões e solta o lock antes de montar. Teste `event_builders_may_ask_the_hub_without_deadlocking`. Docs: `messenger-protocol.md` §2.5; roteiro WH em `docs/client-tests/B5-social.md`.
+- Verificação: `cargo test --lib infrastructure::messenger` 10 passed (log `.cache/verification/whisper-lib.log`); Docker `server` reconstruído, `game`/`server` healthy.
+- Cliente: AM5 aceito pelo operador; WH pendente (sem atualizar o cliente).
+- Commits: (este commit)
+- Pendente / próxima ação: rodar WH; depois sessão de gameplay pelo roteiro completo `docs/client-tests/B5-social.md`.

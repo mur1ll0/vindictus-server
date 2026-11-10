@@ -287,3 +287,12 @@ Pré-condição: Docker do `game` reconstruído em 09/11 (AM5); dois clientes na
 3. [ ] Repetir com B removendo A (testa a conta com NexonSN negativo) → os dois somem.
 4. [ ] Adicionar de novo → pedido, aceite, uma entrada de cada lado.
 Se falhar: horário, passo e os dois `nmcogame-lab.log`.
+AM5 aceito pelo operador em 10/11 (lista sem duplicado, remover funciona).
+
+### WH — Whisper entre amigos (10/11)
+Relato de 10/11: Whisper congelava o jogo e não mandava. Causa: ao abrir a sessão de chat (0xa00b) o servidor travava o próprio hub do messenger (deadlock); toda chamada seguinte esperava 5 s e falhava. Corrigido só no servidor (`messenger-protocol.md` §2.5).
+Pré-condição: Docker do `game` reconstruído em 10/11 (WH); A e B amigos, os dois online, versão 6 pelo launcher.
+1. [ ] A abre Community > Friend > B > Whisper → abre a janela de conversa sem travar; B recebe a janela.
+2. [ ] A escreve uma mensagem → B recebe com o nome de A; B responde → A recebe.
+3. [ ] A fecha a janela → B vê que A saiu; o jogo segue respondendo (abrir a lista de amigos de novo).
+Se falhar: horário, passo e os dois `nmcogame-lab.log` (linhas `call code=0xa00b/0xc001/0xc003/0xc101` e `event code=0xa001/0xa002/0xa101`).

@@ -424,6 +424,31 @@ mod service_tests {
     }
 
     #[test]
+    fn event_builders_may_ask_the_hub_without_deadlocking() {
+        // Whisper (RequestChatSessionEx) builds SessionCreated with each member's presence
+        // inside send_with; the hub lock used to be held there and the messenger froze.
+        let hub = std::sync::Arc::new(MessengerHub::default());
+        let (outbox, mut queued) = tokio::sync::mpsc::channel(4);
+        let _id = hub.join(7, outbox, std::sync::Arc::new(Context::default()));
+        let (done, finished) = std::sync::mpsc::channel();
+        let sender = hub.clone();
+        // A detached thread: a deadlock fails the test instead of hanging it.
+        std::thread::spawn(move || {
+            sender.send_with(7, 1, code::EVENT_GS_SESSION_CREATED, |_| {
+                vec![u8::from(sender.is_online(7))]
+            });
+            let _ = done.send(());
+        });
+        assert!(
+            finished
+                .recv_timeout(std::time::Duration::from_secs(5))
+                .is_ok(),
+            "send_with deadlocked"
+        );
+        assert!(queued.try_recv().is_ok());
+    }
+
+    #[test]
     fn login_virtual_keeps_the_character_id_and_lists_it() {
         let context = Context::default();
         let mut s = Session {
@@ -1707,7 +1732,8 @@ impl MessengerHub {
     }
     /// Pushes an event to a callback target (0 = the game window, else a chat session key) of
     /// every connection of an account, built with that connection's (game code, virtual id); a
-    /// full outbox drops it.
+    /// full outbox drops it. The lock is released before `build` runs: builders may ask the hub
+    /// again (chat members' presence), and the std mutex is not reentrant (Whisper relato 10/11).
     pub fn send_with(
         &self,
         nexon_sn: i32,
@@ -1715,16 +1741,24 @@ impl MessengerHub {
         code: u32,
         build: impl Fn((u32, u32)) -> Vec<u8>,
     ) {
-        let online = self.online.lock().unwrap_or_else(PoisonError::into_inner);
-        for c in online.get(&nexon_sn).into_iter().flatten() {
-            let envelope = build(c.context.pair());
+        let targets: Vec<_> = {
+            let online = self.online.lock().unwrap_or_else(PoisonError::into_inner);
+            online
+                .get(&nexon_sn)
+                .into_iter()
+                .flatten()
+                .map(|c| (c.outbox.clone(), c.context.clone()))
+                .collect()
+        };
+        for (outbox, context) in targets {
+            let envelope = build(context.pair());
             let frame = Frame::Event {
                 target,
                 code,
                 envelope,
             }
             .encode();
-            let _ = c.outbox.try_send(frame);
+            let _ = outbox.try_send(frame);
         }
     }
 }
