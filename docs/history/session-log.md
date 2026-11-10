@@ -4109,3 +4109,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: WH falhou (sem travar); falta o log do computador de A.
 - Commits: (este commit, só docs)
 - Pendente / próxima ação: 11/11 — log de A, RE dirigida da criação de sessão do lado de quem pede, corrigir no servidor e repetir WH.
+
+## 2026-11-11 — WH2 / Whisper: SessionCreated também para quem pede
+- Feito: log do computador de A (`\murillo\Users\Public\Documents\nmcogame-lab.log`) confirmou 0xa00b respondido e nada depois; 0xa101 chegou com target=1 e foi descartado (sem janela registrada). Decompilação dirigida do `engine.dll` (Ghidra -noanalysis; saídas `wh-eng1..5.txt` em `Tools/ghidra-work`): construtores de 0xa00b em 0x42370980/0x42370a40; wrapper 0x423d1e10 guarda r2 (ou r1) só se o ponteiro de saída não for nulo; o método do jogo 0x42359f00 (vtable 0x42737b10) passa ponteiro nulo e só devolve sucesso; 0x42358690 é o singleton do gerenciador; a sessão nasce de 0x4235da10 (lista por chave → ctor 0x42359e70). Servidor: `chat_call` 0xa00b manda 0xa001 ao amigo e também a quem pede (nos eventos da resposta, depois dela). Teste PostgreSQL `messenger_whisper_opens_the_session_on_both_sides` (0xa001 aos dois, 0xa002 depois dos dois registros, 0xa101 ao outro). `messenger-protocol.md` §2.5; roteiro WH. `.env` local: `TEST_POSTGRES_HOST_PORT=47432` (57432 reservada pelo Windows).
+- Verificação: `cargo test --lib infrastructure::messenger` 10 passed; `cargo test --test postgres messenger_ -- --include-ignored` 2 passed (logs `.cache/verification/wh2-*.log`); Docker reconstruído, `game`/`server` healthy.
+- Cliente: repetir WH (sem atualizar o cliente).
+- Commits: (este commit)
+- Pendente / próxima ação: operador repete WH; depois sessão de gameplay pelo roteiro completo `docs/client-tests/B5-social.md`.

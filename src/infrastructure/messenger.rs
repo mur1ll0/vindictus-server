@@ -1441,17 +1441,24 @@ impl Service {
                 let key = self.chats().open(me, friend).ok_or(Error::Refused)?;
                 let profiles = self.chat_members(pool, &[me, friend]).await?;
                 let hub = &self.hub;
-                hub.send_with(friend, 0, code::EVENT_GS_SESSION_CREATED, |pair| {
+                let created = |pair| {
                     let mut w = Writer::default();
                     w.u32(key);
                     objects::session_info(&mut w, key, pair);
                     Self::write_members(&mut w, &profiles, pair, hub);
                     w.u8(0).u8(0);
                     nm::event(&w)
-                });
+                };
+                hub.send_with(friend, 0, code::EVENT_GS_SESSION_CREATED, created);
                 let mut results = Writer::default();
                 results.u32(key).u32(key);
-                Ok(ok_with(&results))
+                let mut a = ok_with(&results);
+                // The requester's engine keeps nothing from the reply (it passes a null key
+                // pointer, engine 0x42359f00): its session also starts from SessionCreated, sent
+                // after the reply (Whisper relato 10/11; messenger-protocol.md §2.5).
+                a.events
+                    .push((0, code::EVENT_GS_SESSION_CREATED, created(context.pair())));
+                Ok(a)
             }
             code::GS_REGISTER_CALLBACK => {
                 let all = self.chats().register(key, me);

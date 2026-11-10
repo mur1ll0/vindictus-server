@@ -209,6 +209,11 @@ Layouts read so far [C]:
 - 0xc002 WantClose: key, u8 → reply bSuccess + u8. 0xc003 reply: SessionInfo, u32 n, members. 0xc005 reply: u32 n,
   members. 0x800f GetGameShortName: call u32 0, u32 gameCode → bSuccess, wstr(0x80).
 - Unknown: whether client.dll echoes the sender's own message, the trailing u8s, SessionInfo +0x18..+0x3c.
+- The requester keeps nothing from the 0xa00b reply: the engine method the game calls (0x42359f00, vtable slot
+  0x42737b10) passes a null key pointer to the call wrapper (0x423d1e10, which would store r2 or r1) and only
+  returns success. Its session is also created from 0xa001 GSSessionCreated, so the server sends 0xa001 to both
+  sides (to the requester after its reply). Seen 10/11: without it the requester never called 0xc003/0xc001 and
+  dropped 0xa101 for the unknown key [C engine.dll, client logs].
 - Server (10/11, Whisper relato): the DLL waits for each reply, so a call the server never answers freezes the game
   (every later call times out after 5 s). `MessengerHub::send_with` builds events after releasing the hub lock: the
   0xa001/0xa002 builders ask each member's presence, and holding the non-reentrant lock there deadlocked the
