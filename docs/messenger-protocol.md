@@ -176,6 +176,19 @@ Layouts read so far [C]:
   en-EU 0x0300200b, en-EU-x-gm 0x0300f01c, ko-KR 0x1200b. The server takes it from the 0x1105 call.
 - Unknown: what own character info +0x20 is, the ChangeMyLevel fields, "colhen", the 0x1107 value.
 
+### 2.7 Friend list and removal on screen (09/11, targeted decompilation) [C unless I]
+
+- 0x4001 reply reader 0x423d7a30: categories (each with its members) and a flat list. NMMainManager slot 8 (0x4235e900)
+  pushes every flat friend as category 0 and then every category member into one vector, without de-duplicating; the
+  client (0x386e34f0) adds one row per entry. Each friend must appear once: the server sends members inside their
+  category and an empty flat list. What the original server put in each list is not visible [I].
+- 0x4008 DeleteFriendFromCategory (call 0x42386f40: u64 IDCode, u32 x4 key, u32 category, u8; reply bSuccess only):
+  HeroesMessenger slot 12 (0x386dc540) only returns the bool; the list changes only on a full refresh (slot 5: clear,
+  0x1105, 0x4001), triggered by event 0x1003 {u32 2}, 0x1001 {0} or a 0x1010 that passes the gameCode/virtualId check.
+  The server posts 0x1003 {2} to both accounts after a removal or block, and to the caller after any friend/category
+  edit. 0x1010 only toggles the online list and the "logged in" notice (FriendInfo+0x570); there is no removed state.
+- NMFriendKey IDCode and request serials carry the NexonSN's 32 bits (negative NexonSNs included).
+
 ### 2.5 Chat sessions (MS4, targeted decompilation; switch 0x42374100, session list 0x42e67a78) [C unless I]
 
 - The engine only opens 1:1 sessions with a friend: 0xa00b RequestChatSessionEx (key, u32 0) → reply bSuccess,

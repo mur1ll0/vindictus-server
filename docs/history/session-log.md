@@ -4081,3 +4081,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: roteiro `docs/client-tests/B5-social.md` AM4 (versão 6 do cliente, sem versão nova).
 - Commits: (este)
 - Pendente / próxima ação: operador rodar AM4.
+
+## 2026-11-09 — AM5: amigo duplicado e remover amigo
+- Feito: relato AM4 (lista carregou com o amigo duas vezes; remover sem efeito). Logs: 0x4008 DeleteFriendFromCategory ok e `game_messenger_friends` vazio depois — o banco apagava, mas a tela só muda num refresh completo. Engenharia reversa direcionada (subagente; `Tools/ghidra-work/vu-notes.md` §8, resumo em `messenger-protocol.md` §2.7): NMMainManager 0x4235e900 junta lista solta (categoria 0) e membros das categorias sem tirar repetidos; o 0x4008 só devolve o bool (HeroesMessenger 0x386dc540), a lista recarrega com o evento 0x1003 {2}. `messenger`: lista com membros só nas categorias e lista solta vazia; `refresh_event`/`Service::refresh`: Refresh {2} ao chamador depois de qualquer edição de amigos/categorias e ao outro lado na remoção e no bloqueio; aceite recarrega os dois (sem o aviso falso de "entrou"); `id_code`/`account_of` trocam `unsigned_abs` pelos 32 bits do NexonSN (contas com NexonSN negativo removiam/aceitavam/bloqueavam outra conta).
+- Verificação: `cargo test --lib -- messenger nm::` 12 ok (novo: ida e volta de NexonSN negativo); PostgreSQL `messenger` 1 ok; imagem reconstruída, `game` saudável. Logs em `.cache/verification/friends-dup-*.log`.
+- Cliente: roteiro `docs/client-tests/B5-social.md` AM5 (versão 6, sem versão nova).
+- Commits: (este)
+- Pendente / próxima ação: operador rodar AM5.

@@ -278,3 +278,12 @@ Pré-condição: Docker do `game` reconstruído em 09/11 (virtual users); dois c
 3. [ ] Apague essa amizade (ou use outra conta) e repita Add Friend → B vê a caixa de pedido; aceitar → os dois na lista; recusar (outra conta) → nada.
 4. [ ] B fecha o jogo → A vê B offline; B volta → online.
 Se falhar: horário, passo e os dois `nmcogame-lab.log` (linhas `call code=0x1103/0x1105/0x4001` e `event code=0x1003/0x1005/0x1010`).
+
+### AM5 — Amigo uma vez só e remover amigo (09/11)
+Relato de 09/11 (AM4): a lista carregou, mas o amigo aparecia duas vezes e "remover" não tirava. Causas (`messenger-protocol.md` §2.7): o jogo junta a lista solta e as categorias sem tirar repetidos (o servidor mandava o amigo nos dois); depois de remover o jogo só redesenha com o evento Refresh, que o servidor não mandava (o banco já apagava). Também: NexonSN negativo virava outro id no aceite/remoção/bloqueio pelo lado dessa conta. Corrigido só no servidor.
+Pré-condição: Docker do `game` reconstruído em 09/11 (AM5); dois clientes na versão 6, pelo launcher.
+1. [ ] A adiciona B → B vê a caixa; aceitar → cada lista mostra o outro **uma vez**, online.
+2. [ ] A remove B → B some na hora da lista de A e A some da lista de B.
+3. [ ] Repetir com B removendo A (testa a conta com NexonSN negativo) → os dois somem.
+4. [ ] Adicionar de novo → pedido, aceite, uma entrada de cada lado.
+Se falhar: horário, passo e os dois `nmcogame-lab.log`.

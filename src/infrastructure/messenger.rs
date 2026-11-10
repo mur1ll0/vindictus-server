@@ -411,6 +411,19 @@ mod service_tests {
     }
 
     #[test]
+    fn negative_nexon_sns_survive_the_id_code_round_trip() {
+        for sn in [-2_143_035_269, -1, 0, 952_894_723, i32::MAX, i32::MIN] {
+            assert_eq!(account_of(id_code(sn)).ok(), Some(sn));
+        }
+        // The old unsigned_abs id named another account.
+        assert_ne!(
+            account_of(u64::from((-2_143_035_269_i32).unsigned_abs())).ok(),
+            Some(-2_143_035_269)
+        );
+        assert!(account_of(u64::from(u32::MAX) + 1).is_err());
+    }
+
+    #[test]
     fn login_virtual_keeps_the_character_id_and_lists_it() {
         let context = Context::default();
         let mut s = Session {
@@ -864,6 +877,27 @@ fn virtual_user(
     }
 }
 
+/// Event Refresh {2} for the game window (target 0).
+fn refresh_event() -> (u32, u32, Vec<u8>) {
+    let mut w = crate::protocol::nm::Writer::default();
+    w.u32(2);
+    (0, code::EVENT_REFRESH, crate::protocol::nm::event(&w))
+}
+
+/// The IDCode of an account on the wire: its NexonSN's 32 bits. NexonSNs are negative for
+/// many accounts; `unsigned_abs` sent another number, so a friend removed, blocked or
+/// confirmed from that side named an account that does not exist (relato 09/11).
+fn id_code(nexon_sn: i32) -> u64 {
+    u64::from(nexon_sn.cast_unsigned())
+}
+
+/// The account an IDCode (or a request serial) names.
+fn account_of(id_code: u64) -> Result<i32, Error> {
+    u32::try_from(id_code)
+        .map(u32::cast_signed)
+        .map_err(|_| Error::Refused)
+}
+
 /// A friend entry as `owner` (game code, virtual id) sees it.
 fn view<'a>(
     p: &'a super::messenger_friends::Profile,
@@ -873,7 +907,7 @@ fn view<'a>(
     owner: (u32, u32),
 ) -> crate::protocol::nm::objects::FriendView<'a> {
     use crate::protocol::nm::objects::{FriendKey, FriendView, User};
-    let id_code = u64::from(p.nexon_sn.unsigned_abs());
+    let id_code = id_code(p.nexon_sn);
     FriendView {
         user: User {
             login: &p.login,
@@ -972,7 +1006,7 @@ impl Service {
         let mut results = Writer::default();
         let user = objects::User {
             login: &p.login,
-            id_code: u64::from(me.unsigned_abs()),
+            id_code: id_code(me),
             nickname: &p.character,
             online: true,
         };
@@ -981,8 +1015,10 @@ impl Service {
         Ok(ok_with(&results))
     }
 
-    /// The categories (0 first) with their friends, then every friend; requests waiting for an
-    /// answer follow as RequestNewFriend events.
+    /// The categories (0 first) with their friends and an empty flat list; requests waiting for
+    /// an answer follow as RequestNewFriend events. NMMainManager (0x4235e900) merges the flat
+    /// list (as category 0) and every category's members into one list without removing
+    /// repeats, so a friend in both showed twice (relato 09/11).
     async fn friend_list(
         &self,
         pool: &sqlx::PgPool,
@@ -1020,23 +1056,11 @@ impl Service {
         for c in &categories {
             objects::category(&mut results, c.id as u32, &c.name, &in_category(c.id));
         }
-        results.u32(shown.len() as u32);
-        for i in 0..shown.len() {
-            objects::friend(
-                &mut results,
-                &view(
-                    &shown[i].profile,
-                    &names[i],
-                    &shown[i].memo,
-                    online[i],
-                    mine,
-                ),
-            );
-        }
+        results.u32(0);
         let mut a = ok_with(&results);
         for f in all.iter().filter(|f| f.state == State::Waiting) {
             let request = objects::Request {
-                serial: f.profile.nexon_sn.unsigned_abs(),
+                serial: f.profile.nexon_sn.cast_unsigned(),
                 peer: display(&f.profile),
                 from: mine,
                 to: mine,
@@ -1086,7 +1110,7 @@ impl Service {
                 self.hub
                     .send_with(target, 0, code::EVENT_REQUEST_NEW_FRIEND, |pair| {
                         let request = Request {
-                            serial: me.unsigned_abs(),
+                            serial: me.cast_unsigned(),
                             peer: peer.clone(),
                             from: pair,
                             to: pair,
@@ -1111,7 +1135,7 @@ impl Service {
     ) -> Result<Answer, Error> {
         let serial = fields.u32().map_err(|_| Error::Refused)?;
         let accept = fields.u8().map_err(|_| Error::Refused)? == CONFIRM_ACCEPT;
-        let other = i32::try_from(serial).map_err(|_| Error::Refused)?;
+        let other = serial.cast_signed();
         super::messenger_friends::confirm(pool, me, other, accept).await?;
         if accept {
             self.friendship_changed(pool, me, other).await?;
@@ -1119,7 +1143,10 @@ impl Service {
         Ok(answer(true))
     }
 
-    /// Block, category membership and category edits; the client asks for the list again.
+    /// Block, category membership and category edits. The game changes nothing on screen by
+    /// itself (HeroesMessenger 0x386dc540 only returns the bool): event Refresh {2} makes it
+    /// reload the list, here for the caller and, when the friendship ends or is blocked, for
+    /// the other account too.
     async fn edit(
         &self,
         pool: &sqlx::PgPool,
@@ -1134,7 +1161,7 @@ impl Service {
         }
         fn friend(f: &mut Reader<'_>) -> Result<i32, Error> {
             let key = FriendKey::read(f).map_err(bad)?;
-            i32::try_from(key.id_code).map_err(|_| Error::Refused)
+            account_of(key.id_code)
         }
         fn category(f: &mut Reader<'_>) -> Result<i32, Error> {
             i32::try_from(f.u32().map_err(bad)?).map_err(|_| Error::Refused)
@@ -1144,6 +1171,7 @@ impl Service {
                 let other = friend(f)?;
                 let block = f.u8().unwrap_or(1) != 0;
                 db::block(pool, me, other, block).await?;
+                self.refresh(other);
             }
             code::ADD_FRIEND_TO_CATEGORY => {
                 let other = friend(f)?;
@@ -1153,7 +1181,7 @@ impl Service {
                 // A friend belongs to one category: leaving it ends the friendship.
                 let other = friend(f)?;
                 db::remove(pool, me, other).await?;
-                self.send_friend(pool, other, me, false).await?;
+                self.refresh(other);
             }
             code::MOVE_FRIEND_CATEGORY => {
                 let other = friend(f)?;
@@ -1173,7 +1201,16 @@ impl Service {
                 db::rename_category(pool, me, id, &name).await?;
             }
         }
-        Ok(answer(true))
+        let mut a = answer(true);
+        a.events.push(refresh_event());
+        Ok(a)
+    }
+
+    /// Event Refresh {2} to every game connection of an account: the game reloads its
+    /// virtual user and friend list (HeroesMessenger slot 5).
+    fn refresh(&self, nexon_sn: i32) {
+        self.hub
+            .send_with(nexon_sn, 0, code::EVENT_REFRESH, |_| refresh_event().2);
     }
 
     /// FriendInfoChanged 0x1010 to `to` about `about`, online as the hub sees it (`listed`
@@ -1204,9 +1241,12 @@ impl Service {
         Ok(())
     }
 
-    async fn friendship_changed(&self, pool: &sqlx::PgPool, a: i32, b: i32) -> Result<(), Error> {
-        self.send_friend(pool, a, b, true).await?;
-        self.send_friend(pool, b, a, true).await
+    /// A friendship began: both lists reload (a FriendInfoChanged would also show the game's
+    /// "friend logged in" notice).
+    async fn friendship_changed(&self, _pool: &sqlx::PgPool, a: i32, b: i32) -> Result<(), Error> {
+        self.refresh(a);
+        self.refresh(b);
+        Ok(())
     }
 
     /// An account came online or went offline: its friends online hear it (the single point
@@ -1340,7 +1380,7 @@ impl Service {
             objects::member(
                 w,
                 &objects::Member {
-                    id_code: u64::from(p.nexon_sn.unsigned_abs()),
+                    id_code: id_code(p.nexon_sn),
                     login: &p.login,
                     nickname: &p.character,
                     pair,
@@ -1367,7 +1407,7 @@ impl Service {
             code::REQUEST_CHAT_SESSION_EX => {
                 let friend =
                     objects::FriendKey::read(&mut call.fields).map_err(|_| Error::Refused)?;
-                let friend = i32::try_from(friend.id_code).map_err(|_| Error::Refused)?;
+                let friend = account_of(friend.id_code)?;
                 if db::state(pool, me, friend).await? != Some(State::Friend)
                     || !self.hub.is_online(friend)
                 {
@@ -1479,7 +1519,7 @@ impl Service {
                         objects::member(
                             &mut w,
                             &objects::Member {
-                                id_code: u64::from(me.unsigned_abs()),
+                                id_code: id_code(me),
                                 login: &p.login,
                                 nickname: &p.character,
                                 pair,
