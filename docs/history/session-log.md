@@ -4102,3 +4102,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: operador entra de novo e roda WH.
 - Commits: (este commit)
 - Pendente / próxima ação: rodar WH; depois sessão de gameplay pelo roteiro completo `docs/client-tests/B5-social.md`.
+
+## 2026-11-10 — WH diagnóstico: quem pede o Whisper não abre a sessão
+- Feito: só diagnóstico (operador encerra o dia). Servidor 04:05:57–04:06:18 UTC: 0xa00b ok (A), 0xc003 ok, 0xc001 ok, 0x800f ok, 0xc101 ok; sem travamento. `F:\Games\Vindictus1.69\nmcogame-lab.log` é do convidado (B): event 0xa001 → call 0xc003, 0xc001, depois 0x800f + 0xc101 (B escreveu). A (outro computador) nunca chamou 0xc003/0xc001: sem sessão do lado de quem pede, o 0xa101 de B não tem chave conhecida em A. O servidor só manda 0xa002 Established quando todos registram, o que não acontece. Hipótese: o engine de quem pede cria a sessão ao receber 0xa002 (ou depende de r1/r2 da resposta de 0xa00b); confirmar por decompilação dirigida do chamador de 0xa00b no `engine.dll` (§2.5) antes de mudar. Roteiro WH anotado.
+- Verificação: logs em `.cache/verification/whisper2-game.log`; sem mudança de código.
+- Cliente: WH falhou (sem travar); falta o log do computador de A.
+- Commits: (este commit, só docs)
+- Pendente / próxima ação: 11/11 — log de A, RE dirigida da criação de sessão do lado de quem pede, corrigir no servidor e repetir WH.

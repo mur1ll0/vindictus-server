@@ -296,3 +296,4 @@ Pré-condição: Docker do `game` reconstruído em 10/11 (WH); A e B amigos, os 
 2. [ ] A escreve uma mensagem → B recebe com o nome de A; B responde → A recebe.
 3. [ ] A fecha a janela → B vê que A saiu; o jogo segue respondendo (abrir a lista de amigos de novo).
 Se falhar: horário, passo e os dois `nmcogame-lab.log` (linhas `call code=0xa00b/0xc001/0xc003/0xc101` e `event code=0xa001/0xa002/0xa101`).
+Relato de 10/11 (depois da correção do deadlock): não trava mais, mas o Whisper não funciona. Logs: A pediu 0xa00b (ok); B recebeu 0xa001, fez 0xc003 + 0xc001 e mandou 0xc101; A **nunca** fez 0xc003/0xc001, então não abriu a sessão e a mensagem de B (0xa101) não tinha onde chegar. Para o próximo teste, trazer também o `nmcogame-lab.log` do computador de A (quem clica em Whisper).
