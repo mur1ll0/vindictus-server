@@ -610,6 +610,17 @@ pub async fn common_info(
     .await
     .map_err(|_| MinimumError::Conflict)?
 }
+/// Clears every connection mark when the game frontend starts: no connection survives a
+/// restart, and a mark left by a stopped process refused the next selection (step "flags").
+/// Returns how many characters were still marked.
+pub async fn disconnect_all(pool: &PgPool) -> Result<u64, MinimumError> {
+    Ok(sqlx::query(
+        "UPDATE game_character_info SET is_connected=false,channel=NULL WHERE is_connected",
+    )
+    .execute(pool)
+    .await?
+    .rows_affected())
+}
 pub async fn disconnect(pool: &PgPool, cid: i64) -> Result<(), MinimumError> {
     sqlx::query("UPDATE game_character_info SET is_connected=false,channel=NULL WHERE id=$1")
         .bind(cid)

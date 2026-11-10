@@ -4095,3 +4095,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: AM5 aceito pelo operador; WH pendente (sem atualizar o cliente).
 - Commits: (este commit)
 - Pendente / próxima ação: rodar WH; depois sessão de gameplay pelo roteiro completo `docs/client-tests/B5-social.md`.
+
+## 2026-11-10 — Seleção recusada depois de reiniciar o game (marcas is_connected velhas)
+- Feito: relato do operador (desconectado por erro ao entrar). Log: `minimum selection step refused` step "flags" kind conflict; dois personagens com `is_connected=true` deixados pelo rebuild do `game` com eles no jogo. `minimum_selection::disconnect_all` limpa `is_connected`/`channel` na subida do frontend (`main.rs`, log com a contagem). Teste no fluxo TCP de seleção (`tests/support/lab_frontend.rs`).
+- Verificação: `cargo test --test postgres actual_tcp_minimum_ -- --include-ignored` 3 passed (log `.cache/verification/stale-pg.log`); Docker reconstruído, `game`/`server` healthy, subida limpou 2 marcas.
+- Cliente: operador entra de novo e roda WH.
+- Commits: (este commit)
+- Pendente / próxima ação: rodar WH; depois sessão de gameplay pelo roteiro completo `docs/client-tests/B5-social.md`.

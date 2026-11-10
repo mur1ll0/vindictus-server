@@ -473,6 +473,12 @@ async fn run(cli: Cli) -> Result<(), Error> {
             content_version = overlay.version,
             "published content edits loaded"
         );
+        // A previous process stopped with characters in game (restart, crash): their marks
+        // would refuse the next selection.
+        let stale = vindictus_server::infrastructure::minimum_selection::disconnect_all(&pool)
+            .await
+            .map_err(|_| Error::Configuration("stale connection marks not cleared".into()))?;
+        tracing::info!(stale, "stale character connection marks cleared");
         let channel_listener = match runtime.channel() {
             Some((bind, channel)) => Some((
                 tokio::net::TcpListener::bind(lab_peer::listen_addr(bind)).await?,

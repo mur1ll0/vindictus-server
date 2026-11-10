@@ -185,6 +185,24 @@ async fn minimum_flow_equipment(with_channel: bool, with_equipment: bool) {
     client.shutdown().await.unwrap();
     assert!(task.await.unwrap().is_ok());
     r.shutdown_minimum().await.unwrap();
+    // A process stopped with the character in game leaves its mark; the next start clears it
+    // (relato 10/11: selection refused at step "flags" after a restart).
+    sqlx::query("UPDATE game_character_info SET is_connected=true,channel=1 WHERE id=$1")
+        .bind(cid)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let cleared = vindictus_server::infrastructure::minimum_selection::disconnect_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(cleared, 1);
+    let (connected, channel): (bool, Option<i16>) =
+        sqlx::query_as("SELECT is_connected, channel FROM game_character_info WHERE id=$1")
+            .bind(cid)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert!(!connected && channel.is_none());
     cleanup_game_pool(admin, pool, schema).await;
 }
 async fn lobby(
