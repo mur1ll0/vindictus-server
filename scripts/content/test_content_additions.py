@@ -29,6 +29,10 @@ class ContentAdditionsTest(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.database = pathlib.Path(self.temp.name) / 'heroesContents.db3'
         make_database(self.database)
+        # Nor the laboratory's N95 stage layer (stage_imports, on by its marker in the laboratory).
+        stage_off = mock.patch.object(additions.stage_imports, 'ENABLED', pathlib.Path(self.temp.name) / 'no-marker')
+        stage_off.start()
+        self.addCleanup(stage_off.stop)
         # The developer's published overlay never reaches these tests.
         patcher = mock.patch.object(additions, 'EDITS', pathlib.Path(self.temp.name) / 'no-edits.json')
         patcher.start()

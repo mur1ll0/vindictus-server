@@ -160,8 +160,12 @@ ADDITIONS = pathlib.Path(__file__).resolve().parent / 'lab_content_additions.jso
 
 
 def lab_additions():
-    """Versioned laboratory content rows added on top of heroesContents."""
-    return json.loads(ADDITIONS.read_text(encoding='utf-8'))
+    """Versioned laboratory content rows added on top of heroesContents, then the N95 stage layer's shop rows
+    when it is on (stage_imports.shop_rows)."""
+    import stage_imports  # noqa: PLC0415
+    data = json.loads(ADDITIONS.read_text(encoding='utf-8'))
+    extra = stage_imports.shop_rows()
+    return {**data, 'ShopInfo': data.get('ShopInfo', []) + extra} if extra else data
 
 
 def with_lab_prices(shops, prices):

@@ -7,12 +7,12 @@ fn profile() -> Profile {
     Profile::read(file).unwrap()
 }
 
+/// A spawner of the given template among the quest sectors' entities (MissionContents numbers them serially).
 fn has_template(entities: &[vindictus_server::domain::mission::MapEntity], template: &str) -> bool {
     entities.iter().any(|e| {
-        e.id >= 900_000_000
-            && e.attributes
-                .iter()
-                .any(|(k, v)| k == "TemplateName" && v == template)
+        e.attributes
+            .iter()
+            .any(|(k, v)| k == "TemplateName" && v == template)
     })
 }
 

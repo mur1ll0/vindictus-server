@@ -2,10 +2,10 @@
 
 Trilha paralela `docs/future/na-content/01-nivel-95-dullahan.md` (etapas N95-1 a N95-9). Primeiro corte pelo caminho A: os chefes que o 1.69 não tem nascem sobre a classe nativa `CNPC_NormalMonster` (`scripts/client/patch_npc_entities.py`), com os golpes do `npc_variations.txt` e da tabela de ações, **sem** as mecânicas próprias do NA. Tudo neste roteiro é **hipótese** até o operador confirmar.
 
-> **Bloqueio (19/12/2026):** com a camada N95 ligada, o `game` recusa os perfis exportados (`invalid private minimum creation assets`; o servidor descarta o erro interno e a causa não foi isolada). A camada está desligada (marcador `.cache/private-content/stage-imports/enabled` ausente) e o servidor do laboratório está com os perfis de antes do N95. **Esta sessão só pode ser feita depois de resolver isso** (ver `MIGRATION.md`). A cópia do cliente já tem o conteúdo aplicado.
+> Camada N95 ligada no laboratório pelo marcador `.cache/private-content/stage-imports/enabled` (sem ele, servidor e cliente voltam ao conteúdo de antes do N95).
 
 ## Preparação
-0. Ligar a camada: criar o arquivo vazio `.cache/private-content/stage-imports/enabled`; as vendas do Ferghus (`_shop_pending` em `scripts/content/stage_additions.json`) entram junto quando o bloqueio for resolvido.
+0. A camada já está ligada (marcador acima); as vendas do Ferghus vêm de `shops` em `scripts/content/stage_additions.json`.
 1. Jogo fechado. A cópia `.cache/play-client` já está pronta (19/12/2026): `bin/server.dll` com o patch de entidades (`3873faf6…`), `sql/heroes.db3` e pacotes com o conteúdo do EP5/EP7 (`scripts/client/apply_lab_content_additions.py --apply`). Para refazer do zero: `py -3.13 scripts/client/stage_na_content.py --content s3-ep7-donegal-dullahan`, depois o `apply` acima.
 2. Servidor: perfis reexportados e `game` reiniciado por `py -3.13 scripts/content/refresh_item_content.py --force` (sem rebuild do Docker: o código do servidor não mudou). `docker compose ps` deve mostrar `game` saudável.
 3. Abrir pelo `.cache/play-client/start-lab.bat` (conta `lab169_a`). Personagens: uma de nível 80+ para o EP5 e o Lugh; uma de nível 90 para o teto; uma de nível 95 para Donegal (painel → Personagens → progressão até o nível; ouro pelo painel para a loja).

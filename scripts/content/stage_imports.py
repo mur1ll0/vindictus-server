@@ -128,6 +128,19 @@ def holds(expression: str | None, era: set[str]) -> bool:
     return bool(eval(text, {'__builtins__': {}}, {}))  # noqa: S307 (only True/False/and/or/not survive)
 
 
+def shop_rows(spec: dict | None = None) -> list[dict]:
+    """ShopInfo rows of the layer (the shape of lab_content_additions.json), when it is on."""
+    if spec is None:
+        if not active():
+            return []
+        spec = load_spec()
+    rows = spec.get('shops', [])
+    for row in rows:
+        if not (IDENT.match(str(row.get('ShopID'))) and IDENT.match(str(row.get('ItemClass'))) and type(row.get('Order')) is int):
+            raise StageImportError('A shop row needs ShopID, Order and ItemClass')
+    return rows
+
+
 def load_spec(path: Path = SPEC) -> dict:
     spec = json.loads(path.read_text(encoding='utf-8')) if path.is_file() else {}
     for content in spec.get('contents', []):
@@ -176,7 +189,17 @@ def select(na: sqlite3.Connection, base: sqlite3.Connection, content: dict, era_
         cursor = na.execute(f'SELECT * FROM [{table}] WHERE [{column}] IN ({",".join("?" * len(quests))})', quests)
         cols = [c[0] for c in cursor.description]
         out[table] = (cols, _first_per_key(cols, cursor.fetchall(), KEYS[table], era))
-    monsters = {tuple(m) if m[1] else (m[0], None) for m in content.get('monsters', [])}
+        if table == 'QuestInfo':
+            # Difficulties and goals only of the quests kept in the era: a goal of a quest left out
+            # (quest_s3_ep7_*_equal, EqualQuest) is refused by the server's QuestContents.Load.
+            quests = sorted({r[cols.index('ID')] for r in out[table][1]})
+    # A quest the era leaves out (the NA "_equal" variants) takes its difficulties and goals with it:
+    # the server refuses a goal without its quest (QuestContents::load, ChangeBasicBattleGoal).
+    kept = {r[out['QuestInfo'][0].index('ID')] for r in out['QuestInfo'][1]}
+    for table in ('QuestDifficultyInfo', 'QuestGoalInfo'):
+        cols, rows = out[table]
+        out[table] = (cols, [r for r in rows if r[cols.index(QUEST_TABLES[table])] in kept])
+    monsters ={tuple(m) if m[1] else (m[0], None) for m in content.get('monsters', [])}
     if content.get('scale_from'):
         monsters.add(tuple(content['scale_from']))  # the reference row stays out at conversion (the 1.69 has it)
     cols, goals = out['QuestGoalInfo']

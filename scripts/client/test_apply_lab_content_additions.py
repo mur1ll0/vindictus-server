@@ -84,6 +84,10 @@ class ApplyLabContentAdditionsTest(unittest.TestCase):
         patcher = mock.patch.object(content_additions, 'CLASS_IMPORTS', self.root / 'no-imports')
         patcher.start()
         self.addCleanup(patcher.stop)
+        # Nor the laboratory's N95 stage layer (on by its marker in the laboratory).
+        stage_off = mock.patch.object(a.stage_imports, 'ENABLED', self.root / 'no-marker')
+        stage_off.start()
+        self.addCleanup(stage_off.stop)
 
     def count(self):
         with closing(sqlite3.connect(self.db)) as db:

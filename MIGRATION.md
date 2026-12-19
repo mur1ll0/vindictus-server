@@ -17,7 +17,7 @@ Migração completa: **NÃO CONCLUÍDA**.
 
 ## Próxima ação retomável
 
-0. Trilha N95 (nível 95): **bloqueada** — com a camada `stage_imports` ligada, o `game` recusa os perfis (`invalid private minimum creation assets`, erro interno descartado em `src/main.rs`). Camada desligada por marcador (`.cache/private-content/stage-imports/enabled`), servidor com os perfis de antes do N95. Próximo: expor o erro interno no `main.rs` (ou rodar `tests/private_n95_contents.rs`), achar a validação que falha, ligar a camada, `refresh_item_content.py --force`; depois a sessão de cliente pelo roteiro N95 (checkpoint N95-2a). Ambiente: instalar o Windows SDK para o `cargo` local voltar.
+0. Trilha N95 (nível 95): **parado no operador** — sessão de cliente pelo roteiro `docs/client-tests/N95-nivel-95.md`, checkpoint N95-2a (Eochaid no `3_19`) primeiro; camada ligada pelo marcador `.cache/private-content/stage-imports/enabled`.
 1. Rebuild do Docker (`COMPOSE_PARALLEL_LIMIT=1 docker compose build`, depois `docker compose up -d --wait`) e sessão de cliente do operador pelo roteiro `docs/client-tests/B5-pets.md` (checkpoints P3 e P6).
 2. Miri: aceita no cliente em 02/11/2026 (combate, grade e customização MG1–MG4, teclas da Delia regravadas MI45; `docs/future/miri-class-port.md`); branch `feat/miri-class` no `main`. Pendentes no cliente: B4 I3 (modelo substituto pelo painel, MG6), MI1–MI3 e MI30–MI36 sem relato isolado.
    - B2 RL1 (do ramo do `engine.dll`): rodar no cliente (barco sem trava; `engine.dll` do laboratório já com o patch).
@@ -108,8 +108,8 @@ Decisões pendentes:
     - [x] N95-2 Eochaid pelo caminho A (19/12): `scripts/client/patch_npc_entities.py` (seção `.hnpc` no `server.dll` da cópia: 6 entidades do NA sobre `CNPC_NormalMonster`), setor 15100 da raid no `3_19`, drops do Eochaid e do Lugh pelo molde da Regina; checkpoint de cliente N95-2a pendente.
     - [x] Teto 95 (19/12): `MaxLevel` 95 e `LevelUpExpInfo` 90–94 ligadas (`stage_additions.json`); cliente N95-5a pendente.
     - [x] EP7 no laboratório (19/12): arquivos e 15 mapas do NA preparados (1,05 GiB, `.cache/private-assets/content/s3-ep7-donegal-dullahan`) e aplicados na cópia do cliente; raid `quest_s3_ep7_dullahan` (setor 17100 no `3_23`, `QuestSet` 36 revelado, HP escalado pelo Lugh), 18 armas e escudos do Dullahan na loja do Ferghus (350.000), peças e materiais lv95, drops do Dullahan; batalhas livres importadas e ocultas (`S3EP7` desligada). Fora deste corte: armaduras, avatares, `underseal`/`truth`, mecânicas próprias (N95-8), setores das batalhas livres (N95-7), Berbhe, história, Combine Craft.
-    - Camada N95 desligada por padrão (marcador `.cache/private-content/stage-imports/enabled`) até o `game` aceitar os perfis com ela; a cópia do cliente já tem o conteúdo aplicado.
-    - Ambiente: `cargo` local não compila (VS 2022 e Windows SDK ausentes, VS 18 sem SDK); testes Rust de N95 escritos (`tests/progression.rs`, `tests/private_n95_contents.rs`) e não executados.
+    - Camada N95 ligada pelo marcador `.cache/private-content/stage-imports/enabled` (19/12): o bloqueio dos perfis era um objetivo de fase `_equal` sem `QuestInfo`, corrigido; perfis reexportados e `game` saudável.
+    - Ambiente: VS 2026 (18) + Windows SDK 10.0.26100 instalado em 19/12; `cargo` roda dentro do `vcvars64.bat` do VS 18.
     - Decisões do operador (19/12/2026, N95-0): copiar para o laboratório os arquivos do NA do EP5, EP6 e EP7 (fora do Git, `.cache/private-assets`); classe substituta primeiro, mecânicas próprias depois; Berbhe fora do primeiro corte (fases no quadro atual); teto 95; EP5 (Eochaid) como teste do método; armas por loja ou painel até o Combine Craft. Nada acima do nível 95.
 - Recursos futuros do painel (`docs/playable-game-roadmap.md`, seção "Recursos futuros do painel"):
   - [x] Editor de itens (corte 1 aceito; I2 no cliente pendente; modelo substituto de item existente, I3 pendente).

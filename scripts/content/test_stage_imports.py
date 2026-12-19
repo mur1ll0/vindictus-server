@@ -51,11 +51,14 @@ def na_db(path):
     db.executescript("""
         CREATE TABLE QuestInfo (ID TEXT, QuestSet INT, AutoReveal INT, IsRaid INT, Feature TEXT);
         INSERT INTO QuestInfo VALUES ('quest_s3_ep7_dullahan', 36, 1, 1, 'S3EP7&&!S4EP4'), ('quest_s3_ep7_dullahan', 36, 0, 1, 'S4EP4'),
-            ('quest_s3_ep5_eochaid', 34, 0, 1, 'S3EP5'), ('quest_other', 1, 0, 0, NULL);
+            ('quest_s3_ep5_eochaid', 34, 0, 1, 'S3EP5'), ('quest_other', 1, 0, 0, NULL),
+            ('quest_s3_ep7_dullahan_equal', 36, 0, 1, 'S4EP4');
         CREATE TABLE QuestDifficultyInfo (QuestID TEXT, Difficulty INT, MinLevel INT, ProperMinLevel INT, Feature TEXT);
-        INSERT INTO QuestDifficultyInfo VALUES ('quest_s3_ep7_dullahan', 1, 95, 95, NULL), ('quest_s3_ep7_dullahan', 1, 99, 99, 'S4EP1');
+        INSERT INTO QuestDifficultyInfo VALUES ('quest_s3_ep7_dullahan', 1, 95, 95, NULL), ('quest_s3_ep7_dullahan', 1, 99, 99, 'S4EP1'),
+            ('quest_s3_ep7_dullahan_equal', 1, 95, 95, NULL);
         CREATE TABLE QuestGoalInfo (ID INT, QuestID TEXT, Target TEXT, XP INT, ExtendLimitTime INT);
-        INSERT INTO QuestGoalInfo VALUES (700, 'quest_s3_ep7_dullahan', 'kill npc_dullahan general', 2400000, 0);
+        INSERT INTO QuestGoalInfo VALUES (700, 'quest_s3_ep7_dullahan', 'kill npc_dullahan general', 2400000, 0),
+            (701, 'quest_s3_ep7_dullahan_equal', 'kill npc_dullahan general', 2400000, 0);
         CREATE TABLE MonsterInfo (Identifier INT, Class TEXT, Variation TEXT, Difficulty INT, HP1 INT, ATK INT, DEF INT,
                                   HP2 INT, HP3 INT, HP4 INT, HP5 INT, Down_Damage INT, Feature TEXT);
         CREATE TABLE ItemClassInfo (ItemClass TEXT, Category TEXT, ClassRestriction TEXT, RequiredSkill TEXT, RequiredSkillRank INT,
@@ -121,8 +124,9 @@ class BuildTest(unittest.TestCase):
         self.path = Path(self.result['path'])
 
     def test_one_row_per_key_in_the_era(self):
+        # no grimden weapon, no unknown category; the "_equal" quest of a later era leaves with its difficulty and goal
         self.assertEqual(self.result['rows'], {'QuestInfo': 1, 'QuestDifficultyInfo': 1, 'QuestGoalInfo': 1, 'MonsterInfo': 3,
-                                               'ItemClassInfo': 3, 'EquipItemInfo': 1})  # no grimden weapon, no unknown category
+                                               'ItemClassInfo': 3, 'EquipItemInfo': 1})
         with closing(sqlite3.connect(self.path)) as db:
             self.assertEqual(db.execute('SELECT Feature FROM QuestInfo').fetchall(), [('S3EP7&&!S4EP4',)])
             self.assertEqual(db.execute("SELECT HP1 FROM MonsterInfo WHERE Class='npc_dullahan'").fetchall(), [(8000,)])
@@ -231,6 +235,18 @@ class OverlayTest(unittest.TestCase):
         self.assertNotIn('Sectors', first)  # the client has no Sectors table
         self.assertEqual(client.execute("SELECT [EN-EU] FROM FeatureMatrix WHERE Feature='MaxLevel'").fetchone(), ('95',))
 
+
+
+class ShopTest(unittest.TestCase):
+    def test_shop_rows_follow_the_marker_and_are_checked(self):
+        rows = [{'ShopID': 'FERGHUS_Shop', 'Order': 125, 'ItemClass': 'longsword_dullahan'}]
+        self.assertEqual(si.shop_rows({'shops': rows}), rows)
+        with self.assertRaises(si.StageImportError):
+            si.shop_rows({'shops': [{'ShopID': 'FERGHUS_Shop', 'Order': '1', 'ItemClass': 'x'}]})
+        marker = Path(tempfile.mkdtemp()) / 'enabled'
+        self.assertFalse(si.active(marker))
+        marker.write_text('')
+        self.assertTrue(si.active(marker))
 
 if __name__ == '__main__':
     unittest.main()

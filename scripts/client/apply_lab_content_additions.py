@@ -905,6 +905,8 @@ def apply(client_copy: Path, apply_changes: bool = False, additions: Path = ADDI
     if not database.is_file():
         raise PreparationError('The client copy must contain sql/heroes.db3.')
     rows = json.loads(additions.read_text(encoding='utf-8')).get('ShopInfo', [])
+    if classes is None:
+        rows = rows + stage_imports.shop_rows()  # the N95 layer's shop rows, when it is on
     categories = [r for r in json.loads(additions.read_text(encoding='utf-8')).get('SubCategoryInfo', [])
                   if classes is None or r.get('class') is None or r['class'] in classes]
     ported = None if classes is None else tuple(range(10)) + class_layers.indices(classes)

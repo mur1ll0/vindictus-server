@@ -369,7 +369,10 @@ fn level_cap_95_levels_90_to_95_with_the_169_requirements() {
     assert_eq!(p.max_level(), 95);
     // 90 -> 91: the level 90 requirement consumed, the rest kept.
     let g = p.give_exp(15_000_000, 90, 1_000_000).unwrap();
-    assert_eq!((g.previous_level, g.level, g.exp, g.level_up_exp), (90, 91, 396_130, 15_815_741));
+    assert_eq!(
+        (g.previous_level, g.level, g.exp, g.level_up_exp),
+        (90, 91, 396_130, 15_815_741)
+    );
     assert!(g.leveled());
     // 94 -> 95 reaches the cap: the exp resets as at any MaxLevel.
     let g = p.give_exp(16_000_000, 94, 1_000_000).unwrap();
