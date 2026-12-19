@@ -37,6 +37,13 @@ ROOT = Path(__file__).resolve().parents[2]
 NA_DATABASE = ROOT / '.cache/na-db/heroes-plain.db3'
 IMPORTS = ROOT / '.cache/private-content/stage-imports'
 SPEC = Path(__file__).resolve().parent / 'stage_additions.json'
+# The layer is off unless this marker exists (19/12/2026: the game refused the exported profiles with it on,
+# cause not isolated; docs/history/session-log.md N95). Off, the exports are the ones before N95.
+ENABLED = IMPORTS / 'enabled'
+
+
+def active(marker: Path | None = None) -> bool:
+    return (ENABLED if marker is None else marker).is_file()
 SLUG = re.compile(r'^[a-z0-9][a-z0-9-]{2,63}$')
 IDENT = re.compile(r'^[A-Za-z0-9_]{1,64}$')
 FEATURE_TOKEN = re.compile(r'[A-Za-z0-9_.]+')
@@ -46,7 +53,26 @@ KEYS = {
     'QuestDifficultyInfo': ('QuestID', 'Difficulty'),
     'QuestGoalInfo': ('ID',),
     'MonsterInfo': ('Identifier', 'Class', 'Variation', 'Difficulty'),
+    'ItemClassInfo': ('ItemClass',),
+    'EquipItemInfo': ('ItemClass',),
 }
+ITEM_TABLES = ('ItemClassInfo', 'EquipItemInfo')
+# NA ClassRestriction words -> laboratory class bits (the 10 classes of the 1.69, Delia 10, Miri 11).
+LAB_CLASSES = ('lethita', 'fiona', 'evy', 'kalok', 'kay', 'vella', 'hurk', 'lynn', 'arisha', 'hagie', 'delia', 'miri')
+CLASS_WORDS = {name: 1 << i for i, name in enumerate(LAB_CLASSES)}
+CLASS_WORDS.update({'all': (1 << len(LAB_CLASSES)) - 1, 'dualsword': 1 << 0 | 1 << 5,
+                    'female': sum(1 << i for i in (1, 2, 5, 7, 8, 10, 11)), 'man': sum(1 << i for i in (0, 3, 4, 6, 9)),
+                    'male': sum(1 << i for i in (0, 3, 4, 6, 9))})
+REQUIREMENT_COLUMNS = ('ClassRestriction', 'RequiredSkill', 'RequiredSkillRank')
+
+
+def class_mask(expression: str | None) -> int:
+    """The laboratory mask of an NA ClassRestriction word list (`fiona`, `female`, `all`, `dualsword`); 0 when no
+    word names a laboratory class (an item of a class the laboratory lacks)."""
+    mask = 0
+    for word in re.split(r'[,|&+ ]+', str(expression or '').lower()):
+        mask |= CLASS_WORDS.get(word.strip(), 0)
+    return mask
 QUEST_TABLES = {'QuestInfo': 'ID', 'QuestDifficultyInfo': 'QuestID', 'QuestGoalInfo': 'QuestID'}
 STAT_COLUMNS = ('HP1', 'HP2', 'HP3', 'HP4', 'HP5', 'ATK', 'DEF')
 LAB_REGIONS = ('EN-EU', 'EN-EU-X-GM')
@@ -163,6 +189,20 @@ def select(na: sqlite3.Connection, base: sqlite3.Connection, content: dict, era_
     wanted = [r for r in cursor.fetchall() if (r[cols.index('Class')], r[cols.index('Variation')]) in monsters
               or (r[cols.index('Class')], None) in monsters]
     out['MonsterInfo'] = (cols, _first_per_key(cols, wanted, KEYS['MonsterInfo'], era))
+    if content.get('items'):
+        # Items of the content the laboratory classes can use, in a category the 1.69 knows.
+        items = re.compile(content['items'])
+        categories = {r[0] for r in base.execute('SELECT DISTINCT Category FROM ItemClassInfo')}
+        cursor = na.execute('SELECT * FROM ItemClassInfo')
+        cols = [c[0] for c in cursor.description]
+        rows = [r for r in cursor.fetchall() if items.search(r[cols.index('ItemClass')] or '')
+                and r[cols.index('Category')] in categories and class_mask(r[cols.index('ClassRestriction')])]
+        out['ItemClassInfo'] = (cols, _first_per_key(cols, rows, KEYS['ItemClassInfo'], era))
+        chosen = {r[cols.index('ItemClass')] for r in out['ItemClassInfo'][1]}
+        cursor = na.execute('SELECT * FROM EquipItemInfo')
+        cols = [c[0] for c in cursor.description]
+        out['EquipItemInfo'] = (cols, _first_per_key(cols, [r for r in cursor.fetchall() if r[cols.index('ItemClass')] in chosen],
+                                                     KEYS['EquipItemInfo'], era))
     return out
 
 
@@ -226,8 +266,21 @@ def stat_scale(db: sqlite3.Connection, na_rows: list[dict], reference: list, sch
     return {c: mine[i] / theirs[c] for i, c in enumerate(STAT_COLUMNS) if theirs.get(c)}
 
 
+def counterpart_requirements(db: sqlite3.Connection, item: str, replace: list) -> tuple | None:
+    """ClassRestriction, RequiredSkill and RequiredSkillRank of the item the 1.69 (or a laboratory layer) has under
+    the replaced name (`greatsword_dullahan` -> `greatsword_lughlamhfada`)."""
+    name = item
+    for old, new in replace or []:
+        name = name.replace(old, new)
+    if name == item:
+        return None
+    return db.execute(f'SELECT {",".join(f"[{c}]" for c in REQUIREMENT_COLUMNS)} FROM ItemClassInfo WHERE ItemClass=?',
+                      (name,)).fetchone()
+
+
 def converted(db: sqlite3.Connection, imported: sqlite3.Connection, table: str, feature: str, known: set[str],
-              scale: list | None = None, schema: str = 'main', changes: dict | None = None) -> tuple[list[str], list[tuple]]:
+              scale: list | None = None, schema: str = 'main', changes: dict | None = None,
+              counterpart: list | None = None) -> tuple[list[str], list[tuple]]:
     """The imported rows of one table in the target's columns, without the keys the target already has."""
     target = columns(db, table, schema)
     if not target or not imported.execute('SELECT 1 FROM sqlite_master WHERE name=?', (table,)).fetchone():
@@ -238,7 +291,9 @@ def converted(db: sqlite3.Connection, imported: sqlite3.Connection, table: str, 
     defaults = _defaults(db, table, schema, [c for c in target if c not in source])
     text_bools, int_bools = _bool_forms(db, table, schema, [c for c in target if c in source])
     key = [k for k in KEYS[table] if k in target]
-    present = {tuple(r) for r in db.execute(f'SELECT {",".join(f"[{k}]" for k in key)} FROM {schema}.[{table}]')}
+    # Items: a laboratory layer's view (an imported class already has draker_dullahan) counts as present.
+    source_ref = f'[{table}]' if table in ITEM_TABLES else f'{schema}.[{table}]'
+    present = {tuple(r) for r in db.execute(f'SELECT {",".join(f"[{k}]" for k in key)} FROM {source_ref}')}
     if table in QUEST_TABLES:
         quest_column = QUEST_TABLES[table]
         have_quests = {r[0] for r in db.execute(f'SELECT ID FROM {schema}.[QuestInfo]')}
@@ -270,6 +325,14 @@ def converted(db: sqlite3.Connection, imported: sqlite3.Connection, table: str, 
         for c, ratio in ratios.items():
             if c in out and isinstance(out[c], (int, float)):
                 out[c] = int(round(out[c] * ratio))
+        if table == 'ItemClassInfo':
+            # The NA dropped the mastery requirement and writes the class as words: the 1.69 counterpart's
+            # requirement and mask when it has one, else the words' mask.
+            found = counterpart_requirements(db, out['ItemClass'], counterpart)
+            if found:
+                out.update(dict(zip(REQUIREMENT_COLUMNS, found)))
+            elif isinstance(out.get('ClassRestriction'), str) or out.get('ClassRestriction') is None:
+                out['ClassRestriction'] = class_mask(values.get('ClassRestriction'))
         # Laboratory values of one imported row (content `set`: table -> first key value -> columns).
         for c, v in (changes or {}).get(str(out[key[0]]), {}).items():
             if c not in out:
@@ -281,7 +344,7 @@ def converted(db: sqlite3.Connection, imported: sqlite3.Connection, table: str, 
 
 # ---------------------------------------------------------------- written rows
 
-def written_rows(db: sqlite3.Connection, spec: dict, schema: str = 'main') -> dict[str, list[tuple]]:
+def written_rows(db: sqlite3.Connection, spec: dict, schema: str = 'main', added_items: set[str] = frozenset()) -> dict[str, list[tuple]]:
     """Added rows of the written tables, in the target's columns."""
     out: dict[str, list[tuple]] = collections.defaultdict(list)
     have = {t for t in WRITTEN if columns(db, t, schema)}
@@ -294,7 +357,10 @@ def written_rows(db: sqlite3.Connection, spec: dict, schema: str = 'main') -> di
             template = db.execute(f'SELECT * FROM {schema}.[FeatureMatrix] WHERE Feature=?', (row['template'],)).fetchone()
             if template is None:
                 raise StageImportError(f'FeatureMatrix has no template {row["template"]}')
-            out['FeatureMatrix'].append(tuple(row['Feature'] if c == 'Feature' else v for c, v in zip(cols, template)))
+            # `enabled: false`: the row exists (the token is known, its rows stay hidden) with no region value.
+            on = row.get('enabled', True)
+            out['FeatureMatrix'].append(tuple(row['Feature'] if c == 'Feature' else (v if on else None)
+                                              for c, v in zip(cols, template)))
             present.add(row['Feature'])
     for sector in spec.get('sectors', []):
         if 'Sectors' in have:
@@ -318,7 +384,7 @@ def written_rows(db: sqlite3.Connection, spec: dict, schema: str = 'main') -> di
                 out['EntityAttribute'] += [(identifier, name, value) for name, value in entity]
     if 'MonsterDropItemInfo' in have:
         cols = columns(db, 'MonsterDropItemInfo', schema)
-        items = {r[0] for r in db.execute('SELECT ItemClass FROM ItemClassInfo')}
+        items = {r[0] for r in db.execute('SELECT ItemClass FROM ItemClassInfo')} | set(added_items)  # with this layer's items
         for drop in spec.get('drops', []):
             if db.execute(f'SELECT 1 FROM {schema}.[MonsterDropItemInfo] WHERE MonsterID=?', (drop['monster'],)).fetchone():
                 raise StageImportError(f'Monster {drop["monster"]} already has drops')
@@ -378,7 +444,7 @@ def imported_rows(db: sqlite3.Connection, paths: list[Path], spec: dict, schema:
             content = next((c for c in spec.get('contents', []) if c['slug'] == meta['slug']), {})
             for table in KEYS:
                 _, rows = converted(db, imported, table, meta['feature'], known, content.get('scale_from'), schema,
-                                    content.get('set', {}).get(table))
+                                    content.get('set', {}).get(table), content.get('counterpart'))
                 out[table] += rows
     return out
 
@@ -389,7 +455,7 @@ def install_server(db: sqlite3.Connection, paths: list[Path] | None = None, spec
     spec = load_spec() if spec is None else spec
     paths = load_imports() if paths is None else paths
     added = imported_rows(db, paths, spec)
-    for table, rows in written_rows(db, spec).items():
+    for table, rows in written_rows(db, spec, added_items={r[0] for r in added.get('ItemClassInfo', [])}).items():
         added[table] += rows
     touched = {t for t, r in added.items() if r}
     if spec.get('feature_values'):
@@ -440,7 +506,7 @@ def apply_client(db: sqlite3.Connection, original: sqlite3.Connection | None, pa
                 db.executemany(f'INSERT INTO main.[{table}]({",".join(f"[{c}]" for c in cols)}) VALUES({",".join("?" * len(cols))})',
                                original.execute(f'SELECT {",".join(f"[{c}]" for c in cols)} FROM main.[{table}]'))
     added = imported_rows(db, paths, spec)
-    for table, rows in written_rows(db, spec).items():
+    for table, rows in written_rows(db, spec, added_items={r[0] for r in added.get('ItemClassInfo', [])}).items():
         added[table] += rows
     _apply_overrides(db, spec, {t: f'main.[{t}]' for t in ('FeatureMatrix', 'LevelUpExpInfo') if columns(db, t)})
     for table, rows in added.items():

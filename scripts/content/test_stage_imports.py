@@ -22,9 +22,13 @@ def base_db(path=':memory:'):
         CREATE TABLE MonsterInfo (Identifier INT, Class TEXT, Variation TEXT, Difficulty INT, HP1 INT, ATK INT, DEF INT,
                                   HP2 INT, HP3 INT, HP4 INT, HP5 INT);
         INSERT INTO MonsterInfo VALUES (803, 'npc_lughlamhfada', 'general', -1, 2000, 100, 50, 0, 0, 0, 0);
-        CREATE TABLE ItemClassInfo (ItemClass TEXT);
-        INSERT INTO ItemClassInfo VALUES ('combine_wpart1_lv90_regina_5_1'), ('combine_wpart1_lv95_dullahan_5_1'),
-            ('etc_regina_head_acc'), ('sealed_power_dullahan'), ('enchant_scroll');
+        CREATE TABLE ItemClassInfo (ItemClass TEXT, Category TEXT, ClassRestriction INT, RequiredSkill TEXT, RequiredSkillRank INT, Feature TEXT);
+        INSERT INTO ItemClassInfo VALUES ('combine_wpart1_lv90_regina_5_1', 'COMBINE_PART', 2047, NULL, 0, NULL),
+            ('combine_wpart1_lv95_dullahan_5_1', 'COMBINE_PART', 2047, NULL, 0, NULL), ('etc_regina_head_acc', 'RAREITEM', 2047, NULL, 0, NULL),
+            ('sealed_power_dullahan', 'RAREITEM', 2047, NULL, 0, NULL), ('enchant_scroll', 'ENCHANT_SCROLL', 2047, NULL, 0, NULL),
+            ('greatsword_lughlamhfada', 'WEAPON', 64, 'skill_hurk_greatsword_mastery', 11, NULL),
+            ('upper_old', 'TUNIC', 2, NULL, 0, NULL);
+        CREATE TABLE EquipItemInfo (ItemClass TEXT, EquipClass TEXT, CostumeType INT, ATK INT);
         CREATE TABLE Sectors (QuestID TEXT, Sequence INT, SectorID INT, BSPName TEXT, SubSector TEXT, Weight INT,
                               MinPropItemNum INT, MaxPropItemNum INT, GoldDropTotal INT, GoldDropPerProp INT);
         INSERT INTO Sectors VALUES ('quest_s3_ep4_lughlamhfada', 1, 14100, '3_15', NULL, 100, 0, 0, 0, 0);
@@ -54,6 +58,13 @@ def na_db(path):
         INSERT INTO QuestGoalInfo VALUES (700, 'quest_s3_ep7_dullahan', 'kill npc_dullahan general', 2400000, 0);
         CREATE TABLE MonsterInfo (Identifier INT, Class TEXT, Variation TEXT, Difficulty INT, HP1 INT, ATK INT, DEF INT,
                                   HP2 INT, HP3 INT, HP4 INT, HP5 INT, Down_Damage INT, Feature TEXT);
+        CREATE TABLE ItemClassInfo (ItemClass TEXT, Category TEXT, ClassRestriction TEXT, RequiredSkill TEXT, RequiredSkillRank INT,
+                                    Draft INT, Feature TEXT);
+        INSERT INTO ItemClassInfo VALUES ('greatsword_dullahan', 'WEAPON', 'hurk', NULL, 0, 1, NULL),
+            ('upper_dullahan_cloth', 'TUNIC', 'female', NULL, 0, 1, NULL), ('teide_dullahan', 'WEAPON', 'grimden', NULL, 0, 1, NULL),
+            ('combine_apart2_lv95_5_1', 'COMBINE_PART', 'all', NULL, 0, 1, NULL), ('avatar_dullahan', 'AVATAR_X', 'all', NULL, 0, 1, NULL);
+        CREATE TABLE EquipItemInfo (ItemClass TEXT, EquipClass TEXT, CostumeType INT, ATK INT, Feature TEXT);
+        INSERT INTO EquipItemInfo VALUES ('greatsword_dullahan', 'GREATSWORD', 10011, 14800, NULL), ('teide_dullahan', 'TEIDE', 1, 1, NULL);
         INSERT INTO MonsterInfo VALUES (976, 'npc_dullahan', 'general', -1, 10000, 400, 100, 0, 0, 0, 0, 1, 'S4EP1&&!S4EP4'),
             (976, 'npc_dullahan', 'general', -1, 8000, 400, 100, 0, 0, 0, 0, 1, '!S4EP1&&!S4EP4'),
             (989, 'npc_ghost', 'general', -1, 5000, 200, 100, 0, 0, 0, 0, 1, NULL),
@@ -67,8 +78,9 @@ SPEC = {
     'era': ['S3EP7'],
     'contents': [{'slug': 's3-ep7-test', 'quests': '^quest_s3_ep7_', 'feature': 'S3EP7', 'monsters': [['npc_ghost', None]],
                   'scale_from': ['npc_lughlamhfada', 'general'],
-                  'set': {'QuestInfo': {'quest_s3_ep7_dullahan': {'QuestSet': 37}}}}],
-    'feature_rows': [{'Feature': 'S3EP7', 'template': 'S3EP5'}],
+                  'set': {'QuestInfo': {'quest_s3_ep7_dullahan': {'QuestSet': 37}}},
+                  'items': '(_dullahan|_lv95)', 'counterpart': [['_dullahan', '_lughlamhfada']]}],
+    'feature_rows': [{'Feature': 'S3EP7', 'template': 'S3EP5'}, {'Feature': 'S3EP7_FREE', 'template': 'S3EP5', 'enabled': False}],
     'feature_values': {'MaxLevel': {'from': '90', 'to': '95'}},
     'level_exp': {'levels': [90, 91], 'feature': 'S3EP1'},
     'sectors': [{'quest': 'quest_s3_ep7_dullahan', 'sector': 17100, 'bsp': '3_23',
@@ -109,7 +121,8 @@ class BuildTest(unittest.TestCase):
         self.path = Path(self.result['path'])
 
     def test_one_row_per_key_in_the_era(self):
-        self.assertEqual(self.result['rows'], {'QuestInfo': 1, 'QuestDifficultyInfo': 1, 'QuestGoalInfo': 1, 'MonsterInfo': 3})
+        self.assertEqual(self.result['rows'], {'QuestInfo': 1, 'QuestDifficultyInfo': 1, 'QuestGoalInfo': 1, 'MonsterInfo': 3,
+                                               'ItemClassInfo': 3, 'EquipItemInfo': 1})  # no grimden weapon, no unknown category
         with closing(sqlite3.connect(self.path)) as db:
             self.assertEqual(db.execute('SELECT Feature FROM QuestInfo').fetchall(), [('S3EP7&&!S4EP4',)])
             self.assertEqual(db.execute("SELECT HP1 FROM MonsterInfo WHERE Class='npc_dullahan'").fetchall(), [(8000,)])
@@ -124,6 +137,16 @@ class BuildTest(unittest.TestCase):
         monsters = {r[1]: r for r in rows['MonsterInfo']}
         self.assertEqual(set(monsters), {'npc_dullahan', 'npc_ghost'})
         self.assertEqual(monsters['npc_dullahan'][4:7], (4000, 200, 50))
+
+    def test_items_take_the_counterpart_requirement_or_the_class_words(self):
+        rows = si.imported_rows(base_db(), [self.path], SPEC)
+        items = {r[0]: r for r in rows['ItemClassInfo']}
+        self.assertEqual(items['greatsword_dullahan'][2:5], (64, 'skill_hurk_greatsword_mastery', 11))
+        self.assertEqual(items['upper_dullahan_cloth'][2], sum(1 << i for i in (1, 2, 5, 7, 8, 10, 11)))
+        self.assertEqual(items['combine_apart2_lv95_5_1'][2], 4095)
+        self.assertEqual(rows['EquipItemInfo'], [('greatsword_dullahan', 'GREATSWORD', 10011, 14800)])
+        self.assertEqual(si.class_mask('dualsword'), 33)
+        self.assertEqual(si.class_mask('grimden'), 0)
 
     def test_an_identifier_of_another_169_monster_is_refused(self):
         db = base_db()
@@ -144,7 +167,7 @@ class WrittenTest(unittest.TestCase):
     def test_sectors_entities_features_and_drops(self):
         db = base_db()
         rows = si.written_rows(db, SPEC)
-        self.assertEqual(rows['FeatureMatrix'], [('S3EP7', '3.09.00', '3.09.00', None)])
+        self.assertEqual(rows['FeatureMatrix'], [('S3EP7', '3.09.00', '3.09.00', None), ('S3EP7_FREE', None, None, None)])
         self.assertEqual(rows['Sectors'], [('quest_s3_ep7_dullahan', 1, 17100, '3_23', None, 100, 0, 0, 0, 0)])
         first = si.ENTITY_BASE + 17100 * 1000
         self.assertEqual(rows['Entity'], [(first, 17100), (first + 1, 17100)])
@@ -200,7 +223,10 @@ class OverlayTest(unittest.TestCase):
         snapshot = client.execute('SELECT * FROM QuestInfo').fetchall() + client.execute('SELECT * FROM FeatureMatrix').fetchall()
         second = si.apply_client(client, original, [self.path], SPEC)
         # the added FeatureMatrix row is already there the second time (class_imports restores that table)
-        self.assertEqual({k: v for k, v in first.items() if k != 'FeatureMatrix'}, second)
+        # (and the items: class_imports restores the item tables in the laboratory; here they stay, once)
+        kept = ('FeatureMatrix', 'ItemClassInfo', 'EquipItemInfo')
+        self.assertEqual({k: v for k, v in first.items() if k not in kept}, {k: v for k, v in second.items() if k not in kept})
+        self.assertEqual(second['ItemClassInfo'], 0)
         self.assertEqual(snapshot, client.execute('SELECT * FROM QuestInfo').fetchall() + client.execute('SELECT * FROM FeatureMatrix').fetchall())
         self.assertNotIn('Sectors', first)  # the client has no Sectors table
         self.assertEqual(client.execute("SELECT [EN-EU] FROM FeatureMatrix WHERE Feature='MaxLevel'").fetchone(), ('95',))

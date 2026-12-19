@@ -2,6 +2,25 @@
 
 Trilha paralela `docs/future/na-content/01-nivel-95-dullahan.md` (etapas N95-1 a N95-9). Primeiro corte pelo caminho A: os chefes que o 1.69 não tem nascem sobre a classe nativa `CNPC_NormalMonster` (`scripts/client/patch_npc_entities.py`), com os golpes do `npc_variations.txt` e da tabela de ações, **sem** as mecânicas próprias do NA. Tudo neste roteiro é **hipótese** até o operador confirmar.
 
+> **Bloqueio (19/12/2026):** com a camada N95 ligada, o `game` recusa os perfis exportados (`invalid private minimum creation assets`; o servidor descarta o erro interno e a causa não foi isolada). A camada está desligada (marcador `.cache/private-content/stage-imports/enabled` ausente) e o servidor do laboratório está com os perfis de antes do N95. **Esta sessão só pode ser feita depois de resolver isso** (ver `MIGRATION.md`). A cópia do cliente já tem o conteúdo aplicado.
+
+## Preparação
+0. Ligar a camada: criar o arquivo vazio `.cache/private-content/stage-imports/enabled`; as vendas do Ferghus (`_shop_pending` em `scripts/content/stage_additions.json`) entram junto quando o bloqueio for resolvido.
+1. Jogo fechado. A cópia `.cache/play-client` já está pronta (19/12/2026): `bin/server.dll` com o patch de entidades (`3873faf6…`), `sql/heroes.db3` e pacotes com o conteúdo do EP5/EP7 (`scripts/client/apply_lab_content_additions.py --apply`). Para refazer do zero: `py -3.13 scripts/client/stage_na_content.py --content s3-ep7-donegal-dullahan`, depois o `apply` acima.
+2. Servidor: perfis reexportados e `game` reiniciado por `py -3.13 scripts/content/refresh_item_content.py --force` (sem rebuild do Docker: o código do servidor não mudou). `docker compose ps` deve mostrar `game` saudável.
+3. Abrir pelo `.cache/play-client/start-lab.bat` (conta `lab169_a`). Personagens: uma de nível 80+ para o EP5 e o Lugh; uma de nível 90 para o teto; uma de nível 95 para Donegal (painel → Personagens → progressão até o nível; ouro pelo painel para a loja).
+4. Relatórios de queda: `Documents\Vindictus EU GM\Report Error`.
+
+## Ordem de jogo (uma sessão)
+1. **N95-2a (checkpoint):** raid do Eochaid. Se o cliente fechar quando o chefe nascer, pare aqui e relate: tudo o mais usa a mesma classe substituta.
+2. **N95-2b:** raid do Lugh e drops.
+3. **N95-5a:** personagem de nível 90 → missão qualquer → nível 91.
+4. **N95-3/4/5:** personagem de nível 95 → Donegal → raid do Dullahan (checkpoint do mapa `3_23` do NA: se não carregar, pare e relate).
+5. **N95-6:** loja do Ferghus, armas do Dullahan por classe.
+
+## Como relatar
+Para cada linha: ID da entrada e número da linha (ex.: `N95-2a-3`), o que apareceu na tela (captura se possível), se o cliente fechou ou travou, o horário aproximado e o nome do relatório de queda. Num checkpoint que falhar, pare e relate.
+
 ## Entradas
 
 ### N95-2a — Eochaid nasce e luta no `3_19` (checkpoint do método)
@@ -26,3 +45,20 @@ Pré-condição: perfil reexportado (`MaxLevel` 95, `LevelUpExpInfo` 90–94 lig
 - [ ] Relogar → nível 91 e EXP preservados.
 - [ ] (Opcional) Painel → progressão até 95 → o nível 95 fica sem barra de EXP (teto).
 Limites conhecidos: 23 ranks de habilidade com `LevelConstraint` entre 91 e 95 passam a ser aprendíveis no nível correspondente (dados do próprio 1.69).
+
+### N95-3/N95-4/N95-5 — Raid do Dullahan pelo quadro (`quest_s3_ep7_dullahan`, mapa `3_23`)
+Pré-condição: N95-2a passou (a classe substituta funciona); cópia do cliente com o conteúdo do EP7 aplicado (pacotes novos do `3_23`, modelos do Dullahan, textos de Donegal); perfil reexportado e `game` reiniciado; personagem de nível 95 (painel → progressão).
+- [ ] O quadro do barco mostra a região **Donegal** ("Lv. 95 - 100", `QuestSet` 36) com a fase "The Missing Soul". **Hipótese:** o quadro da Temporada 3 desenha um conjunto novo sem arte própria; se a região não aparecer, relatar com captura.
+- [ ] Entrar (dificuldade disponível: a 2, nível mínimo 95) → o mapa `3_23` do NA carrega (checkpoint do BSP do NA no motor 1.69). Texturas roxas ou modelos de erro em objetos do cenário: relatar onde.
+- [ ] A cena de abertura do mapa pode tocar com o ator do Dullahan; depois o Dullahan nasce em `boss_spawn`, com modelo, nome e barra de vida.
+- [ ] Ele anda, ataca e morre (HP 4.387.500, escalado pela proporção do Lugh 1.69/NA). Sem separação da alma, selo, escudo e raio (N95-8).
+- [ ] Recompensa: 2.400.000 de EXP no objetivo principal; caem peças `combine_*_lv95_dullahan_*`, `combine_*_lv95_5_1`, `sealed_power_dullahan`, pergaminhos de encantamento.
+- [ ] Relogar → itens e nível preservados.
+Limites conhecidos: as 7 batalhas livres de Donegal existem mas ficam ocultas (`S3EP7` desligada) até terem setores (N95-7); os objetivos `weakpoint_break` e `spirit_separation` não disparam; pergaminhos `underseal` e `truth` fora (o `EnchantInfo` do NA tem outro formato); raid para grupo depende do B5 (solo pelo caminho do B2).
+
+### N95-6 — Armas de nível 95 do Dullahan
+Pré-condição: a mesma do N95-4; ouro suficiente (350.000 por arma; painel → Dar ouro); personagens das classes a conferir.
+- [ ] Loja do Ferghus → as armas e os escudos `*_dullahan` aparecem no fim da lista com ícone e nome.
+- [ ] Comprar e equipar a arma de cada classe disponível (Lann: espadas duplas/lanças; Fiona: espada longa, martelo, escudos; Evie: cajado/foice; Karok: pilar/manopla; Kai: arco/besta; Vella: lâminas; Hurk: espada grande; Lynn: glaive; Arisha: espada mágica; Sylas: adaga fantasma; Delia: espada bastarda; Miri: Dragonspine) → o modelo `*_s3_chapter2_ep3` aparece na mão e no inventário; a dica mostra nível 95 e a maestria (mesmo rank da arma do Lugh).
+- [ ] Relogar → arma equipada preservada.
+Limites conhecidos: armaduras e avatares do Dullahan fora deste corte (modelos e entradas de roupa por corpo); sem Combine Craft, as peças que caem na raid não viram arma.

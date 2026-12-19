@@ -53,8 +53,8 @@ def bsp(materials: list[str], props: list[str]) -> bytes:
     strings = b''.join(m.encode() + b'\0' for m in materials)
     names = struct.pack('<i', len(props)) + b''.join(p.encode().ljust(128, b'\0') for p in props)
     game_at = header + len(strings)
-    sprp_at = game_at + 4 + 16
-    game = struct.pack('<i', 1) + struct.pack('<iHHii', int.from_bytes(b'sprp', 'big'), 0, 10, sprp_at, len(names))
+    sprp_at = game_at + 4 + 20
+    game = struct.pack('<i', 1) + struct.pack('<iiiii', int.from_bytes(b'sprp', 'big'), 0, 7, sprp_at, len(names))
     data = bytearray(b'VBSP' + struct.pack('<i', 20) + bytes(16 * 64) + bytes(4))
     struct.pack_into('<ii', data, 8 + 16 * 43, header, len(strings))
     struct.pack_into('<ii', data, 8 + 16 * 35, game_at, len(game) + len(names))

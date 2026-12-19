@@ -2,6 +2,19 @@
 
 Status: análise (09/11/2026), pedido do operador. Nada implementado, nada copiado. Os números vêm de `scripts/reverse/na_content_inventory.py`; o inventário completo está em [s3-ep7-donegal-dullahan.md](s3-ep7-donegal-dullahan.md), e os dois episódios anteriores em [s3-ep5-ben-chenner-eochaid.md](s3-ep5-ben-chenner-eochaid.md) e [s3-ep6-berbhe-abominacao.md](s3-ep6-berbhe-abominacao.md). Método, formatos e ferramentas: [00-metodo-e-bloqueios.md](00-metodo-e-bloqueios.md). **Hipótese** marca o que não foi testado no cliente.
 
+## 0. Estado da implementação (19/12/2026)
+
+Decisões do operador (N95-0) aceitas em 19/12/2026 (seção 11: cópia autorizada do EP5 ao EP7, classe substituta primeiro, Berbhe fora, teto 95, EP5 como teste, armas por loja). Implementado e testado fora do cliente; **todo o comportamento no jogo é hipótese até o roteiro `docs/client-tests/N95-nivel-95.md`**.
+
+| Etapa | Estado | Onde |
+|---|---|---|
+| N95-1 | feito | `scripts/client/stage_na_content.py`, `scripts/content/stage_imports.py`, `scripts/content/stage_additions.json` |
+| N95-2 | feito, checkpoint N95-2a pendente | `scripts/client/patch_npc_entities.py`: `npc_eochaid` e mais 5 nomes do NA sobre `CNPC_NormalMonster` (no NA as 6 classes herdam direto da base `CHeroes_AI_BaseActor`, como o NormalMonster; ele sobrescreve 8 métodos da base, o Lugh 29); setor 15100 no `3_19`; drops do Eochaid e do Lugh |
+| N95-3/4/5 | feito no banco e nos arquivos, cliente pendente | raid `quest_s3_ep7_dullahan` revelada no quadro (`QuestSet` 36), setor 17100 no `3_23` do NA, `MonsterInfo` escalado pela proporção do Lugh, teto 95 |
+| N95-6 | parcial | 18 armas e escudos + `draker_dullahan` na loja do Ferghus; peças e materiais; **fora:** armaduras, avatares, `underseal`/`truth` (o `EnchantInfo` do NA tem outro formato) |
+| N95-7 | pendente | batalhas livres importadas e ocultas (`S3EP7` desligada) até os setores serem reconstruídos |
+| N95-8, N95-9 | pendente | mecânicas próprias, Combine Craft, EP6/Berbhe, história `S3E07` |
+
 ## 1. Resposta curta
 
 O conteúdo de nível 95 do NA é o episódio **S3 EP7**: a região **Donegal** (`QuestSet` 36, "Lv. 95 - 100"), com 7 batalhas e a raid do **Dullahan** (`quest_s3_ep7_dullahan`, "The Missing Soul"), mais o conjunto de equipamento de nível 95 (uma arma do Dullahan por tipo de arma, armadura de placas, materiais e receitas de *Combine Craft*).

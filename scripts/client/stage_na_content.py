@@ -52,7 +52,13 @@ CONTENTS = {
                                  'text': ('s3_ep6', 'habitant', 'quest_set_35', 'quest_set_level_35')},
     's3-ep7-donegal-dullahan': {'keywords': ('dullahan', 'deathfreeze', 's3_chapter2_ep3', 's3_ch2_ep3'),
                                 'maps': ('3_22?', '3_22?_*', '3_22h_mboss', '3_23', '3_23_ending'),
-                                'needles': ('dullahan', 'deathfreeze', 'ghost', 'priest', 'kobold3', 'ogre3', 'creta_ice'),
+                                'needles': ('dullahan', 'deathfreeze', 'ghost', 'priest', 'kobold3', 'ogre3', 'creta_ice',
+                                            's3_chapter2_ep3'),
+                                # the weapon scripts whose CostumeType blocks name the level-95 weapon models
+                                'scripts': tuple(f'scripts/weapon_{w}.txt' for w in (
+                                    'longsword', 'hammer', 'dualsword', 'dualspear', 'staff', 'scythe', 'pillar', 'blaster',
+                                    'bow', 'crossgun', 'dualblade', 'greatsword', 'battleglaive', 'longblade', 'phantomdagger',
+                                    'bastardsword', 'draker')) + ('scripts/shields.txt',),
                                 'text': ('s3_ep7', 'dullahan', 'deathfreeze', 'npc_ghost', 'npc_priest', 'quest_set_36',
                                          'quest_set_level_36', 'lv95')},
 }
@@ -62,6 +68,7 @@ AE_NAME = re.compile(rb'(AE_[A-Z0-9_]{2,64})\x00')
 LUMP_TEXDATA_STRINGS = 43
 LUMP_GAME = 35
 STATIC_PROP_NAME = 128
+GAME_LUMP_ENTRY = 20
 
 
 class StageError(ValueError):
@@ -109,7 +116,9 @@ def bsp_dependencies(data: bytes) -> list[str]:
     if length >= 4:
         count = struct.unpack_from('<i', data, offset)[0]
         for i in range(max(0, min(count, 64))):
-            ident, _, _, at, size = struct.unpack_from('<iHHii', data, offset + 4 + 16 * i)
+            # the Vindictus game lump entry is 20 bytes: id, flags, version, offset, length (int32 each);
+            # read in both the NA and the 1.69 BSPs (3_23: `prps`, version 7)
+            ident, _, _, at, size = struct.unpack_from('<iiiii', data, offset + 4 + GAME_LUMP_ENTRY * i)
             if ident == int.from_bytes(b'sprp', 'big') and size >= 4:
                 names = struct.unpack_from('<i', data, at)[0]
                 for k in range(max(0, min(names, 4096))):
@@ -212,7 +221,10 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
     else:
         models = set()
     selected = {p for p in na if p.startswith(PREFIXES) and not sc.EXCLUDE.search(p) and sc.selected(p, spec['keywords'])}
-    queue = sorted(((selected | {m for m in models if m in na}) - lab) | {m[:-4] + '.txt' for m in models if m[:-4] + '.txt' in na} - lab)
+    # item icons of the content's imported items (stage_imports.py; the class stager's rule)
+    icons = sc.imported_icons(slug, na, stage_imports.IMPORTS / f'{slug}.db3')
+    queue = sorted(((selected | icons | {m for m in models if m in na}) - lab)
+                   | {m[:-4] + '.txt' for m in models if m[:-4] + '.txt' in na} - lab)
     sources = {p: p for p in queue}
     if maps:
         for staged, source in map_files(na, spec['maps']).items():
@@ -252,7 +264,7 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
             else:
                 missing.add(need)
     merges = []
-    for rel in SHARED_SCRIPTS:
+    for rel in SHARED_SCRIPTS + tuple(spec.get('scripts', ())):
         if rel not in na or rel not in lab:
             continue
         source = na[rel].read_bytes()

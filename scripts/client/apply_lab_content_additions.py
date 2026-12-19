@@ -714,16 +714,15 @@ def apply_hfs(client_copy: Path, items: list[dict], keystream: Path, apply_chang
     texts = [(client_copy / 'hfs' / (hfs.pack_name(f) + '.hfs'), f.rsplit('/', 1)[1]) for f in TEXT_FOLDERS]
     scripts = client_copy / 'hfs' / (hfs.pack_name(SCRIPTS_FOLDER) + '.hfs')
     merges = class_merges(assets, classes)
-    if classes is None:
+    if classes is None and stage_imports.active():
         merges += content_merges(assets)  # NA stage content: the laboratory copy only, as its rows
     original_index = backup_dir / index.name if (backup_dir / index.name).exists() else index
     merged = merge_packs(hfs.decode_index(original_index.read_bytes()), merges, client_copy) if merges else {}
     class_files = class_asset_files(assets, classes)
-    if classes is None:
-        content_files = content_asset_files(assets)
-        if {f[0] for f in content_files} & {f[0] for f in class_files}:
-            raise PreparationError('A stage content file is also a class file.')
-        class_files = sorted(class_files + content_files)
+    if classes is None and stage_imports.active():
+        # a file a staged class also has (the Miri's draker_dullahan.mdl) keeps the class's copy
+        taken = {f[0] for f in class_files}
+        class_files = sorted(class_files + [f for f in content_asset_files(assets) if f[0] not in taken])
     # Replacement models of base items (item editor): staged class files are swapped, 1.69 files
     # rewritten inside their pack and new files packed after the classes.
     replacements = replacement_files(overrides, assets)
@@ -759,7 +758,7 @@ def apply_hfs(client_copy: Path, items: list[dict], keystream: Path, apply_chang
     costumes += class_weapon_costumes(assets, classes=classes)
     imports = layer_imports(classes)
     class_tokens = class_imports.class_text(assets / 'classes', imports)
-    if classes is None:
+    if classes is None and stage_imports.active():
         class_tokens = {**content_text(assets), **class_tokens}  # NA stage content texts (laboratory copy only)
     class_names = [class_imports.read_meta(p)['name'] for p in imports]
     # Collab texts (collabs.py): English where the EU text has no line or a Korean one.
@@ -968,7 +967,7 @@ def apply(client_copy: Path, apply_changes: bool = False, additions: Path = ADDI
                     # NA stage content (stage_imports: quests, monsters, FeatureMatrix, level cap), after the
                     # classes (FeatureMatrix is theirs to restore); only in the laboratory copy for now: the
                     # distributed versions (a class layer) leave it out until it has a version of its own.
-                    if classes is None and (stage_imports.load_imports() or stage_imports.load_spec()):
+                    if classes is None and stage_imports.active():
                         plan['stage_rows'] = stage_imports.apply_client(db, original)
                     plan['item_rows'] = content_additions.apply_client(db, items, overrides, original, previous)
             finally:

@@ -333,7 +333,7 @@ def connect(database: pathlib.Path | str) -> sqlite3.Connection:
             if classes:
                 install_classes(db, classes)
             # NA stage content and the level cap (stage_imports, N95), over every layer above.
-            if stage_imports.load_imports() or stage_imports.load_spec():
+            if stage_imports.active():
                 stage_imports.install_server(db)
         except Exception:
             db.close()
