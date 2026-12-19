@@ -47,11 +47,14 @@ SHARED_SCRIPTS = ('scripts/npc_variations.txt', 'scripts/action_table_npc.txt', 
                   'scripts/weapon_meleebase.txt')
 CONTENTS = {
     's3-ep5-ben-chenner-eochaid': {'keywords': ('eochaid', 'morbus'), 'maps': ('3_19_ex',),
-                                   'needles': ('eochaid', 'morbus')},
-    's3-ep6-berbhe-abominacao': {'keywords': ('habitant',), 'maps': ('3_20?', '3_21'), 'needles': ('habitant',)},
+                                   'needles': ('eochaid', 'morbus'), 'text': ('s3_ep5', 'eochaid', 'morbus')},
+    's3-ep6-berbhe-abominacao': {'keywords': ('habitant',), 'maps': ('3_20?', '3_21'), 'needles': ('habitant',),
+                                 'text': ('s3_ep6', 'habitant', 'quest_set_35', 'quest_set_level_35')},
     's3-ep7-donegal-dullahan': {'keywords': ('dullahan', 'deathfreeze', 's3_chapter2_ep3', 's3_ch2_ep3'),
                                 'maps': ('3_22?', '3_22?_*', '3_22h_mboss', '3_23', '3_23_ending'),
-                                'needles': ('dullahan', 'deathfreeze', 'ghost', 'priest', 'kobold3', 'ogre3', 'creta_ice')},
+                                'needles': ('dullahan', 'deathfreeze', 'ghost', 'priest', 'kobold3', 'ogre3', 'creta_ice'),
+                                'text': ('s3_ep7', 'dullahan', 'deathfreeze', 'npc_ghost', 'npc_priest', 'quest_set_36',
+                                         'quest_set_level_36', 'lv95')},
 }
 EVENT_BLOCK = re.compile(rb'^[ \t]*"[^"\r\n]*"[ \t]*\r?\n[ \t]*\{[^{}]*?"event"[ \t]+"(AE_[A-Z0-9_]+)[^{}]*?\}[ \t]*(?:\r?\n|$)', re.M)
 EVENT_COMMENT = re.compile(rb'^[ \t]*//[^\r\n]*__AEE__[^\r\n]*"(AE_[A-Z0-9_]+)[^\r\n]*(?:\r?\n|$)', re.M)
@@ -170,6 +173,21 @@ def content_monsters(slug: str, na_db: Path, base_db: Path) -> dict[str, set | N
     return out
 
 
+TEXT_SOURCE = 'resource/localized_text/english/heroes_text_english.txt'
+TEXT_FILE = 'content-text.json'
+TOKEN_LINE = re.compile(r'^[ \t]*"([^"\r\n]+)"[ \t]+"((?:[^"\\\r\n]|\\.)*)"', re.M)
+
+
+def content_text(text: bytes, needles: tuple[str, ...]) -> dict[str, str]:
+    """NA English tokens whose key names the content (UTF-16 resource file); the client copy adds the missing ones."""
+    decoded = text.decode('utf-16') if text[:2] in (b'\xff\xfe', b'\xfe\xff') else text.decode('utf-8', 'replace')
+    out = {}
+    for key, value in TOKEN_LINE.findall(decoded):
+        if any(n in key.lower() for n in needles):
+            out.setdefault(key, value)
+    return out
+
+
 def map_files(na: dict[str, Path], patterns: tuple[str, ...]) -> dict[str, str]:
     """Staged path (maps/<name>/<name>.bsp) -> NA path (maps/<name>.bsp) of the content's BSPs."""
     out = {}
@@ -243,7 +261,11 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
         target.write_bytes(source)
         merges.append({'path': rel, 'source': na[rel].relative_to(na_root).as_posix(), 'source_sha256': sc.sha256(source),
                        'needles': list(spec['needles'])})
-    manifest = {'format_version': 1, 'content': slug, 'source_root': str(na_root), 'monsters': {k: sorted(v) if v else None for k, v in (monsters or {}).items()},
+    text_needles = tuple(spec.get('text', ())) + tuple(f'{c}_{v}' for c, vs in (monsters or {}).items() for v in (vs or ()))
+    tokens = content_text(na[TEXT_SOURCE].read_bytes(), text_needles) if TEXT_SOURCE in na and text_needles else {}
+    (out / TEXT_FILE).parent.mkdir(parents=True, exist_ok=True)
+    (out / TEXT_FILE).write_text(json.dumps(tokens, indent=0, ensure_ascii=False), encoding='utf-8')
+    manifest = {'format_version': 1, 'content': slug, 'text_tokens': len(tokens), 'source_root': str(na_root), 'monsters': {k: sorted(v) if v else None for k, v in (monsters or {}).items()},
                 'files': [records[k] for k in sorted(records)], 'merge': merges, 'missing': sorted(missing),
                 'stripped_events': stripped}
     out.mkdir(parents=True, exist_ok=True)

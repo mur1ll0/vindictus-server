@@ -345,3 +345,37 @@ fn title_list_reports_visible_titles_and_shared_account_titles() {
         ]
     );
 }
+
+/// N95 (docs/future/na-content/01-nivel-95-dullahan.md, section 3): the laboratory cap of 95 switches on
+/// the 1.69 LevelUpExpInfo rows 90-94 (scripts/content/stage_additions.json `level_exp`), whose values the
+/// 1.69 already carries with Feature `Disable`; level 95 stays disabled, as the cap is 95.
+fn level_95_tables() -> ProgressionTables {
+    let mut t = tables();
+    t.level_exp = vec![
+        (89, 15_394_982, Some("EP3".to_owned())),
+        (90, 15_603_870, Some("EP3".to_owned())),
+        (91, 15_815_741, Some("EP3".to_owned())),
+        (92, 16_030_414, Some("EP3".to_owned())),
+        (93, 16_248_038, Some("EP3".to_owned())),
+        (94, 16_468_598, Some("EP3".to_owned())),
+        (95, 16_692_161, Some("Disable".to_owned())),
+    ];
+    t
+}
+
+#[test]
+fn level_cap_95_levels_90_to_95_with_the_169_requirements() {
+    let p = Progression::load(level_95_tables(), &policy("95")).unwrap();
+    assert_eq!(p.max_level(), 95);
+    // 90 -> 91: the level 90 requirement consumed, the rest kept.
+    let g = p.give_exp(15_000_000, 90, 1_000_000).unwrap();
+    assert_eq!((g.previous_level, g.level, g.exp, g.level_up_exp), (90, 91, 396_130, 15_815_741));
+    assert!(g.leveled());
+    // 94 -> 95 reaches the cap: the exp resets as at any MaxLevel.
+    let g = p.give_exp(16_000_000, 94, 1_000_000).unwrap();
+    assert_eq!((g.level, g.exp), (95, 0));
+    assert_eq!(p.give_exp(0, 95, 10), None);
+    // With the 1.69 cap of 90 the same character gains nothing at 90.
+    let capped = Progression::load(level_95_tables(), &policy("90")).unwrap();
+    assert_eq!(capped.give_exp(15_000_000, 90, 1_000_000), None);
+}

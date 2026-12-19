@@ -66,7 +66,8 @@ def na_db(path):
 SPEC = {
     'era': ['S3EP7'],
     'contents': [{'slug': 's3-ep7-test', 'quests': '^quest_s3_ep7_', 'feature': 'S3EP7', 'monsters': [['npc_ghost', None]],
-                  'scale_from': ['npc_lughlamhfada', 'general']}],
+                  'scale_from': ['npc_lughlamhfada', 'general'],
+                  'set': {'QuestInfo': {'quest_s3_ep7_dullahan': {'QuestSet': 37}}}}],
     'feature_rows': [{'Feature': 'S3EP7', 'template': 'S3EP5'}],
     'feature_values': {'MaxLevel': {'from': '90', 'to': '95'}},
     'level_exp': {'levels': [90, 91], 'feature': 'S3EP1'},
@@ -116,13 +117,19 @@ class BuildTest(unittest.TestCase):
     def test_converted_rows_take_the_target_form(self):
         db = base_db()
         rows = si.imported_rows(db, [self.path], SPEC)
-        self.assertEqual(rows['QuestInfo'], [('quest_s3_ep7_dullahan', 36, 'True', 'S3EP7')])
+        self.assertEqual(rows['QuestInfo'], [('quest_s3_ep7_dullahan', 37, 'True', 'S3EP7')])  # `set` applied
         self.assertEqual(rows['QuestDifficultyInfo'], [('quest_s3_ep7_dullahan', 1, 95, None)])  # no NA feature: none
         self.assertEqual(rows['QuestGoalInfo'], [(700, 'quest_s3_ep7_dullahan', 'kill npc_dullahan general', 2400000)])
         # the 1.69 Lugh is half the NA's: HP scaled by 0.5, ATK by 0.5, DEF by 0.5; the Lugh row itself stays out
         monsters = {r[1]: r for r in rows['MonsterInfo']}
         self.assertEqual(set(monsters), {'npc_dullahan', 'npc_ghost'})
         self.assertEqual(monsters['npc_dullahan'][4:7], (4000, 200, 50))
+
+    def test_an_identifier_of_another_169_monster_is_refused(self):
+        db = base_db()
+        db.execute("UPDATE MonsterInfo SET Identifier=989 WHERE Class='npc_lughlamhfada'")
+        with self.assertRaises(si.StageImportError):
+            si.imported_rows(db, [self.path], SPEC)
 
     def test_existing_quests_stay_as_the_169_has_them(self):
         with closing(sqlite3.connect(self.dir / 'ep5.db3')) as db:

@@ -129,5 +129,13 @@ class StageTest(unittest.TestCase):
             snc.stage('nope', Path('.'), Path('.'), Path('.'))
 
 
+
+class TextTest(unittest.TestCase):
+    def test_content_tokens_from_the_na_resource(self):
+        raw = ('"lang"\r\n{\r\n"Tokens"\r\n{\r\n"GameUI_Heroes_Quest_Set_36"\t"Donegal"\r\n'
+               '"heroes_monster_npc_dullahan_general"\t"Dullahan"\r\n"Other"\t"x"\r\n}\r\n}\r\n').encode('utf-16')
+        self.assertEqual(snc.content_text(raw, ('quest_set_36', 'npc_dullahan')),
+                         {'GameUI_Heroes_Quest_Set_36': 'Donegal', 'heroes_monster_npc_dullahan_general': 'Dullahan'})
+
 if __name__ == '__main__':
     unittest.main()

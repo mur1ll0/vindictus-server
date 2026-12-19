@@ -227,7 +227,7 @@ def stat_scale(db: sqlite3.Connection, na_rows: list[dict], reference: list, sch
 
 
 def converted(db: sqlite3.Connection, imported: sqlite3.Connection, table: str, feature: str, known: set[str],
-              scale: list | None = None, schema: str = 'main') -> tuple[list[str], list[tuple]]:
+              scale: list | None = None, schema: str = 'main', changes: dict | None = None) -> tuple[list[str], list[tuple]]:
     """The imported rows of one table in the target's columns, without the keys the target already has."""
     target = columns(db, table, schema)
     if not target or not imported.execute('SELECT 1 FROM sqlite_master WHERE name=?', (table,)).fetchone():
@@ -243,8 +243,10 @@ def converted(db: sqlite3.Connection, imported: sqlite3.Connection, table: str, 
         quest_column = QUEST_TABLES[table]
         have_quests = {r[0] for r in db.execute(f'SELECT ID FROM {schema}.[QuestInfo]')}
     if table == 'MonsterInfo':
-        # A monster the 1.69 has (class and variation) keeps its 1.69 rows.
+        # A monster the 1.69 has (class and variation) keeps its 1.69 rows; an NA Identifier the 1.69 gives
+        # another monster is refused (drops and spawners name monsters by it).
         have_monsters = {tuple(r) for r in db.execute(f'SELECT Class, Variation FROM {schema}.[MonsterInfo]')}
+        owners = {r[0]: (r[1], r[2]) for r in db.execute(f'SELECT Identifier, Class, Variation FROM {schema}.[MonsterInfo]')}
     ratios = stat_scale(db, na_rows, scale, schema) if table == 'MonsterInfo' and scale else {}
     rows = []
     for values in na_rows:
@@ -255,6 +257,8 @@ def converted(db: sqlite3.Connection, imported: sqlite3.Connection, table: str, 
         out = {c: values[c] if c in values else defaults[c] for c in target}
         if tuple(out[k] for k in key) in present:
             continue
+        if table == 'MonsterInfo' and out['Identifier'] in owners and owners[out['Identifier']] != (out['Class'], out['Variation']):
+            raise StageImportError(f'MonsterInfo {out["Identifier"]} is {owners[out["Identifier"]]} in the 1.69')
         if isinstance(out.get('Feature'), str) and {t.lower() for t in FEATURE_TOKEN.findall(out['Feature'])} - known:
             out['Feature'] = feature
         for c in text_bools:
@@ -266,6 +270,11 @@ def converted(db: sqlite3.Connection, imported: sqlite3.Connection, table: str, 
         for c, ratio in ratios.items():
             if c in out and isinstance(out[c], (int, float)):
                 out[c] = int(round(out[c] * ratio))
+        # Laboratory values of one imported row (content `set`: table -> first key value -> columns).
+        for c, v in (changes or {}).get(str(out[key[0]]), {}).items():
+            if c not in out:
+                raise StageImportError(f'{table} has no column {c}')
+            out[c] = v
         rows.append(tuple(out[c] for c in target))
     return target, rows
 
@@ -359,7 +368,8 @@ def _apply_overrides(db: sqlite3.Connection, spec: dict, table_ref: dict[str, st
 # ---------------------------------------------------------------- server overlay and client copy
 
 def imported_rows(db: sqlite3.Connection, paths: list[Path], spec: dict, schema: str = 'main') -> dict[str, list[tuple]]:
-    known = {r[0].lower() for r in db.execute(f'SELECT Feature FROM {schema}.[FeatureMatrix]') if r[0]}
+    known = ({r[0].lower() for r in db.execute(f'SELECT Feature FROM {schema}.[FeatureMatrix]') if r[0]}
+             if columns(db, 'FeatureMatrix', schema) else set())
     known |= {r['Feature'].lower() for r in spec.get('feature_rows', [])}
     out: dict[str, list[tuple]] = collections.defaultdict(list)
     for path in paths:
@@ -367,7 +377,8 @@ def imported_rows(db: sqlite3.Connection, paths: list[Path], spec: dict, schema:
             meta = dict(imported.execute('SELECT key, value FROM _meta'))
             content = next((c for c in spec.get('contents', []) if c['slug'] == meta['slug']), {})
             for table in KEYS:
-                _, rows = converted(db, imported, table, meta['feature'], known, content.get('scale_from'), schema)
+                _, rows = converted(db, imported, table, meta['feature'], known, content.get('scale_from'), schema,
+                                    content.get('set', {}).get(table))
                 out[table] += rows
     return out
 
@@ -386,9 +397,18 @@ def install_server(db: sqlite3.Connection, paths: list[Path] | None = None, spec
     if spec.get('level_exp'):
         touched.add('LevelUpExpInfo')
     views = {r[0] for r in db.execute("SELECT name FROM temp.sqlite_master WHERE type='view'")}
-    refs = {}
+    changed = {t for t, on in (('FeatureMatrix', spec.get('feature_values')), ('LevelUpExpInfo', spec.get('level_exp'))) if on}
+    refs, appended = {}, []
     for table in sorted(touched):
         if not columns(db, table):
+            continue
+        cols = columns(db, table)
+        if table not in views and table not in changed:
+            # Rows only added: the original table, then a TEMP table of the added rows (no copy of Entity's rows).
+            db.execute(f'CREATE TEMP TABLE [_stage_{table}] AS SELECT * FROM main.[{table}] WHERE 0')
+            db.executemany(f'INSERT INTO temp.[_stage_{table}] VALUES ({",".join("?" * len(cols))})', added.get(table, []))
+            db.execute(f'CREATE TEMP VIEW [{table}] AS SELECT * FROM main.[{table}] UNION ALL SELECT * FROM temp.[_stage_{table}]')
+            appended.append(table)
             continue
         db.execute(f'CREATE TEMP TABLE [_stage_{table}] AS SELECT * FROM [{table}]')
         if table in views:
@@ -400,7 +420,7 @@ def install_server(db: sqlite3.Connection, paths: list[Path] | None = None, spec
         db.executemany(f'INSERT INTO {ref} VALUES ({",".join("?" * len(cols))})', added.get(table, []))
         db.execute(f'CREATE TEMP VIEW [{table}] AS SELECT * FROM {ref}')
     db.commit()
-    return {t: len(added.get(t, [])) for t in sorted(refs)}
+    return {t: len(added.get(t, [])) for t in sorted(set(refs) | set(appended))}
 
 
 def apply_client(db: sqlite3.Connection, original: sqlite3.Connection | None, paths: list[Path] | None = None,

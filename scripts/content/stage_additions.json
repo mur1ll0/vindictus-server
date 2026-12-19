@@ -1,0 +1,32 @@
+{
+ "_doc": "NA stage content and laboratory rows (scripts/content/stage_imports.py, docs/future/na-content/01-nivel-95-dullahan.md). Sectors follow the 1.69 raid template quest_s3_ep4_lughlamhfada (sector 14100) with the BSP's own entity names; drops copy the 1.69 Regina rows (MonsterID 781) with item names replaced, plus extra items per difficulty.",
+ "era": ["S3EP5", "S3EP5_X1", "S3EP6", "S3EP6_X1", "S3EP7", "S3EP7_X1"],
+ "feature_values": {"MaxLevel": {"from": "90", "to": "95"}},
+ "level_exp": {"_doc": "1.69 LevelUpExpInfo rows 90-94 carry their values with Feature Disable; on with the feature of levels 80-89 (S3EP1). 95 stays off: the cap.", "levels": [90, 91, 92, 93, 94], "from": "Disable", "feature": "S3EP1"},
+ "contents": [
+  {"slug": "s3-ep5-ben-chenner-eochaid", "quests": "^quest_s3_ep5_", "feature": "S3EP5"}
+ ],
+ "sectors": [
+  {"quest": "quest_s3_ep5_eochaid", "sequence": 1, "sector": 15100, "bsp": "3_19", "weight": 100,
+   "_doc": "3_19 lump: trig_boss (trigger_once), boss_spawn, bgm_boss (ambient_generic), trigger_cam_mode; the BSP keeps its own cutscene (trig_eochaid_start, template_maker_actor_eochaid).",
+   "entities": [
+    [["classname", "trigger_once"], ["targetname", "trig_boss"], ["StartDisabled", "0"],
+     ["OnStartTouch", "npc_boss,Enable,0,0,-1"], ["OnStartTouch", "bgm_boss,PlaySound,,0,-1"],
+     ["OnStartTouch", "trigger_cam_mode,Enable,0,0,-1"]],
+    [["classname", "npc_template_maker"], ["targetname", "npc_boss"], ["StartDisabled", "1"],
+     ["TemplateName", "npc_eochaid general"], ["DestinationGroup", "boss_spawn"], ["MaxNPCCount", "1"],
+     ["MaxLiveChildren", "1"], ["SpawnFrequency", "0.8"], ["SpawnElite", "0"], ["GroupNumber", "0"],
+     ["RespawnTime", "300"], ["WakeUpDistance", "1000"], ["WakeUpHeight", "-1"], ["DropItem", "4"],
+     ["OnAllSpawnedDead", "bgm_boss,StopSound,1,0,1"]]
+   ]}
+ ],
+ "drops": [
+  {"monster": 815, "_doc": "Eochaid (EP5): the 1.69 has no combine parts of it; its four materials at the weight of the Regina's.",
+   "template": 781, "replace": [["regina", "eochaid"]],
+   "extra": [["etc_eochaid_fang", 800], ["etc_eochaid_mane", 800], ["etc_eochaid_claw", 800], ["etc_eochaid_tail", 800]]},
+  {"monster": 803, "_doc": "Lugh (EP4): the 1.69 has its combine parts (lv90_lughlamhfada grades 3-5) but no drop rows.",
+   "template": 781, "replace": [["regina", "lughlamhfada"]],
+   "extra": [["etc_lughlamhfada_armor_piece_01", 800], ["etc_lughlamhfada_armor_piece_02", 800],
+             ["etc_lughlamhfada_epaulet_piece", 800]]}
+ ]
+}

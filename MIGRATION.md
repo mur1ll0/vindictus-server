@@ -17,7 +17,7 @@ Migração completa: **NÃO CONCLUÍDA**.
 
 ## Próxima ação retomável
 
-0. Trilha N95 (nível 95): N95-2, Eochaid pelo caminho A (`npc_eochaid` sobre `CNPC_NormalMonster`, setor da raid no `3_19`, drops).
+0. Trilha N95 (nível 95): EP7 (arquivos e mapas do NA, banco da raid do Dullahan, itens de nível 95 e loja). Depois, sessão de cliente pelo roteiro `docs/client-tests/N95-nivel-95.md` (checkpoint N95-2a primeiro).
 1. Rebuild do Docker (`COMPOSE_PARALLEL_LIMIT=1 docker compose build`, depois `docker compose up -d --wait`) e sessão de cliente do operador pelo roteiro `docs/client-tests/B5-pets.md` (checkpoints P3 e P6).
 2. Miri: aceita no cliente em 02/11/2026 (combate, grade e customização MG1–MG4, teclas da Delia regravadas MI45; `docs/future/miri-class-port.md`); branch `feat/miri-class` no `main`. Pendentes no cliente: B4 I3 (modelo substituto pelo painel, MG6), MI1–MI3 e MI30–MI36 sem relato isolado.
    - B2 RL1 (do ramo do `engine.dll`): rodar no cliente (barco sem trava; `engine.dll` do laboratório já com o patch).
@@ -105,6 +105,9 @@ Decisões pendentes:
   - [x] Inventário: 56 conteúdos (S3 EP5 ao S4 EP15, Redeemers, raids semanais, sistemas), um documento cada, gerados por `scripts/reverse/na_content_inventory.py`; método e bloqueios em `00-metodo-e-bloqueios.md`.
   - [ ] Nível 95 (Donegal e Dullahan), **em andamento** desde 19/12/2026: etapas N95-1 a N95-9 em `01-nivel-95-dullahan.md`, roteiro `docs/client-tests/N95-nivel-95.md`.
     - [x] N95-1 ferramentas (19/12): `scripts/client/stage_na_content.py` (arquivos e mapas do NA em `.cache/private-assets/content/<slug>`) e `scripts/content/stage_imports.py` (linhas do NA em `.cache/private-content/stage-imports`, linhas escritas em `scripts/content/stage_additions.json`; servidor por vistas, cliente só na cópia de laboratório).
+    - [x] N95-2 Eochaid pelo caminho A (19/12): `scripts/client/patch_npc_entities.py` (seção `.hnpc` no `server.dll` da cópia: 6 entidades do NA sobre `CNPC_NormalMonster`), setor 15100 da raid no `3_19`, drops do Eochaid e do Lugh pelo molde da Regina; checkpoint de cliente N95-2a pendente.
+    - [x] Teto 95 (19/12): `MaxLevel` 95 e `LevelUpExpInfo` 90–94 ligadas (`stage_additions.json`); cliente N95-5a pendente.
+    - Ambiente: `cargo` local não compila (VS 2022 e Windows SDK ausentes, VS 18 sem SDK); testes Rust de N95 escritos (`tests/progression.rs`, `tests/private_n95_contents.rs`) e não executados.
     - Decisões do operador (19/12/2026, N95-0): copiar para o laboratório os arquivos do NA do EP5, EP6 e EP7 (fora do Git, `.cache/private-assets`); classe substituta primeiro, mecânicas próprias depois; Berbhe fora do primeiro corte (fases no quadro atual); teto 95; EP5 (Eochaid) como teste do método; armas por loja ou painel até o Combine Craft. Nada acima do nível 95.
 - Recursos futuros do painel (`docs/playable-game-roadmap.md`, seção "Recursos futuros do painel"):
   - [x] Editor de itens (corte 1 aceito; I2 no cliente pendente; modelo substituto de item existente, I3 pendente).

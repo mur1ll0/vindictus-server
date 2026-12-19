@@ -380,6 +380,21 @@ def content_merges(assets: Path = ASSETS) -> list[tuple[str, Path, tuple[str, ..
     return merges
 
 
+def content_text(assets: Path = ASSETS) -> dict[str, str]:
+    """NA English tokens of the staged stage contents (content-text.json of stage_na_content.py)."""
+    tokens: dict[str, str] = {}
+    for manifest in content_manifests(assets):
+        file = manifest.parent / 'content-text.json'
+        if file.is_file():
+            data = json.loads(file.read_text(encoding='utf-8'))
+            if not isinstance(data, dict) or not all(isinstance(k, str) and isinstance(v, str) and len(v) < 4096
+                                                     and '\n' not in v for k, v in data.items()):
+                raise PreparationError(f'Bad content text in {file}.')
+            for key, value in data.items():
+                tokens.setdefault(key, value)
+    return tokens
+
+
 COLLAB_MANIFEST = 'collab-assets.json'
 COLLAB_PREFIXES = ('materials/', 'scaleform/item_icon/')
 
@@ -744,6 +759,8 @@ def apply_hfs(client_copy: Path, items: list[dict], keystream: Path, apply_chang
     costumes += class_weapon_costumes(assets, classes=classes)
     imports = layer_imports(classes)
     class_tokens = class_imports.class_text(assets / 'classes', imports)
+    if classes is None:
+        class_tokens = {**content_text(assets), **class_tokens}  # NA stage content texts (laboratory copy only)
     class_names = [class_imports.read_meta(p)['name'] for p in imports]
     # Collab texts (collabs.py): English where the EU text has no line or a Korean one.
     collab_texts = collab_texts or {}

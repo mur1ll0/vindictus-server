@@ -14,7 +14,7 @@ Vale para `bin/client.dll`, `bin/server.dll` e `bin/engine.dll` da cópia `.cach
 | DLL | Original 1.69 (SHA-256, tamanho) | Cadeia de patches (ordem) | Atual (02/11/2026) |
 |---|---|---|---|
 | `client.dll` | `b284ba719047556b`, 14.719.200 | `patch_shop_list_limit.py` → `314272ec…` → `patch_class_table.py` → `0a0b866d…` → `patch_class_routing.py` → `c0b5d416…` → `patch_client_launcher_login.py` | `59b60e7a1fd5cc74`, 17.589.248 |
-| `server.dll` | `d7727e182f6cdec1`, 16.311.216 | `patch_class_table.py` → `c85a56d5…` → `patch_class_routing.py` | `5f0429365ee0ccd1`, 19.028.480 |
+| `server.dll` | `d7727e182f6cdec1`, 16.311.216 | `patch_class_table.py` → `c85a56d5…` → `patch_class_routing.py` (→ `5f042936…`) → `patch_npc_entities.py` (só a cópia de laboratório, N95) | `3873faf62cfffd16` (19/12/2026) |
 | `engine.dll` | `a3add9742f7fa03c`, 11.237.760 | `patch_engine_class_flags.py` → `51ea90e7…` → `patch_engine_iocp_sign.py` | `df6c70d2d66f52ed`, 11.238.400 |
 
 Os hashes intermediários são os que os *scripts* esperam na entrada. O hash final muda a cada mudança em `patch_class_routing.py` ou `EXTRA_CLASSES`. A lista acima vale para o *commit* da verificação; nos passos seguintes, o hash atual fica registrado no `docs/history/session-log.md`.
@@ -40,6 +40,7 @@ O launcher distribui três versões (`docs/future/game-launcher.md` 4.7), montad
 | `patch_class_routing.py` (`test_patch_class_routing.py`) | client, server | Todo o roteamento e as mecânicas das classes extras (`EXTRA_CLASSES`: Delia 10, Miri 11); detalhe abaixo | `EXPECTED` (saída do `.hcls`); recusa DLL que já tem `.hrte` | Seção `.hrte`; `bin/class-routing.json` | `<dll>.<hash>.pre-routing.bak` |
 | `patch_engine_class_flags.py` (`test_patch_engine_class_flags.py`) | engine | Um *byte* de classe por item para as classes extras (`CLASS_FLAGS`: 10 → `+0x1cd`, 11 → `+0x1ce`) | Sempre parte do original (`EXPECTED`); se a cópia já tem o patch, usa o `*.pre-classflags.bak` | Seção `.hflg` | `engine.dll.a3add9742f7fa03c.pre-classflags.bak` |
 | `patch_client_launcher_login.py` (`test_patch_client_launcher_login.py`) | client | Login pelo launcher: com `-launcher_ticket <t>`, o `OnShow` do LoginDialog faz o que o OK faz, com o ticket como ID, sem esperar digitação; sem o parâmetro nada muda (`docs/future/game-launcher.md` §4.1) | O epílogo original em `0x3826ae0c` (`EPILOGUE`) | Seção `.hlgn` | `client.dll.<hash>.pre-launcherlogin.bak` |
+| `patch_npc_entities.py` (`test_patch_npc_entities.py`) | server | N95, caminho A: `npc_eochaid`, `npc_morbus`, `npc_dullahan`, `npc_ghost`, `npc_deathfreeze` e `npc_priest` registrados sobre a fábrica de `CNPC_NormalMonster` (instalador da Regina `0x40a04e90` salta para o *stub*) | Saída do roteamento (sem `.hnpc`); confere os bytes do instalador e o RTTI da fábrica | Seção `.hnpc` | `server.dll.<hash>.pre-npc.bak` |
 | `patch_engine_iocp_sign.py` (`test_patch_engine_iocp_sign.py`) | engine | ProudNet: `jge` → `jmp` no teste com sinal do `OVERLAPPED` (sem isso, eventos de rede acima de 2 GB eram descartados; `docs/battle-transport.md`) | Os 4 bytes originais no endereço (`ORIGINAL`) | Bytes trocados | `engine.dll.<hash>.pre-iocpsign.bak` |
 
 Sem `--apply`, todos simulam e só imprimem um relatório JSON com `before_sha256` e `after_sha256`. Todos se recusam a mexer no cliente original e só gravam numa cópia.

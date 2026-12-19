@@ -1,0 +1,44 @@
+//! N95 (docs/future/na-content/01-nivel-95-dullahan.md): the stage content of the private export
+//! (scripts/content/stage_additions.json through stage_imports.py); skipped without the export.
+use vindictus_server::infrastructure::npc_scripts::Profile;
+
+fn profile() -> Profile {
+    let file = std::fs::File::open(".cache/private-content/npc-scripts.json").unwrap();
+    Profile::read(file).unwrap()
+}
+
+fn has_template(entities: &[vindictus_server::domain::mission::MapEntity], template: &str) -> bool {
+    entities.iter().any(|e| {
+        e.id >= 900_000_000
+            && e.attributes
+                .iter()
+                .any(|(k, v)| k == "TemplateName" && v == template)
+    })
+}
+
+#[test]
+#[ignore = "requires the private export .cache/private-content/npc-scripts.json"]
+fn private_export_has_the_level_95_cap() {
+    let p = profile();
+    let progression = p.progression.as_ref().unwrap();
+    assert_eq!(progression.max_level(), 95);
+    assert_eq!(progression.level_exp(89), Some(15_394_982));
+    assert_eq!(progression.level_exp(90), Some(15_603_870));
+    assert_eq!(progression.level_exp(94), Some(16_468_598));
+    assert_eq!(progression.level_exp(95), None);
+    let g = progression.give_exp(15_000_000, 90, 1_000_000).unwrap();
+    assert_eq!((g.level, g.exp, g.level_up_exp), (91, 396_130, 15_815_741));
+}
+
+#[test]
+#[ignore = "requires the private export .cache/private-content/npc-scripts.json"]
+fn private_export_has_the_eochaid_raid_sector() {
+    let p = profile();
+    let mission = p.mission.as_ref().unwrap();
+    assert!(mission.builder("quest_s3_ep5_eochaid").is_some());
+    mission.check_supported("quest_s3_ep5_eochaid", 1).unwrap();
+    assert!(has_template(mission.entities(), "npc_eochaid general"));
+    let eochaid = mission.monster_info("npc_eochaid general", 1).unwrap();
+    assert_eq!(eochaid.identifier, 815);
+    assert!(eochaid.hp1 > 0);
+}
