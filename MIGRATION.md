@@ -17,6 +17,7 @@ Migração completa: **NÃO CONCLUÍDA**.
 
 ## Próxima ação retomável
 
+0. Trilha N95 (nível 95): N95-2, Eochaid pelo caminho A (`npc_eochaid` sobre `CNPC_NormalMonster`, setor da raid no `3_19`, drops).
 1. Rebuild do Docker (`COMPOSE_PARALLEL_LIMIT=1 docker compose build`, depois `docker compose up -d --wait`) e sessão de cliente do operador pelo roteiro `docs/client-tests/B5-pets.md` (checkpoints P3 e P6).
 2. Miri: aceita no cliente em 02/11/2026 (combate, grade e customização MG1–MG4, teclas da Delia regravadas MI45; `docs/future/miri-class-port.md`); branch `feat/miri-class` no `main`. Pendentes no cliente: B4 I3 (modelo substituto pelo painel, MG6), MI1–MI3 e MI30–MI36 sem relato isolado.
    - B2 RL1 (do ramo do `engine.dll`): rodar no cliente (barco sem trava; `engine.dll` do laboratório já com o patch).
@@ -52,7 +53,6 @@ Decisões pendentes:
 - Launcher (`docs/future/game-launcher.md` §5): D-L5 assinatura do exe (D-L2, D-L3, D-L4 e D-L6 decididos em 03/11).
 - Social/PvP (`docs/social-systems.md`, `docs/nexon-services-replacement.md`): D-S1 amigos (Messenger próprio recomendado), D-S2 PvP (host jogador recomendado, ou lançador próprio do DS); I-A4, I-P4 e I-P5 opcionais do operador.
 - Customização: poses animadas e rotação dos atores da grade (opcional, comando `cc_create_character_selection_play_sequence` do NA).
-- Conteúdo do NA, nível 95 (`docs/future/na-content/01-nivel-95-dullahan.md` §11): copiar os arquivos do NA, classe substituta ou reconstruída do Dullahan, Berbhe fora do primeiro corte, EP5 como teste do método, teto 95, como entregar as armas sem Combine Craft.
 
 ## Blocos do roteiro
 
@@ -103,7 +103,9 @@ Decisões pendentes:
   - [ ] Miri: M0–M5 feitos; M7a–M7d no cliente (arma, estados, `_ex`, combate básico); M7e (pulos, descanso) e M7f (corrente) aplicados, MI9/MI10 pendentes; mecânicas aceitas no cliente em 02/11; grade MG1/MG2 jogadas, MG3 e MG4 aplicados (`docs/future/miri-creation-grid.md`), MG3/MG4 do C4 pendentes; falta o aceite; decisões de 30/10 (assets do NA, todas as mecânicas, `weapon_greatsword`, modelos v44).
 - Conteúdo do NA que falta no 1.69 (`docs/future/na-content/`, estudo de 09/11, nada implementado):
   - [x] Inventário: 56 conteúdos (S3 EP5 ao S4 EP15, Redeemers, raids semanais, sistemas), um documento cada, gerados por `scripts/reverse/na_content_inventory.py`; método e bloqueios em `00-metodo-e-bloqueios.md`.
-  - [ ] Nível 95 (Donegal e Dullahan): etapas N95-0 a N95-9 em `01-nivel-95-dullahan.md`; parado nas decisões do operador. Bloqueio: cada chefe é classe nativa (`CNPC_*`) que o `server.dll` 1.69 não tem.
+  - [ ] Nível 95 (Donegal e Dullahan), **em andamento** desde 19/12/2026: etapas N95-1 a N95-9 em `01-nivel-95-dullahan.md`, roteiro `docs/client-tests/N95-nivel-95.md`.
+    - [x] N95-1 ferramentas (19/12): `scripts/client/stage_na_content.py` (arquivos e mapas do NA em `.cache/private-assets/content/<slug>`) e `scripts/content/stage_imports.py` (linhas do NA em `.cache/private-content/stage-imports`, linhas escritas em `scripts/content/stage_additions.json`; servidor por vistas, cliente só na cópia de laboratório).
+    - Decisões do operador (19/12/2026, N95-0): copiar para o laboratório os arquivos do NA do EP5, EP6 e EP7 (fora do Git, `.cache/private-assets`); classe substituta primeiro, mecânicas próprias depois; Berbhe fora do primeiro corte (fases no quadro atual); teto 95; EP5 (Eochaid) como teste do método; armas por loja ou painel até o Combine Craft. Nada acima do nível 95.
 - Recursos futuros do painel (`docs/playable-game-roadmap.md`, seção "Recursos futuros do painel"):
   - [x] Editor de itens (corte 1 aceito; I2 no cliente pendente; modelo substituto de item existente, I3 pendente).
   - [x] Busca por categoria, editor de refino/scrolls, progressão até um nível (inclui história principal; P3 no cliente pendente).

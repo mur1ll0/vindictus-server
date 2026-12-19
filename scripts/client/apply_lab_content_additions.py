@@ -25,6 +25,7 @@ import class_imports  # noqa: E402
 import collabs  # noqa: E402
 import content_additions  # noqa: E402
 import content_edits  # noqa: E402
+import stage_imports  # noqa: E402
 import hfs  # noqa: E402
 import kv_merge  # noqa: E402
 import bsp_entities  # noqa: E402
@@ -347,6 +348,38 @@ def class_asset_files(assets: Path = ASSETS, classes: tuple[str, ...] | None = N
     return manifest_files(class_manifests(assets, classes), CLASS_PREFIXES, 'class')
 
 
+CONTENT_MANIFEST = 'content-assets.json'
+# NA stage content (stage_na_content.py): the class folders plus maps/ (one new pack per BSP folder, as the 1.69).
+CONTENT_PREFIXES = CLASS_PREFIXES + ('maps/',)
+CONTENT_NEEDLE = re.compile(r'[a-z][a-z0-9_]{2,40}')
+
+
+def content_manifests(assets: Path = ASSETS) -> list[Path]:
+    return sorted((assets / 'content').glob('*/' + CONTENT_MANIFEST))
+
+
+def content_asset_files(assets: Path = ASSETS) -> list[tuple[str, Path, str]]:
+    """(game path, staged file, SHA-256) of every NA stage content staged by scripts/client/stage_na_content.py."""
+    return manifest_files(content_manifests(assets), CONTENT_PREFIXES, 'content')
+
+
+def content_merges(assets: Path = ASSETS) -> list[tuple[str, Path, tuple[str, ...]]]:
+    """(game path, NA copy, needles) of each shared 1.69 script a staged content adds blocks to."""
+    merges = []
+    for manifest in content_manifests(assets):
+        root = manifest.parent.resolve()
+        for record in json.loads(manifest.read_text(encoding='utf-8')).get('merge', []):
+            path = str(record.get('path', ''))
+            needles = tuple(str(n) for n in record.get('needles', []))
+            file = (root / 'merge' / path).resolve()
+            if (not GAME_PATH.match(path) or '..' in path.split('/') or not needles
+                    or not all(CONTENT_NEEDLE.fullmatch(n) for n in needles)
+                    or not file.is_relative_to(root) or not file.is_file()):
+                raise PreparationError(f'Bad content merge entry in {manifest}.')
+            merges.append((path, file, needles))
+    return merges
+
+
 COLLAB_MANIFEST = 'collab-assets.json'
 COLLAB_PREFIXES = ('materials/', 'scaleform/item_icon/')
 
@@ -666,9 +699,16 @@ def apply_hfs(client_copy: Path, items: list[dict], keystream: Path, apply_chang
     texts = [(client_copy / 'hfs' / (hfs.pack_name(f) + '.hfs'), f.rsplit('/', 1)[1]) for f in TEXT_FOLDERS]
     scripts = client_copy / 'hfs' / (hfs.pack_name(SCRIPTS_FOLDER) + '.hfs')
     merges = class_merges(assets, classes)
+    if classes is None:
+        merges += content_merges(assets)  # NA stage content: the laboratory copy only, as its rows
     original_index = backup_dir / index.name if (backup_dir / index.name).exists() else index
     merged = merge_packs(hfs.decode_index(original_index.read_bytes()), merges, client_copy) if merges else {}
     class_files = class_asset_files(assets, classes)
+    if classes is None:
+        content_files = content_asset_files(assets)
+        if {f[0] for f in content_files} & {f[0] for f in class_files}:
+            raise PreparationError('A stage content file is also a class file.')
+        class_files = sorted(class_files + content_files)
     # Replacement models of base items (item editor): staged class files are swapped, 1.69 files
     # rewritten inside their pack and new files packed after the classes.
     replacements = replacement_files(overrides, assets)
@@ -908,6 +948,11 @@ def apply(client_copy: Path, apply_changes: bool = False, additions: Path = ADDI
                     if imports or previous.get('imported'):
                         plan['class_rows'] = class_imports.apply_client(db, original, imports,
                                                                         content_additions.class_remap(imports, numbering))
+                    # NA stage content (stage_imports: quests, monsters, FeatureMatrix, level cap), after the
+                    # classes (FeatureMatrix is theirs to restore); only in the laboratory copy for now: the
+                    # distributed versions (a class layer) leave it out until it has a version of its own.
+                    if classes is None and (stage_imports.load_imports() or stage_imports.load_spec()):
+                        plan['stage_rows'] = stage_imports.apply_client(db, original)
                     plan['item_rows'] = content_additions.apply_client(db, items, overrides, original, previous)
             finally:
                 if original is not None:

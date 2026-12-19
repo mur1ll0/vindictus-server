@@ -28,6 +28,7 @@ import sqlite3
 import class_costumes
 import class_imports
 import collabs
+import stage_imports
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 ADDITIONS = pathlib.Path(__file__).resolve().parent / 'item_additions.json'
@@ -331,6 +332,9 @@ def connect(database: pathlib.Path | str) -> sqlite3.Connection:
                 install(db, items, overrides)
             if classes:
                 install_classes(db, classes)
+            # NA stage content and the level cap (stage_imports, N95), over every layer above.
+            if stage_imports.load_imports() or stage_imports.load_spec():
+                stage_imports.install_server(db)
         except Exception:
             db.close()
             raise

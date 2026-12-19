@@ -1,0 +1,278 @@
+"""Stage the files of an NA stage content (monsters, maps, items) for the laboratory client (N95-1).
+
+The stage variant of stage_na_class.py: same copy rules (the 1.69 copy wins, NA studio models v45 -> v44,
+`heroes_pbs` materials -> Heroes_Armor, closure over the materials, textures, models and effects each
+staged file needs), another selection:
+  - the models of the content's monsters, read from the NA scripts/npc_variations.txt: every `model` of the
+    class block for a class the 1.69 lacks, of the used variations (and their `base`) for one it has; the
+    (class, variation) pairs come from the content's quests (stage_imports.select);
+  - files under models/, materials/, effects/, sound/, scaleform/ and scripts/ whose folder or file name has
+    one of the content's keywords;
+  - the content's BSPs, staged at the 1.69 layout maps/<name>/<name>.bsp (one pack per map), with the
+    materials and static-prop models their lumps name;
+  - shared 1.69 scripts the content adds blocks to (merge/<path>, kv_merge.py with the content's needles).
+Model event scripts (`models/**/_*_motion.txt` and the model's own .txt) lose the frame blocks whose event the
+1.69 DLLs do not know (`AE_*` strings of client.dll and server.dll): the substitute class runs the rest.
+content-assets.json records each file's source, both SHA-256 and what stayed unresolved.
+
+  stage_na_content.py --content s3-ep7-donegal-dullahan [--na-root F:/Games/vindictus/hfsExtracted]
+                      [--lab-root .cache/play-client/hfs_extracted] [--out .cache/private-assets/content/<slug>]
+"""
+from __future__ import annotations
+import argparse
+import fnmatch
+import json
+import re
+import struct
+import sys
+from pathlib import Path
+
+import kv_merge
+import mdl_v45_to_v44
+import stage_na_class as sc
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'content'))
+import stage_imports  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
+STAGING = ROOT / '.cache/private-assets/content'
+MANIFEST = 'content-assets.json'
+LAB_BIN = ROOT / '.cache/play-client/bin'
+PREFIXES = ('models/', 'materials/', 'effects/', 'sound/', 'scaleform/', 'scripts/')
+VARIATIONS = 'scripts/npc_variations.txt'
+# Shared 1.69 scripts that get the content's blocks (measured per content in docs/future/na-content/<slug>.md, 6).
+SHARED_SCRIPTS = ('scripts/npc_variations.txt', 'scripts/action_table_npc.txt', 'scripts/animating_area_attack.txt',
+                  'scripts/wide_area_attack.txt', 'scripts/projectile.txt', 'scripts/game_sounds_heroes_monster.txt',
+                  'scripts/game_sounds_heroes_cutscene.txt', 'scripts/game_sounds_heroes_env.txt',
+                  'scripts/weapon_meleebase.txt')
+CONTENTS = {
+    's3-ep5-ben-chenner-eochaid': {'keywords': ('eochaid', 'morbus'), 'maps': ('3_19_ex',),
+                                   'needles': ('eochaid', 'morbus')},
+    's3-ep6-berbhe-abominacao': {'keywords': ('habitant',), 'maps': ('3_20?', '3_21'), 'needles': ('habitant',)},
+    's3-ep7-donegal-dullahan': {'keywords': ('dullahan', 'deathfreeze', 's3_chapter2_ep3', 's3_ch2_ep3'),
+                                'maps': ('3_22?', '3_22?_*', '3_22h_mboss', '3_23', '3_23_ending'),
+                                'needles': ('dullahan', 'deathfreeze', 'ghost', 'priest', 'kobold3', 'ogre3', 'creta_ice')},
+}
+EVENT_BLOCK = re.compile(rb'^[ \t]*"[^"\r\n]*"[ \t]*\r?\n[ \t]*\{[^{}]*?"event"[ \t]+"(AE_[A-Z0-9_]+)[^{}]*?\}[ \t]*(?:\r?\n|$)', re.M)
+EVENT_COMMENT = re.compile(rb'^[ \t]*//[^\r\n]*__AEE__[^\r\n]*"(AE_[A-Z0-9_]+)[^\r\n]*(?:\r?\n|$)', re.M)
+AE_NAME = re.compile(rb'(AE_[A-Z0-9_]{2,64})\x00')
+LUMP_TEXDATA_STRINGS = 43
+LUMP_GAME = 35
+STATIC_PROP_NAME = 128
+
+
+class StageError(ValueError):
+    pass
+
+
+def known_events(bins: list[Path]) -> set[str]:
+    """`AE_*` names the 1.69 DLLs carry (the event tables of client.dll and server.dll)."""
+    out = set()
+    for path in bins:
+        if path.is_file():
+            out |= {m.group(1).decode() for m in AE_NAME.finditer(path.read_bytes())}
+    return out
+
+
+def without_unknown_events(data: bytes, known: set[str]) -> tuple[bytes, list[str]]:
+    """A model event script without the frame blocks (and their __AEE__ comment lines) of unknown events."""
+    removed = []
+
+    def drop(match):
+        name = match.group(1).decode()
+        if name in known:
+            return match.group(0)
+        removed.append(name)
+        return b''
+    data = EVENT_BLOCK.sub(drop, data)
+    data = EVENT_COMMENT.sub(lambda m: m.group(0) if m.group(1).decode() in known else b'', data)
+    return data, removed
+
+
+def is_event_script(rel: str) -> bool:
+    return rel.startswith('models/') and rel.endswith('.txt')
+
+
+def bsp_dependencies(data: bytes) -> list[str]:
+    """Materials (TexDataStringData) and static-prop models (game lump `sprp`) a BSP names."""
+    if data[:4] != b'VBSP':
+        return []
+    out = []
+    offset, length = struct.unpack_from('<ii', data, 8 + 16 * LUMP_TEXDATA_STRINGS)
+    for name in data[offset:offset + length].split(b'\0'):
+        if name:
+            out.append('materials/' + name.decode('latin-1').replace('\\', '/').lower() + '.vmt')
+    offset, length = struct.unpack_from('<ii', data, 8 + 16 * LUMP_GAME)
+    if length >= 4:
+        count = struct.unpack_from('<i', data, offset)[0]
+        for i in range(max(0, min(count, 64))):
+            ident, _, _, at, size = struct.unpack_from('<iHHii', data, offset + 4 + 16 * i)
+            if ident == int.from_bytes(b'sprp', 'big') and size >= 4:
+                names = struct.unpack_from('<i', data, at)[0]
+                for k in range(max(0, min(names, 4096))):
+                    raw = data[at + 4 + STATIC_PROP_NAME * k: at + 4 + STATIC_PROP_NAME * (k + 1)]
+                    name = raw.split(b'\0')[0].decode('latin-1').replace('\\', '/').lower()
+                    if name:
+                        out.append(name)
+    return out
+
+
+def variation_models(script: bytes, wanted: dict[str, set | None]) -> set[str]:
+    """`model` paths of npc_variations.txt: a whole class block (None) or the named variations and their bases."""
+    root = kv_merge.parse(script)
+    out = set()
+    top = next((n for n in root.children if n.key.lower() == 'npc_variations'), root)
+    for node in top.children:
+        if node.key not in wanted or not node.block:
+            continue
+        variations = wanted[node.key]
+        chosen = set()
+        pending = set(variations) if variations is not None else {v.key for v in node.children}
+        while pending:
+            name = pending.pop()
+            chosen.add(name)
+            block = next((v for v in node.children if v.key == name and v.block), None)
+            base = next((c.value for c in block.children if c.key == 'base' and not c.block), None) if block else None
+            if base and base not in chosen:
+                pending.add(base)
+        for variation in node.children:
+            if variation.key in chosen and variation.block:
+                stack = [variation]
+                while stack:
+                    n = stack.pop()
+                    for c in n.children:
+                        if c.block:
+                            stack.append(c)
+                        elif c.key.lower() == 'model' and c.value:
+                            out.add(c.value.replace('\\', '/').lower())
+    return out
+
+
+def content_monsters(slug: str, na_db: Path, base_db: Path) -> dict[str, set | None]:
+    """(class -> variations) of the content's quests and monsters (stage_additions.json), None = the whole class."""
+    import sqlite3  # noqa: PLC0415
+    from contextlib import closing  # noqa: PLC0415
+    spec = stage_imports.load_spec()
+    content = next((c for c in spec.get('contents', []) if c['slug'] == slug), None)
+    if content is None or not na_db.is_file() or not base_db.is_file():
+        return {}
+    with closing(sqlite3.connect(f'file:{na_db}?mode=ro', uri=True)) as na, \
+            closing(sqlite3.connect(f'file:{base_db}?mode=ro', uri=True)) as base:
+        cols, rows = stage_imports.select(na, base, content, spec.get('era', []))['MonsterInfo']
+        have = {r[0] for r in base.execute('SELECT DISTINCT Class FROM MonsterInfo')}
+    out: dict[str, set | None] = {}
+    for row in rows:
+        cls, variation = row[cols.index('Class')], row[cols.index('Variation')]
+        if cls not in have:
+            out[cls] = None
+        elif out.get(cls, set()) is not None:
+            out.setdefault(cls, set()).add(variation)
+    return out
+
+
+def map_files(na: dict[str, Path], patterns: tuple[str, ...]) -> dict[str, str]:
+    """Staged path (maps/<name>/<name>.bsp) -> NA path (maps/<name>.bsp) of the content's BSPs."""
+    out = {}
+    for rel in na:
+        if rel.startswith('maps/') and rel.endswith('.bsp') and rel.count('/') == 1:
+            name = rel[len('maps/'):-len('.bsp')]
+            if any(fnmatch.fnmatchcase(name, p) for p in patterns):
+                out[f'maps/{name}/{name}.bsp'] = rel
+    return out
+
+
+def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | None = None, bins: list[Path] | None = None,
+          maps: bool = True) -> dict:
+    if slug not in CONTENTS:
+        raise StageError(f'Unknown content {slug}; known: {sorted(CONTENTS)}')
+    spec = CONTENTS[slug]
+    na = sc.game_files(na_root)
+    lab = set(sc.game_files(lab_root))
+    known = known_events(bins if bins is not None else [LAB_BIN / 'client.dll', LAB_BIN / 'server.dll'])
+    if VARIATIONS in na and monsters:
+        models = variation_models(na[VARIATIONS].read_bytes(), monsters)
+    else:
+        models = set()
+    selected = {p for p in na if p.startswith(PREFIXES) and not sc.EXCLUDE.search(p) and sc.selected(p, spec['keywords'])}
+    queue = sorted(((selected | {m for m in models if m in na}) - lab) | {m[:-4] + '.txt' for m in models if m[:-4] + '.txt' in na} - lab)
+    sources = {p: p for p in queue}
+    if maps:
+        for staged, source in map_files(na, spec['maps']).items():
+            if staged not in lab:
+                queue.append(staged)
+                sources[staged] = source
+    records: dict[str, dict] = {}
+    missing: set[str] = set()
+    stripped: dict[str, list[str]] = {}
+    while queue:
+        rel = queue.pop()
+        if rel in records:
+            continue
+        source_rel = sources.get(rel, rel)
+        source = na[source_rel].read_bytes()
+        data = source
+        if mdl_v45_to_v44.is_v45(source):
+            data = mdl_v45_to_v44.convert(source)
+        data = sc.pbs_as_armor(rel, data)
+        if is_event_script(rel) and known:
+            data, removed = without_unknown_events(data, known)
+            if removed:
+                stripped[rel] = sorted(set(removed))
+        target = out / rel
+        if not target.is_file() or sc.sha256(target.read_bytes()) != sc.sha256(data):
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+        records[rel] = {'path': rel, 'source': na[source_rel].relative_to(na_root).as_posix(), 'source_sha256': sc.sha256(source),
+                        'sha256': sc.sha256(data), 'converted': data != source, 'bytes': len(data)}
+        needs = bsp_dependencies(data) if rel.endswith('.bsp') else sc.dependencies(rel, data, lambda p: p in lab or p in na)
+        for need in needs:
+            if need in records or need in lab:
+                continue
+            if need in na:
+                queue.append(need)
+                sources.setdefault(need, need)
+            else:
+                missing.add(need)
+    merges = []
+    for rel in SHARED_SCRIPTS:
+        if rel not in na or rel not in lab:
+            continue
+        source = na[rel].read_bytes()
+        target = out / 'merge' / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(source)
+        merges.append({'path': rel, 'source': na[rel].relative_to(na_root).as_posix(), 'source_sha256': sc.sha256(source),
+                       'needles': list(spec['needles'])})
+    manifest = {'format_version': 1, 'content': slug, 'source_root': str(na_root), 'monsters': {k: sorted(v) if v else None for k, v in (monsters or {}).items()},
+                'files': [records[k] for k in sorted(records)], 'merge': merges, 'missing': sorted(missing),
+                'stripped_events': stripped}
+    out.mkdir(parents=True, exist_ok=True)
+    (out / MANIFEST).write_text(json.dumps(manifest, indent=1), encoding='utf-8')
+    return manifest
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument('--content', required=True, choices=sorted(CONTENTS))
+    parser.add_argument('--na-root', type=Path, default=sc.NA_ROOT)
+    parser.add_argument('--lab-root', type=Path, default=sc.LAB_ROOT)
+    parser.add_argument('--out', type=Path)
+    parser.add_argument('--no-maps', action='store_true', help='leave the BSPs out (a test of the monster files alone)')
+    args = parser.parse_args()
+    import content_additions  # noqa: PLC0415
+    try:
+        monsters = content_monsters(args.content, stage_imports.NA_DATABASE, content_additions.SERVER_DATABASE)
+        manifest = stage(args.content, args.na_root, args.lab_root, args.out or STAGING / args.content, monsters,
+                         maps=not args.no_maps)
+    except (StageError, OSError, kv_merge.MergeError) as error:
+        print(json.dumps({'staged': False, 'error': str(error)}))
+        return 2
+    print(json.dumps({'staged': True, 'files': len(manifest['files']), 'bytes': sum(f['bytes'] for f in manifest['files']),
+                      'converted': sum(1 for f in manifest['files'] if f['converted']), 'missing': len(manifest['missing']),
+                      'merge': [m['path'] for m in manifest['merge']],
+                      'stripped_events': sorted({e for v in manifest['stripped_events'].values() for e in v})}))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

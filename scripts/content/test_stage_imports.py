@@ -1,0 +1,203 @@
+import sqlite3
+import tempfile
+import unittest
+from contextlib import closing
+from pathlib import Path
+
+import stage_imports as si
+
+
+def base_db(path=':memory:'):
+    db = sqlite3.connect(path)
+    db.executescript("""
+        CREATE TABLE FeatureMatrix (Feature TEXT, [EN-EU] TEXT, [EN-EU-X-GM] TEXT, [ZH-TW-X-GM] TEXT);
+        INSERT INTO FeatureMatrix VALUES ('CurrentVer','3.09.00','3.09.00','3.01.01'), ('S3EP5','3.09.00','3.09.00',NULL),
+            ('MaxLevel','90','90','90'), ('S3EP1','3.01.00','3.01.00','3.01.00');
+        CREATE TABLE LevelUpExpInfo (Level INT, RequiredExp INT, Feature TEXT);
+        INSERT INTO LevelUpExpInfo VALUES (89, 10, 'S3EP1'), (90, 20, 'Disable'), (91, 30, 'Disable'), (95, 40, 'Disable');
+        CREATE TABLE QuestInfo (ID TEXT, QuestSet INT, AutoReveal TEXT, Feature TEXT);
+        INSERT INTO QuestInfo VALUES ('quest_old', 30, 'False', 'S3EP1'), ('quest_s3_ep5_eochaid', 34, 'False', 'S3EP5');
+        CREATE TABLE QuestDifficultyInfo (QuestID TEXT, Difficulty INT, MinLevel INT, Feature TEXT);
+        CREATE TABLE QuestGoalInfo (ID INT, QuestID TEXT, Target TEXT, XP INT);
+        CREATE TABLE MonsterInfo (Identifier INT, Class TEXT, Variation TEXT, Difficulty INT, HP1 INT, ATK INT, DEF INT,
+                                  HP2 INT, HP3 INT, HP4 INT, HP5 INT);
+        INSERT INTO MonsterInfo VALUES (803, 'npc_lughlamhfada', 'general', -1, 2000, 100, 50, 0, 0, 0, 0);
+        CREATE TABLE ItemClassInfo (ItemClass TEXT);
+        INSERT INTO ItemClassInfo VALUES ('combine_wpart1_lv90_regina_5_1'), ('combine_wpart1_lv95_dullahan_5_1'),
+            ('etc_regina_head_acc'), ('sealed_power_dullahan'), ('enchant_scroll');
+        CREATE TABLE Sectors (QuestID TEXT, Sequence INT, SectorID INT, BSPName TEXT, SubSector TEXT, Weight INT,
+                              MinPropItemNum INT, MaxPropItemNum INT, GoldDropTotal INT, GoldDropPerProp INT);
+        INSERT INTO Sectors VALUES ('quest_s3_ep4_lughlamhfada', 1, 14100, '3_15', NULL, 100, 0, 0, 0, 0);
+        CREATE TABLE SectorGroupInfo (QuestID TEXT, FromGroup INT, FromSector INT, FromTrigger TEXT, ToGroup INT, ToSpawnPoint TEXT, Feature TEXT);
+        CREATE TABLE Entity (ID INT, SectorID INT);
+        INSERT INTO Entity VALUES (1, 14100);
+        CREATE TABLE EntityAttribute (EntityID INT, Name TEXT, Value TEXT);
+        INSERT INTO EntityAttribute VALUES (1, 'classname', 'trigger_once');
+        CREATE TABLE MonsterDropItemInfo (MonsterID INT, QuestID TEXT, Difficulty INT, ItemClassEX TEXT, Weight INT,
+                                          IsAbsolute TEXT, IsRequiredClass TEXT, IsUniqueDrop TEXT, Feature TEXT);
+        INSERT INTO MonsterDropItemInfo VALUES (781, NULL, 99, 'combine_wpart1_lv90_regina_5_1', 340, 'True', 'False', 'False', NULL),
+            (781, NULL, 99, 'etc_regina_head_acc', 800, 'True', 'False', 'False', NULL),
+            (781, NULL, 1, 'combine_wpart1_lv90_regina_5_1', 300, 'True', 'False', 'False', NULL);
+    """)
+    return db
+
+
+def na_db(path):
+    db = sqlite3.connect(path)
+    db.executescript("""
+        CREATE TABLE QuestInfo (ID TEXT, QuestSet INT, AutoReveal INT, IsRaid INT, Feature TEXT);
+        INSERT INTO QuestInfo VALUES ('quest_s3_ep7_dullahan', 36, 1, 1, 'S3EP7&&!S4EP4'), ('quest_s3_ep7_dullahan', 36, 0, 1, 'S4EP4'),
+            ('quest_s3_ep5_eochaid', 34, 0, 1, 'S3EP5'), ('quest_other', 1, 0, 0, NULL);
+        CREATE TABLE QuestDifficultyInfo (QuestID TEXT, Difficulty INT, MinLevel INT, ProperMinLevel INT, Feature TEXT);
+        INSERT INTO QuestDifficultyInfo VALUES ('quest_s3_ep7_dullahan', 1, 95, 95, NULL), ('quest_s3_ep7_dullahan', 1, 99, 99, 'S4EP1');
+        CREATE TABLE QuestGoalInfo (ID INT, QuestID TEXT, Target TEXT, XP INT, ExtendLimitTime INT);
+        INSERT INTO QuestGoalInfo VALUES (700, 'quest_s3_ep7_dullahan', 'kill npc_dullahan general', 2400000, 0);
+        CREATE TABLE MonsterInfo (Identifier INT, Class TEXT, Variation TEXT, Difficulty INT, HP1 INT, ATK INT, DEF INT,
+                                  HP2 INT, HP3 INT, HP4 INT, HP5 INT, Down_Damage INT, Feature TEXT);
+        INSERT INTO MonsterInfo VALUES (976, 'npc_dullahan', 'general', -1, 10000, 400, 100, 0, 0, 0, 0, 1, 'S4EP1&&!S4EP4'),
+            (976, 'npc_dullahan', 'general', -1, 8000, 400, 100, 0, 0, 0, 0, 1, '!S4EP1&&!S4EP4'),
+            (989, 'npc_ghost', 'general', -1, 5000, 200, 100, 0, 0, 0, 0, 1, NULL),
+            (803, 'npc_lughlamhfada', 'general', -1, 4000, 200, 100, 0, 0, 0, 0, 1, '!S4EP1&&!S4EP4');
+    """)
+    db.commit()
+    return db
+
+
+SPEC = {
+    'era': ['S3EP7'],
+    'contents': [{'slug': 's3-ep7-test', 'quests': '^quest_s3_ep7_', 'feature': 'S3EP7', 'monsters': [['npc_ghost', None]],
+                  'scale_from': ['npc_lughlamhfada', 'general']}],
+    'feature_rows': [{'Feature': 'S3EP7', 'template': 'S3EP5'}],
+    'feature_values': {'MaxLevel': {'from': '90', 'to': '95'}},
+    'level_exp': {'levels': [90, 91], 'feature': 'S3EP1'},
+    'sectors': [{'quest': 'quest_s3_ep7_dullahan', 'sector': 17100, 'bsp': '3_23',
+                 'entities': [[['classname', 'trigger_once'], ['targetname', 'trig_boss']],
+                              [['classname', 'npc_template_maker'], ['TemplateName', 'npc_dullahan general']]]}],
+    'drops': [{'monster': 976, 'template': 781, 'replace': [['lv90_regina', 'lv95_dullahan']],
+               'extra': [['sealed_power_dullahan', 800]]}],
+}
+
+
+class ExpressionTest(unittest.TestCase):
+    def test_era_expressions(self):
+        era = {'s3ep7'}
+        self.assertTrue(si.holds(None, era))
+        self.assertTrue(si.holds('S3EP7&&!S4EP4', era))
+        self.assertFalse(si.holds('S4EP4', era))
+        self.assertTrue(si.holds('!S4EP1&&!S4EP4', era))
+        self.assertTrue(si.holds('(S4EP1||S3EP7)', era))
+        with self.assertRaises(si.StageImportError):
+            si.holds('__import__("os")', era)
+
+    def test_enabled_features_follow_current_version(self):
+        db = base_db()
+        enabled = si.enabled_features(db)
+        self.assertIn('s3ep5', enabled)
+        self.assertIn('maxlevel', enabled)
+        self.assertNotIn('s3ep7', enabled)
+
+
+class BuildTest(unittest.TestCase):
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        na_db(self.dir / 'na.db3').close()
+        base = base_db(str(self.dir / 'base.db3'))
+        base.commit()
+        base.close()
+        self.result = si.build('s3-ep7-test', SPEC, self.dir / 'na.db3', self.dir / 'base.db3', self.dir / 'out')
+        self.path = Path(self.result['path'])
+
+    def test_one_row_per_key_in_the_era(self):
+        self.assertEqual(self.result['rows'], {'QuestInfo': 1, 'QuestDifficultyInfo': 1, 'QuestGoalInfo': 1, 'MonsterInfo': 3})
+        with closing(sqlite3.connect(self.path)) as db:
+            self.assertEqual(db.execute('SELECT Feature FROM QuestInfo').fetchall(), [('S3EP7&&!S4EP4',)])
+            self.assertEqual(db.execute("SELECT HP1 FROM MonsterInfo WHERE Class='npc_dullahan'").fetchall(), [(8000,)])
+
+    def test_converted_rows_take_the_target_form(self):
+        db = base_db()
+        rows = si.imported_rows(db, [self.path], SPEC)
+        self.assertEqual(rows['QuestInfo'], [('quest_s3_ep7_dullahan', 36, 'True', 'S3EP7')])
+        self.assertEqual(rows['QuestDifficultyInfo'], [('quest_s3_ep7_dullahan', 1, 95, None)])  # no NA feature: none
+        self.assertEqual(rows['QuestGoalInfo'], [(700, 'quest_s3_ep7_dullahan', 'kill npc_dullahan general', 2400000)])
+        # the 1.69 Lugh is half the NA's: HP scaled by 0.5, ATK by 0.5, DEF by 0.5; the Lugh row itself stays out
+        monsters = {r[1]: r for r in rows['MonsterInfo']}
+        self.assertEqual(set(monsters), {'npc_dullahan', 'npc_ghost'})
+        self.assertEqual(monsters['npc_dullahan'][4:7], (4000, 200, 50))
+
+    def test_existing_quests_stay_as_the_169_has_them(self):
+        with closing(sqlite3.connect(self.dir / 'ep5.db3')) as db:
+            db.executescript("""CREATE TABLE _meta (key TEXT, value TEXT); INSERT INTO _meta VALUES ('slug','s3-ep7-test'),('feature','S3EP5');
+                CREATE TABLE QuestInfo (ID TEXT, QuestSet INT, AutoReveal INT, Feature TEXT);
+                INSERT INTO QuestInfo VALUES ('quest_s3_ep5_eochaid', 34, 1, 'S3EP5');""")
+        rows = si.imported_rows(base_db(), [self.dir / 'ep5.db3'], SPEC)
+        self.assertEqual(rows['QuestInfo'], [])
+
+
+class WrittenTest(unittest.TestCase):
+    def test_sectors_entities_features_and_drops(self):
+        db = base_db()
+        rows = si.written_rows(db, SPEC)
+        self.assertEqual(rows['FeatureMatrix'], [('S3EP7', '3.09.00', '3.09.00', None)])
+        self.assertEqual(rows['Sectors'], [('quest_s3_ep7_dullahan', 1, 17100, '3_23', None, 100, 0, 0, 0, 0)])
+        first = si.ENTITY_BASE + 17100 * 1000
+        self.assertEqual(rows['Entity'], [(first, 17100), (first + 1, 17100)])
+        self.assertIn((first + 1, 'TemplateName', 'npc_dullahan general'), rows['EntityAttribute'])
+        drops = [(r[2], r[3], r[4]) for r in rows['MonsterDropItemInfo']]
+        # the regina item that has no dullahan counterpart (etc_regina_head_acc) stays out; extras per difficulty
+        self.assertEqual(drops, [(99, 'combine_wpart1_lv95_dullahan_5_1', 340), (1, 'combine_wpart1_lv95_dullahan_5_1', 300),
+                                 (99, 'sealed_power_dullahan', 800), (1, 'sealed_power_dullahan', 800)])
+        self.assertTrue(all(r[0] == 976 for r in rows['MonsterDropItemInfo']))
+
+    def test_refusals(self):
+        db = base_db()
+        with self.assertRaises(si.StageImportError):
+            si.written_rows(db, {**SPEC, 'sectors': [{**SPEC['sectors'][0], 'sector': 14100}]})
+        with self.assertRaises(si.StageImportError):
+            si.written_rows(db, {**SPEC, 'drops': [{'monster': 781, 'template': 781}]})
+        with self.assertRaises(si.StageImportError):
+            si.written_rows(db, {**SPEC, 'drops': [{'monster': 976, 'template': 781, 'extra': [['missing_item', 1]]}]})
+        path = Path(tempfile.mkdtemp()) / 'spec.json'
+        path.write_text('{"sectors": [{"quest": "q", "sector": 1, "bsp": "3_23", "entities": [["classname"]]}]}')
+        with self.assertRaises(si.StageImportError):
+            si.load_spec(path)
+
+
+class OverlayTest(unittest.TestCase):
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        na_db(self.dir / 'na.db3').close()
+        base = base_db(str(self.dir / 'base.db3'))
+        base.commit()
+        base.close()
+        self.path = Path(si.build('s3-ep7-test', SPEC, self.dir / 'na.db3', self.dir / 'base.db3', self.dir / 'out')['path'])
+
+    def test_server_views_add_rows_after_the_original_ones(self):
+        db = sqlite3.connect(f'file:{self.dir / "base.db3"}?mode=ro', uri=True)
+        # an earlier layer's view (class_imports) stays visible under this one
+        db.execute("CREATE TEMP VIEW FeatureMatrix AS SELECT * FROM main.FeatureMatrix UNION ALL SELECT 'Delia','3.09.00','3.09.00',NULL")
+        report = si.install_server(db, [self.path], SPEC)
+        self.assertEqual(report['Sectors'], 1)
+        features = dict(db.execute('SELECT Feature, [EN-EU-X-GM] FROM FeatureMatrix'))
+        self.assertEqual((features['MaxLevel'], features['S3EP7'], features['Delia']), ('95', '3.09.00', '3.09.00'))
+        self.assertEqual(db.execute('SELECT Level, Feature FROM LevelUpExpInfo').fetchall(),
+                         [(89, 'S3EP1'), (90, 'S3EP1'), (91, 'S3EP1'), (95, 'Disable')])
+        self.assertEqual([r[0] for r in db.execute('SELECT ID FROM QuestInfo')], ['quest_old', 'quest_s3_ep5_eochaid', 'quest_s3_ep7_dullahan'])
+        self.assertEqual(db.execute('SELECT count(*) FROM Entity').fetchone()[0], 3)
+        self.assertEqual(db.execute('SELECT count(*) FROM main.Entity').fetchone()[0], 1)  # the file is untouched
+
+    def test_client_copy_is_idempotent(self):
+        original = base_db()
+        client = base_db()
+        client.execute('DROP TABLE Sectors')
+        first = si.apply_client(client, original, [self.path], SPEC)
+        snapshot = client.execute('SELECT * FROM QuestInfo').fetchall() + client.execute('SELECT * FROM FeatureMatrix').fetchall()
+        second = si.apply_client(client, original, [self.path], SPEC)
+        # the added FeatureMatrix row is already there the second time (class_imports restores that table)
+        self.assertEqual({k: v for k, v in first.items() if k != 'FeatureMatrix'}, second)
+        self.assertEqual(snapshot, client.execute('SELECT * FROM QuestInfo').fetchall() + client.execute('SELECT * FROM FeatureMatrix').fetchall())
+        self.assertNotIn('Sectors', first)  # the client has no Sectors table
+        self.assertEqual(client.execute("SELECT [EN-EU] FROM FeatureMatrix WHERE Feature='MaxLevel'").fetchone(), ('95',))
+
+
+if __name__ == '__main__':
+    unittest.main()

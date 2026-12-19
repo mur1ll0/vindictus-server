@@ -1,0 +1,450 @@
+"""Stage content imported from the NA client and written for the laboratory (docs/future/na-content, N95-1).
+
+Two sources, one overlay:
+  - `build` reads the NA heroes.db3 (read-only) and writes the rows of one content (stage_additions.json
+    `contents[]`: a quest regex and monster classes) to .cache/private-content/stage-imports/<slug>.db3,
+    never versioned (game data): QuestInfo, QuestDifficultyInfo, QuestGoalInfo and MonsterInfo with the
+    NA columns. The NA repeats rows per Feature (`S4EP1&&!S4EP4`, `!S4EP1&&!S4EP4`); a row is kept when
+    its expression holds in the content's era (`era` plus every feature the 1.69 enables, every other
+    token false), the first such row per key.
+  - stage_additions.json (versioned) holds what the NA client lacks and the laboratory writes by hand:
+    FeatureMatrix rows and value changes (MaxLevel), LevelUpExpInfo rows switched on, Sectors,
+    SectorGroupInfo, Entity/EntityAttribute (spawners and triggers named after the BSP's entity lump) and
+    MonsterDropItemInfo rows copied from a 1.69 template monster with item names replaced.
+
+Conversion (docs/future/na-content/00-metodo-e-bloqueios.md, section 7): target columns only (the NA
+value where the NA has the column, else the column's most common value); text/int booleans in the
+target's form; a Feature naming a token the 1.69 FeatureMatrix lacks becomes the content's feature
+(an added FeatureMatrix row); keys the 1.69 already has are left as the 1.69 has them; MonsterInfo stat
+columns may be scaled by the ratio of a monster both sides have (`scale_from`).
+
+`install_server` (content_additions.connect) puts the rows in front of the server content as TEMP views
+over materialized copies (original order, then the added rows), never touching the database file;
+`apply_client` (scripts/client/apply_lab_content_additions.py) writes the same rows into a client
+heroes.db3 copy, for the tables the client has.
+"""
+from __future__ import annotations
+import argparse
+import collections
+import json
+import re
+import sqlite3
+import sys
+from contextlib import closing
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+NA_DATABASE = ROOT / '.cache/na-db/heroes-plain.db3'
+IMPORTS = ROOT / '.cache/private-content/stage-imports'
+SPEC = Path(__file__).resolve().parent / 'stage_additions.json'
+SLUG = re.compile(r'^[a-z0-9][a-z0-9-]{2,63}$')
+IDENT = re.compile(r'^[A-Za-z0-9_]{1,64}$')
+FEATURE_TOKEN = re.compile(r'[A-Za-z0-9_.]+')
+# Imported tables and their keys (the first row per key wins, in the NA order).
+KEYS = {
+    'QuestInfo': ('ID',),
+    'QuestDifficultyInfo': ('QuestID', 'Difficulty'),
+    'QuestGoalInfo': ('ID',),
+    'MonsterInfo': ('Identifier', 'Class', 'Variation', 'Difficulty'),
+}
+QUEST_TABLES = {'QuestInfo': 'ID', 'QuestDifficultyInfo': 'QuestID', 'QuestGoalInfo': 'QuestID'}
+STAT_COLUMNS = ('HP1', 'HP2', 'HP3', 'HP4', 'HP5', 'ATK', 'DEF')
+LAB_REGIONS = ('EN-EU', 'EN-EU-X-GM')
+# Written tables (stage_additions.json); the client has none of them but FeatureMatrix and LevelUpExpInfo.
+WRITTEN = ('Sectors', 'SectorGroupInfo', 'Entity', 'EntityAttribute', 'MonsterDropItemInfo', 'FeatureMatrix',
+           'LevelUpExpInfo')
+TABLES = tuple(KEYS) + WRITTEN
+# Entity IDs of written sectors: ENTITY_BASE + SectorID * 1000 + position (the 1.69 tops at 25,598,990).
+ENTITY_BASE = 900_000_000
+MAX_ENTITIES = 999
+TARGET = re.compile(r'^(?:kill|weakpoint_break)\s+(npc_\w+)\s+(\w+)')
+
+
+class StageImportError(ValueError):
+    pass
+
+
+def columns(db: sqlite3.Connection, table: str, schema: str = 'main') -> list[str]:
+    return [r[1] for r in db.execute(f'PRAGMA {schema}.table_info([{table}])')]
+
+
+def _version(text: str) -> tuple:
+    return tuple(int(p) if p.isdigit() else 0 for p in text.split('.'))
+
+
+def enabled_features(db: sqlite3.Connection, region: str = 'EN-EU-X-GM') -> set[str]:
+    """Features the FeatureMatrix turns on in a region: a version up to CurrentVer, or another non-empty value
+    that is not a version (limits such as MaxLevel are left out by the caller's tokens)."""
+    if region not in columns(db, 'FeatureMatrix'):
+        return set()
+    rows = dict(db.execute(f'SELECT Feature, [{region}] FROM FeatureMatrix'))
+    current = _version(str(rows.get('CurrentVer') or '0'))
+    out = set()
+    for feature, value in rows.items():
+        if feature and value not in (None, ''):
+            text = str(value).strip()
+            if re.fullmatch(r'\d+\.\d+\.\d+', text):
+                if _version(text) <= current:
+                    out.add(feature.lower())
+            elif text.lower() not in ('0', 'false', 'disable'):
+                out.add(feature.lower())
+    return out
+
+
+def holds(expression: str | None, era: set[str]) -> bool:
+    """A FeatureMatrix expression (`A&&!B`, `A||B`, parentheses) with the era's tokens true."""
+    if not expression:
+        return True
+    text = FEATURE_TOKEN.sub(lambda m: 'True' if m.group(0).lower() in era else 'False', expression)
+    text = text.replace('&&', ' and ').replace('||', ' or ').replace('!', ' not ')
+    if not re.fullmatch(r'[\sA-Za-z()]*', text) or set(re.findall(r'[A-Za-z]+', text)) - {'True', 'False', 'and', 'or', 'not'}:
+        raise StageImportError(f'Unreadable feature expression {expression!r}')
+    return bool(eval(text, {'__builtins__': {}}, {}))  # noqa: S307 (only True/False/and/or/not survive)
+
+
+def load_spec(path: Path = SPEC) -> dict:
+    spec = json.loads(path.read_text(encoding='utf-8')) if path.is_file() else {}
+    for content in spec.get('contents', []):
+        if not SLUG.match(str(content.get('slug'))) or not IDENT.match(str(content.get('feature'))):
+            raise StageImportError('A content needs a slug and a feature name')
+        re.compile(str(content.get('quests', '')))
+    for row in spec.get('feature_rows', []):
+        if not (IDENT.match(str(row.get('Feature'))) and IDENT.match(str(row.get('template')))):
+            raise StageImportError('A FeatureMatrix row needs Feature and template')
+    for sector in spec.get('sectors', []):
+        if not (IDENT.match(str(sector.get('quest'))) and type(sector.get('sector')) is int and 0 < sector['sector'] < 1_000_000
+                and re.fullmatch(r'[a-z0-9_]{1,32}', str(sector.get('bsp'))) and len(sector.get('entities', [])) <= MAX_ENTITIES):
+            raise StageImportError('A sector needs quest, sector id, bsp and at most 999 entities')
+        for entity in sector.get('entities', []):
+            if not isinstance(entity, list) or not all(isinstance(p, list) and len(p) == 2 and all(isinstance(v, str) for v in p)
+                                                       for p in entity):
+                raise StageImportError('An entity is a list of [name, value] pairs')
+    for drop in spec.get('drops', []):
+        if type(drop.get('monster')) is not int or type(drop.get('template')) is not int:
+            raise StageImportError('A drop needs monster and template ids')
+    return spec
+
+
+# ---------------------------------------------------------------- build (NA rows of one content)
+
+def _first_per_key(cols: list[str], rows: list[tuple], key: tuple[str, ...], era: set[str]) -> list[tuple]:
+    at = [cols.index(k) for k in key]
+    feature = cols.index('Feature') if 'Feature' in cols else None
+    out, seen = [], set()
+    for row in rows:
+        k = tuple(row[i] for i in at)
+        if k in seen or (feature is not None and not holds(row[feature], era)):
+            continue
+        seen.add(k)
+        out.append(row)
+    return out
+
+
+def select(na: sqlite3.Connection, base: sqlite3.Connection, content: dict, era_tokens: list[str]) -> dict:
+    """NA rows of one content, by table: (columns, rows)."""
+    era = enabled_features(base) | {t.lower() for t in era_tokens}
+    pattern = re.compile(content['quests'])
+    quests = [r[0] for r in na.execute('SELECT ID FROM QuestInfo') if pattern.search(r[0] or '')]
+    out = {}
+    for table, column in QUEST_TABLES.items():
+        cursor = na.execute(f'SELECT * FROM [{table}] WHERE [{column}] IN ({",".join("?" * len(quests))})', quests)
+        cols = [c[0] for c in cursor.description]
+        out[table] = (cols, _first_per_key(cols, cursor.fetchall(), KEYS[table], era))
+    monsters = {tuple(m) if m[1] else (m[0], None) for m in content.get('monsters', [])}
+    if content.get('scale_from'):
+        monsters.add(tuple(content['scale_from']))  # the reference row stays out at conversion (the 1.69 has it)
+    cols, goals = out['QuestGoalInfo']
+    for row in goals:
+        found = TARGET.match(str(row[cols.index('Target')] or ''))
+        if found:
+            monsters.add((found.group(1), found.group(2)))
+    cursor = na.execute('SELECT * FROM MonsterInfo')
+    cols = [c[0] for c in cursor.description]
+    wanted = [r for r in cursor.fetchall() if (r[cols.index('Class')], r[cols.index('Variation')]) in monsters
+              or (r[cols.index('Class')], None) in monsters]
+    out['MonsterInfo'] = (cols, _first_per_key(cols, wanted, KEYS['MonsterInfo'], era))
+    return out
+
+
+def build(slug: str, spec: dict, na_path: Path, base_path: Path, out_dir: Path) -> dict:
+    content = next((c for c in spec.get('contents', []) if c['slug'] == slug), None)
+    if content is None:
+        raise StageImportError(f'No content {slug} in the spec')
+    with closing(sqlite3.connect(f'file:{na_path}?mode=ro', uri=True)) as na, \
+            closing(sqlite3.connect(f'file:{base_path}?mode=ro', uri=True)) as base:
+        rows = select(na, base, content, spec.get('era', []))
+    out_dir.mkdir(parents=True, exist_ok=True)
+    target = out_dir / f'{slug}.db3'
+    partial = target.with_suffix('.partial')
+    partial.unlink(missing_ok=True)
+    with closing(sqlite3.connect(partial)) as db:
+        db.execute('CREATE TABLE _meta (key TEXT PRIMARY KEY, value TEXT)')
+        db.executemany('INSERT INTO _meta VALUES (?, ?)', [('slug', slug), ('feature', content['feature'])])
+        for table, (cols, data) in rows.items():
+            db.execute(f'CREATE TABLE [{table}] ({",".join(f"[{c}]" for c in cols)})')
+            db.executemany(f'INSERT INTO [{table}] VALUES ({",".join("?" * len(cols))})', data)
+        db.commit()
+    partial.replace(target)
+    return {'built': True, 'slug': slug, 'path': str(target), 'rows': {t: len(r) for t, (_, r) in rows.items()}}
+
+
+def load_imports(directory: Path = IMPORTS) -> list[Path]:
+    return sorted(directory.glob('*.db3')) if directory.is_dir() else []
+
+
+# ---------------------------------------------------------------- conversion to a 1.69 database
+
+def _defaults(db: sqlite3.Connection, table: str, schema: str, cols: list[str]) -> dict:
+    out = {}
+    for c in cols:
+        row = db.execute(f'SELECT [{c}], count(*) n FROM {schema}.[{table}] GROUP BY [{c}] ORDER BY n DESC LIMIT 1').fetchone()
+        out[c] = row[0] if row else None
+    return out
+
+
+def _bool_forms(db: sqlite3.Connection, table: str, schema: str, cols: list[str]) -> tuple[set, set]:
+    text, ints = set(), set()
+    for c in cols:
+        seen = {r[0] for r in db.execute(f'SELECT DISTINCT [{c}] FROM {schema}.[{table}] LIMIT 4')} - {None}
+        if seen and seen <= {'True', 'False'}:
+            text.add(c)
+        elif seen and seen <= {0, 1}:
+            ints.add(c)
+    return text, ints
+
+
+def stat_scale(db: sqlite3.Connection, na_rows: list[dict], reference: list, schema: str = 'main') -> dict[str, float]:
+    """Per stat column, the 1.69 value over the imported value of a monster both sides have (class, variation)."""
+    if not reference:
+        return {}
+    cls, variation = reference
+    mine = db.execute(f'SELECT {",".join(f"[{c}]" for c in STAT_COLUMNS)} FROM {schema}.[MonsterInfo] '
+                      'WHERE Class=? AND Variation=? AND Difficulty=-1', (cls, variation)).fetchone()
+    theirs = next((r for r in na_rows if r.get('Class') == cls and r.get('Variation') == variation and r.get('Difficulty') == -1), None)
+    if not mine or not theirs:
+        raise StageImportError(f'scale_from {cls} {variation} is not on both sides')
+    return {c: mine[i] / theirs[c] for i, c in enumerate(STAT_COLUMNS) if theirs.get(c)}
+
+
+def converted(db: sqlite3.Connection, imported: sqlite3.Connection, table: str, feature: str, known: set[str],
+              scale: list | None = None, schema: str = 'main') -> tuple[list[str], list[tuple]]:
+    """The imported rows of one table in the target's columns, without the keys the target already has."""
+    target = columns(db, table, schema)
+    if not target or not imported.execute('SELECT 1 FROM sqlite_master WHERE name=?', (table,)).fetchone():
+        return target, []
+    cursor = imported.execute(f'SELECT * FROM [{table}]')
+    source = [c[0] for c in cursor.description]
+    na_rows = [dict(zip(source, r)) for r in cursor.fetchall()]
+    defaults = _defaults(db, table, schema, [c for c in target if c not in source])
+    text_bools, int_bools = _bool_forms(db, table, schema, [c for c in target if c in source])
+    key = [k for k in KEYS[table] if k in target]
+    present = {tuple(r) for r in db.execute(f'SELECT {",".join(f"[{k}]" for k in key)} FROM {schema}.[{table}]')}
+    if table in QUEST_TABLES:
+        quest_column = QUEST_TABLES[table]
+        have_quests = {r[0] for r in db.execute(f'SELECT ID FROM {schema}.[QuestInfo]')}
+    if table == 'MonsterInfo':
+        # A monster the 1.69 has (class and variation) keeps its 1.69 rows.
+        have_monsters = {tuple(r) for r in db.execute(f'SELECT Class, Variation FROM {schema}.[MonsterInfo]')}
+    ratios = stat_scale(db, na_rows, scale, schema) if table == 'MonsterInfo' and scale else {}
+    rows = []
+    for values in na_rows:
+        if table in QUEST_TABLES and values.get(quest_column) in have_quests:
+            continue
+        if table == 'MonsterInfo' and (values.get('Class'), values.get('Variation')) in have_monsters:
+            continue
+        out = {c: values[c] if c in values else defaults[c] for c in target}
+        if tuple(out[k] for k in key) in present:
+            continue
+        if isinstance(out.get('Feature'), str) and {t.lower() for t in FEATURE_TOKEN.findall(out['Feature'])} - known:
+            out['Feature'] = feature
+        for c in text_bools:
+            if out[c] in (0, 1):
+                out[c] = 'True' if out[c] else 'False'
+        for c in int_bools:
+            if out[c] in ('True', 'False'):
+                out[c] = int(out[c] == 'True')
+        for c, ratio in ratios.items():
+            if c in out and isinstance(out[c], (int, float)):
+                out[c] = int(round(out[c] * ratio))
+        rows.append(tuple(out[c] for c in target))
+    return target, rows
+
+
+# ---------------------------------------------------------------- written rows
+
+def written_rows(db: sqlite3.Connection, spec: dict, schema: str = 'main') -> dict[str, list[tuple]]:
+    """Added rows of the written tables, in the target's columns."""
+    out: dict[str, list[tuple]] = collections.defaultdict(list)
+    have = {t for t in WRITTEN if columns(db, t, schema)}
+    if 'FeatureMatrix' in have:
+        cols = columns(db, 'FeatureMatrix', schema)
+        present = {r[0] for r in db.execute(f'SELECT Feature FROM {schema}.[FeatureMatrix]')}
+        for row in spec.get('feature_rows', []):
+            if row['Feature'] in present:
+                continue
+            template = db.execute(f'SELECT * FROM {schema}.[FeatureMatrix] WHERE Feature=?', (row['template'],)).fetchone()
+            if template is None:
+                raise StageImportError(f'FeatureMatrix has no template {row["template"]}')
+            out['FeatureMatrix'].append(tuple(row['Feature'] if c == 'Feature' else v for c, v in zip(cols, template)))
+            present.add(row['Feature'])
+    for sector in spec.get('sectors', []):
+        if 'Sectors' in have:
+            cols = columns(db, 'Sectors', schema)
+            values = {'QuestID': sector['quest'], 'Sequence': sector.get('sequence', 1), 'SectorID': sector['sector'],
+                      'BSPName': sector['bsp'], 'SubSector': None, 'Weight': sector.get('weight', 100),
+                      'MinPropItemNum': 0, 'MaxPropItemNum': 0, 'GoldDropTotal': sector.get('gold_total', 0),
+                      'GoldDropPerProp': sector.get('gold_per_prop', 0)}
+            if db.execute(f'SELECT 1 FROM {schema}.[Sectors] WHERE SectorID=?', (sector['sector'],)).fetchone():
+                raise StageImportError(f'Sector {sector["sector"]} already exists')
+            out['Sectors'].append(tuple(values.get(c) for c in cols))
+        if 'SectorGroupInfo' in have:
+            cols = columns(db, 'SectorGroupInfo', schema)
+            for group in sector.get('groups', []):
+                values = {'QuestID': sector['quest'], 'Feature': None, **group}
+                out['SectorGroupInfo'].append(tuple(values.get(c) for c in cols))
+        if 'Entity' in have:
+            for i, entity in enumerate(sector.get('entities', [])):
+                identifier = ENTITY_BASE + sector['sector'] * 1000 + i
+                out['Entity'].append((identifier, sector['sector']))
+                out['EntityAttribute'] += [(identifier, name, value) for name, value in entity]
+    if 'MonsterDropItemInfo' in have:
+        cols = columns(db, 'MonsterDropItemInfo', schema)
+        items = {r[0] for r in db.execute('SELECT ItemClass FROM ItemClassInfo')}
+        for drop in spec.get('drops', []):
+            if db.execute(f'SELECT 1 FROM {schema}.[MonsterDropItemInfo] WHERE MonsterID=?', (drop['monster'],)).fetchone():
+                raise StageImportError(f'Monster {drop["monster"]} already has drops')
+            template = db.execute(f'SELECT * FROM {schema}.[MonsterDropItemInfo] WHERE MonsterID=? ORDER BY rowid',
+                                  (drop['template'],)).fetchall()
+            if not template:
+                raise StageImportError(f'Template monster {drop["template"]} has no drops')
+            for row in template:
+                values = dict(zip(cols, row))
+                item = str(values['ItemClassEX'])
+                for old, new in drop.get('replace', []):
+                    item = item.replace(old, new)
+                if item == values['ItemClassEX'] or item.split('[')[0] not in items:
+                    continue  # the template's own item, or a counterpart the content lacks (a grade)
+                values.update({'MonsterID': drop['monster'], 'QuestID': drop.get('quest', values['QuestID']), 'ItemClassEX': item})
+                out['MonsterDropItemInfo'].append(tuple(values[c] for c in cols))
+            # Items the template has no counterpart for, in each of the template's difficulties.
+            first = dict(zip(cols, template[0]))
+            for difficulty in dict.fromkeys(dict(zip(cols, r))['Difficulty'] for r in template):
+                for item, weight in drop.get('extra', []):
+                    if item.split('[')[0] not in items:
+                        raise StageImportError(f'Drop item {item} is not in ItemClassInfo')
+                    values = {**first, 'MonsterID': drop['monster'], 'QuestID': drop.get('quest', first['QuestID']),
+                              'Difficulty': difficulty, 'ItemClassEX': item, 'Weight': weight, 'Feature': None}
+                    out['MonsterDropItemInfo'].append(tuple(values[c] for c in cols))
+    return out
+
+
+def overrides(spec: dict) -> dict:
+    return {'feature_values': spec.get('feature_values', {}), 'level_exp': spec.get('level_exp')}
+
+
+def _apply_overrides(db: sqlite3.Connection, spec: dict, table_ref: dict[str, str]) -> None:
+    """FeatureMatrix value changes (every column holding `from` gets `to`) and LevelUpExpInfo rows switched on."""
+    if 'FeatureMatrix' in table_ref:
+        cols = [c for c in columns(db, 'FeatureMatrix', 'main') if c != 'Feature']
+        for feature, change in spec.get('feature_values', {}).items():
+            for c in cols:
+                db.execute(f'UPDATE {table_ref["FeatureMatrix"]} SET [{c}]=? WHERE Feature=? AND [{c}]=?',
+                           (change['to'], feature, change['from']))
+    level = spec.get('level_exp')
+    if level and 'LevelUpExpInfo' in table_ref:
+        db.executemany(f'UPDATE {table_ref["LevelUpExpInfo"]} SET Feature=? WHERE Level=? AND Feature=?',
+                       [(level['feature'], n, level.get('from', 'Disable')) for n in level['levels']])
+
+
+# ---------------------------------------------------------------- server overlay and client copy
+
+def imported_rows(db: sqlite3.Connection, paths: list[Path], spec: dict, schema: str = 'main') -> dict[str, list[tuple]]:
+    known = {r[0].lower() for r in db.execute(f'SELECT Feature FROM {schema}.[FeatureMatrix]') if r[0]}
+    known |= {r['Feature'].lower() for r in spec.get('feature_rows', [])}
+    out: dict[str, list[tuple]] = collections.defaultdict(list)
+    for path in paths:
+        with closing(sqlite3.connect(f'file:{path}?mode=ro', uri=True)) as imported:
+            meta = dict(imported.execute('SELECT key, value FROM _meta'))
+            content = next((c for c in spec.get('contents', []) if c['slug'] == meta['slug']), {})
+            for table in KEYS:
+                _, rows = converted(db, imported, table, meta['feature'], known, content.get('scale_from'), schema)
+                out[table] += rows
+    return out
+
+
+def install_server(db: sqlite3.Connection, paths: list[Path] | None = None, spec: dict | None = None) -> dict:
+    """TEMP views in front of the server content (after content_additions and class_imports): each touched
+    table is copied as the current view shows it, changed and extended, and the view reads the copy."""
+    spec = load_spec() if spec is None else spec
+    paths = load_imports() if paths is None else paths
+    added = imported_rows(db, paths, spec)
+    for table, rows in written_rows(db, spec).items():
+        added[table] += rows
+    touched = {t for t, r in added.items() if r}
+    if spec.get('feature_values'):
+        touched.add('FeatureMatrix')
+    if spec.get('level_exp'):
+        touched.add('LevelUpExpInfo')
+    views = {r[0] for r in db.execute("SELECT name FROM temp.sqlite_master WHERE type='view'")}
+    refs = {}
+    for table in sorted(touched):
+        if not columns(db, table):
+            continue
+        db.execute(f'CREATE TEMP TABLE [_stage_{table}] AS SELECT * FROM [{table}]')
+        if table in views:
+            db.execute(f'DROP VIEW temp.[{table}]')
+        refs[table] = f'temp.[_stage_{table}]'
+    _apply_overrides(db, spec, refs)
+    for table, ref in refs.items():
+        cols = columns(db, table)
+        db.executemany(f'INSERT INTO {ref} VALUES ({",".join("?" * len(cols))})', added.get(table, []))
+        db.execute(f'CREATE TEMP VIEW [{table}] AS SELECT * FROM {ref}')
+    db.commit()
+    return {t: len(added.get(t, [])) for t in sorted(refs)}
+
+
+def apply_client(db: sqlite3.Connection, original: sqlite3.Connection | None, paths: list[Path] | None = None,
+                 spec: dict | None = None) -> dict:
+    """The client copy's heroes.db3: each table this layer touches comes back to its rows in `original` (the
+    copy before laboratory changes), then gets the changes and the added rows. Run after class_imports, whose
+    tables (FeatureMatrix) it leaves to that restore: the changes here are idempotent."""
+    spec = load_spec() if spec is None else spec
+    paths = load_imports() if paths is None else paths
+    report = {}
+    if original is not None:
+        import class_imports  # noqa: PLC0415 (it restores and refills its own tables, FeatureMatrix among them)
+        for table in (t for t in TABLES if t not in class_imports.TABLES):
+            if columns(db, table) and columns(original, table):
+                cols = columns(db, table)
+                db.execute(f'DELETE FROM main.[{table}]')
+                db.executemany(f'INSERT INTO main.[{table}]({",".join(f"[{c}]" for c in cols)}) VALUES({",".join("?" * len(cols))})',
+                               original.execute(f'SELECT {",".join(f"[{c}]" for c in cols)} FROM main.[{table}]'))
+    added = imported_rows(db, paths, spec)
+    for table, rows in written_rows(db, spec).items():
+        added[table] += rows
+    _apply_overrides(db, spec, {t: f'main.[{t}]' for t in ('FeatureMatrix', 'LevelUpExpInfo') if columns(db, t)})
+    for table, rows in added.items():
+        cols = columns(db, table)
+        if cols and rows:
+            db.executemany(f'INSERT INTO main.[{table}]({",".join(f"[{c}]" for c in cols)}) VALUES({",".join("?" * len(cols))})', rows)
+        report[table] = len(rows) if cols else 0
+    return report
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument('--content', required=True, help='slug in stage_additions.json')
+    parser.add_argument('--na-database', type=Path, default=NA_DATABASE)
+    parser.add_argument('--out', type=Path, default=IMPORTS)
+    args = parser.parse_args()
+    import content_additions  # noqa: PLC0415
+    try:
+        print(json.dumps(build(args.content, load_spec(), args.na_database, content_additions.SERVER_DATABASE, args.out)))
+    except (StageImportError, sqlite3.Error, OSError) as error:
+        print(json.dumps({'built': False, 'error': str(error)}))
+        return 2
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

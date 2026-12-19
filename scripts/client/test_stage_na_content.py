@@ -1,0 +1,133 @@
+import json
+import struct
+import tempfile
+import unittest
+from pathlib import Path
+
+import stage_na_content as snc
+
+MOTION = (b'"motion"\n{\n'
+          b'\t"0"\n\t{\n\t\t"event"\t"AE_CL_PLAY_EFFECT\tfoo"\n\t}\n'
+          b'\t"12"\n\t{\n\t\t"event"\t"AE_EOCHAID_FORCE_AI_MODE\tmode_pm_lv1"\n\t\t"is_finally"\t"1"\n\t}\n'
+          b'\t// __AEE__ "12"\t{\t"event"\t"AE_EOCHAID_FORCE_AI_MODE\tmode_pm_lv1"\t} __AEE__\n'
+          b'\t// __AEE__ "0"\t{\t"event"\t"AE_CL_PLAY_EFFECT\tfoo"\t} __AEE__\n'
+          b'}\n')
+
+VARIATIONS = b'''"npc_variations"
+{
+	"npc_dullahan"
+	{
+		"base"
+		{
+			"model"	"models\\monster\\dullahan\\dullahan.mdl"
+		}
+		"general"
+		{
+			"base"	"base"
+			"model"	"models\\monster\\dullahan\\dullahan_general.mdl"
+		}
+	}
+	"npc_kobold"
+	{
+		"base"
+		{
+			"model"	"models/monster/kobold/kobold.mdl"
+		}
+		"saw"
+		{
+			"base"	"base"
+			"model"	"models/monster/kobold/kobold3_saw.mdl"
+		}
+		"other"
+		{
+			"model"	"models/monster/kobold/kobold_other.mdl"
+		}
+	}
+}
+'''
+
+
+def bsp(materials: list[str], props: list[str]) -> bytes:
+    """A VBSP 20 header with lump 43 (TexDataStringData) and lump 35 (one `sprp` game lump)."""
+    header = 8 + 16 * 64 + 4
+    strings = b''.join(m.encode() + b'\0' for m in materials)
+    names = struct.pack('<i', len(props)) + b''.join(p.encode().ljust(128, b'\0') for p in props)
+    game_at = header + len(strings)
+    sprp_at = game_at + 4 + 16
+    game = struct.pack('<i', 1) + struct.pack('<iHHii', int.from_bytes(b'sprp', 'big'), 0, 10, sprp_at, len(names))
+    data = bytearray(b'VBSP' + struct.pack('<i', 20) + bytes(16 * 64) + bytes(4))
+    struct.pack_into('<ii', data, 8 + 16 * 43, header, len(strings))
+    struct.pack_into('<ii', data, 8 + 16 * 35, game_at, len(game) + len(names))
+    return bytes(data) + strings + game + names
+
+
+class EventTest(unittest.TestCase):
+    def test_unknown_event_blocks_and_comments_leave(self):
+        data, removed = snc.without_unknown_events(MOTION, {'AE_CL_PLAY_EFFECT'})
+        self.assertEqual(removed, ['AE_EOCHAID_FORCE_AI_MODE'])
+        self.assertNotIn(b'AE_EOCHAID', data)
+        self.assertIn(b'"event"\t"AE_CL_PLAY_EFFECT\tfoo"', data)
+        self.assertIn(b'__AEE__ "0"', data)
+        self.assertEqual(data.count(b'{'), data.count(b'}'))
+
+    def test_known_events_come_from_dll_strings(self):
+        path = Path(tempfile.mkdtemp()) / 'server.dll'
+        path.write_bytes(b'MZ\0\0AE_CL_PLAY_EFFECT\0junk AE_SNATCH_EVENT\0AE_partial')
+        self.assertEqual(snc.known_events([path, path.with_name('missing.dll')]), {'AE_CL_PLAY_EFFECT', 'AE_SNATCH_EVENT'})
+
+
+class BspTest(unittest.TestCase):
+    def test_materials_and_static_props(self):
+        data = bsp(['Nature/Grass01', 'models\\Props\\Rock'], ['models/props/rock_01.mdl', 'Models\\Tree.mdl'])
+        self.assertEqual(snc.bsp_dependencies(data), ['materials/nature/grass01.vmt', 'materials/models/props/rock.vmt',
+                                                      'models/props/rock_01.mdl', 'models/tree.mdl'])
+        self.assertEqual(snc.bsp_dependencies(b'IDST'), [])
+
+
+class VariationTest(unittest.TestCase):
+    def test_whole_class_or_used_variations_with_their_base(self):
+        models = snc.variation_models(VARIATIONS, {'npc_dullahan': None, 'npc_kobold': {'saw'}})
+        self.assertEqual(models, {'models/monster/dullahan/dullahan.mdl', 'models/monster/dullahan/dullahan_general.mdl',
+                                  'models/monster/kobold/kobold.mdl', 'models/monster/kobold/kobold3_saw.mdl'})
+
+
+class StageTest(unittest.TestCase):
+    def test_stage_copies_what_the_169_lacks_in_its_layout(self):
+        root = Path(tempfile.mkdtemp())
+        na, lab, out = root / 'na', root / 'lab', root / 'out'
+        files = {
+            'maps/3_23.bsp': bsp(['dullahan/floor'], ['models/props/dullahan_pillar.mdl']),
+            'maps/3_23.txt': b'minimap',
+            'maps/3_15.bsp': bsp([], []),
+            'materials/dullahan/floor.vmt': b'"LightmappedGeneric" { "$basetexture" "dullahan/floor" }',
+            'materials/dullahan/floor.vtf': b'VTF',
+            'models/monster/dullahan/_dullahan_attack_motion.txt': MOTION,
+            'scripts/npc_variations.txt': VARIATIONS,
+            'sound/monster/dullahan/roar.wav': b'RIFF',
+        }
+        for rel, data in files.items():
+            (na / rel).parent.mkdir(parents=True, exist_ok=True)
+            (na / rel).write_bytes(data)
+        (lab / 'scripts').mkdir(parents=True)
+        (lab / 'scripts/npc_variations.txt').write_bytes(b'"npc_variations"\n{\n}\n')
+        (lab / 'maps/3_15').mkdir(parents=True)
+        dll = root / 'client.dll'
+        dll.write_bytes(b'AE_CL_PLAY_EFFECT\0')
+        manifest = snc.stage('s3-ep7-donegal-dullahan', na, lab, out, {'npc_dullahan': None}, [dll])
+        paths = {f['path'] for f in manifest['files']}
+        self.assertEqual(paths, {'maps/3_23/3_23.bsp', 'materials/dullahan/floor.vmt', 'materials/dullahan/floor.vtf',
+                                 'models/monster/dullahan/_dullahan_attack_motion.txt', 'sound/monster/dullahan/roar.wav'})
+        # the variation models are not in this NA tree: only the BSP's static prop is reported
+        self.assertEqual(manifest['missing'], ['models/props/dullahan_pillar.mdl'])
+        self.assertEqual(manifest['stripped_events'], {'models/monster/dullahan/_dullahan_attack_motion.txt': ['AE_EOCHAID_FORCE_AI_MODE']})
+        self.assertEqual([m['path'] for m in manifest['merge']], ['scripts/npc_variations.txt'])
+        self.assertEqual((out / 'maps/3_23/3_23.bsp').read_bytes(), files['maps/3_23.bsp'])
+        self.assertEqual(json.loads((out / snc.MANIFEST).read_text())['content'], 's3-ep7-donegal-dullahan')
+
+    def test_unknown_content_is_refused(self):
+        with self.assertRaises(snc.StageError):
+            snc.stage('nope', Path('.'), Path('.'), Path('.'))
+
+
+if __name__ == '__main__':
+    unittest.main()

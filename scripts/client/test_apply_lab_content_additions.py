@@ -15,6 +15,32 @@ ROW = {'ShopID': 'FERGHUS_Shop', 'Order': 124, 'ItemClass': 'enhance_elixir', 'C
        'RestrictionPeriodDay': 0, 'RestrictionCount': 0, 'Feature': None}
 
 
+class StageContentManifestTest(unittest.TestCase):
+    def manifest(self, needles=('dullahan', 'npc_ghost'), path='maps/3_23/3_23.bsp'):
+        assets = Path(tempfile.mkdtemp())
+        root = assets / 'content' / 's3-ep7-donegal-dullahan'
+        (root / 'maps/3_23').mkdir(parents=True)
+        (root / 'maps/3_23/3_23.bsp').write_bytes(b'VBSP')
+        (root / 'merge/scripts').mkdir(parents=True)
+        (root / 'merge/scripts/npc_variations.txt').write_bytes(b'"npc_variations" {}')
+        (root / a.CONTENT_MANIFEST).write_text(json.dumps({
+            'files': [{'path': path, 'sha256': '0' * 64}],
+            'merge': [{'path': 'scripts/npc_variations.txt', 'needles': list(needles)}]}), encoding='utf-8')
+        return assets
+
+    def test_maps_and_merges_of_a_staged_content(self):
+        assets = self.manifest()
+        self.assertEqual([f[0] for f in a.content_asset_files(assets)], ['maps/3_23/3_23.bsp'])
+        self.assertEqual([(m[0], m[2]) for m in a.content_merges(assets)], [('scripts/npc_variations.txt', ('dullahan', 'npc_ghost'))])
+        self.assertEqual(a.class_asset_files(assets), [])  # content is not a class layer
+
+    def test_bad_entries_are_refused(self):
+        with self.assertRaises(PreparationError):
+            a.content_merges(self.manifest(needles=('a',)))
+        with self.assertRaises(PreparationError):
+            a.content_asset_files(self.manifest(path='bin/server.dll'))
+
+
 class MarketplaceTabsTest(unittest.TestCase):
     def test_lab_tabs_open_delia_and_add_miri_after_the_weapons(self):
         original = [('WEAPON', 'PHANTOMDAGGER', 'Hagie'), ('WEAPON', 'BASTARDSWORD', 'Delia'), ('ETC', 'ETC_ETC', None)]
