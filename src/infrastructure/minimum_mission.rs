@@ -283,6 +283,29 @@ pub async fn member_info(
             equipped.push((*part, Some(class)));
         }
     }
+    // Gear.ToAbilityInfo: the item abilities of the equipped Combine Craft parts.
+    let ability_list = match assets.enhance.as_ref() {
+        Some(contents) => {
+            let ids: Vec<i64> = view.equipment.iter().map(|(_, id)| *id).collect();
+            let mut attributes = super::minimum_inventory::load_attributes(&mut tx, &ids).await?;
+            let mut items: Vec<(String, crate::domain::item_attribute::Attributes)> = Vec::new();
+            for (_, id) in &view.equipment {
+                let class: Vec<u8> = sqlx::query_scalar(
+                    "SELECT item_class_utf16 FROM game_items WHERE id=$1 AND owner_id=$2",
+                )
+                .bind(id)
+                .bind(cid)
+                .fetch_one(&mut *tx)
+                .await?;
+                items.push((text(&class)?, attributes.remove(id).unwrap_or_default()));
+            }
+            crate::domain::combine_craft::ability_list(
+                contents.combine(),
+                items.iter().map(|(c, a)| (c.as_str(), a.as_slice())),
+            )
+        }
+        None => Vec::new(),
+    };
     let quick = super::minimum_quickslot::load(&mut tx, assets, cid).await?;
     let held: Vec<(Vec<u8>, i32)> = sqlx::query_as(
         "SELECT item_class_utf16,count FROM game_items WHERE owner_id=$1 ORDER BY id LIMIT 4097",
@@ -388,7 +411,7 @@ pub async fn member_info(
         def_map: Dict(Some(m.def_map.into_iter().collect())),
         armor_hp_map: Dict(Some(m.armor_hp.into_iter().collect())),
         equipped_items: Dict(Some(equipped)),
-        ability_list: Some(Vec::new()),
+        ability_list: Some(ability_list),
         status_effect_dict: StrDict(Some(Vec::new())),
         status_effects: Some(status_effects),
         destroyed_def: m.destroyed_def,

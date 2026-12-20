@@ -335,3 +335,10 @@ Pré-condições: `game` reconstruído com este passo e `item-enhance.json` reex
 - [ ] Extrair uma parte (opção de decompor/extrair do cliente, relatar onde fica) → custa 2.000 de ouro e dá `combine_material_sign_lv1`; a parte some.
 - [ ] Relogar → peça, partes e materiais preservados.
 Limites conhecidos: decompor itens que não são partes (Manufacture) não está migrado (sem resposta); habilidades sem efeito em combate (CC6).
+
+### CC6a — Habilidade de item ativa na fase
+Pré-condições: `game` reconstruído com este passo; peça masculina ou arma da Regina combinada (CC4) ou com partes pelo painel (CC1), com uma parte tier 5 que tenha habilidade de combate (ex.: arma com `ability_atk_s3ch1_earthquake_lv5`); equipada.
+- [ ] Entrar numa fase e lutar → o efeito da habilidade aparece em combate (relatar o que vê: terremoto, escudo de dano etc.).
+- [ ] A mesma peça desequipada → sem o efeito.
+- [ ] Peça feminina da Regina com habilidade gravada pelo painel → sem efeito (no 1.69 a combinação dela está desligada e o jogo não envia a habilidade).
+Limites conhecidos: bônus de drop por habilidade (evento 2, CC6b) ainda não.

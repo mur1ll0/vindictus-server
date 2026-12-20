@@ -935,6 +935,31 @@ pub fn change_part(
     })
 }
 
+/// Gear.ToAbilityInfo: for each equipped item whose class has an enabled CombineCraftInfo,
+/// the non-zero Arg2 of PS_0..PS_<PartCount-1> (an AbilityClassInfo.ID), without repeats,
+/// in equipment order. `attribute(item, name)` is the item's (Value, Arg, Arg2).
+pub fn ability_list<'a, I>(contents: &Contents, items: I) -> Vec<i32>
+where
+    I: IntoIterator<Item = (&'a str, &'a [super::item_attribute::Attribute])>,
+{
+    let mut out: Vec<i32> = Vec::new();
+    for (class, attributes) in items {
+        let Some(craft) = contents.enabled_craft(class) else {
+            continue;
+        };
+        for k in 0..craft.groups.len() {
+            let name = parts_stat_name(k);
+            if let Some(a) = attributes.iter().find(|a| a.name == name)
+                && a.arg2 != 0
+                && !out.contains(&a.arg2)
+            {
+                out.push(a.arg2);
+            }
+        }
+    }
+    out
+}
+
 /// DecomposeItemProcessor for a part item: (ExtractPrice, ExtractResultItem); `None` when
 /// the class is not a part (the Manufacture decompose, not this processor's part branch).
 pub fn extraction<'a>(contents: &'a Contents, class: &str) -> Option<(i32, Option<&'a str>)> {
@@ -1320,6 +1345,48 @@ mod tests {
             Some((2000, Some("combine_material_sign_lv1")))
         );
         assert_eq!(extraction(&c, "stone"), None);
+    }
+
+    #[test]
+    fn the_ability_list_reads_the_enabled_crafts_parts() {
+        let base = contents();
+        let parts: Vec<Part> = [11, 19]
+            .iter()
+            .map(|id| base.part(*id).unwrap().clone())
+            .collect();
+        let craft = |class: &str, enabled| Craft {
+            item_class: class.into(),
+            price: 1,
+            groups: vec!["apart1_upper".into(), "apart2".into()],
+            enabled,
+        };
+        let c = Contents::new(
+            vec![craft("upper_male", true), craft("upper_female", false)],
+            parts,
+            vec![],
+            vec![],
+            vec![],
+        )
+        .unwrap();
+        let attr = |n: &str, arg2: i32| super::super::item_attribute::Attribute {
+            name: n.into(),
+            value: "2;1".into(),
+            arg: 11,
+            arg2,
+        };
+        let male = vec![attr("PS_0", 900), attr("PS_1", 0), attr("PS_4", 950)];
+        let other = vec![attr("PS_0", 900), attr("PS_1", 901)];
+        assert_eq!(
+            ability_list(
+                &c,
+                [
+                    ("upper_male", male.as_slice()),
+                    ("upper_female", other.as_slice()),
+                    ("upper_male", other.as_slice()),
+                ]
+            ),
+            [900, 901]
+        );
     }
 
     #[test]

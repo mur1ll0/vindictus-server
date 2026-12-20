@@ -4279,3 +4279,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: B3 CC1–CC5 testáveis.
 - Commits: este commit (docs).
 - Pendente / próxima ação: operador testa B3 CC1–CC5; CC6 (habilidades de item em combate e `AbilityBonus` de prop).
+
+## 2026-12-20 — CC6a: habilidades de item na entrada da fase
+- Feito: `Gear.ToAbilityInfo` (C#) portado em `combine_craft::ability_list` e ligado ao `GameJoinMemberInfo.AbilityList` do `minimum_mission` (antes sempre vazio): `Arg2` não nulos dos `PS_<k>` das peças equipadas cuja `CombineCraftInfo` está ligada, sem repetir, na ordem do equipamento. O cliente executa os efeitos; o servidor só usa a lista no bônus de drop (CC6b, separado: `PropDropTable`/`NamedPropDropTable.AbilityBonus`).
+- Verificação: `cargo test --lib combine_craft` 7 OK (novo `the_ability_list_reads_the_enabled_crafts_parts`); PostgreSQL `minimum_mission` 3 OK; `--test mission_wire` 4 OK; `cargo clippy --lib --tests` 0 avisos. Logs `.cache/verification/cc6-*.log`.
+- Cliente: `docs/client-tests/B3-equipamento.md`, entrada CC6a.
+- Commits: este commit (feat(combine): CC6a); Docker logo depois.
+- Pendente / próxima ação: operador testa B3 CC1–CC6a; CC6b (bônus de drop por habilidade).
