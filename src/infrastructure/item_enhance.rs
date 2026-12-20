@@ -334,6 +334,71 @@ struct SkillEnhanceGroupRow {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct CombineCraftRow {
+    source_index: usize,
+    #[serde(deserialize_with = "nullable")]
+    item_utf16: Option<PrivateText>,
+    price: i32,
+    /// (PartsGroupN, PartsGroupIconN) for N = 1..=5.
+    groups: Vec<[Option<PrivateText>; 2]>,
+    #[serde(deserialize_with = "nullable")]
+    feature: Option<String>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CombinePartRow {
+    source_index: usize,
+    id: i32,
+    #[serde(deserialize_with = "nullable")]
+    group_utf16: Option<PrivateText>,
+    #[serde(deserialize_with = "nullable")]
+    item_utf16: Option<PrivateText>,
+    changing_material_group: i32,
+    /// ItemContents.GetCombineCraftPartStat order (combine_craft::PART_STATS).
+    stats: [i32; 18],
+    #[serde(deserialize_with = "nullable")]
+    enhance_type: Option<PrivateText>,
+    #[serde(deserialize_with = "nullable")]
+    quality_type: Option<PrivateText>,
+    #[serde(deserialize_with = "nullable")]
+    enchant_max_level: Option<i32>,
+    #[serde(deserialize_with = "nullable")]
+    ability_group: Option<PrivateText>,
+    #[serde(deserialize_with = "nullable")]
+    feature: Option<String>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct VariableStatRow {
+    source_index: usize,
+    #[serde(deserialize_with = "nullable")]
+    item_utf16: Option<PrivateText>,
+    #[serde(deserialize_with = "nullable")]
+    spec: Option<PrivateText>,
+    #[serde(deserialize_with = "nullable")]
+    feature: Option<String>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AbilityGroupRow {
+    source_index: usize,
+    #[serde(deserialize_with = "nullable")]
+    id: Option<PrivateText>,
+    #[serde(deserialize_with = "nullable")]
+    ability_utf16: Option<PrivateText>,
+    #[serde(deserialize_with = "nullable")]
+    probability: Option<String>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AbilityRow {
+    source_index: usize,
+    id: i32,
+    #[serde(deserialize_with = "nullable")]
+    ability_utf16: Option<PrivateText>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Feature {
     key: String,
     value: Option<String>,
@@ -370,6 +435,11 @@ pub struct Profile {
     skill_enhance: Vec<SkillEnhanceRow>,
     skill_enhance_materials: Vec<SkillEnhanceMaterialRow>,
     skill_enhance_groups: Vec<SkillEnhanceGroupRow>,
+    combine_crafts: Vec<CombineCraftRow>,
+    combine_parts: Vec<CombinePartRow>,
+    variable_stats: Vec<VariableStatRow>,
+    ability_groups: Vec<AbilityGroupRow>,
+    abilities: Vec<AbilityRow>,
     features: Vec<Feature>,
 }
 
@@ -429,6 +499,8 @@ pub struct Contents {
     skill_enhance_materials: BTreeMap<String, crate::domain::skill_enhance::Material>,
     /// SkillInfo.GetAvailableSkillEnhanceGroup of the skills with a group text.
     skill_enhance_groups: BTreeMap<String, Vec<i32>>,
+    /// Combine Craft crafts, parts, VariableStatInfo and abilities.
+    combine: crate::domain::combine_craft::Contents,
 }
 
 /// RecipeID, Target rows (AddItem sums) and Material rows (priced when used).
@@ -542,7 +614,22 @@ impl Profile {
             + p.skill_enhance.len()
             + p.skill_enhance_materials.len()
             + p.skill_enhance_groups.len();
-        if p.format_version != 7
+        let combine_rows = p.combine_crafts.len()
+            + p.combine_parts.len()
+            + p.variable_stats.len()
+            + p.ability_groups.len()
+            + p.abilities.len();
+        if p.format_version != 8
+            || combine_rows > 65536
+            || !ordered(&p.combine_crafts, |r| r.source_index)
+            || p.combine_crafts.iter().any(|r| r.groups.len() != 5)
+            || !ordered(&p.combine_parts, |r| r.source_index)
+            || !ordered(&p.variable_stats, |r| r.source_index)
+            || !ordered(&p.ability_groups, |r| r.source_index)
+            || !ordered(&p.abilities, |r| r.source_index)
+            || p.ability_groups
+                .iter()
+                .any(|r| r.probability.as_ref().is_some_and(|v| v.len() > 64))
             || p.craft_shops.len() > 65536
             || !ordered(&p.craft_shops, |r| r.source_index)
             || manufacture_rows > 65536
@@ -1005,8 +1092,74 @@ impl Profile {
                 return Err(fail());
             }
         }
+        out.combine = self.combine(&policy)?;
         out.policy = Some(policy);
         Ok(out)
+    }
+
+    /// ItemContents' Combine Craft dictionaries: every CombineCraftInfo row with its
+    /// FeatureMatrix state, the enabled parts and VariableStatInfo rows, the ability groups.
+    fn combine(
+        &self,
+        policy: &crate::domain::feature_policy::FeaturePolicy,
+    ) -> Result<crate::domain::combine_craft::Contents, MinimumError> {
+        use crate::domain::combine_craft as cc;
+        let enabled = |f: &Option<String>| policy.is_enabled(f.as_deref()).map_err(|_| fail());
+        let mut crafts = Vec::new();
+        for r in &self.combine_crafts {
+            let mut groups = Vec::new();
+            for [group, icon] in &r.groups {
+                if let (Some(group), Some(_)) = (text(group.as_ref())?, icon) {
+                    groups.push(group);
+                }
+            }
+            crafts.push(cc::Craft {
+                item_class: key(r.item_utf16.as_ref())?,
+                price: r.price,
+                groups,
+                enabled: enabled(&r.feature)?,
+            });
+        }
+        let mut parts = Vec::new();
+        for r in &self.combine_parts {
+            if enabled(&r.feature)? {
+                parts.push(cc::Part {
+                    id: r.id,
+                    group: key(r.group_utf16.as_ref())?,
+                    item_class: key(r.item_utf16.as_ref())?,
+                    changing_material_group: r.changing_material_group,
+                    stats: r.stats,
+                    enhance_type: text(r.enhance_type.as_ref())?,
+                    quality_type: text(r.quality_type.as_ref())?,
+                    enchant_max_level: r.enchant_max_level,
+                    ability_group: text(r.ability_group.as_ref())?,
+                });
+            }
+        }
+        let mut variable = Vec::new();
+        for r in &self.variable_stats {
+            if enabled(&r.feature)? {
+                variable.push((
+                    key(r.item_utf16.as_ref())?,
+                    text(r.spec.as_ref())?.unwrap_or_default(),
+                ));
+            }
+        }
+        let mut groups = Vec::new();
+        for r in &self.ability_groups {
+            groups.push((
+                key(r.id.as_ref())?,
+                cc::GroupAbility {
+                    ability_class: key(r.ability_utf16.as_ref())?,
+                    probability: r.probability.clone().unwrap_or_default(),
+                },
+            ));
+        }
+        let mut abilities = Vec::new();
+        for r in &self.abilities {
+            abilities.push((key(r.ability_utf16.as_ref())?, r.id));
+        }
+        cc::Contents::new(crafts, parts, variable, groups, abilities).map_err(|_| fail())
     }
 }
 
@@ -1065,6 +1218,40 @@ impl Contents {
             .get(self.quality_type(class).unwrap_or(""))
             .and_then(|l| l.get(&level))
             .map_or(&[], Vec::as_slice)
+    }
+    /// The rows of a QualityType at the level (GetQualityStatInfo with the key resolved).
+    pub fn quality_stat_rows_of(&self, kind: &str, level: i32) -> &[EnhanceStat] {
+        if level <= 0 {
+            return &[];
+        }
+        self.quality_stats
+            .get(kind)
+            .and_then(|l| l.get(&level))
+            .map_or(&[], Vec::as_slice)
+    }
+    /// The Combine Craft contents.
+    pub fn combine(&self) -> &crate::domain::combine_craft::Contents {
+        &self.combine
+    }
+    /// GetEnhanceInfo by EnhanceType (a combined item's main part type).
+    pub fn info_of(&self, kind: &str, level: i32) -> Option<&EnhanceInfo> {
+        self.infos.get(kind)?.get(&level)
+    }
+    /// GetEnhanceInfo then GetEnhanceStatInfo by EnhanceType.
+    pub fn stat_rows_of(&self, kind: &str, level: i32) -> Option<StatRows<'_>> {
+        self.infos.get(kind)?.get(&level)?;
+        Some(
+            self.stats
+                .get(kind)
+                .and_then(|l| l.get(&level))
+                .map(Vec::as_slice),
+        )
+    }
+    /// GetEnhanceMaxLevel of an EnhanceType, -1 without enabled rows.
+    pub fn max_level_of(&self, kind: Option<&str>) -> i32 {
+        kind.and_then(|k| self.infos.get(k))
+            .and_then(|l| l.keys().next_back().copied())
+            .unwrap_or(-1)
     }
     /// GetQualityDiceInfo: (Quality, Dice) in insertion order (empty when unknown).
     pub fn quality_dice(&self, item_type: &str) -> &[(i32, i32)] {

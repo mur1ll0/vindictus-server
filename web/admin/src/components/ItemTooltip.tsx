@@ -5,7 +5,7 @@ import { ItemIcon } from '@/components/ItemIcon';
 import { cn } from '@/lib/utils';
 
 /** Rarity text colors of the tooltip (panel approximation of ItemToolTip.gfx). */
-const RARITY_COLOR: Record<number, string> = { 1: '#e5e5e5', 2: '#aaed7d', 3: '#7cc4ff', 4: '#d58cff', 5: '#ff9b3d' };
+export const RARITY_COLOR: Record<number, string> = { 1: '#e5e5e5', 2: '#aaed7d', 3: '#7cc4ff', 4: '#d58cff', 5: '#ff9b3d' };
 
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 

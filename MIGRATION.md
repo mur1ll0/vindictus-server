@@ -18,7 +18,7 @@ Migração completa: **NÃO CONCLUÍDA**.
 ## Próxima ação retomável
 
 0. Trilha N95 (nível 95): **parado no operador** — sessão de cliente pelo roteiro `docs/client-tests/N95-nivel-95.md`, checkpoint N95-2a (Eochaid no `3_19`) primeiro; camada ligada pelo marcador `.cache/private-content/stage-imports/enabled`.
-0a. Relato Mirilab (19/12): carga (peso) pela classe e nível da personagem corrigida para todas as classes (B3 PW1, `base_loads` em `npc-scripts.json`); Draker Mastery: rank 9 liberado (decisão D-MP1 do operador, 19/12; ranks 10–12 fora pelo teto 95), cliente C4 MP1; refino e qualidade (tier azul/roxo/laranja) das peças nível 90 da Regina dependem do Combine Craft (B3 item 5), o painel agora explica a falta de refino. Perfis republicados e Docker reconstruído em 19/12 (inclui o `d54c48d` da N95, cujo refresh das 22:04 tinha falhado).
+0a. Relato Mirilab (19/12): carga (peso) pela classe e nível da personagem corrigida para todas as classes (B3 PW1, `base_loads` em `npc-scripts.json`); Draker Mastery: rank 9 liberado (decisão D-MP1 do operador, 19/12; ranks 10–12 fora pelo teto 95), cliente C4 MP1; tier (azul/roxo/laranja) e refino das peças nível 90: Combine Craft completo decidido pelo operador em 19/12 (`docs/future/combine-craft.md`), CC1 feito (partes, refino e scroll pela parte principal no painel; cliente B3 CC1); próximo CC2 (refino no ferreiro do jogo com devolução de partes). Perfis republicados e Docker reconstruído em 19/12 (inclui o `d54c48d` da N95, cujo refresh das 22:04 tinha falhado).
 1. Rebuild do Docker (`COMPOSE_PARALLEL_LIMIT=1 docker compose build`, depois `docker compose up -d --wait`) e sessão de cliente do operador pelo roteiro `docs/client-tests/B5-pets.md` (checkpoints P3 e P6).
 2. Miri: aceita no cliente em 02/11/2026 (combate, grade e customização MG1–MG4, teclas da Delia regravadas MI45; `docs/future/miri-class-port.md`); branch `feat/miri-class` no `main`. Pendentes no cliente: B4 I3 (modelo substituto pelo painel, MG6), MI1–MI3 e MI30–MI36 sem relato isolado.
    - B2 RL1 (do ramo do `engine.dll`): rodar no cliente (barco sem trava; `engine.dll` do laboratório já com o patch).
@@ -35,7 +35,7 @@ Migração completa: **NÃO CONCLUÍDA**.
 | Roteiro | Situação |
 |---|---|
 | `docs/client-tests/B1-cidade.md` + `B2-fases.md` | Nenhuma entrada testada formalmente (missões já jogadas em sessões de diagnóstico de 22/10). RL1 (barco repetido sem trava, 31/10; patch `patch_engine_iocp_sign.py` já aplicado). RO (Rochester, 08/11: fala de story sector, cena de chegada uma vez, Gwynn, região no relogin). |
-| `docs/client-tests/B3-equipamento.md` | Nenhuma entrada testada (inclui DY1, ampola de tintura). |
+| `docs/client-tests/B3-equipamento.md` | Nenhuma entrada testada (inclui DY1, ampola de tintura, PW1 peso e CC1 tier/refino das peças nível 90). |
 | `docs/client-tests/B4-painel.md` | B4.2-L aceito; demais pendentes (inclui I2 editor de itens, I3 modelo substituto, P3 progressão, S1–S3 exclusão de personagem). |
 | `docs/client-tests/B5-pets.md` | P1–P9 pendentes (P9: pets no Depot, 30/10). |
 | `docs/client-tests/B5-multijogador.md` | MP1–MP7 pendentes (sessão única); requer duas contas e dois clientes (três para MP6). |
@@ -77,7 +77,7 @@ Decisões pendentes:
 
 ### B3 — pendências
 
-- [ ] Item 5: Combine Craft (inclui o tier das partes que dá stats, tipo de refino e encantamento máximo às peças de raid nível 90; Combine Craft da Regina feminina tem `Feature=Disable` no 1.69) e habilidades de item (`PS_<n>`, `Gear.ToAbilityInfo`, `AbilityBonus` de prop e de prop nomeado, anúncio `GameUI_Heroes_ItemAbility_Enable_Announce`).
+- [ ] Item 5: Combine Craft completo (`docs/future/combine-craft.md`; decisões de 19/12: femininas `Disable` liberadas só no painel, bônus máximo editável, habilidade escolhida no painel): CC1 partes pelo painel feito em 19/12; faltam CC2 refino no ferreiro com devolução de partes, CC3 partes como itens, CC4 combinação no NPC, CC5 troca/extração, CC6 habilidades em combate (`Gear.ToAbilityInfo`, `AbilityBonus` de prop e de prop nomeado, anúncio `GameUI_Heroes_ItemAbility_Enable_Announce`).
 - [ ] Tingir peça com a ampola colorida (`DyeItemCashMessage`).
 
 ### B5 — o que falta

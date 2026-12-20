@@ -1,13 +1,17 @@
 //! Item.Stat of an equipment item: ItemClassInfo.GetStat() plus the Stat of its
 //! attribute entities, as Item.UpdateItemStat(null) builds it. ENHANCE, QUALITY and
 //! PREFIX/SUFFIX carry a Stat (the enchant conditions read the owner's level, class, skill
-//! ranks and titles); ANTIBIND and RESTORED (set by MoveToBuybackStorage) have none. Other
+//! ranks and titles); each PS_<k> of a combined item adds its part's stat (COMBINATION has
+//! none, but its main part gives ENHANCE/QUALITY their types and the parts feed their
+//! multiplications, `domain::combine_craft`); ANTIBIND and RESTORED (set by
+//! MoveToBuybackStorage) have none. Other
 //! equipment attributes (ENHANCEOTHER feeds Gear.GetEnhanceOtherValue) are refused, so
 //! the applied EnhanceOther value is always 0.
 use super::{minimum_assets::Assets, minimum_character::MinimumError};
 use crate::{
     domain::{
         character_stats::Arithmetic,
+        combine_craft,
         enchant::{self, Context},
         enhance,
         item_attribute::Attributes,
@@ -150,8 +154,10 @@ pub(super) fn equipment_with(
                 "LOOK",
                 "COSTUMELOC",
                 "VALUE",
+                combine_craft::COMBINATION,
             ]
             .contains(&a.name.as_str())
+                && !combine_craft::is_parts_stat(&a.name)
         })
     {
         return Err(fail());
@@ -165,13 +171,36 @@ pub(super) fn equipment_with(
         return Ok(out);
     }
     let contents = assets.enhance.as_ref().ok_or_else(fail)?;
+    // A combined item (COMBINATION) reads its EnhanceType/QualityType from Item.MainPart
+    // and feeds Item.PartsStats to the Enhance/Quality multiplications.
+    let combine = contents.combine();
+    let combination = attributes.get(combine_craft::COMBINATION);
+    let main = combination
+        .map(|a| combine_craft::main_part(combine, &a.value))
+        .transpose()
+        .map_err(|_| fail())?
+        .flatten();
+    let parts = combination
+        .map(|_| {
+            combine_craft::parts_stats(combine, |name| {
+                attributes.get(name).map(|a| (a.value.as_str(), a.arg))
+            })
+        })
+        .transpose()
+        .map_err(|_| fail())?;
+    let enhance_kind = if combination.is_some() {
+        main.and_then(|p| p.enhance_type.as_deref())
+    } else {
+        contents.enhance_type(class)
+    };
     if let Some(value) = attributes.get(ENHANCE).map(|a| a.value.as_str()) {
         let run = |arithmetic| {
-            enhance::load(
+            enhance::load_with_parts(
                 Some(value),
                 0,
-                |level| contents.stat_rows(class, level),
+                |level| enhance_kind.and_then(|k| contents.stat_rows_of(k, level)),
                 base,
+                parts.as_ref(),
                 arithmetic,
             )
             .map_err(|_| fail())
@@ -188,8 +217,9 @@ pub(super) fn equipment_with(
         };
         out.stat.add(Some(&loaded.stat)).map_err(|_| fail())?;
         out.enhance_level = loaded.level;
-        out.effect = enhance::current_level(loaded.level, 0, |l| contents.info(class, l).is_some())
-            .and_then(|l| contents.info(class, l))
+        let info = |l| enhance_kind.and_then(|k| contents.info_of(k, l));
+        out.effect = enhance::current_level(loaded.level, 0, |l| info(l).is_some())
+            .and_then(info)
             .map(|i| i.effect);
     }
     if let Some(attribute) = attributes.get(QUALITY) {
@@ -198,9 +228,26 @@ pub(super) fn equipment_with(
         // rows), the same Add/Multiply rule as Enhance on a non-combined item.
         out.quality_level = attribute.arg;
         if attribute.arg != 0 {
-            let rows = contents.quality_stat_rows(class, attribute.arg);
-            let run =
-                |arithmetic| enhance::bonus_stat(base, Some(rows), arithmetic).map_err(|_| fail());
+            let rows = if combination.is_some() {
+                if attribute.arg <= 0 {
+                    &[][..]
+                } else {
+                    // GetQualityStatInfo of a combined item: a missing main part throws
+                    // (NullReferenceException), a null QualityType too (ContainsKey(null)).
+                    let kind = main
+                        .ok_or_else(fail)?
+                        .quality_type
+                        .as_deref()
+                        .ok_or_else(fail)?;
+                    contents.quality_stat_rows_of(kind, attribute.arg)
+                }
+            } else {
+                contents.quality_stat_rows(class, attribute.arg)
+            };
+            let run = |arithmetic| {
+                enhance::bonus_stat_with_parts(base, parts.as_ref(), Some(rows), arithmetic)
+                    .map_err(|_| fail())
+            };
             let stat = match assets.item_arithmetic {
                 Some(arithmetic) => run(arithmetic)?,
                 None => {
@@ -213,6 +260,23 @@ pub(super) fn equipment_with(
             };
             out.stat.add(Some(&stat)).map_err(|_| fail())?;
         }
+    }
+    // PartsStat entities (PS_<k>): the part's stat plus its rolled deltas.
+    for k in 0..combine_craft::PARTS_MAX {
+        let Some(a) = attributes.get(&combine_craft::parts_stat_name(k)) else {
+            continue;
+        };
+        let Some(lines) =
+            combine_craft::parts_stat_entity(combine, &a.value, a.arg).map_err(|_| fail())?
+        else {
+            continue;
+        };
+        let mut stat = ItemStat::default();
+        for (name, value) in lines {
+            stat.set(Some(&name.encode_utf16().collect::<Vec<_>>()), value)
+                .map_err(|_| fail())?;
+        }
+        out.stat.add(Some(&stat)).map_err(|_| fail())?;
     }
     for name in [PREFIX, SUFFIX] {
         let Some(attribute) = attributes.get(name) else {

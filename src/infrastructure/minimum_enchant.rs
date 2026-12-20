@@ -12,6 +12,7 @@ use super::{
 };
 use crate::{
     domain::{
+        combine_craft,
         enchant::{self, Protection, Random, result},
         give_item::GiveError,
         item_attribute::{self, Attributes},
@@ -408,6 +409,22 @@ pub async fn enchant(
                     "",
                     0.0,
                 )?]);
+            }
+            // EnchantSession: a combined item accepts enchants up to its main part's
+            // EnchantMaxLevel (a missing main part refuses; a null maximum allows).
+            if let Some(c) = attributes.get(combine_craft::COMBINATION) {
+                let main =
+                    combine_craft::main_part(contents.combine(), &c.value).map_err(|_| fail())?;
+                if main.is_none_or(|p| p.enchant_max_level.is_some_and(|m| info.level > m)) {
+                    tx.commit().await?;
+                    return Ok(vec![result_packet(
+                        result::LEVEL_CONSTRAINT,
+                        -1,
+                        -1,
+                        "",
+                        0.0,
+                    )?]);
+                }
             }
             // Timed enchants (Duration > 0) set an expiring Arg2: not migrated.
             if info.duration > 0 {

@@ -137,7 +137,7 @@ Pedido: na ficha (inventário), ao editar um item (ex.: uma longsword), escolher
 **Regras (domínio, novo `src/domain/item_upgrade.rs`)** para um item de classe C:
 - Enhance permitido se `enhance_type(C)` existe; níveis válidos = os níveis presentes em `EnhanceInfo` daquele tipo (0 = remover).
 - Prefixo/sufixo permitidos = `EnchantInfo` com `IsPrefix` correspondente, `Feature` habilitada, `is_available_to(info, C, categoria, EquipClass)` verdadeiro e `Enchantable(C)` ≠ 0; `Arg` dentro de `[MinArgValue, MaxArgValue]` (padrão: máximo); enchants com `Duration` > 0 (temporários) ficam fora no primeiro corte.
-- Item combinado (atributos `COMBINE*`), `ENHANCEOTHER` e atributos desconhecidos: recusa (o cálculo atual já recusa).
+- Item combinado: desde o CC1 (19/12/2026, `docs/future/combine-craft.md`) o editor grava as partes (`COMBINATION`/`PS_<k>`) e lê refino e scroll da parte principal. `ENHANCEOTHER` e atributos desconhecidos: recusa (o cálculo atual já recusa).
 - Sem alterar `ANTIBIND`, `QUALITY`, `LOOK`, `COSTUMELOC`: são preservados.
 
 **API**

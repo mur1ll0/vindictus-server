@@ -13,6 +13,9 @@ pub enum EnhanceError {
     /// GetEnhanceStatInfo returned null: the source foreach throws NullReferenceException.
     #[error("enhance info without stat rows")]
     MissingStats,
+    /// PartsStats.TryGetValue of a row without Base (ArgumentNullException).
+    #[error("stat row without Base on a combined item")]
+    PartsBase,
     #[error(transparent)]
     Stat(#[from] StatError),
 }
@@ -77,20 +80,41 @@ pub fn bonus_stat(
     rows: StatRows<'_>,
     arithmetic: Arithmetic,
 ) -> Result<ItemStat, EnhanceError> {
+    bonus_stat_with_parts(class_stat, None, rows, arithmetic)
+}
+
+/// Enhance/Quality.UpdateBonusStat(null) with the PartsStats of a combined item: a row
+/// applies when the class stat of its Base is positive or the parts carry that Base, and
+/// Multiply uses (float)(class stat + parts stat). PartsStats.TryGetValue(null) throws.
+pub fn bonus_stat_with_parts(
+    class_stat: &ItemStat,
+    parts: Option<&std::collections::BTreeMap<String, i32>>,
+    rows: StatRows<'_>,
+    arithmetic: Arithmetic,
+) -> Result<ItemStat, EnhanceError> {
     let rows = rows.ok_or(EnhanceError::MissingStats)?;
     let mut stat = ItemStat::default();
     for row in rows {
         let num = class_stat.get(row.base.as_deref());
-        if num <= 0 {
+        let part = match parts {
+            None => None,
+            Some(parts) => {
+                let base = row.base.as_deref().ok_or(EnhanceError::PartsBase)?;
+                let name = String::from_utf16(base).map_err(|_| EnhanceError::PartsBase)?;
+                parts.get(&name).copied()
+            }
+        };
+        if num <= 0 && part.is_none() {
             continue;
         }
         match row.value_type.as_deref() {
             Some("Add") => stat.set(row.stat.as_deref(), clr_i32(f64::from(row.value)))?,
             Some("Multiply") => {
                 let current = stat.get(row.stat.as_deref());
+                let sum = num.wrapping_add(part.unwrap_or(0));
                 stat.set(
                     row.stat.as_deref(),
-                    current.wrapping_add(multiply(num, row.value, arithmetic)),
+                    current.wrapping_add(multiply(sum, row.value, arithmetic)),
                 )?;
             }
             _ => {}
@@ -126,6 +150,18 @@ pub fn load<'a>(
     class_stat: &ItemStat,
     arithmetic: Arithmetic,
 ) -> Result<(bool, Loaded), EnhanceError> {
+    load_with_parts(value, applied_other, info, class_stat, None, arithmetic)
+}
+
+/// `load` for a combined item: `parts` is Item.PartsStats (UpdatePartsStat).
+pub fn load_with_parts<'a>(
+    value: Option<&str>,
+    applied_other: i32,
+    info: impl Fn(i32) -> Option<StatRows<'a>>,
+    class_stat: &ItemStat,
+    parts: Option<&std::collections::BTreeMap<String, i32>>,
+    arithmetic: Arithmetic,
+) -> Result<(bool, Loaded), EnhanceError> {
     let empty = Loaded {
         level: 0,
         stat: ItemStat::default(),
@@ -142,7 +178,7 @@ pub fn load<'a>(
     }
     let current = current_level(level, applied_other, |l| info(l).is_some()).and_then(&info);
     let stat = match current {
-        Some(rows) => bonus_stat(class_stat, rows, arithmetic)?,
+        Some(rows) => bonus_stat_with_parts(class_stat, parts, rows, arithmetic)?,
         None => ItemStat::default(),
     };
     Ok((true, Loaded { level, stat }))

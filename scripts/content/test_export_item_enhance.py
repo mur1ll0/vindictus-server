@@ -30,6 +30,17 @@ SCHEMA = (
     'CREATE TABLE SkillInfo(SkillID nvarchar,SkillEnhanceGroup nvarchar);'
     'CREATE TABLE QualityStatInfo(ItemType varchar,Quality int,Stat varchar,ValueType varchar,Value real,Base varchar);'
     'CREATE TABLE EnhanceInsteadMaterialInfo(ItemClass varchar,UseCount INT,Slot tinyint,EnhanceMin smallint,EnhanceMax smallint);'
+    'CREATE TABLE CombineCraftInfo(ItemClass varchar,CombinationPrice INT,PartsGroup1 varchar,PartsGroupIcon1 varchar,'
+    'PartsGroup2 varchar,PartsGroupIcon2 varchar,PartsGroup3 varchar,PartsGroupIcon3 varchar,PartsGroup4 varchar,'
+    'PartsGroupIcon4 varchar,PartsGroup5 varchar,PartsGroupIcon5 varchar,AppearQuestID varchar,Feature varchar);'
+    'CREATE TABLE CombineCraftPartsInfo(ID INT,PartsGroup varchar,ItemClass varchar,ChangingMaterialGroup INT,ATK INT,'
+    'ATK_Speed INT,Critical INT,Balance INT,MATK INT,DEF INT,Res_Critical INT,PVP_ATK INT,PVP_MATK INT,PVP_DEF INT,STR INT,'
+    'DEX INT,INT INT,WILL INT,LUCK INT,HP INT,STAMINA INT,TOWN_SPEED INT,EnhanceType varchar,QualityType varchar,'
+    'EnchantMaxLevel INT,AbilityClassGroup varchar,ExtractPrice INT,ExtractResultItem varchar,Feature varchar);'
+    'CREATE TABLE VariableStatInfo(ItemClass varchar,VariableStat varchar,Feature varchar);'
+    'CREATE TABLE AbilityClassGroupInfo(ID INT,AbilityClass varchar,Probability decimal);'
+    'CREATE TABLE AbilityClassInfo(ID INT,AbilityClass varchar,Event INT,Arg1 varchar,Arg2 varchar,Arg3 INT,'
+    'TargetQuestGroupID varchar);'
 )
 
 
@@ -63,6 +74,16 @@ def fill(db, ratio):
     db.execute('INSERT INTO CraftShopInfo VALUES (?,?,?,?,?,?)', ('FERGHUS_Craft', 15, 'recipe_sword', None, 0, None))
     db.executemany('INSERT INTO AntiBindInfo VALUES (?,?,?,?,?,?)', [('Base', None, None, 2, 0, None), ('Enhance', '9', '15', 0, 500, 'enEU')])
     db.execute('INSERT INTO EnhanceInsteadMaterialInfo VALUES (?,?,?,?,?)', ('gevne', 1, 1, 1, 15))
+    db.execute('INSERT INTO CombineCraftInfo VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+               ('upper_x', 350000, 'apart1', 'icon1', 'apart2', 'icon2', 'apart3', None, None, None, None, None,
+                None, 'Disable'))
+    db.execute('INSERT INTO CombineCraftPartsInfo VALUES (' + ','.join('?' * 29) + ')',
+               (11, 'apart1', 'part_5_1', 3, 0, 0, 0, 0, 0, 793, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                'PLATE_ARMOR_LVL5_15', 'ARMOR_LVL_8_5', 9, '2', 0, None, None))
+    db.execute('INSERT INTO VariableStatInfo VALUES (?,?,?)', ('part_5_1', 'DEF(139):Res_Critical(1)', None))
+    db.execute('INSERT INTO AbilityClassGroupInfo VALUES (?,?,?)', (2, 'ability_def_lv1', 25))
+    db.execute('INSERT INTO AbilityClassInfo VALUES (?,?,?,?,?,?,?)',
+               (2000101, 'ability_def_lv1', 0, None, None, 0, None))
     db.commit()
 
 
@@ -100,7 +121,7 @@ class ItemEnhanceExportTests(unittest.TestCase):
         self.assertEqual(p['stats'][1]['value'], single(-0.1))
         self.assertEqual([e['enhance_type'] for e in p['equips']], ['SWORD'.encode('utf-16-le').hex(), None])
         self.assertEqual(p['bonus'][0]['bonus'], struct.pack('>d', 3.3).hex())
-        self.assertEqual(sorted(f['key'] for f in p['features']), ['CraftPriceRatio', 'Delia', 'EnchantSuccessBonus', 'Enchant_DestructibleItems', 'EnhanceSuccessBonus', 'EnhanceSuccessBonus_Limit', 'Enhance_Ferghus_v2', 'Event_enhance_a_shot', 'Event_enhance_change_ratio', 'RestoreItem', 'RestoreItemCount', 'S3_CraftRenewal', 'SkillEnhance', 'enEU', 'manufacture_event_exp', 'zhCN'])
+        self.assertEqual(sorted(f['key'] for f in p['features']), ['CraftPriceRatio', 'Delia', 'Disable', 'EnchantSuccessBonus', 'Enchant_DestructibleItems', 'EnhanceSuccessBonus', 'EnhanceSuccessBonus_Limit', 'Enhance_Ferghus_v2', 'Event_enhance_a_shot', 'Event_enhance_change_ratio', 'RestoreItem', 'RestoreItemCount', 'S3_CraftRenewal', 'SkillEnhance', 'enEU', 'manufacture_event_exp', 'zhCN'])
         self.assertEqual([c['max_anti_bind'] for c in p['classes']], [3, 0])
         self.assertEqual((p['enchant'][0]['min_ratio'], p['enchant'][0]['max_ratio'], p['enchant'][0]['is_prefix']), (50, 80, True))
         self.assertEqual(p['enchant_stats'][0]['order'], 1)
@@ -122,6 +143,19 @@ class ItemEnhanceExportTests(unittest.TestCase):
         self.assertEqual((p['craft_shops'][0]['order'], p['craft_shops'][0]['recipe_utf16']), (15, 'recipe_sword'.encode('utf-16-le').hex()))
         self.assertEqual(p['anti_bind'][1]['from_value'], '9'.encode('utf-16-le').hex())
         self.assertEqual(before, (digest(self.db), digest(self.config)))
+
+    def test_combine_craft_rows_keep_their_features_and_groups(self):
+        p = read_package(self.db, self.config)
+        self.assertEqual(p['format_version'], 8)
+        craft = p['combine_crafts'][0]
+        self.assertEqual(craft['feature'], 'Disable')
+        self.assertEqual(craft['groups'][2], ['apart3'.encode('utf-16-le').hex(), None])
+        part = p['combine_parts'][0]
+        self.assertEqual((part['id'], part['enchant_max_level'], part['stats'][8]), (11, 9, 793))
+        self.assertEqual(part['ability_group'], '2'.encode('utf-16-le').hex())
+        self.assertEqual(p['ability_groups'][0]['id'], '2'.encode('utf-16-le').hex())
+        self.assertEqual(p['abilities'][0]['id'], 2000101)
+        self.assertIn('Disable', [f['key'] for f in p['features']])
 
     def test_a_null_single_is_refused(self):
         with contextlib.closing(sqlite3.connect(self.db)) as db:

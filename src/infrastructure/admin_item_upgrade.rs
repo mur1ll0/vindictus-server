@@ -1,22 +1,25 @@
-//! Panel edit of one equipment item's ENHANCE level and PREFIX/SUFFIX enchants
-//! (docs/future/painel-personagem-e-busca.md, section 2): the content's facts about the class,
-//! the options the item accepts, a before/after tooltip preview and the offline write with
-//! its audit row. The rules are `domain::item_upgrade`; the stats are the game's Item.Stat
-//! (`minimum_item_stat::equipment_with`, through `admin_tooltip::build`). Item stats are
-//! recomputed from the items when the character loads, so an offline change needs no Gear
-//! refresh; the costumes do not depend on these attributes.
+//! Panel edit of one equipment item's ENHANCE level, PREFIX/SUFFIX enchants and, for a
+//! Combine Craft item, its parts (docs/future/painel-personagem-e-busca.md, section 2;
+//! docs/future/combine-craft.md, CC1): the content's facts about the class, the options the
+//! item accepts, a before/after tooltip preview and the offline write with its audit row.
+//! The rules are `domain::item_upgrade` and `domain::combine_craft`; the stats are the game's
+//! Item.Stat (`minimum_item_stat::equipment_with`, through `admin_tooltip::build`). Item
+//! stats are recomputed from the items when the character loads, so an offline change needs
+//! no Gear refresh; the costumes do not depend on these attributes.
 use super::{
     admin_characters::{EnglishNames, ItemAttribute},
     admin_store::{self, AuditRecord},
     admin_tooltip::{self, ItemTooltip},
+    item_enhance::Contents,
     minimum_assets::Assets,
     minimum_character::MinimumError,
 };
 use crate::domain::{
+    combine_craft::{self as cc, COMBINATION},
     item_attribute::Attributes,
     item_upgrade::{self, ENHANCE, Facts, PREFIX, Refusal, SUFFIX},
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sqlx::{PgPool, Postgres, Transaction};
 
 fn fail() -> MinimumError {
@@ -34,6 +37,28 @@ pub(super) struct ClassFacts {
     equip_class: Option<String>,
     enchantable: bool,
     max_enhance: i32,
+}
+
+/// What a combined item's attributes add to the facts: its main part's limits.
+#[derive(Clone, Copy)]
+struct PartLimits {
+    max_enhance: i32,
+    enchant_max: Option<i32>,
+}
+
+/// The limits of the item's attributes: `None` when not combined (no COMBINATION).
+fn part_limits(contents: &Contents, list: &[ItemAttribute]) -> Result<Option<PartLimits>, ()> {
+    let Some(combination) = attribute(list, COMBINATION) else {
+        return Ok(None);
+    };
+    let main = cc::main_part(contents.combine(), &combination.value).map_err(|_| ())?;
+    Ok(Some(PartLimits {
+        max_enhance: contents.max_level_of(main.and_then(|p| p.enhance_type.as_deref())),
+        enchant_max: match main {
+            None => Some(0),
+            Some(p) => p.enchant_max_level,
+        },
+    }))
 }
 
 impl ClassFacts {
@@ -54,12 +79,16 @@ impl ClassFacts {
         })
     }
     pub(super) fn facts(&self) -> Facts<'_> {
+        self.facts_with(None)
+    }
+    fn facts_with(&self, parts: Option<PartLimits>) -> Facts<'_> {
         Facts {
             class: &self.class,
             category: &self.category,
             equip_class: self.equip_class.as_deref(),
             enchantable: self.enchantable,
-            max_enhance: self.max_enhance,
+            max_enhance: parts.map_or(self.max_enhance, |p| p.max_enhance),
+            enchant_max: parts.and_then(|p| p.enchant_max),
         }
     }
 }
@@ -96,6 +125,76 @@ pub struct EnchantOption {
     pub lines: Vec<String>,
 }
 
+/// One part of a Combine Craft group as the panel offers it.
+#[derive(Debug, Serialize, utoipa::ToSchema)]
+pub struct PartOption {
+    /// CombineCraftPartsInfo.ID.
+    pub id: i32,
+    pub item_class: String,
+    pub name: Option<String>,
+    /// The part item's ItemClassInfo.Rarity (3 = Intermediate, 4 = Advanced, 5 = Rare) and
+    /// its client name.
+    pub rarity: Option<i32>,
+    pub rarity_name: Option<String>,
+    /// ChangingMaterialGroup (the part change cost group).
+    pub changing_material_group: i32,
+    /// Largest Enhance level of the part's EnhanceType (-1 without one).
+    pub enhance_max: i32,
+    /// EnchantMaxLevel (None: no limit).
+    pub enchant_max: Option<i32>,
+    /// The part's own stats (non-zero), as "label value".
+    pub stats: Vec<String>,
+    /// The VariableStatInfo bonus ranges; empty when the part has none (not selectable).
+    pub ranges: Vec<BonusRange>,
+    /// The abilities the part can roll (empty: none).
+    pub abilities: Vec<AbilityOption>,
+}
+
+#[derive(Debug, Serialize, utoipa::ToSchema)]
+pub struct BonusRange {
+    /// Stats index written in the PS value.
+    pub index: i32,
+    pub stat: String,
+    pub label: String,
+    /// The delta added to the part's stat: min_delta..=max_delta.
+    pub min_delta: i32,
+    pub max_delta: i32,
+}
+
+#[derive(Debug, Serialize, utoipa::ToSchema)]
+pub struct AbilityOption {
+    /// AbilityClassInfo.ID (PS Arg2).
+    pub id: i32,
+    pub class: String,
+}
+
+#[derive(Debug, Serialize, utoipa::ToSchema)]
+pub struct PartGroup {
+    pub group: String,
+    pub parts: Vec<PartOption>,
+}
+
+/// A part choice: the part, one delta per bonus range (range order) and the ability (0
+/// without one).
+#[derive(Clone, Debug, Serialize, Deserialize, utoipa::ToSchema)]
+pub struct PartChoice {
+    pub part: i32,
+    pub deltas: Vec<i32>,
+    #[serde(default)]
+    pub ability: i32,
+}
+
+#[derive(Debug, Serialize, utoipa::ToSchema)]
+pub struct CombineOptions {
+    /// CombineCraftInfo is enabled (the NPC combination); false for the 1.69 female raid
+    /// armour, whose parts the panel still writes (operator decision of 19/12/2026).
+    pub craft_enabled: bool,
+    /// The item's groups (CombineCraftInfo.PartsList order).
+    pub groups: Vec<PartGroup>,
+    /// The item's parts in COMBINATION order (empty without parts).
+    pub current: Vec<PartChoice>,
+}
+
 #[derive(Debug, Serialize, utoipa::ToSchema)]
 pub struct UpgradeOptions {
     pub item_class: String,
@@ -109,15 +208,19 @@ pub struct UpgradeOptions {
     pub suffix_arg: i32,
     pub prefixes: Vec<EnchantOption>,
     pub suffixes: Vec<EnchantOption>,
+    /// The Combine Craft parts of a combined class (None for other items).
+    pub combine: Option<CombineOptions>,
     pub tooltip: ItemTooltip,
 }
 
-/// The values the panel asks for: Enhance level (0 removes) and each enchant with its Arg.
+/// The values the panel asks for: Enhance level (0 removes), each enchant with its Arg and,
+/// when given, the Combine Craft parts (an empty list removes them).
 #[derive(Clone, Debug, Default)]
 pub struct Upgrade {
     pub enhance: i32,
     pub prefix: Option<(String, i32)>,
     pub suffix: Option<(String, i32)>,
+    pub parts: Option<Vec<PartChoice>>,
 }
 
 #[derive(Debug, Serialize, utoipa::ToSchema)]
@@ -192,13 +295,33 @@ fn attribute<'a>(list: &'a [ItemAttribute], name: &str) -> Option<&'a ItemAttrib
     list.iter().find(|a| a.name == name)
 }
 
-/// The item's attributes with ENHANCE/PREFIX/SUFFIX replaced (others kept, in order).
-fn replaced(list: &[ItemAttribute], upgrade: &Upgrade) -> Vec<ItemAttribute> {
+fn is_parts_attribute(name: &str) -> bool {
+    name == COMBINATION || cc::is_parts_stat(name)
+}
+
+/// The item's attributes with ENHANCE/PREFIX/SUFFIX replaced and, when `parts` is given,
+/// COMBINATION/PS_<k> replaced by them (others kept, in order).
+fn replaced(
+    list: &[ItemAttribute],
+    upgrade: &Upgrade,
+    parts: Option<&[(String, String, i32, i32)]>,
+) -> Vec<ItemAttribute> {
     let mut out: Vec<ItemAttribute> = list
         .iter()
-        .filter(|a| ![ENHANCE, PREFIX, SUFFIX].contains(&a.name.as_str()))
+        .filter(|a| {
+            ![ENHANCE, PREFIX, SUFFIX].contains(&a.name.as_str())
+                && (parts.is_none() || !is_parts_attribute(&a.name))
+        })
         .cloned()
         .collect();
+    for (name, value, arg, arg2) in parts.unwrap_or_default() {
+        out.push(ItemAttribute {
+            name: name.clone(),
+            value: value.clone(),
+            arg: *arg,
+            arg2: *arg2,
+        });
+    }
     if upgrade.enhance != 0 {
         out.push(ItemAttribute {
             name: ENHANCE.into(),
@@ -220,28 +343,56 @@ fn replaced(list: &[ItemAttribute], upgrade: &Upgrade) -> Vec<ItemAttribute> {
     out
 }
 
-fn judge(assets: &Assets, facts: &ClassFacts, upgrade: &Upgrade) -> Result<(), Refusal> {
+/// Judges the request and returns the item's attributes after it.
+fn judge(
+    assets: &Assets,
+    facts: &ClassFacts,
+    held: &[ItemAttribute],
+    upgrade: &Upgrade,
+) -> Result<Vec<ItemAttribute>, Refusal> {
     let contents = assets.enhance.as_ref().ok_or(Refusal::UnknownEnchant)?;
-    let facts = facts.facts();
+    let parts = match &upgrade.parts {
+        None => None,
+        Some(choices) if choices.is_empty() => Some(Vec::new()),
+        Some(choices) => {
+            let craft = contents
+                .combine()
+                .craft(&facts.class)
+                .ok_or(Refusal::Parts(cc::Refusal::NoCraft))?;
+            let choices: Vec<cc::Choice> = choices
+                .iter()
+                .map(|c| cc::Choice {
+                    part: c.part,
+                    deltas: c.deltas.clone(),
+                    ability: c.ability,
+                })
+                .collect();
+            Some(cc::attributes(contents.combine(), craft, &choices).map_err(Refusal::Parts)?)
+        }
+    };
+    let after = replaced(held, upgrade, parts.as_deref());
+    let limits =
+        part_limits(contents, &after).map_err(|()| Refusal::Parts(cc::Refusal::UnknownPart))?;
+    let facts = facts.facts_with(limits);
     item_upgrade::check_enhance(&facts, upgrade.enhance)?;
     for (value, prefix) in [(&upgrade.prefix, true), (&upgrade.suffix, false)] {
         if let Some((class, arg)) = value {
             item_upgrade::check_enchant(&facts, contents.enchant(class), prefix, *arg)?;
         }
     }
-    Ok(())
+    Ok(after)
 }
 
 fn options_of(
     names: &EnglishNames,
     assets: &Assets,
-    facts: &ClassFacts,
+    facts: &Facts<'_>,
     prefix: bool,
 ) -> Vec<EnchantOption> {
     let Some(contents) = assets.enhance.as_ref() else {
         return Vec::new();
     };
-    item_upgrade::options(&facts.facts(), contents.enchants(), prefix)
+    item_upgrade::options(facts, contents.enchants(), prefix)
         .into_iter()
         .map(|info| {
             let (name, lines) = admin_tooltip::enchant_text(names, assets, &info.class, prefix);
@@ -255,6 +406,98 @@ fn options_of(
             }
         })
         .collect()
+}
+
+fn stat_label(names: &EnglishNames, stat: &str) -> String {
+    names
+        .text(&format!("GAMEUI_HEROES_ITEMSTAT_{stat}"))
+        .unwrap_or_else(|| stat.to_owned())
+}
+
+/// The Combine Craft options of a combined class: each group's parts with their tier,
+/// limits, stats, bonus ranges and abilities, and the item's current parts.
+fn combine_options(
+    names: &EnglishNames,
+    contents: &Contents,
+    class: &str,
+    held: &[ItemAttribute],
+) -> Option<CombineOptions> {
+    let combine = contents.combine();
+    let craft = combine.craft(class)?;
+    let groups = craft
+        .groups
+        .iter()
+        .map(|group| PartGroup {
+            group: group.clone(),
+            parts: combine
+                .parts_of_group(group)
+                .map(|part| {
+                    let rarity = names
+                        .item_info(&part.item_class)
+                        .and_then(|i| i.get("r")?.as_i64())
+                        .and_then(|r| i32::try_from(r).ok());
+                    let ranges = combine
+                        .variable_stat(&part.item_class)
+                        .and_then(|spec| cc::ranges(part, spec).ok())
+                        .unwrap_or_default();
+                    PartOption {
+                        id: part.id,
+                        item_class: part.item_class.clone(),
+                        name: names.item_name(&part.item_class),
+                        rarity,
+                        rarity_name: rarity.and_then(|r| {
+                            names.text(&format!("GAMEUI_HEROES_ITEMTOOLTIP_RARITY_{r}"))
+                        }),
+                        changing_material_group: part.changing_material_group,
+                        enhance_max: contents.max_level_of(part.enhance_type.as_deref()),
+                        enchant_max: part.enchant_max_level,
+                        stats: cc::PART_STATS
+                            .iter()
+                            .zip(part.stats)
+                            .filter(|(_, v)| *v != 0)
+                            .map(|(s, v)| format!("{} {v}", stat_label(names, s)))
+                            .collect(),
+                        ranges: ranges
+                            .iter()
+                            .map(|r| BonusRange {
+                                index: r.index,
+                                stat: r.stat.to_owned(),
+                                label: stat_label(names, r.stat),
+                                min_delta: r.min_delta(),
+                                max_delta: r.max_delta(),
+                            })
+                            .collect(),
+                        abilities: cc::abilities(combine, part)
+                            .into_iter()
+                            .map(|(id, class)| AbilityOption {
+                                id,
+                                class: class.to_owned(),
+                            })
+                            .collect(),
+                    }
+                })
+                .collect(),
+        })
+        .collect();
+    let current = attribute(held, COMBINATION)
+        .and_then(|c| {
+            cc::stored_choices(combine, &c.value, |name| {
+                attribute(held, name).map(|a| (a.value.as_str(), a.arg, a.arg2))
+            })
+        })
+        .unwrap_or_default()
+        .into_iter()
+        .map(|c| PartChoice {
+            part: c.part,
+            deltas: c.deltas,
+            ability: c.ability,
+        })
+        .collect();
+    Some(CombineOptions {
+        craft_enabled: craft.enabled,
+        groups,
+        current,
+    })
 }
 
 #[derive(Debug)]
@@ -311,7 +554,7 @@ fn tooltip(
     )
 }
 
-/// The Enhance levels and enchants one item of the character accepts.
+/// The Enhance levels, enchants and parts one item of the character accepts.
 pub async fn options(
     pool: &PgPool,
     names: &EnglishNames,
@@ -328,11 +571,17 @@ pub async fn options(
     let Some(facts) = ClassFacts::of(assets, &held.class) else {
         return Ok(Outcome::Refused(Refusal::NotEnchantable));
     };
+    let contents = assets.enhance.as_ref().ok_or_else(fail)?;
+    let limits = part_limits(contents, &held.attributes).unwrap_or(Some(PartLimits {
+        max_enhance: -1,
+        enchant_max: Some(0),
+    }));
+    let current = facts.facts_with(limits);
     let enchant = |name| attribute(&held.attributes, name).map(|a| (a.value.clone(), a.arg));
     let (prefix, prefix_arg) = enchant(PREFIX).unzip();
     let (suffix, suffix_arg) = enchant(SUFFIX).unzip();
     Ok(Outcome::Done(UpgradeOptions {
-        enhance_max: facts.max_enhance.max(0),
+        enhance_max: current.max_enhance.max(0),
         enhance: attribute(&held.attributes, ENHANCE)
             .and_then(|a| a.value.parse().ok())
             .unwrap_or(0),
@@ -341,8 +590,10 @@ pub async fn options(
         prefix_arg: prefix_arg.unwrap_or(0),
         suffix,
         suffix_arg: suffix_arg.unwrap_or(0),
-        prefixes: options_of(names, assets, &facts, true),
-        suffixes: options_of(names, assets, &facts, false),
+        // Without the main part's limit: the panel filters by the chosen main part.
+        prefixes: options_of(names, assets, &facts.facts(), true),
+        suffixes: options_of(names, assets, &facts.facts(), false),
+        combine: combine_options(names, contents, &held.class, &held.attributes),
         tooltip: tooltip(names, assets, &owner, &held, &held.attributes),
         item_class: held.class,
     }))
@@ -366,27 +617,35 @@ pub async fn preview(
     let Some(facts) = ClassFacts::of(assets, &held.class) else {
         return Ok(Outcome::Refused(Refusal::NotEnchantable));
     };
-    if let Err(refusal) = judge(assets, &facts, upgrade) {
-        return Ok(Outcome::Refused(refusal));
-    }
-    let after = replaced(&held.attributes, upgrade);
+    let after = match judge(assets, &facts, &held.attributes, upgrade) {
+        Ok(after) => after,
+        Err(refusal) => return Ok(Outcome::Refused(refusal)),
+    };
     Ok(Outcome::Done(UpgradePreview {
         before: tooltip(names, assets, &owner, &held, &held.attributes),
         after: tooltip(names, assets, &owner, &held, &after),
     }))
 }
 
-/// The attributes as audit text: ENHANCE, PREFIX and SUFFIX with their Arg.
+/// The attributes as audit text: ENHANCE, PREFIX and SUFFIX with their Arg, and the parts.
 fn audit_view(list: &[ItemAttribute], tradable: bool) -> String {
     let pick = |name| attribute(list, name).map(|a| format!("{}({})", a.value, a.arg));
+    let parts: Vec<String> = list
+        .iter()
+        .filter(|a| cc::is_parts_stat(&a.name))
+        .map(|a| format!("{}={}({},{})", a.name, a.value, a.arg, a.arg2))
+        .collect();
     serde_json::json!({
-        "enhance": pick(ENHANCE), "prefix": pick(PREFIX), "suffix": pick(SUFFIX), "tradable": tradable
+        "enhance": pick(ENHANCE), "prefix": pick(PREFIX), "suffix": pick(SUFFIX),
+        "combination": attribute(list, COMBINATION).map(|a| a.value.clone()), "parts": parts,
+        "tradable": tradable
     })
     .to_string()
 }
 
 /// Write the values on an offline character's item, with the audit row in the same
-/// transaction. Values the game binds at (Enhance 9, EnchantLevel 7) make it untradable.
+/// transaction. Values the game binds at (Enhance 9, EnchantLevel 7) make it untradable;
+/// ItemCombinationSession gives the combined item unbound.
 pub async fn apply(
     pool: &PgPool,
     assets: &Assets,
@@ -422,11 +681,11 @@ pub async fn apply(
     let Some(facts) = ClassFacts::of(assets, &held.class) else {
         return Ok(Outcome::Refused(Refusal::NotEnchantable));
     };
-    if let Err(refusal) = judge(assets, &facts, upgrade) {
-        return Ok(Outcome::Refused(refusal));
-    }
+    let after = match judge(assets, &facts, &held.attributes, upgrade) {
+        Ok(after) => after,
+        Err(refusal) => return Ok(Outcome::Refused(refusal)),
+    };
     // The stats must stay computable, as for every item the game loads.
-    let after = replaced(&held.attributes, upgrade);
     let stored = Attributes::new(
         after
             .iter()
@@ -453,6 +712,23 @@ pub async fn apply(
         .await?
         .remove(&item)
         .unwrap_or_default();
+    if upgrade.parts.is_some() {
+        let names = std::iter::once(COMBINATION.to_owned())
+            .chain((0..cc::PARTS_MAX).map(cc::parts_stat_name));
+        for name in names {
+            let new = attribute(&after, &name);
+            super::minimum_enhance::set_attribute_args(
+                &mut tx,
+                item,
+                &current,
+                &name,
+                new.map(|a| a.value.as_str()),
+                new.map_or(0, |a| a.arg),
+                new.map_or(0, |a| a.arg2),
+            )
+            .await?;
+        }
+    }
     let enhance = (upgrade.enhance != 0).then(|| upgrade.enhance.to_string());
     super::minimum_enhance::set_attribute_args(
         &mut tx,

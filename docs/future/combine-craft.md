@@ -1,0 +1,33 @@
+# Combine Craft (peças de raid nível 90)
+
+Pedido do operador (19/12/2026, relato da Mirilab): escolher no painel o tier ("qualidade" azul, roxo ou laranja) das peças nível 90 como o set da Regina, com os stats subindo pelo tier, e refinar essas peças. Decisão do mesmo dia: migrar o **Combine Craft completo**, começando pelo painel (CC1).
+
+## Evidência recuperada (C# descompilado, conteúdo 1.69)
+
+- **Formato no item.** `ItemCombinationSession` grava `COMBINATION` = `"0;<ID>;1;<ID>;…"` (IDs de `CombineCraftPartsInfo`, na ordem de `CombineCraftInfo.PartsList`) e um `PS_<k>` por parte: `Value` = o `VARIABLESTAT` da parte (`"<índice Stats>;<delta>;…"`), `Arg` = ID da parte, `Arg2` = `Arg` do `VARIABLESTAT` (ID de `AbilityClassInfo` ou 0). `QUALITY` só quando o ofício a define. O item sai sem vínculo.
+- **Parte principal** (`Item.MainPart`, o segundo token do `COMBINATION`): `EnhanceType`, `QualityType` e `EnchantMaxLevel` dela substituem os da `EquipItemInfo` (que são NULL nas peças de raid; sem partes a peça tem stats zero e não refina). `EnchantSession` recusa scroll de rank acima de `EnchantMaxLevel` (`LevelConstraint`, 15).
+- **Stats.** Cada `PS_<k>` soma ao `Item.Stat` os stats da parte (`GetCombineCraftPartStat`) mais os deltas; `Item.PartsStats` entra na multiplicação de Enhance e Quality (`(float)(stat da classe + stat das partes) * valor`).
+- **Tier.** É o `ItemClassInfo.Rarity` da parte: 3 (Intermediate, azul), 4 (Advanced, roxo), 5 (Rare, laranja) — as cores do tooltip do painel. `ChangingMaterialGroup` 1/2/3 acompanha o tier, mas é o grupo de custo da troca de parte (`ChangingMaterialGroupInfo`). Ex.: peito da Regina, DEF 606 / 699 / 793, refino até +5 / +6…+10 / +15, scroll até rank 6 / 6…8 / 9.
+- **Bônus sorteado.** `AddVariableStat` lê `VariableStatInfo` (ex.: `DEF(139):Res_Critical(1)`): o valor vai do stat da parte até +139 (número negativo baixa o mínimo; `%` é percentual), sorteado por normal truncada; grava-se o delta. Partes tier 5 com `AbilityClassGroup` sorteiam uma habilidade pela `Probability`.
+- **Femininas.** `CombineCraftInfo` das armaduras femininas da Regina, Braha e Guardião tem `Feature=Disable`: só a combinação no NPC (e as partes devolvidas na quebra do refino) depende dessa linha; stats, refino e scroll vêm das partes.
+
+## Decisões do operador (19/12/2026)
+
+- Corte: Combine Craft completo, em etapas; o painel primeiro.
+- Femininas `Disable`: o painel grava as partes mesmo assim (lê os grupos da linha desligada); a combinação no NPC continua desligada como no 1.69.
+- Bônus: o painel grava o máximo do intervalo por padrão, editável dentro do intervalo do jogo.
+- Habilidade: escolha no painel (só as sorteáveis, `Probability` > 0); o efeito em combate fica para o B3 item 5 (`Gear.ToAbilityInfo`).
+
+## Etapas
+
+- [x] **CC1 — partes pelo painel** (19/12/2026): `src/domain/combine_craft.rs` (formato, intervalos, parte principal, `PartsStats`), exportador `export_item_enhance.py` formato 8 (`CombineCraftInfo`, `CombineCraftPartsInfo`, `VariableStatInfo`, `AbilityClassGroupInfo`, `AbilityClassInfo`), `Item.Stat` com `COMBINATION`/`PS_<k>` (`minimum_item_stat`), trava `EnchantMaxLevel` no encantamento do jogo, editor do painel (botões de tier, parte por grupo, bônus, habilidade; refino e scrolls pela parte principal). Roteiro `docs/client-tests/B3-equipamento.md`, entrada CC1.
+- [ ] **CC2 — refino no ferreiro do jogo** para item combinado: tipo pela parte principal e, na quebra (`OnFail` com `OnFailRecipeRatio`), devolver partes com o `VARIABLESTAT` (`EnhanceItemByDataProcessor`/`EnhanceItemProcessor`). Até lá o ferreiro recusa o item combinado (tipo NULL na `EquipItemInfo`).
+- [ ] **CC3 — partes como itens**: entrega com `VARIABLESTAT` sorteado (`AddVariableStat`, inclusive habilidade) em drop, loja, GiveItem e painel; `VariableStat` no `Item.Stat` da parte.
+- [ ] **CC4 — combinação no NPC** (`ItemCombinationSession`, mensagens `ItemCombination`/`ItemCombinationResult` a recuperar): ouro, uma parte por grupo, só `CombineCraftInfo` ligada.
+- [ ] **CC5 — troca de parte** (`PartChangingSession`, `ChangingMaterialGroupInfo`) e **extração** (`ExtractPrice`/`ExtractResultItem`, `DecomposeItemProcessor`).
+- [ ] **CC6 — habilidades em combate** (B3 item 5): `Gear.ToAbilityInfo` → `MicroPlayer.AbilityList`, com o `AbilityBonus` de prop.
+
+## Limites do CC1
+
+- Mercado recusa item com `PS_*` (como antes); comércio direto não existe no 1.69.
+- O cliente lê as partes pelo próprio `heroes.db3`: tooltip ("View combination information"), cor e stats no cliente precisam do checkpoint de cliente CC1.

@@ -5,7 +5,8 @@ EnhanceRuneInfo/EnhanceRuneExtraInfo, RecipeMaterialInfo (GetMakeItemRecipe) and
 AntiBindInfo (CalcRequiredBuybackAP), EnchantInfo/EnchantStatInfo/EnchantDiceInfo,
 ManufactureInfo/ManufactureRecipeInfo/ManufactureMaterialInfo/ManufactureDependencyInfo
 (ManufactureDataContainer), QualityDiceInfo, QualityStatInfo, SkillEnhanceInfo,
-SkillEnhanceMaterialInfo and the SkillInfo.SkillEnhanceGroup texts in provider order, and the region values
+SkillEnhanceMaterialInfo, the SkillInfo.SkillEnhanceGroup texts, CombineCraftInfo, CombineCraftPartsInfo,
+VariableStatInfo, AbilityClassGroupInfo and AbilityClassInfo in provider order, and the region values
 of their features plus CraftPriceRatio. EnchantInfo.MinSuccessRatio/MaxSuccessRatio and
 ManufactureRecipeInfo.ExperienceRequired/GradeRequired come from the original content.
 SuccessRatio comes from the original content (content_overrides). REAL columns are
@@ -19,6 +20,9 @@ from export_npc_scripts import region_features
 from export_reward_policy import feature_atoms
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+# ItemContents.GetCombineCraftPartStat: the part's stat columns in the order it sets them.
+PART_STATS = ('STR', 'DEX', 'INT', 'LUCK', 'WILL', 'HP', 'STAMINA', 'ATK', 'DEF', 'MATK', 'ATK_Speed', 'Critical',
+              'Balance', 'Res_Critical', 'PVP_ATK', 'PVP_MATK', 'PVP_DEF', 'TOWN_SPEED')
 
 
 def text(v, limit=1024):
@@ -194,8 +198,35 @@ def read_package(database, config):
         skill_enhance_groups = [dict(source_index=i, skill_utf16=text(r['SkillID']), groups=text(r['SkillEnhanceGroup']))
                                 for i, r in enumerate(db.execute('Select * From [SkillInfo]'))
                                 if r['SkillEnhanceGroup']]
+        # CombineCraftInfo (every row; the server keeps the enabled ones), the
+        # CombineCraftPartsInfo and VariableStatInfo rows with their features,
+        # AbilityClassGroupInfo (ID read as the string key ItemContents uses) and AbilityClassInfo.
+        combine_crafts = [dict(source_index=i, item_utf16=text(r['ItemClass']), price=integer(r['CombinationPrice']),
+                               groups=[[text(r['PartsGroup%d' % n]), text(r['PartsGroupIcon%d' % n])]
+                                       for n in range(1, 6)],
+                               feature=r['Feature'])
+                          for i, r in enumerate(db.execute('Select * From [CombineCraftInfo]'))]
+        combine_parts = [dict(source_index=i, id=integer(r['ID']), group_utf16=text(r['PartsGroup']),
+                              item_utf16=text(r['ItemClass']),
+                              changing_material_group=integer(r['ChangingMaterialGroup']),
+                              stats=[integer(r[k]) for k in PART_STATS],
+                              enhance_type=text(r['EnhanceType']), quality_type=text(r['QualityType']),
+                              enchant_max_level=None if r['EnchantMaxLevel'] is None else integer(r['EnchantMaxLevel']),
+                              ability_group=text(None if r['AbilityClassGroup'] is None else str(r['AbilityClassGroup'])),
+                              feature=r['Feature'])
+                         for i, r in enumerate(db.execute('Select * From [CombineCraftPartsInfo]'))]
+        variable_stats = [dict(source_index=i, item_utf16=text(r['ItemClass']), spec=text(r['VariableStat']),
+                               feature=r['Feature'])
+                          for i, r in enumerate(db.execute('Select * From [VariableStatInfo]'))]
+        ability_groups = [dict(source_index=i, id=text(None if r['ID'] is None else str(r['ID'])),
+                               ability_utf16=text(r['AbilityClass']),
+                               probability=None if r['Probability'] is None else str(r['Probability']))
+                          for i, r in enumerate(db.execute('Select * From [AbilityClassGroupInfo]'))]
+        abilities = [dict(source_index=i, id=integer(r['ID']), ability_utf16=text(r['AbilityClass']))
+                     for i, r in enumerate(db.execute('Select * From [AbilityClassInfo]'))]
         values = region_features(db, config)
-    featured = enhance + server + runes + recipes + anti_bind + manufacture_recipes
+    featured = (enhance + server + runes + recipes + anti_bind + manufacture_recipes + combine_crafts
+                + combine_parts + variable_stats)
     if any(r['feature'] is not None and not isinstance(r['feature'], str) for r in featured):
         raise ValueError('Enhance feature type')
     # Values read by EnhanceItemByDataProcessor, ItemServiceProxy and RestoreStorage.
@@ -211,7 +242,7 @@ def read_package(database, config):
         raise ValueError('Enhance feature value bound')
     if digest(database) != manifest['database_sha256'] or digest(config) != manifest['config_sha256']:
         raise ValueError('Enhance source changed during export')
-    return dict(format_version=7, source='heroesContents.item-enhance', database_sha256=manifest['database_sha256'],
+    return dict(format_version=8, source='heroesContents.item-enhance', database_sha256=manifest['database_sha256'],
                 config_sha256=manifest['config_sha256'], equips=equips, classes=classes, enhance=enhance,
                 stats=stats, server=server, bonus=bonus, instead=instead, runes=runes, rune_extra=rune_extra,
                 recipes=recipes, craft_shops=craft_shops, anti_bind=anti_bind, enchant=enchant, enchant_stats=enchant_stats,
@@ -219,7 +250,8 @@ def read_package(database, config):
                 manufacture_materials=manufacture_materials, manufacture_dependencies=manufacture_dependencies,
                 quality_dice=quality_dice, quality_stats=quality_stats, skill_enhance=skill_enhance,
                 skill_enhance_materials=skill_enhance_materials, skill_enhance_groups=skill_enhance_groups,
-                features=features)
+                combine_crafts=combine_crafts, combine_parts=combine_parts, variable_stats=variable_stats,
+                ability_groups=ability_groups, abilities=abilities, features=features)
 
 
 def main():

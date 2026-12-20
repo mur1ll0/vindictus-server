@@ -1272,6 +1272,14 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AbilityOption: {
+            class: string;
+            /**
+             * Format: int32
+             * @description AbilityClassInfo.ID (PS Arg2).
+             */
+            id: number;
+        };
         AccountSummary: {
             /** Format: int64 */
             characters: number;
@@ -1325,6 +1333,22 @@ export interface components {
             role?: string | null;
             target_id?: string | null;
             target_kind?: string | null;
+        };
+        BonusRange: {
+            /**
+             * Format: int32
+             * @description Stats index written in the PS value.
+             */
+            index: number;
+            label: string;
+            /** Format: int32 */
+            max_delta: number;
+            /**
+             * Format: int32
+             * @description The delta added to the part's stat: min_delta..=max_delta.
+             */
+            min_delta: number;
+            stat: string;
         };
         CashCategoryView: {
             category: string;
@@ -1506,6 +1530,17 @@ export interface components {
             store?: null | components["schemas"]["StoreView"];
             /** @description Why the store could not be read (no secret in it). */
             store_error?: string | null;
+        };
+        CombineOptions: {
+            /**
+             * @description CombineCraftInfo is enabled (the NPC combination); false for the 1.69 female raid
+             *     armour, whose parts the panel still writes (operator decision of 19/12/2026).
+             */
+            craft_enabled: boolean;
+            /** @description The item's parts in COMBINATION order (empty without parts). */
+            current: components["schemas"]["PartChoice"][];
+            /** @description The item's groups (CombineCraftInfo.PartsList order). */
+            groups: components["schemas"]["PartGroup"][];
         };
         ContentEdit: {
             /** @description UTC, RFC 3339. */
@@ -2316,6 +2351,59 @@ export interface components {
             /** Format: int32 */
             pet_type: number;
         };
+        /**
+         * @description A part choice: the part, one delta per bonus range (range order) and the ability (0
+         *     without one).
+         */
+        PartChoice: {
+            /** Format: int32 */
+            ability?: number;
+            deltas: number[];
+            /** Format: int32 */
+            part: number;
+        };
+        PartGroup: {
+            group: string;
+            parts: components["schemas"]["PartOption"][];
+        };
+        /** @description One part of a Combine Craft group as the panel offers it. */
+        PartOption: {
+            /** @description The abilities the part can roll (empty: none). */
+            abilities: components["schemas"]["AbilityOption"][];
+            /**
+             * Format: int32
+             * @description ChangingMaterialGroup (the part change cost group).
+             */
+            changing_material_group: number;
+            /**
+             * Format: int32
+             * @description EnchantMaxLevel (None: no limit).
+             */
+            enchant_max?: number | null;
+            /**
+             * Format: int32
+             * @description Largest Enhance level of the part's EnhanceType (-1 without one).
+             */
+            enhance_max: number;
+            /**
+             * Format: int32
+             * @description CombineCraftPartsInfo.ID.
+             */
+            id: number;
+            item_class: string;
+            name?: string | null;
+            /** @description The VariableStatInfo bonus ranges; empty when the part has none (not selectable). */
+            ranges: components["schemas"]["BonusRange"][];
+            /**
+             * Format: int32
+             * @description The part item's ItemClassInfo.Rarity (3 = Intermediate, 4 = Advanced, 5 = Rare) and
+             *     its client name.
+             */
+            rarity?: number | null;
+            rarity_name?: string | null;
+            /** @description The part's own stats (non-zero), as "label value". */
+            stats: string[];
+        };
         /** @description One item as the picker lists it. */
         PickerItem: {
             category?: string | null;
@@ -2762,6 +2850,7 @@ export interface components {
             operation_id: string;
         };
         UpgradeOptions: {
+            combine?: null | components["schemas"]["CombineOptions"];
             enchantable: boolean;
             /** Format: int32 */
             enhance: number;
@@ -2796,6 +2885,8 @@ export interface components {
              * @description Enhance level (0 removes it).
              */
             enhance: number;
+            /** @description Combine Craft parts (one per group, in order); absent keeps them, empty removes them. */
+            parts?: components["schemas"]["PartChoice"][] | null;
             prefix?: null | components["schemas"]["EnchantChoice"];
             suffix?: null | components["schemas"]["EnchantChoice"];
         };

@@ -4240,6 +4240,23 @@
   },
   "components": {
     "schemas": {
+      "AbilityOption": {
+        "type": "object",
+        "required": [
+          "id",
+          "class"
+        ],
+        "properties": {
+          "class": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int32",
+            "description": "AbilityClassInfo.ID (PS Arg2)."
+          }
+        }
+      },
       "AccountSummary": {
         "type": "object",
         "required": [
@@ -4399,6 +4416,38 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "BonusRange": {
+        "type": "object",
+        "required": [
+          "index",
+          "stat",
+          "label",
+          "min_delta",
+          "max_delta"
+        ],
+        "properties": {
+          "index": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Stats index written in the PS value."
+          },
+          "label": {
+            "type": "string"
+          },
+          "max_delta": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "min_delta": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The delta added to the part's stat: min_delta..=max_delta."
+          },
+          "stat": {
+            "type": "string"
           }
         }
       },
@@ -4917,6 +4966,34 @@
               "null"
             ],
             "description": "Why the store could not be read (no secret in it)."
+          }
+        }
+      },
+      "CombineOptions": {
+        "type": "object",
+        "required": [
+          "craft_enabled",
+          "groups",
+          "current"
+        ],
+        "properties": {
+          "craft_enabled": {
+            "type": "boolean",
+            "description": "CombineCraftInfo is enabled (the NPC combination); false for the 1.69 female raid\narmour, whose parts the panel still writes (operator decision of 19/12/2026)."
+          },
+          "current": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartChoice"
+            },
+            "description": "The item's parts in COMBINATION order (empty without parts)."
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartGroup"
+            },
+            "description": "The item's groups (CombineCraftInfo.PartsList order)."
           }
         }
       },
@@ -7285,6 +7362,131 @@
           }
         }
       },
+      "PartChoice": {
+        "type": "object",
+        "description": "A part choice: the part, one delta per bonus range (range order) and the ability (0\nwithout one).",
+        "required": [
+          "part",
+          "deltas"
+        ],
+        "properties": {
+          "ability": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "deltas": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "part": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PartGroup": {
+        "type": "object",
+        "required": [
+          "group",
+          "parts"
+        ],
+        "properties": {
+          "group": {
+            "type": "string"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartOption"
+            }
+          }
+        }
+      },
+      "PartOption": {
+        "type": "object",
+        "description": "One part of a Combine Craft group as the panel offers it.",
+        "required": [
+          "id",
+          "item_class",
+          "changing_material_group",
+          "enhance_max",
+          "stats",
+          "ranges",
+          "abilities"
+        ],
+        "properties": {
+          "abilities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AbilityOption"
+            },
+            "description": "The abilities the part can roll (empty: none)."
+          },
+          "changing_material_group": {
+            "type": "integer",
+            "format": "int32",
+            "description": "ChangingMaterialGroup (the part change cost group)."
+          },
+          "enchant_max": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "EnchantMaxLevel (None: no limit)."
+          },
+          "enhance_max": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Largest Enhance level of the part's EnhanceType (-1 without one)."
+          },
+          "id": {
+            "type": "integer",
+            "format": "int32",
+            "description": "CombineCraftPartsInfo.ID."
+          },
+          "item_class": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ranges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BonusRange"
+            },
+            "description": "The VariableStatInfo bonus ranges; empty when the part has none (not selectable)."
+          },
+          "rarity": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The part item's ItemClassInfo.Rarity (3 = Intermediate, 4 = Advanced, 5 = Rare) and\nits client name."
+          },
+          "rarity_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stats": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The part's own stats (non-zero), as \"label value\"."
+          }
+        }
+      },
       "PickerItem": {
         "type": "object",
         "description": "One item as the picker lists it.",
@@ -8705,6 +8907,17 @@
           "tooltip"
         ],
         "properties": {
+          "combine": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CombineOptions",
+                "description": "The Combine Craft parts of a combined class (None for other items)."
+              }
+            ]
+          },
           "enchantable": {
             "type": "boolean"
           },
@@ -8798,6 +9011,16 @@
             "type": "integer",
             "format": "int32",
             "description": "Enhance level (0 removes it)."
+          },
+          "parts": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PartChoice"
+            },
+            "description": "Combine Craft parts (one per group, in order); absent keeps them, empty removes them."
           },
           "prefix": {
             "oneOf": [

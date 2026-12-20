@@ -479,6 +479,9 @@ pub(super) struct UpgradeValues {
     enhance: i32,
     prefix: Option<EnchantChoice>,
     suffix: Option<EnchantChoice>,
+    /// Combine Craft parts (one per group, in order); absent keeps them, empty removes them.
+    #[serde(default)]
+    parts: Option<Vec<crate::infrastructure::admin_item_upgrade::PartChoice>>,
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -493,6 +496,7 @@ fn upgrade_of(v: UpgradeValues) -> crate::infrastructure::admin_item_upgrade::Up
         enhance: v.enhance,
         prefix: v.prefix.map(|c| (c.class, c.arg)),
         suffix: v.suffix.map(|c| (c.class, c.arg)),
+        parts: v.parts,
     }
 }
 

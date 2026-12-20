@@ -26,8 +26,12 @@ pub struct Facts<'a> {
     pub equip_class: Option<&'a str>,
     /// EquipItemInfo.Enchantable != 0.
     pub enchantable: bool,
-    /// GetEnhanceMaxLevel: the largest EnhanceInfo level of the class's type, -1 without one.
+    /// GetEnhanceMaxLevel: the largest EnhanceInfo level of the class's type, -1 without one
+    /// (a combined item: its main part's EnhanceType).
     pub max_enhance: i32,
+    /// A combined item's EnchantSession limit: Some(EnchantMaxLevel), Some(0) without a main
+    /// part (every enchant refused), None for other items or a null maximum.
+    pub enchant_max: Option<i32>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
@@ -50,6 +54,10 @@ pub enum Refusal {
     Argument,
     #[error("enhance value is not a level")]
     EnhanceValue,
+    #[error("enchant above the combined item's EnchantMaxLevel")]
+    EnchantLevel,
+    #[error("combined parts: {0}")]
+    Parts(super::combine_craft::Refusal),
 }
 
 impl Refusal {
@@ -65,6 +73,8 @@ impl Refusal {
             Self::Timed => "timed-enchant",
             Self::Argument => "enchant-argument",
             Self::EnhanceValue => "enhance-value",
+            Self::EnchantLevel => "enchant-level",
+            Self::Parts(r) => r.name(),
         }
     }
 }
@@ -102,6 +112,9 @@ pub fn check_enchant(
     }
     if !enchant::is_available_to(info, facts.class, facts.category, facts.equip_class) {
         return Err(Refusal::NotAvailable);
+    }
+    if facts.enchant_max.is_some_and(|max| info.level > max) {
+        return Err(Refusal::EnchantLevel);
     }
     if !(info.min_arg..=info.max_arg).contains(&arg) {
         return Err(Refusal::Argument);
@@ -179,6 +192,7 @@ mod tests {
             equip_class: Some("LONGSWORD"),
             enchantable: true,
             max_enhance: 15,
+            enchant_max: None,
         }
     }
 
@@ -233,6 +247,7 @@ mod tests {
             equip_class: Some("HELM"),
             enchantable: true,
             max_enhance: 10,
+            enchant_max: None,
         };
         assert_eq!(options(&helm, &all, false)[0].class, "plate_helm");
         let closed = Facts {
@@ -240,6 +255,31 @@ mod tests {
             ..sword()
         };
         assert!(options(&closed, &all, true).is_empty());
+        // A combined item: its main part's EnchantMaxLevel caps the rank.
+        let capped = Facts {
+            enchant_max: Some(1),
+            ..sword()
+        };
+        assert_eq!(
+            options(&capped, &all, true)
+                .iter()
+                .map(|i| i.class.as_str())
+                .collect::<Vec<_>>(),
+            ["simple"]
+        );
+        assert_eq!(
+            check_enchant(&capped, find_in(&all, "sharp"), true, 0),
+            Err(Refusal::EnchantLevel)
+        );
+        let no_main = Facts {
+            enchant_max: Some(0),
+            ..sword()
+        };
+        assert!(options(&no_main, &all, true).is_empty());
+    }
+
+    fn find_in<'a>(all: &'a [EnchantInfo], class: &str) -> Option<&'a EnchantInfo> {
+        all.iter().find(|i| i.class == class)
     }
 
     #[test]

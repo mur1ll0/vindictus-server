@@ -282,3 +282,14 @@ Pré-condições: `game` reconstruído com este passo e perfis reexportados (`np
 - [ ] Com uma personagem original de nível alto, equipar armadura pesada → o limite acompanha o nível (não o do nível 1).
 - [ ] Relogar → mesmo resultado.
 Limites conhecidos: sem as linhas `base_loads` (perfil antigo) o servidor volta ao valor do nível 1; uma classe/nível sem linha usa −1,0, como o original.
+
+### CC1 — Tier e refino das peças nível 90 pelo painel (Combine Craft)
+Causa (relato Mirilab, 19/12/2026): as peças de raid nível 90 (Regina, Braha, Guardião, Lugh) não têm stats nem tipo de refino próprios; o tier, o refino e o rank máximo de scroll vêm das partes do Combine Craft (`docs/future/combine-craft.md`). O painel agora grava as partes como o jogo (`COMBINATION`/`PS_<k>`).
+Pré-condições: `game` reconstruído com este passo e `item-enhance.json` reexportado (formato 8); `Mirilab` fora do jogo, com o set Regina feminino (peças sem partes).
+- [ ] Painel → personagem → peito da Regina → "Refino e scrolls": aparece "Partes (Combine Craft)" com dois ou três grupos e o aviso de combinação desligada (feminina); botões Azul, Roxo, Laranja.
+- [ ] Escolher Laranja → a parte principal fica laranja ("Rare", refino até +15, scroll até rank 9); o tooltip "depois" mostra DEF maior (≈ 793 + 139 no peito) e os stats da parte 2 (STR/INT/DEX/WILL).
+- [ ] Refino +10 e um scroll → aplicar; relogar a Mirilab → a peça aparece com o refino, os stats e a cor/tier no tooltip do cliente; o "View combination information" do tooltip mostra as partes (relatar o que aparece).
+- [ ] Trocar para Azul → refino máximo cai para +5 (um +10 é recusado); Roxo → +6…+10 conforme a variante.
+- [ ] Em jogo, encantar a peça com scroll de rank acima do limite da parte principal → recusado (resultado `LevelConstraint`); dentro do limite funciona.
+- [ ] A janela de personagem mostra a defesa e os atributos somando as partes; relatar os números.
+Limites conhecidos: refino no ferreiro do jogo para peça combinada continua recusado (CC2); partes como itens, combinação no NPC, troca de parte e extração ainda não migradas; a habilidade escolhida fica gravada sem efeito em combate.

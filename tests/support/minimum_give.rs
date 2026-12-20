@@ -4315,7 +4315,7 @@ fn processor_profile_with(
     let stat = |i: usize, level: i32, v: f32| json!({"source_index":i,"enhance_type":key("BAG"),"level":level,"stat":key("MaxDurability"),"value_type":key("Add"),"value":single(v),"base":key("MaxDurability")});
     let server = |i: usize, level: i32, ratio: f32| json!({"source_index":i,"enhance_type":key(&level.to_string()),"level":level,"success_ratio":single(ratio),"feature":null});
     let feature = |k: &str, v: &str| json!({"key":k,"value":v});
-    let mut profile = json!({"format_version":7,"source":"heroesContents.item-enhance","database_sha256":"a".repeat(64),"config_sha256":"b".repeat(64),
+    let mut profile = json!({"format_version":8,"source":"heroesContents.item-enhance","database_sha256":"a".repeat(64),"config_sha256":"b".repeat(64),
         "equips":rows("equips"),"classes":rows("classes"),
         "enhance":[info(0,1,"NoPenalty",0),info(1,2,"RankDown",0),info(2,3,"Destroy",1)],
         "stats":[stat(0,1,100.0),stat(1,2,200.0),stat(2,3,300.0)],
@@ -4342,7 +4342,7 @@ fn processor_profile_with(
         "manufacture_dependencies":[],
         "quality_dice":[{"source_index":0,"item_type_utf16":key("BAG_Q"),"quality":3,"dice":100}],
         "quality_stats":[{"source_index":0,"item_type_utf16":key("BAG_Q"),"quality":3,"stat":key("ATK"),"value_type":key("Add"),"value":format!("{:08x}",7.0f32.to_bits()),"base":key("ATK")}],
-        "skill_enhance":[],"skill_enhance_materials":[],"skill_enhance_groups":[],
+        "skill_enhance":[],"skill_enhance_materials":[],"skill_enhance_groups":[],"combine_crafts":[],"combine_parts":[],"variable_stats":[],"ability_groups":[],"abilities":[],
         "features":[feature("CraftPriceRatio","1"),feature("manufacture_event_exp","1"),feature("EnchantSuccessBonus","0"),feature("Enchant_DestructibleItems","1"),feature("EnhanceSuccessBonus","0"),feature("EnhanceSuccessBonus_Limit","10"),feature("Enhance_Ferghus_v2","1"),feature("Event_enhance_a_shot",""),feature("Event_enhance_change_ratio",""),feature("RestoreItem","1"),feature("RestoreItemCount","5"),feature("SkillEnhance","1")]});
     extra(&mut profile);
     vindictus_server::infrastructure::item_enhance::Profile::read(
@@ -7833,6 +7833,7 @@ async fn panel_item_upgrade_writes_valid_enhance_and_enchants_offline() {
         enhance,
         prefix: prefix.map(|c| (c.to_owned(), 0)),
         suffix: suffix.map(|c| (c.to_owned(), 0)),
+        parts: None,
     };
     let apply = |item, values: Upgrade, operation| {
         let p = p.clone();
@@ -7938,6 +7939,218 @@ async fn panel_item_upgrade_writes_valid_enhance_and_enchants_offline() {
     .unwrap();
     // The give (operation 3) and the two writes.
     assert_eq!(audited, 3);
+    cleanup_game_pool(a, p, s).await;
+}
+/// Panel Combine Craft parts (CC1): one part per group with its bonus and ability, written
+/// as ItemCombinationSession writes COMBINATION/PS_<k>; the main part's EnhanceType and
+/// EnchantMaxLevel replace the class's; the parts' stats reach Item.Stat.
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL"]
+async fn panel_item_upgrade_writes_combine_craft_parts_offline() {
+    use vindictus_server::{
+        domain::{character_stats::Arithmetic, combine_craft, item_upgrade::Refusal},
+        infrastructure::{
+            admin_characters::EnglishNames,
+            admin_item_upgrade::{self, Outcome, PartChoice, Upgrade},
+            admin_store::AuditRecord,
+            minimum_give::{PanelItemChange, PanelItemOutcome},
+        },
+    };
+    let (a, p, s) = isolated_game_pool().await;
+    minimum_character::setup(&p).await;
+    minimum_character::initialize(&p).await.unwrap();
+    let (mut catalog, _, _, _) = appearance_fixture::fixtures();
+    catalog["classes"].as_array_mut().unwrap().push(json!({"item_utf16":appearance_fixture::key("synthetic_gold"),"feature":null,"max_stack":2100000000,"storage":3,"bind":null,"trade_on_bind":null}));
+    catalog["classes"].as_array_mut().unwrap().push(json!({"item_utf16":appearance_fixture::key("enchant_scroll"),"feature":null,"max_stack":1,"storage":1,"bind":null,"trade_on_bind":null}));
+    let key = appearance_fixture::key;
+    // Group g1: part 1 (BAG refining, enchant rank 1 at most, an ability) or part 2 (no
+    // refining); group g2: part 3.
+    let profile = processor_profile_with(&catalog, |v| {
+        let stats = |def: i32| {
+            let mut s = vec![0; 18];
+            s[8] = def;
+            s
+        };
+        v["combine_crafts"] = json!([{"source_index":0,"item_utf16":key("synthetic_bag"),"price":350000,
+            "groups":[[key("g1"),key("i1")],[key("g2"),key("i2")],[null,null],[null,null],[null,null]],"feature":null}]);
+        v["combine_parts"] = json!([
+            {"source_index":0,"id":1,"group_utf16":key("g1"),"item_utf16":key("part_a"),"changing_material_group":3,"stats":stats(100),"enhance_type":key("BAG"),"quality_type":null,"enchant_max_level":1,"ability_group":key("7"),"feature":null},
+            {"source_index":1,"id":2,"group_utf16":key("g1"),"item_utf16":key("part_b"),"changing_material_group":1,"stats":stats(50),"enhance_type":null,"quality_type":null,"enchant_max_level":null,"ability_group":null,"feature":null},
+            {"source_index":2,"id":3,"group_utf16":key("g2"),"item_utf16":key("part_c"),"changing_material_group":1,"stats":stats(0),"enhance_type":null,"quality_type":null,"enchant_max_level":null,"ability_group":null,"feature":null}]);
+        v["variable_stats"] = json!([
+            {"source_index":0,"item_utf16":key("part_a"),"spec":key("DEF(10)"),"feature":null},
+            {"source_index":1,"item_utf16":key("part_b"),"spec":key("DEF(5)"),"feature":null},
+            {"source_index":2,"item_utf16":key("part_c"),"spec":key("STR(3)"),"feature":null}]);
+        v["ability_groups"] = json!([{"source_index":0,"id":key("7"),"ability_utf16":key("ability_x"),"probability":"25"}]);
+        v["abilities"] = json!([{"source_index":0,"id":900,"ability_utf16":key("ability_x")}]);
+    });
+    let assets = skill_assets(&p, 0)
+        .await
+        .with_enhance(profile)
+        .unwrap()
+        .with_item_arithmetic(Arithmetic::FrameworkX64);
+    let record = |operation: u128| AuditRecord {
+        account_id: None,
+        actor_name: None,
+        role: None,
+        operation_id: Some(uuid::Uuid::from_u128(operation)),
+        action: "character.item_upgrade",
+        target_kind: Some("character"),
+        target_id: Some("1"),
+        before: None,
+        after: None,
+        refused: false,
+        peer: None,
+    };
+    assert!(matches!(
+        minimum_give::panel_change(
+            &p,
+            &assets,
+            1,
+            PanelItemChange::Give("synthetic_bag"),
+            1,
+            65533,
+            record(1)
+        )
+        .await
+        .unwrap(),
+        PanelItemOutcome::Applied { .. }
+    ));
+    let bag: i64 = sqlx::query_scalar(
+        "SELECT i.id FROM game_items i WHERE i.owner_id=1 AND i.item_class_utf16=$1
+         AND NOT EXISTS (SELECT 1 FROM game_item_attributes a WHERE a.item_id=i.id) ORDER BY i.id LIMIT 1",
+    )
+    .bind(utf16("synthetic_bag"))
+    .fetch_one(&p)
+    .await
+    .unwrap();
+    let names = EnglishNames::default();
+    let Outcome::Done(offered) = admin_item_upgrade::options(&p, &names, &assets, 1, bag)
+        .await
+        .unwrap()
+    else {
+        panic!("options refused")
+    };
+    let combine = offered.combine.expect("combined class");
+    assert_eq!(combine.groups.len(), 2);
+    let first = &combine.groups[0].parts;
+    assert_eq!(first.iter().map(|o| o.id).collect::<Vec<_>>(), [1, 2]);
+    assert_eq!(
+        (
+            first[0].ranges[0].max_delta,
+            first[0].abilities[0].id,
+            first[0].enchant_max
+        ),
+        (10, 900, Some(1))
+    );
+    assert!(combine.current.is_empty());
+
+    let choice = |part, delta, ability| PartChoice {
+        part,
+        deltas: vec![delta],
+        ability,
+    };
+    let upgrade = |enhance, suffix: Option<&str>, parts: Vec<PartChoice>| Upgrade {
+        enhance,
+        prefix: Some(("keen".to_owned(), 0)),
+        suffix: suffix.map(|c| (c.to_owned(), 0)),
+        parts: Some(parts),
+    };
+    let apply = |values: Upgrade, operation| {
+        let p = p.clone();
+        let assets = &assets;
+        async move {
+            admin_item_upgrade::apply(&p, assets, 1, bag, &values, record(operation))
+                .await
+                .unwrap()
+        }
+    };
+    // Part 2 as the main part has no EnhanceType: no refining.
+    assert!(matches!(
+        apply(upgrade(2, None, vec![choice(2, 5, 0), choice(3, 3, 0)]), 10).await,
+        Outcome::Refused(Refusal::NoEnhance)
+    ));
+    // Part 1 allows enchant rank 1 only (doom is rank 7).
+    assert!(matches!(
+        apply(
+            upgrade(2, Some("doom"), vec![choice(1, 10, 900), choice(3, 3, 0)]),
+            11
+        )
+        .await,
+        Outcome::Refused(Refusal::EnchantLevel)
+    ));
+    assert!(matches!(
+        apply(
+            upgrade(2, None, vec![choice(1, 11, 900), choice(3, 3, 0)]),
+            12
+        )
+        .await,
+        Outcome::Refused(Refusal::Parts(combine_craft::Refusal::Bonus))
+    ));
+    assert!(matches!(
+        apply(
+            upgrade(2, None, vec![choice(1, 10, 0), choice(3, 3, 0)]),
+            13
+        )
+        .await,
+        Outcome::Refused(Refusal::Parts(combine_craft::Refusal::Ability))
+    ));
+    assert!(matches!(
+        apply(
+            upgrade(2, None, vec![choice(3, 3, 0), choice(1, 10, 900)]),
+            14
+        )
+        .await,
+        Outcome::Refused(Refusal::Parts(combine_craft::Refusal::WrongGroup))
+    ));
+    let valid = || upgrade(2, None, vec![choice(1, 10, 900), choice(3, 3, 0)]);
+    let shown = admin_item_upgrade::preview(&p, &names, &assets, 1, bag, &valid())
+        .await
+        .unwrap();
+    let Outcome::Done(shown) = shown else {
+        panic!("preview refused")
+    };
+    let stat = |t: &vindictus_server::infrastructure::admin_tooltip::ItemTooltip, k: &str| {
+        t.stats.iter().find(|s| s.key == k).map_or(0, |s| s.value)
+    };
+    // Part 1 DEF 100 + 10 and part 3 STR 0 + 3 reach Item.Stat.
+    assert_eq!(stat(&shown.after, "DEF") - stat(&shown.before, "DEF"), 110);
+    assert_eq!(stat(&shown.after, "STR") - stat(&shown.before, "STR"), 3);
+    assert!(matches!(apply(valid(), 15).await, Outcome::Done(_)));
+    let mut written: Vec<(Vec<u8>, Vec<u8>, i32, i32)> = sqlx::query_as(
+        "SELECT attribute_bytes, value_bytes, arg, arg2 FROM game_item_attributes WHERE item_id=$1",
+    )
+    .bind(bag)
+    .fetch_all(&p)
+    .await
+    .unwrap();
+    written.sort();
+    let row = |n: &str, v: &str, arg: i32, arg2: i32| (n.into(), v.into(), arg, arg2);
+    assert_eq!(
+        written,
+        vec![
+            row("COMBINATION", "0;1;1;3", 0, 0),
+            row("ENHANCE", "2", 0, 0),
+            row("PREFIX", "keen", 0, 0),
+            row("PS_0", "2;10", 1, 900),
+            row("PS_1", "3;3", 3, 0),
+        ]
+    );
+    let Outcome::Done(offered) = admin_item_upgrade::options(&p, &names, &assets, 1, bag)
+        .await
+        .unwrap()
+    else {
+        panic!("options refused")
+    };
+    let current = offered.combine.expect("combined class").current;
+    assert_eq!(
+        current
+            .iter()
+            .map(|c| (c.part, c.deltas.clone(), c.ability))
+            .collect::<Vec<_>>(),
+        [(1, vec![10], 900), (3, vec![3], 0)]
+    );
+    assert_eq!(offered.enhance, 2);
     cleanup_game_pool(a, p, s).await;
 }
 /// "Reach a level": the level, then the plan's mission quests through the game's success

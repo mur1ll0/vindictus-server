@@ -260,6 +260,7 @@ pub mod result {
     pub const ITEM_DESTROYED: i32 = 12;
     pub const ITEM_PROTECTED: i32 = 13;
     pub const SCROLL_PROTECTED: i32 = 14;
+    pub const LEVEL_CONSTRAINT: i32 = 15;
     pub const RUNE_EXPIRED: i32 = 16;
 }
 
