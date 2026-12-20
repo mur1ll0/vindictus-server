@@ -1904,6 +1904,54 @@ impl Connection {
                 )
                 .map_err(|_| RuntimeError::Operation)?
             }
+            Message::Gathering(gathering) => {
+                let Some(state) = self.mission.as_mut() else {
+                    return Ok(());
+                };
+                let contents = assets.mission().ok_or(RuntimeError::Profile)?;
+                let Some(plan) = mission::gathering(
+                    state,
+                    contents,
+                    gathering.entity_name.as_deref(),
+                    gathering.gather_tag,
+                    &mut mission::OsMissionRandom,
+                )
+                .map_err(|_| RuntimeError::Operation)?
+                else {
+                    tracing::info!("mission gathering ignored; values omitted");
+                    return Ok(());
+                };
+                let mut packets = plan.packets.clone();
+                if !plan.gives.is_empty() {
+                    let ids = runtime
+                        .minimum
+                        .as_ref()
+                        .ok_or(RuntimeError::Profile)?
+                        .creation
+                        .entity_ids(plan.gives.len())
+                        .await
+                        .map_err(|_| RuntimeError::Operation)?;
+                    let mut ids = ids.into_iter();
+                    packets.extend(
+                        mission::gathering_give(
+                            pool,
+                            &owner,
+                            assets,
+                            state,
+                            cid,
+                            &plan,
+                            &mut || {
+                                ids.next()
+                                    .ok_or(super::minimum_character::MinimumError::Conflict)
+                            },
+                            &mut mission::OsMissionRandom,
+                        )
+                        .await
+                        .map_err(|_| RuntimeError::Operation)?,
+                    );
+                }
+                packets
+            }
             Message::PickErg(erg_id) => {
                 let Some(state) = self.mission.as_mut() else {
                     return Ok(());
@@ -5930,6 +5978,7 @@ impl Connection {
                 Kind::RagdollKicked,
                 Kind::SectorPropList,
                 Kind::PropBroken,
+                Kind::Gathering,
                 Kind::PickErg,
                 Kind::MonsterDamageReport,
                 Kind::CombatRecord,

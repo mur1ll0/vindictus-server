@@ -353,6 +353,29 @@ pub fn roll_quality(
     Ok(quality)
 }
 
+/// ManufactureManager.ProcessGatherObject after its MID check, with the grade's maximum
+/// (`max`, GetManufactureMaxExpByLevel): None when it is negative (the operation fails);
+/// else (IncreaseExp, new experience). No gain at RequireExp + 100 or the maximum;
+/// otherwise GatheringDice.Next(0, 100) below 70 adds one point up to the maximum.
+pub fn gather_experience(
+    max: i32,
+    experience: i32,
+    required: i32,
+    dice: impl FnOnce() -> i32,
+) -> Option<(i32, i32)> {
+    if max < 0 {
+        return None;
+    }
+    if experience >= required.wrapping_add(100) || experience >= max {
+        return Some((0, experience));
+    }
+    if dice() < 70 {
+        let next = max.min(experience.wrapping_add(1));
+        return Some((i32::from(next != experience), next));
+    }
+    Some((0, experience))
+}
+
 /// The experience step after a successful craft: the gained amount shown by
 /// GameUI_Heroes_Manufacture_GetExperience (None: no message) and the new experience.
 pub fn craft_experience(
@@ -393,4 +416,26 @@ pub fn craft_experience(
         experience = max;
     }
     Ok((gained, experience))
+}
+
+#[cfg(test)]
+mod gather_tests {
+    use super::gather_experience;
+
+    #[test]
+    fn gathering_adds_a_point_on_a_dice_below_seventy() {
+        // A grade without maximum fails the operation.
+        assert_eq!(gather_experience(-1, 5, 0, || 0), None);
+        assert_eq!(gather_experience(100, 5, 0, || 69), Some((1, 6)));
+        assert_eq!(gather_experience(100, 5, 0, || 70), Some((0, 5)));
+        // At RequireExp + 100 or the maximum the dice is not rolled.
+        assert_eq!(
+            gather_experience(500, 300, 200, || unreachable!()),
+            Some((0, 300))
+        );
+        assert_eq!(
+            gather_experience(50, 50, 0, || unreachable!()),
+            Some((0, 50))
+        );
+    }
 }

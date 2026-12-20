@@ -115,6 +115,61 @@ pub struct AbilityWin {
     pub ability_class: String,
     pub erg: ErgDrop,
 }
+/// GatheringRock.LootResult.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LootResult {
+    Success,
+    FailUnknown,
+    FailInvaildCid,
+    FailNotEnoughFatigue,
+    FailSectorTimeFail,
+    FailNotEnoughGatherPoint,
+    FailAlreadyTaggedUser,
+    FailCannotFindItem,
+    FailNoStoryLine,
+    FailCannotFindStoryItem,
+}
+impl LootResult {
+    /// The enum name (the GameUI_Heroes_GATHERING_<result> message suffix).
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Success => "Success",
+            Self::FailUnknown => "Fail_Unknown",
+            Self::FailInvaildCid => "Fail_InvaildCID",
+            Self::FailNotEnoughFatigue => "Fail_NotEnoughFatigue",
+            Self::FailSectorTimeFail => "Fail_SectorTimeFail",
+            Self::FailNotEnoughGatherPoint => "Fail_NotEnoughGatherPoint",
+            Self::FailAlreadyTaggedUser => "Fail_AlreadyTaggedUser",
+            Self::FailCannotFindItem => "Fail_CannotFindItem",
+            Self::FailNoStoryLine => "Fail_NoStoryLine",
+            Self::FailCannotFindStoryItem => "Fail_CannotFindStoryItem",
+        }
+    }
+}
+/// The gathering MicroPlayer as GatheringRock.Loot reads it.
+#[derive(Clone, Copy, Debug)]
+pub struct Gatherer<'a> {
+    pub cid: i64,
+    /// AbilityBonus view of the player (its slot, lists and give-up).
+    pub bonus: BonusPlayer<'a>,
+    /// MicroPlayer.GatheringExp (the "gathering" manufacture experience, -1 without it).
+    pub gathering_exp: i32,
+}
+/// GatheringRock.Loot of one player.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GatherLoot {
+    pub result: LootResult,
+    /// CheckLootConstraint refused: the player gets GameUI_Heroes_GATHERING_<result>.
+    pub refused: bool,
+    /// GiveAbilityBonus wins, given (and announced) even when the loot then fails.
+    pub wins: Vec<AbilityWin>,
+    /// The story or dropped item given on Success.
+    pub item: Option<String>,
+    /// RequiredStoryLine set: no GatherObject follows the gives.
+    pub story: bool,
+    /// GetRequiredGatherExpKey(difficulty): the GatherObject RequireExp.
+    pub required_exp: i32,
+}
 /// NamedPropItemInfo: EntityName, Difficulty, Class, Type, Probability, Feature.
 pub type NamedPropItemRow = (
     Option<String>,
@@ -714,6 +769,8 @@ pub struct SectorInstance {
     /// Erg sector objects ("erg<ID>") and NextErgID.
     pub ergs: Vec<ErgDrop>,
     pub next_erg_id: i32,
+    /// GatheringRock.LootedCidList of each rock (by its EntityName key).
+    pub looted: Vec<(String, i64)>,
 }
 
 /// Prop: ID, MaterialID and either its MaterialGroup (erg drops) or its gold.
@@ -2476,6 +2533,153 @@ impl MissionContents {
         }
     }
 
+    /// GatheringProcessor → GatheringRock.Loot for the current sector's rock keyed by
+    /// `entity` (None without one): CheckLootConstraint (GameTime against the dungeon
+    /// hour, LootedCidList, the story line or the reward penalty and RequiredExp<difficulty>
+    /// against GatheringExp), then GetGatheringStoryDropItem, GetDropItem
+    /// (PickGatheringRock) and GiveAbilityBonus in that order; a looted player joins the
+    /// rock's LootedCidList.
+    #[allow(clippy::too_many_arguments)]
+    pub fn loot_gathering(
+        &self,
+        sequence: &mut SectorSequence,
+        story: &mut [StoryDropData],
+        entity: &str,
+        player: Gatherer<'_>,
+        game_time: i32,
+        difficulty: i32,
+        play_quest: &str,
+        random: &mut dyn MissionRandom,
+    ) -> Option<GatherLoot> {
+        let group = sequence.current?;
+        let sector = sequence.sectors.iter().find(|s| s.group_id == group)?;
+        let index = sector
+            .objects
+            .iter()
+            .find(|(t, _)| *t == "GatheringRock")?
+            .1
+            .iter()
+            .find_map(|(key, object)| match object {
+                SectorObject::Gathering { entity: index, .. } if key.as_deref() == Some(entity) => {
+                    Some(*index)
+                }
+                _ => None,
+            })?;
+        let map = self.entities.get(index)?;
+        let story_gathering = map.get("RequiredStoryLine").is_some();
+        let required_exp = map.get_int(&format!("RequiredExp{difficulty}"), -1);
+        let mut loot = GatherLoot {
+            result: LootResult::Success,
+            refused: true,
+            wins: Vec::new(),
+            item: None,
+            story: story_gathering,
+            required_exp,
+        };
+        // CheckLootConstraint.
+        if let Some(times) = map.get("GameTime") {
+            let now = game_time.to_string();
+            if !times
+                .split(',')
+                .any(|t| t.eq_ignore_ascii_case("null") || t.eq_ignore_ascii_case(&now))
+            {
+                loot.result = LootResult::FailSectorTimeFail;
+                return Some(loot);
+            }
+        }
+        if sector
+            .looted
+            .iter()
+            .any(|(k, c)| k == entity && *c == player.cid)
+        {
+            loot.result = LootResult::FailAlreadyTaggedUser;
+            return Some(loot);
+        }
+        if story_gathering {
+            if !self.has_story_drop_item(story, "gathering", entity) {
+                loot.result = LootResult::FailNoStoryLine;
+                return Some(loot);
+            }
+        } else if player.bonus.reward_penalty {
+            loot.result = LootResult::FailNotEnoughFatigue;
+            return Some(loot);
+        } else if required_exp < 0 || required_exp > player.gathering_exp {
+            loot.result = LootResult::FailNotEnoughGatherPoint;
+            return Some(loot);
+        }
+        loot.refused = false;
+        let story_item = self
+            .story_drop_items(story, "gathering", entity, 1, random)
+            .into_iter()
+            .next()
+            .filter(|i| !i.is_empty());
+        let drop_item = self
+            .pick_gathering_rock(entity, difficulty, random)
+            .filter(|i| !i.is_empty());
+        loot.wins = self.ability_bonus(
+            AbilitySource::NamedProp { entity, difficulty },
+            play_quest,
+            &[player.bonus],
+            random,
+        );
+        let item = if story_gathering {
+            story_item
+        } else {
+            drop_item.clone()
+        };
+        match item {
+            Some(item) => loot.item = Some(item),
+            None => {
+                loot.result = if story_gathering && drop_item.is_some() {
+                    LootResult::FailCannotFindStoryItem
+                } else {
+                    LootResult::FailCannotFindItem
+                };
+                return Some(loot);
+            }
+        }
+        if let Some(sector) = sequence.sectors.iter_mut().find(|s| s.group_id == group) {
+            sector.looted.push((entity.to_owned(), player.cid));
+        }
+        Some(loot)
+    }
+
+    /// MicroPlayer.HasStoryDropItem: a row of the type whose ObjectRegex matches.
+    pub fn has_story_drop_item(
+        &self,
+        data: &[StoryDropData],
+        object_type: &str,
+        source: &str,
+    ) -> bool {
+        data.iter().any(|d| {
+            d.object_type.eq_ignore_ascii_case(object_type)
+                && self
+                    .story_regexes
+                    .get(&d.story_drop_id)
+                    .is_some_and(|r| r.is_match(source))
+        })
+    }
+
+    /// NamedPropDropTable.PickGatheringRock: one weighted pick of the enabled candidates
+    /// of (EntityName, difficulty; 99 reads 1), its Type.
+    pub fn pick_gathering_rock(
+        &self,
+        entity: &str,
+        difficulty: i32,
+        random: &mut dyn MissionRandom,
+    ) -> Option<String> {
+        let difficulty = if difficulty == 99 { 1 } else { difficulty };
+        let table = self.named_drops.get(&(entity.to_owned(), difficulty))?;
+        let mut dice = random.next_range(0, table.total);
+        for (_, kind, weight) in &table.candidates {
+            dice = dice.wrapping_sub(*weight);
+            if dice < 0 {
+                return Some(kind.clone());
+            }
+        }
+        None
+    }
+
     /// PropDropTable.GetPropElement: the first candidate of the quest's table (material
     /// groups in order, every row) whose Item is `item`.
     fn prop_element(&self, quest: &str, item: &str) -> Option<&PropItemRow> {
@@ -2658,6 +2862,7 @@ impl MissionContents {
             props_registered: false,
             ergs: Vec::new(),
             next_erg_id: 0,
+            looted: Vec::new(),
         };
         for object in &base.objects {
             let object = match object {

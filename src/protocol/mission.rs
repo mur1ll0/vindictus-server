@@ -32,6 +32,7 @@ pub enum Kind {
     GetItem,
     SectorPropList,
     PropBroken,
+    Gathering,
     DropErg,
     PickErg,
     PutErg,
@@ -95,6 +96,7 @@ impl Kind {
             Self::GetItem => 463,
             Self::SectorPropList => 563,
             Self::PropBroken => 524,
+            Self::Gathering => 81,
             Self::DropErg => 455,
             Self::PickErg => 520,
             Self::PutErg => 525,
@@ -158,6 +160,7 @@ impl Kind {
             Self::GetItem => 0xcd70d18d_dc3b_3053_b9fe_6efbc76d28bb,
             Self::SectorPropList => 0x64e27db4_48c9_3507_a366_9bbb6b1b6a79,
             Self::PropBroken => 0x15af6960_d57a_3be7_820c_d8825a163a0b,
+            Self::Gathering => 0x34104035_4130_3d7d_9af5_1ef6188d2dd4,
             Self::DropErg => 0x64b4f44b_be70_3e40_a441_a61ceaf133ea,
             Self::PickErg => 0x2e9ee02b_6439_3079_9834_932286dfbb4b,
             Self::PutErg => 0xd7f2e4f9_11e7_369c_a4dd_70d46756e0ad,
@@ -640,6 +643,12 @@ pub struct PropBroken {
     pub entity_name: Option<String>,
     pub attacker: i32,
 }
+/// GatheringMessage: the gathering rock's EntityName and the gathering player's tag.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Gathering {
+    pub entity_name: Option<String>,
+    pub gather_tag: i32,
+}
 /// ErgInfo (all private fields, winner included).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Erg {
@@ -880,6 +889,7 @@ pub enum Message {
     GetItem(GetItem),
     SectorPropList(SectorPropList),
     PropBroken(PropBroken),
+    Gathering(Gathering),
     DropErg(DropErg),
     /// PickErgMessage (host): the picked erg ID.
     PickErg(i32),
@@ -944,6 +954,7 @@ impl Message {
             Self::GetItem(_) => Kind::GetItem,
             Self::SectorPropList(_) => Kind::SectorPropList,
             Self::PropBroken(_) => Kind::PropBroken,
+            Self::Gathering(_) => Kind::Gathering,
             Self::DropErg(_) => Kind::DropErg,
             Self::PickErg(_) => Kind::PickErg,
             Self::PutErg(_) => Kind::PutErg,
@@ -1256,6 +1267,10 @@ object!(PropBroken {
     entity_name,
     attacker
 });
+object!(Gathering {
+    entity_name,
+    gather_tag
+});
 object!(Erg {
     erg_id,
     erg_class,
@@ -1438,6 +1453,7 @@ pub fn encode(
                 Message::GetItem(v) => v.write(&mut w)?,
                 Message::SectorPropList(v) => v.write(&mut w)?,
                 Message::PropBroken(v) => v.write(&mut w)?,
+                Message::Gathering(v) => v.write(&mut w)?,
                 Message::DropErg(v) => v.write(&mut w)?,
                 Message::PickErg(v) => v.write(&mut w)?,
                 Message::PutErg(v) => v.write(&mut w)?,
@@ -1530,6 +1546,7 @@ fn decode_body(
             Kind::GetItem => Message::GetItem(GetItem::read(&mut r)?),
             Kind::SectorPropList => Message::SectorPropList(SectorPropList::read(&mut r)?),
             Kind::PropBroken => Message::PropBroken(PropBroken::read(&mut r)?),
+            Kind::Gathering => Message::Gathering(Gathering::read(&mut r)?),
             Kind::DropErg => Message::DropErg(DropErg::read(&mut r)?),
             Kind::PickErg => Message::PickErg(i32::read(&mut r)?),
             Kind::PutErg => Message::PutErg(PutErg::read(&mut r)?),

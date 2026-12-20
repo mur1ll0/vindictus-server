@@ -350,3 +350,12 @@ Pré-condições: perfis republicados (`npc-scripts.json` com `abilities`/`quest
 - [ ] Habilidade `_lv5` sem o título exigido → nunca aparece o aviso.
 - [ ] Peça desequipada antes de entrar na fase → nunca aparece o aviso.
 Limites conhecidos: como no original, só o primeiro prop de cada nome num setor pode dar o bônus (os repetidos ganham `_` no nome e não acham tabela); a coleta (`GatheringRock`, pedra de coleta) ainda não está migrada, então o bônus da coleta não acontece; o conteúdo 1.69 não tem habilidade de prop comum (evento 1), só de prop nomeado (evento 2). Em grupo (B5), os outros jogadores também veem o aviso, mas a desistência deles não é conhecida pelo host.
+
+### CC6c — Coleta (pedras de coleta) e bônus de habilidade na coleta
+Pré-condições: `game` reconstruído com este passo; personagem com a coleta aprendida (conversa com a Meve, `acquire_manufacture gathering`); uma quest com pedras de coleta, ex.: `quest_s3_ep1_02` a `_04` (`gathering_s3ep1`), `quest_desert_ep2_*`, `quest_mountain`. Para o bônus: peça com habilidade `ability_etc_s3ch1_drop_bonus_orb_lvl2_*` (item `gathering_orb_lvl2`) equipada, numa quest S3 EP1–EP4.
+- [ ] Coletar uma pedra comum (`RequiredExp` 0) → o item da pedra chega à mochila com o aviso de item obtido; às vezes aparece "experiência de manufatura +1" e o painel de manufatura mostra a coleta subindo.
+- [ ] Coletar a mesma pedra de novo → aviso de sistema de que já coletou (`GATHERING_Fail_AlreadyTaggedUser`), sem item.
+- [ ] Pedra rara (`rare_gathering_*`, `RequiredExp` 90) com coleta abaixo de 90 → aviso de pontos de coleta insuficientes, sem item.
+- [ ] Com a peça do bônus (`orb_lvl2`) numa pedra `gathering_s3ep1` → às vezes o aviso "habilidade de item ativada" e um `gathering_orb_lvl2` a mais, além do item normal.
+- [ ] Sem a coleta aprendida → aviso de pontos de coleta insuficientes.
+Limites conhecidos: em grupo (B5), a coleta de outro jogador é processada pelo servidor desse jogador; a fadiga (`HasRewardPanalty`) não existe na região. O texto exato dos avisos vem do cliente (relatar o que aparece).

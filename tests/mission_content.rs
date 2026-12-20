@@ -2,8 +2,9 @@ use std::collections::VecDeque;
 use vindictus_server::domain::{
     feature_policy::FeaturePolicy,
     mission::{
-        AbilitySource, BonusPlayer, Consumable, ItemSlotInfo, MissionContents, MissionError,
-        MissionRandom, MissionTables, SlotSource, battle_inventory, multiplier,
+        AbilitySource, BonusPlayer, Consumable, Gatherer, ItemSlotInfo, LootResult,
+        MissionContents, MissionError, MissionRandom, MissionTables, SlotSource, StoryDropData,
+        battle_inventory, multiplier,
     },
     mission_goal::{
         self as goal, Achieved, GoalInfo, GoalTrigger, RewardFacts, RewardLists, TargetTracker,
@@ -1899,4 +1900,231 @@ fn prop_ability_bonus_reads_every_candidate_of_the_quest_table() {
             .collect::<Vec<_>>(),
         [(0, "SERVER", "off_erg", 0), (0, "INSTANT", "HP", -1)]
     );
+}
+
+#[test]
+fn gathering_rocks_check_the_constraints_then_roll_the_loot_and_the_ability_bonus() {
+    let mut t = tables();
+    for rock in [
+        vec![
+            ("classname", "gathering_rock"),
+            ("entityname", "rock_ore"),
+            ("RequiredExp1", "10"),
+            ("GameTime", "null"),
+        ],
+        vec![
+            ("classname", "gathering_rock"),
+            ("entityname", "rock_story"),
+            ("RequiredStoryLine", "SL_gather"),
+        ],
+        vec![
+            ("classname", "gathering_rock"),
+            ("entityname", "rock_night"),
+            ("GameTime", "3,4"),
+        ],
+    ] {
+        t.entities.push((11, attrs(&rock)));
+    }
+    t.named_prop_items = vec![
+        (s("rock_ore"), 1, s("server"), s("iron_ore"), 100, None),
+        (s("rock_story"), 1, s("server"), s("stone"), 100, None),
+    ];
+    t.story_drops.push((
+        360,
+        s("SL_gather"),
+        s("A"),
+        None,
+        s("gathering"),
+        s("^rock_story$"),
+        s("story_ore"),
+        1,
+        100,
+        1,
+        None,
+    ));
+    t.abilities = vec![ability(
+        20,
+        "ability_ore",
+        2,
+        Some("iron_ore"),
+        Some("100"),
+        0,
+        None,
+    )];
+    let contents = MissionContents::load(t, &policy()).unwrap();
+    let digest = contents.digest("quest_a", -1).unwrap();
+    let mut sequence = contents
+        .sector_sequence(
+            &digest,
+            1,
+            false,
+            false,
+            &mut Script {
+                next: [50, 0].into(),
+                ..Script::default()
+            },
+        )
+        .unwrap();
+    assert!(contents.move_next("quest_a", &mut sequence, "", 1).unwrap());
+    let gatherer = |exp| Gatherer {
+        cid: 7,
+        bonus: BonusPlayer {
+            slot: 0,
+            abilities: &[20],
+            titles: &[],
+            give_up: false,
+            reward_penalty: false,
+        },
+        gathering_exp: exp,
+    };
+    let mut story: Vec<StoryDropData> = Vec::new();
+    let loot = |sequence: &mut vindictus_server::domain::mission::SectorSequence,
+                story: &mut Vec<StoryDropData>,
+                rock: &str,
+                exp: i32,
+                time: i32,
+                random: &mut Script| {
+        contents.loot_gathering(
+            sequence,
+            story,
+            rock,
+            gatherer(exp),
+            time,
+            1,
+            "quest_a",
+            random,
+        )
+    };
+    // RequiredExp1 10 above the player's 5 gathering points: refused before any roll.
+    let refused = loot(
+        &mut sequence,
+        &mut story,
+        "rock_ore",
+        5,
+        -1,
+        &mut Script::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        (refused.result, refused.refused),
+        (LootResult::FailNotEnoughGatherPoint, true)
+    );
+    assert!(refused.wins.is_empty() && refused.item.is_none());
+    // Enough points: PickGatheringRock rolls 0 (iron_ore), then the ability rolls 0 (won).
+    let mut random = Script {
+        range: [0, 0].into(),
+        ..Script::default()
+    };
+    let looted = loot(&mut sequence, &mut story, "rock_ore", 10, -1, &mut random).unwrap();
+    assert!(random.range.is_empty());
+    assert_eq!(
+        (
+            looted.result,
+            looted.refused,
+            looted.item.as_deref(),
+            looted.story,
+            looted.required_exp
+        ),
+        (LootResult::Success, false, Some("iron_ore"), false, 10)
+    );
+    assert_eq!(
+        looted
+            .wins
+            .iter()
+            .map(|w| (w.ability_class.as_str(), w.erg.kind.as_str(), w.slot))
+            .collect::<Vec<_>>(),
+        [("ability_ore", "iron_ore", 0)]
+    );
+    // The player is in the rock's LootedCidList now.
+    let again = loot(
+        &mut sequence,
+        &mut story,
+        "rock_ore",
+        10,
+        -1,
+        &mut Script::default(),
+    )
+    .unwrap();
+    assert_eq!(again.result, LootResult::FailAlreadyTaggedUser);
+    // GameTime "3,4": hour 1 is refused, hour 3 passes to the gathering points.
+    let night = loot(
+        &mut sequence,
+        &mut story,
+        "rock_night",
+        99,
+        1,
+        &mut Script::default(),
+    )
+    .unwrap();
+    assert_eq!(night.result, LootResult::FailSectorTimeFail);
+    let night = loot(
+        &mut sequence,
+        &mut story,
+        "rock_night",
+        99,
+        3,
+        &mut Script::default(),
+    )
+    .unwrap();
+    assert_eq!(night.result, LootResult::FailNotEnoughGatherPoint);
+    // A story rock needs a gathering story drop of the player; with it the story item
+    // drops (its MaxTry reached) and no GatherObject follows.
+    let none = loot(
+        &mut sequence,
+        &mut story,
+        "rock_story",
+        -1,
+        -1,
+        &mut Script::default(),
+    )
+    .unwrap();
+    assert_eq!(none.result, LootResult::FailNoStoryLine);
+    story.push(StoryDropData {
+        story_drop_id: 360,
+        object_type: "gathering".to_owned(),
+        item_class: "story_ore".to_owned(),
+        current_amount: 0,
+        amount: 1,
+        probability: 100,
+        try_count: 0,
+        max_try_count: 1,
+    });
+    let mut random = Script {
+        range: [0].into(),
+        ..Script::default()
+    };
+    let told = loot(&mut sequence, &mut story, "rock_story", -1, -1, &mut random).unwrap();
+    assert!(random.range.is_empty());
+    assert_eq!(
+        (
+            told.result,
+            told.item.as_deref(),
+            told.story,
+            told.wins.len()
+        ),
+        (LootResult::Success, Some("story_ore"), true, 0)
+    );
+    assert_eq!((story[0].current_amount, story[0].try_count), (1, 1));
+    // Story item spent: the drop alone does not do for a story rock.
+    let spent = loot(
+        &mut sequence,
+        &mut story,
+        "rock_story",
+        -1,
+        -1,
+        &mut Script::default(),
+    );
+    assert_eq!(spent.unwrap().result, LootResult::FailAlreadyTaggedUser);
+    assert!(
+        loot(
+            &mut sequence,
+            &mut story,
+            "rock_missing",
+            99,
+            -1,
+            &mut Script::default()
+        )
+        .is_none()
+    );
+    assert_eq!(LootResult::FailInvaildCid.name(), "Fail_InvaildCID");
 }

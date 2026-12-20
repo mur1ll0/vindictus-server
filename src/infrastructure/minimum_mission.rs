@@ -563,6 +563,9 @@ pub struct Mission {
     pub abilities: Vec<i32>,
     /// MicroPlayer.HasTitles: the WhoIs titles in the Acquired state.
     pub titles: Vec<i32>,
+    /// MicroPlayer.GatheringExp: WhoIs ManufactureExpDic["gathering"] (-1 without it),
+    /// raised by each GatherObject.
+    pub gathering_exp: i32,
     /// BattleInventory: part → (ItemClass, BringNum, UsedNum, DraftNum).
     pub consumables: Vec<(i32, String, i32, i32, i32)>,
     /// MicroPlayer.actionRecord of the latest CombatRecord.
@@ -1106,6 +1109,7 @@ fn new_mission(
         story_drops: Vec::new(),
         abilities: Vec::new(),
         titles: Vec::new(),
+        gathering_exp: -1,
         consumables: Vec::new(),
         combat_record: None,
         min_clear_time_reduced: 0,
@@ -1185,6 +1189,14 @@ async fn add_player(
     if mission.titles.len() > 4096 {
         return Err(fail());
     }
+    let gathering: Option<i32> = sqlx::query_scalar(
+        "SELECT experience_point FROM game_manufacture WHERE cid=$1 AND manufacture_utf16=$2 ORDER BY row_id LIMIT 1",
+    )
+    .bind(cid)
+    .bind(utf16("gathering"))
+    .fetch_optional(pool)
+    .await?;
+    mission.gathering_exp = gathering.unwrap_or(-1);
     Ok(member)
 }
 
@@ -2042,6 +2054,195 @@ fn announce(
         )?);
     }
     Ok(out)
+}
+
+/// GatheringProcessor → GatheringRock.Loot decided for this player: the packets it gets
+/// now (the refusal or the ability announcements), the items to give in order (the
+/// GiveAbilityBonus wins, then the loot) and whether a GatherObject follows each give.
+#[derive(Debug)]
+pub struct Gathered {
+    pub packets: Vec<OutgoingPacket>,
+    pub gives: Vec<String>,
+    pub gather_object: bool,
+    pub required_exp: i32,
+}
+
+/// GatheringMessage(EntityName, GatherTag): Loot of the current sector's rock by this
+/// player. None when the play has no such rock, the tag is another player's (that
+/// player's frontend owns its inventory and gathering experience; B5) or the name is null.
+pub fn gathering(
+    mission: &mut Mission,
+    contents: &MissionContents,
+    entity_name: Option<&str>,
+    tag: i32,
+    random: &mut dyn MissionRandom,
+) -> Result<Option<Gathered>, MinimumError> {
+    let Some(entity) = entity_name else {
+        return Ok(None);
+    };
+    if tag != mission.member.slot {
+        return Ok(None);
+    }
+    let difficulty = mission.option.difficulty;
+    let titles = mission.titles.clone();
+    let abilities = mission.abilities.clone();
+    let player = domain::Gatherer {
+        cid: mission.completion.cid,
+        bonus: domain::BonusPlayer {
+            slot: mission.member.slot,
+            abilities: &abilities,
+            titles: &titles,
+            give_up: mission.completion.give_up,
+            reward_penalty: false,
+        },
+        gathering_exp: mission.gathering_exp,
+    };
+    let Some(sequence) = mission.sequence.as_mut() else {
+        return Ok(None);
+    };
+    let Some(loot) = contents.loot_gathering(
+        sequence,
+        &mut mission.story_drops,
+        entity,
+        player,
+        mission.game_time,
+        difficulty,
+        &mission.quest,
+        random,
+    ) else {
+        return Ok(None);
+    };
+    let mut packets = Vec::new();
+    if loot.refused {
+        // CheckLootConstraint: SystemMessage(System, "GameUI_Heroes_GATHERING_<result>").
+        packets.push(super::minimum_shop::system_message(
+            0,
+            &format!("GameUI_Heroes_GATHERING_{}", loot.result.name()),
+            &[],
+        )?);
+        return Ok(Some(Gathered {
+            packets,
+            gives: Vec::new(),
+            gather_object: false,
+            required_exp: loot.required_exp,
+        }));
+    }
+    // GiveAbilityBonus → AbilityBonus: the announcement reaches every player of the play.
+    let names = vec![(
+        mission.member.slot,
+        mission.member.character_id.clone().unwrap_or_default(),
+    )];
+    let announced = announce(&loot.wins, &names)?;
+    if !announced.is_empty() {
+        for other in mission
+            .party
+            .others(mission.party_id, mission.completion.cid)
+        {
+            mission.party.send(other, announced.clone());
+        }
+    }
+    packets.extend(announced);
+    // GiveItemReward(item.ErgType) for each win, then the loot on Success.
+    let mut gives: Vec<String> = loot.wins.into_iter().map(|w| w.erg.kind).collect();
+    gives.extend(loot.item);
+    tracing::info!(
+        result = loot.result.name(),
+        gives = gives.len(),
+        "mission gathering looted; values omitted"
+    );
+    Ok(Some(Gathered {
+        packets,
+        gives,
+        gather_object: !loot.story,
+        required_exp: loot.required_exp,
+    }))
+}
+
+/// The gives of a Gathered loot (GiveItemReward with SourceEnum.GatheringRock), each
+/// followed by GatherObject("gathering", RequireExp) outside a story gathering.
+#[allow(clippy::too_many_arguments)]
+pub async fn gathering_give(
+    pool: &PgPool,
+    owner: &UserKey<'_>,
+    assets: &Assets,
+    mission: &mut Mission,
+    cid: i64,
+    plan: &Gathered,
+    ids: &mut (dyn FnMut() -> Result<i64, MinimumError> + Send),
+    random: &mut (dyn MissionRandom + Send),
+) -> Result<Vec<OutgoingPacket>, MinimumError> {
+    let mut packets = Vec::new();
+    for class in &plan.gives {
+        match give_reward(pool, owner, assets, mission, cid, class, 1, 0, ids).await {
+            Ok(given) => packets.extend(given),
+            Err(_) => tracing::warn!("mission gathering give refused; values omitted"),
+        }
+        if plan.gather_object {
+            packets.extend(
+                gather_object(pool, owner, assets, mission, cid, plan.required_exp, random).await?,
+            );
+        }
+    }
+    Ok(packets)
+}
+
+/// GatherObject → ManufactureManager.ProcessGatherObject("gathering"): a point of
+/// gathering experience on a lucky dice, GameUI_Heroes_Manufacture_GetExperience and the
+/// ManufactureInfoMessage; MicroPlayer.GatheringExp follows the IncreaseExp.
+async fn gather_object(
+    pool: &PgPool,
+    owner: &UserKey<'_>,
+    assets: &Assets,
+    mission: &mut Mission,
+    cid: i64,
+    required: i32,
+    random: &mut (dyn MissionRandom + Send),
+) -> Result<Vec<OutgoingPacket>, MinimumError> {
+    let Some(enhance) = assets.enhance.as_ref() else {
+        return Ok(Vec::new());
+    };
+    let mid = "gathering";
+    let mut tx = super::fiona_character_state::owned_first_fiona(pool, owner, cid).await?;
+    let row: Option<(i32, i32)> = sqlx::query_as(
+        "SELECT grade,experience_point FROM game_manufacture WHERE cid=$1 AND manufacture_utf16=$2 ORDER BY row_id LIMIT 1 FOR UPDATE",
+    )
+    .bind(cid)
+    .bind(utf16(mid))
+    .fetch_optional(&mut *tx)
+    .await?;
+    // !EXP.ContainsKey(mid): the operation fails without a change.
+    let Some((grade, experience)) = row else {
+        return Ok(Vec::new());
+    };
+    let max = enhance.manufacture().max_exp(mid, grade);
+    let Some((gained, next)) =
+        crate::domain::manufacture::gather_experience(max, experience, required, || {
+            random.next_range(0, 100)
+        })
+    else {
+        return Ok(Vec::new());
+    };
+    let mut packets = Vec::new();
+    if gained > 0 {
+        sqlx::query(
+            "UPDATE game_manufacture SET experience_point=$3 WHERE cid=$1 AND manufacture_utf16=$2",
+        )
+        .bind(cid)
+        .bind(utf16(mid))
+        .bind(next)
+        .execute(&mut *tx)
+        .await?;
+        let state = super::minimum_manufacture::load(&mut tx, cid).await?;
+        packets.push(super::minimum_shop::system_message(
+            0,
+            "GameUI_Heroes_Manufacture_GetExperience",
+            &[gained.to_string(), next.to_string(), max.to_string()],
+        )?);
+        packets.push(super::minimum_manufacture::info_packet(&state)?);
+    }
+    tx.commit().await?;
+    mission.gathering_exp = mission.gathering_exp.wrapping_add(gained);
+    Ok(packets)
 }
 
 /// DropErgMessage(BrokenProp, ergs) for the host.

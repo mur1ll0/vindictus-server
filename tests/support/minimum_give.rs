@@ -10338,3 +10338,306 @@ async fn minimum_mission_named_prop_rolls_the_item_ability_drop_bonus() {
     minimum_selection::disconnect(&p, 1).await.unwrap();
     cleanup_game_pool(a, p, s).await;
 }
+/// GatheringProcessor: a gathering rock of the current sector gives its PickGatheringRock
+/// item, first the item of a won drop-bonus ability (GiveAbilityBonus with its
+/// announcement), each followed by GatherObject on the "gathering" manufacture; a second
+/// try is refused with GameUI_Heroes_GATHERING_Fail_AlreadyTaggedUser.
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL"]
+async fn minimum_mission_gathering_rock_gives_its_item_and_the_ability_bonus() {
+    use vindictus_server::{
+        domain::character_stats::Arithmetic,
+        infrastructure::{
+            character_lobby::QueryConfig,
+            minimum_mission::{self, Accept, OsMissionRandom, RelayTicket},
+            minimum_quest, minimum_selection,
+        },
+        protocol::{
+            frontend_control::{self as ctl, Message as Ctl},
+            mission::{
+                self as mission_wire, AcceptQuest, GameInfo, Kind as MissionKind,
+                Message as MissionMessage, ShipOption,
+            },
+        },
+    };
+    let (a, p, s) = isolated_game_pool().await;
+    minimum_character::setup(&p).await;
+    minimum_character::initialize(&p).await.unwrap();
+    // The player holds ability 3000501 (equipped combined piece) and the gathering
+    // manufacture at 0 points.
+    sqlx::query("UPDATE game_equippables SET part=1 WHERE id=(SELECT min(e.id) FROM game_equippables e JOIN game_items i ON i.id=e.id WHERE i.owner_id=1)")
+        .execute(&p)
+        .await
+        .unwrap();
+    let (item, class): (i64, Vec<u8>) = sqlx::query_as(
+        "SELECT i.id,i.item_class_utf16 FROM game_items i JOIN game_equippables e ON e.id=i.id
+         WHERE i.owner_id=1 AND e.part IS NOT NULL ORDER BY i.id LIMIT 1",
+    )
+    .fetch_one(&p)
+    .await
+    .unwrap();
+    let units: Vec<u16> = class
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|c| u16::from_le_bytes(*c))
+        .collect();
+    let class = String::from_utf16(&units).unwrap();
+    for (name, value, arg, arg2) in [("COMBINATION", "0;1", 0, 0), ("PS_0", "8;10", 1, 3000501)] {
+        sqlx::query("INSERT INTO game_item_attributes(id,item_id,attribute_bytes,value_bytes,arg,arg2) VALUES(nextval('game_item_attribute_id'),$1,$2,$3,$4,$5)")
+            .bind(item)
+            .bind(name.as_bytes())
+            .bind(value.as_bytes())
+            .bind(arg)
+            .bind(arg2)
+            .execute(&p)
+            .await
+            .unwrap();
+    }
+    sqlx::query("INSERT INTO game_manufacture(cid,manufacture_utf16,grade,experience_point) VALUES(1,$1,0,0)")
+        .bind(utf16("gathering"))
+        .execute(&p)
+        .await
+        .unwrap();
+    let (mut catalog, _, _, _) = appearance_fixture::fixtures();
+    for (extra, stack, storage) in [("synthetic_gold", 2100000000, 3), ("enchant_scroll", 1, 1)] {
+        catalog["classes"].as_array_mut().unwrap().push(json!({"item_utf16":appearance_fixture::key(extra),"feature":null,"max_stack":stack,"storage":storage,"bind":null,"trade_on_bind":null}));
+    }
+    let key = appearance_fixture::key;
+    let enhance = processor_profile_with(&catalog, |v| {
+        v["combine_crafts"] = json!([{"source_index":0,"item_utf16":key(&class),"price":0,
+            "groups":[[key("g1"),key("i1")],[null,null],[null,null],[null,null],[null,null]],"feature":null}]);
+        v["combine_parts"] = json!([
+            {"source_index":0,"id":1,"group_utf16":key("g1"),"item_utf16":key("part_a"),"changing_material_group":1,"stats":vec![0; 18],"enhance_type":null,"quality_type":null,"enchant_max_level":null,"extract_price":0,"extract_result_utf16":null,"rarity":null,"ability_group":null,"feature":null}]);
+        v["abilities"] =
+            json!([{"source_index":0,"id":3000501,"ability_utf16":key("ability_etc_drop_bonus")}]);
+        v["manufacture"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"source_index":2,"manufacture_utf16":key("gathering"),"grade":0,"min":0,"max":99}));
+    });
+    // The first sector holds the gathering rock "gathering_s3ep1" (RequiredExp2 0) and
+    // the Gathering feature is on.
+    let mut export = npc_export_p3(None);
+    export["features"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"key":"Gathering","value":"2.02"}));
+    let mission_tables = &mut export["mission"];
+    mission_tables["entities"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!([
+            32,
+            [
+                ["classname", "gathering_rock"],
+                ["entityname", "gathering_s3ep1"],
+                ["RequiredExp2", "0"]
+            ]
+        ]));
+    mission_tables["named_props"] = json!(["gathering_s3ep1"]);
+    mission_tables["named_prop_items"] =
+        json!([["gathering_s3ep1", 2, "server", "synthetic_gold", 100, null]]);
+    mission_tables["abilities"] = json!([[
+        3000501,
+        "ability_etc_drop_bonus",
+        2,
+        "synthetic_gold",
+        "100",
+        0,
+        "S3CH1"
+    ]]);
+    mission_tables["quest_groups"] = json!([["quest_gnoll_watchman", "S3CH1"]]);
+    let assets = skill_assets(&p, 0)
+        .await
+        .with_npc_scripts(npc_profile_from(export))
+        .unwrap()
+        .with_enhance(enhance)
+        .unwrap()
+        .with_item_arithmetic(Arithmetic::FrameworkX64);
+    let owner = super::initial_inventory::key();
+    let config = || QueryConfig {
+        max_free: 5,
+        care_clock: None,
+    };
+    minimum_selection::select(&p, &owner, &assets, 0, config(), Arithmetic::FrameworkX64)
+        .await
+        .unwrap();
+    minimum_quest::login(
+        &p,
+        &owner,
+        &assets,
+        1,
+        vec![940_000_000_000_000_001, 940_000_000_000_000_002],
+        quest_clock(),
+    )
+    .await
+    .unwrap();
+    let accept = AcceptQuest {
+        quest_id: Some("quest_gnoll_watchman".to_owned()),
+        title: Some(String::new()),
+        swear_id: -1,
+        option: Some(ShipOption {
+            max_member_count: 4,
+            swear_member_limit: -1,
+            until_force_start: -1,
+            min_level: 1,
+            max_level: 90,
+            is_party_only: 0,
+            over18_only: 0,
+            difficulty: 2,
+            is_season2: false,
+            selected_boss_quest_ids: None,
+            is_practice_mode: false,
+            user_ds_mode: false,
+        }),
+    };
+    let outcome = minimum_mission::accept_quest(
+        &p,
+        &owner,
+        &assets,
+        1,
+        &accept,
+        master_party(&p, &owner, &assets, 1, config()).await,
+        |_| RelayTicket {
+            address: "127.0.0.1:27016".parse().unwrap(),
+            group: 7,
+            sn: 3,
+            key: 99,
+        },
+        config(),
+        quest_clock(),
+    )
+    .await
+    .unwrap();
+    let Accept::Started { mut mission, .. } = outcome else {
+        panic!("accepted expected")
+    };
+    // AddPlayer: MicroPlayer.GatheringExp from the gathering manufacture.
+    assert_eq!(mission.gathering_exp, 0);
+    minimum_mission::register_server(
+        &mut mission,
+        Some(GameInfo {
+            name: Some("host".to_owned()),
+            map: Some("01j".to_owned()),
+            game_dir: None,
+            description: None,
+            host_id: 1,
+            ds_ip: None,
+            ds_port: 0,
+        }),
+    )
+    .unwrap();
+    let contents = assets.mission().unwrap();
+    minimum_mission::start_game(&mut mission, contents, &mut OsMissionRandom).unwrap();
+    assert!(minimum_mission::move_sector(&mut mission, contents, "", 1).unwrap());
+    // Another player's tag is that player's own frontend's to process.
+    assert!(
+        minimum_mission::gathering(
+            &mut mission,
+            contents,
+            Some("gathering_s3ep1"),
+            3,
+            &mut OsMissionRandom
+        )
+        .unwrap()
+        .is_none()
+    );
+    let plan = minimum_mission::gathering(
+        &mut mission,
+        contents,
+        Some("gathering_s3ep1"),
+        0,
+        &mut OsMissionRandom,
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(plan.gives, ["synthetic_gold", "synthetic_gold"]);
+    assert!(plan.gather_object);
+    let system = |packet: &vindictus_server::domain::map_partition::OutgoingPacket| {
+        let Some(Ctl::System { text, .. }) =
+            ctl::decode(ctl::Kind::System, &packet.body, DEFAULT_MAX_BODY).unwrap()
+        else {
+            panic!("system message")
+        };
+        text.unwrap().format.unwrap().to_owned()
+    };
+    assert_eq!(plan.packets.len(), 1);
+    assert_eq!(
+        system(&plan.packets[0]),
+        "GameUI_Heroes_ItemAbility_Enable_Announce"
+    );
+    let gold_before: i32 = sqlx::query_scalar("SELECT COALESCE(SUM(count),0)::int FROM game_items WHERE owner_id=1 AND item_class_utf16=$1")
+        .bind(utf16("synthetic_gold"))
+        .fetch_one(&p)
+        .await
+        .unwrap();
+    let mut next_id = 960_000_000_000_000_001_i64..;
+    let given = minimum_mission::gathering_give(
+        &p,
+        &owner,
+        &assets,
+        &mut mission,
+        1,
+        &plan,
+        &mut || Ok(next_id.next().unwrap()),
+        &mut OsMissionRandom,
+    )
+    .await
+    .unwrap();
+    let gold_after: i32 = sqlx::query_scalar("SELECT COALESCE(SUM(count),0)::int FROM game_items WHERE owner_id=1 AND item_class_utf16=$1")
+        .bind(utf16("synthetic_gold"))
+        .fetch_one(&p)
+        .await
+        .unwrap();
+    assert_eq!(gold_after, gold_before + 2);
+    let got = given
+        .iter()
+        .filter(|g| g.category == MissionKind::GetItem.category())
+        .filter(|g| {
+            matches!(
+                mission_wire::decode(MissionKind::GetItem, &g.body, 1 << 20).unwrap(),
+                Some(MissionMessage::GetItem(item)) if item.item_class.as_deref() == Some("synthetic_gold")
+            )
+        })
+        .count();
+    assert_eq!(got, 2);
+    // GatherObject: each give may add a point (70%); the stored experience, the player's
+    // GatheringExp and the GetExperience messages agree.
+    let exp: i32 = sqlx::query_scalar(
+        "SELECT experience_point FROM game_manufacture WHERE cid=1 AND manufacture_utf16=$1",
+    )
+    .bind(utf16("gathering"))
+    .fetch_one(&p)
+    .await
+    .unwrap();
+    let system_kind = ctl::Kind::System.category();
+    let gained = given
+        .iter()
+        .filter(|g| {
+            g.category == system_kind && system(g) == "GameUI_Heroes_Manufacture_GetExperience"
+        })
+        .count();
+    assert!((0..=2).contains(&exp));
+    assert_eq!(
+        (mission.gathering_exp, gained),
+        (exp, usize::try_from(exp).unwrap())
+    );
+    // The second try of the same player is refused with the constraint's message.
+    let again = minimum_mission::gathering(
+        &mut mission,
+        contents,
+        Some("gathering_s3ep1"),
+        0,
+        &mut OsMissionRandom,
+    )
+    .unwrap()
+    .unwrap();
+    assert!(again.gives.is_empty());
+    assert_eq!(
+        system(&again.packets[0]),
+        "GameUI_Heroes_GATHERING_Fail_AlreadyTaggedUser"
+    );
+    minimum_selection::disconnect(&p, 1).await.unwrap();
+    cleanup_game_pool(a, p, s).await;
+}

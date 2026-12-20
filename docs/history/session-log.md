@@ -4307,3 +4307,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: B3 CC1–CC6b testáveis.
 - Commits: este commit (docs).
 - Pendente / próxima ação: operador testa B3 CC1–CC6b; bônus na coleta só com a migração do `GatheringProcessor`.
+
+## 2026-12-20 — CC6c: coleta (GatheringProcessor) e bônus de habilidade na coleta
+- Feito: `GatheringMessage` (categoria 81, `34104035-…`) em `protocol/mission.rs` e no ingresso do `lab_frontend`; oráculo `MissionWireOracle.cs` com 4 casos (214 antigos idênticos; o gerador acha o SDK e as referências instalados, como o do item-sync). Domínio: `MissionContents::loot_gathering` (`GatheringRock.Loot`: `CheckLootConstraint` com `GameTime`, `LootedCidList` por setor, `RequiredStoryLine` com `HasStoryDropItem` ou penalidade/`RequiredExp<dificuldade>` contra `GatheringExp`; depois história, `PickGatheringRock` e `AbilityBonus` só do coletor; `LootResult` com os nomes do enum), `has_story_drop_item`, `pick_gathering_rock`; `manufacture::gather_experience` (`ProcessGatherObject`). Infra: `Mission.gathering_exp` (manufatura `gathering`, -1 sem ela), `minimum_mission::gathering` (recusa com `GameUI_Heroes_GATHERING_<resultado>`, anúncio aos jogadores pelo hub) e `gathering_give` (`give_reward` + `GatherObject` com `GetExperience` e `ManufactureInfo`). A etiqueta de outro jogador fica com o servidor desse jogador (B5).
+- Verificação: `generate-mission-wire-fixtures.ps1` x86=x64, 218 casos; `--test mission_wire` 4 OK (436 casos); `--test mission_content` 21 OK (novo da coleta); `--lib manufacture` 1 OK (novo); PostgreSQL `mission` 13 OK, inclusive `minimum_mission_gathering_rock_gives_its_item_and_the_ability_bonus`; `cargo clippy --lib --tests` 0 avisos. Logs `.cache/verification/gather*.log`.
+- Cliente: `docs/client-tests/B3-equipamento.md`, entrada CC6c.
+- Commits: este commit (feat(mission): CC6c); Docker logo depois.
+- Pendente / próxima ação: operador testa B3 CC1–CC6c (coleta exige a coleta aprendida com a Meve).
