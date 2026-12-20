@@ -4230,3 +4230,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: N95-2c (ligar "Raids sem limite diário" e partir no Eochaid/Lugh).
 - Commits: (este)
 - Pendente / próxima ação: rebuild do Docker (servidor + painel, leva o CC3 junto); operador liga o ajuste e testa N95-2a/2c.
+
+## 2026-12-20 — CC3 no Docker
+- Feito: a sessão N95 reconstruiu o Docker no `172d95c`, que inclui o CC3 (`968d85f`); `MIGRATION.md` deixa de dizer que o CC3 espera rebuild.
+- Verificação: `docker compose ps` com `game` e `server` saudáveis.
+- Cliente: B3 CC1–CC3 testáveis.
+- Commits: este commit (docs).
+- Pendente / próxima ação: operador testa B3 CC1–CC3; CC4 (combinação no NPC) quando o operador mandar seguir.
