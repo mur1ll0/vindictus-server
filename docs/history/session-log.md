@@ -4342,3 +4342,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: `docs/client-tests/B5-multijogador.md`, MP9-5 (limite antigo removido).
 - Commits: este commit (feat(mission): looted in the rejoin snapshot); Docker logo depois.
 - Pendente / próxima ação: operador testa B3 CC1–CC6c e, em grupo, B5 MP9.
+
+## 2026-12-20 — looted no snapshot, no Docker
+- Feito: Docker reconstruído no `7bda194` (perfis inalterados), avisando a sessão N95 antes e depois.
+- Verificação: build e up exit 0; `game`, `server`, `updates` saudáveis; 0 erros no log do `game`. Logs `.cache/verification/looted-docker-*.log`.
+- Cliente: B3 CC1–CC6c e B5 MP9 (com MP9-5) testáveis.
+- Commits: este commit (docs).
+- Pendente / próxima ação: operador testa B3 CC1–CC6c e, em grupo, B5 MP9.
