@@ -206,6 +206,13 @@ def read_package(database, config):
                                        for n in range(1, 6)],
                                feature=r['Feature'])
                           for i, r in enumerate(db.execute('Select * From [CombineCraftInfo]'))]
+        def rarity(item_class):
+            # ItemClassInfo.Rarity of the part item (PartChangingSession compares them); the
+            # rows of one class per region carry the same value, else the export stops.
+            values = {row[0] for row in db.execute('Select Rarity From [ItemClassInfo] Where ItemClass=?', (item_class,))}
+            if len(values) > 1:
+                raise ValueError('Part rarity differs between rows')
+            return integer(values.pop()) if values else None
         combine_parts = [dict(source_index=i, id=integer(r['ID']), group_utf16=text(r['PartsGroup']),
                               item_utf16=text(r['ItemClass']),
                               changing_material_group=integer(r['ChangingMaterialGroup']),
@@ -213,7 +220,8 @@ def read_package(database, config):
                               enhance_type=text(r['EnhanceType']), quality_type=text(r['QualityType']),
                               enchant_max_level=None if r['EnchantMaxLevel'] is None else integer(r['EnchantMaxLevel']),
                               ability_group=text(None if r['AbilityClassGroup'] is None else str(r['AbilityClassGroup'])),
-                              feature=r['Feature'])
+                              extract_price=integer(r['ExtractPrice']), extract_result_utf16=text(r['ExtractResultItem']),
+                              rarity=rarity(r['ItemClass']), feature=r['Feature'])
                          for i, r in enumerate(db.execute('Select * From [CombineCraftPartsInfo]'))]
         variable_stats = [dict(source_index=i, item_utf16=text(r['ItemClass']), spec=text(r['VariableStat']),
                                feature=r['Feature'])
@@ -224,17 +232,21 @@ def read_package(database, config):
                           for i, r in enumerate(db.execute('Select * From [AbilityClassGroupInfo]'))]
         abilities = [dict(source_index=i, id=integer(r['ID']), ability_utf16=text(r['AbilityClass']))
                      for i, r in enumerate(db.execute('Select * From [AbilityClassInfo]'))]
+        # ChangingMaterialGroupInfo (PartChangingSession's cost of a part change).
+        changing_material_groups = [dict(source_index=i, id=integer(r['ID']), material_utf16=text(r['Material']),
+                                         count=integer(r['Count']))
+                                    for i, r in enumerate(db.execute('Select * From [ChangingMaterialGroupInfo]'))]
         values = region_features(db, config)
     featured = (enhance + server + runes + recipes + anti_bind + manufacture_recipes + combine_crafts
                 + combine_parts + variable_stats)
     if any(r['feature'] is not None and not isinstance(r['feature'], str) for r in featured):
         raise ValueError('Enhance feature type')
     # Values read by EnhanceItemByDataProcessor, ItemServiceProxy (CombineCraft gates the
-    # item combination) and RestoreStorage.
+    # item combination, SpiritInjection the DecomposeItem message) and RestoreStorage.
     atoms = {'CraftPriceRatio', 'EnhanceSuccessBonus', 'EnhanceSuccessBonus_Limit', 'Event_enhance_a_shot',
              'Event_enhance_change_ratio', 'Enhance_Ferghus_v2', 'RestoreItem', 'RestoreItemCount',
              'EnchantSuccessBonus', 'Enchant_DestructibleItems', 'manufacture_event_exp', 'SkillEnhance',
-             'CombineCraft'}
+             'CombineCraft', 'SpiritInjection'}
     for r in featured:
         atoms |= feature_atoms(r['feature'] or '')
     if len(atoms) > 256 or any(not k.isascii() or not k or len(k) > 256 for k in atoms):
@@ -244,7 +256,7 @@ def read_package(database, config):
         raise ValueError('Enhance feature value bound')
     if digest(database) != manifest['database_sha256'] or digest(config) != manifest['config_sha256']:
         raise ValueError('Enhance source changed during export')
-    return dict(format_version=8, source='heroesContents.item-enhance', database_sha256=manifest['database_sha256'],
+    return dict(format_version=9, source='heroesContents.item-enhance', database_sha256=manifest['database_sha256'],
                 config_sha256=manifest['config_sha256'], equips=equips, classes=classes, enhance=enhance,
                 stats=stats, server=server, bonus=bonus, instead=instead, runes=runes, rune_extra=rune_extra,
                 recipes=recipes, craft_shops=craft_shops, anti_bind=anti_bind, enchant=enchant, enchant_stats=enchant_stats,
@@ -253,7 +265,8 @@ def read_package(database, config):
                 quality_dice=quality_dice, quality_stats=quality_stats, skill_enhance=skill_enhance,
                 skill_enhance_materials=skill_enhance_materials, skill_enhance_groups=skill_enhance_groups,
                 combine_crafts=combine_crafts, combine_parts=combine_parts, variable_stats=variable_stats,
-                ability_groups=ability_groups, abilities=abilities, features=features)
+                ability_groups=ability_groups, abilities=abilities,
+                changing_material_groups=changing_material_groups, features=features)
 
 
 def main():

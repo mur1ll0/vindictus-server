@@ -108,6 +108,9 @@ fn framework_inventory_snapshots_match_all_envelopes_and_roundtrip() {
                 | Kind::ManufactureCraft
                 | Kind::RequestItemCombination
                 | Kind::ItemCombinationResult
+                | Kind::RequestPartChanging
+                | Kind::DecomposeItem
+                | Kind::DecomposeItemResult
                 | Kind::ManufactureLevelUp
                 | Kind::UnequippablePartsInfo
                 | Kind::MaxDurabilityRepairItem

@@ -6,7 +6,7 @@ from export_item_enhance import read_package, digest
 SCHEMA = (
     'CREATE TABLE FeatureMatrix(Feature TEXT,"STUDY-A" TEXT);'
     'CREATE TABLE EquipItemInfo(ItemClass TEXT,Feature TEXT,EnhanceType TEXT,Enchantable tinyint,QualityType nvarchar);'
-    'CREATE TABLE ItemClassInfo(ItemClass TEXT,Feature TEXT,MaxStack INTEGER,Storage INTEGER,Bind TEXT,TradeOnBind TEXT,MaxAntiBind INT,RequiredLevel INT,ExpireIn INT);'
+    'CREATE TABLE ItemClassInfo(ItemClass TEXT,Feature TEXT,MaxStack INTEGER,Storage INTEGER,Bind TEXT,TradeOnBind TEXT,MaxAntiBind INT,RequiredLevel INT,ExpireIn INT,Rarity INT);'
     'CREATE TABLE EnhanceRuneInfo(ItemClass nvarchar,ReleationNum INT,MinEnhanceLevel INT,MaxEnhanceLevel INT,Feature nvarchar,ConfirmationDesc nvarchar);'
     'CREATE TABLE EnhanceRuneExtraInfo(ReleationNum INT,SuccessRatio float,IsUseItemSuccessRatio bit,IsDestoryOnSuccess bit,IsResetRankOnFail bit,ForceRankDownOnFail INT);'
     'CREATE TABLE RecipeMaterialInfo(RecipeID nvarchar,ItemClass nvarchar,Num INT,Type tinyint,Feature nvarchar);'
@@ -41,6 +41,7 @@ SCHEMA = (
     'CREATE TABLE AbilityClassGroupInfo(ID INT,AbilityClass varchar,Probability decimal);'
     'CREATE TABLE AbilityClassInfo(ID INT,AbilityClass varchar,Event INT,Arg1 varchar,Arg2 varchar,Arg3 INT,'
     'TargetQuestGroupID varchar);'
+    'CREATE TABLE ChangingMaterialGroupInfo(ID INT,Material varchar,Count INT);'
 )
 
 
@@ -67,7 +68,7 @@ def fill(db, ratio):
     db.executemany('INSERT INTO EnhanceStatInfo VALUES (?,?,?,?,?,?)', [('SWORD', 1, 'ATK', 'Add', 50.0, 'ATK'), ('SWORD', 1, 'Weight', 'Multiply', -0.1, 'Weight')])
     db.executemany('INSERT INTO EnhanceServerInfo VALUES (?,?,?,?)', [('1', 1, ratio, '!zhCN'), ('9', 9, ratio, '!zhCN')])
     db.execute('INSERT INTO EnhanceBonusServerInfo VALUES (?,?,?,?)', ('gevne', 3.3, 1, 15))
-    db.executemany('INSERT INTO ItemClassInfo VALUES (?,?,?,?,?,?,?,?,?)', [('sword', None, 1, 1, None, None, 3, 1, None), ('stone', None, 99, 1, None, None, 0, 1, None)])
+    db.executemany('INSERT INTO ItemClassInfo VALUES (?,?,?,?,?,?,?,?,?,?)', [('sword', None, 1, 1, None, None, 3, 1, None, 3), ('stone', None, 99, 1, None, None, 0, 1, None, 1)])
     db.executemany('INSERT INTO EnhanceRuneInfo VALUES (?,?,?,?,?,?)', [('rune', 0, 4, 15, 'enEU', None)])
     db.executemany('INSERT INTO EnhanceRuneExtraInfo VALUES (?,?,?,?,?,?)', [(0, '.4', 0, 1, 0, 0)])
     db.executemany('INSERT INTO RecipeMaterialInfo VALUES (?,?,?,?,?)', [('recipe_sword', 'sword', 1, 0, None), ('recipe_sword', 'stone', 4, 1, None)])
@@ -79,7 +80,8 @@ def fill(db, ratio):
                 None, 'Disable'))
     db.execute('INSERT INTO CombineCraftPartsInfo VALUES (' + ','.join('?' * 29) + ')',
                (11, 'apart1', 'part_5_1', 3, 0, 0, 0, 0, 0, 793, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                'PLATE_ARMOR_LVL5_15', 'ARMOR_LVL_8_5', 9, '2', 0, None, None))
+                'PLATE_ARMOR_LVL5_15', 'ARMOR_LVL_8_5', 9, '2', 2000, 'combine_material_sign_lv1', None))
+    db.executemany('INSERT INTO ChangingMaterialGroupInfo VALUES (?,?,?)', [(3, 'gold', 320000), (3, 'cloth_lvl5', 15)])
     db.execute('INSERT INTO VariableStatInfo VALUES (?,?,?)', ('part_5_1', 'DEF(139):Res_Critical(1)', None))
     db.execute('INSERT INTO AbilityClassGroupInfo VALUES (?,?,?)', (2, 'ability_def_lv1', 25))
     db.execute('INSERT INTO AbilityClassInfo VALUES (?,?,?,?,?,?,?)',
@@ -121,7 +123,7 @@ class ItemEnhanceExportTests(unittest.TestCase):
         self.assertEqual(p['stats'][1]['value'], single(-0.1))
         self.assertEqual([e['enhance_type'] for e in p['equips']], ['SWORD'.encode('utf-16-le').hex(), None])
         self.assertEqual(p['bonus'][0]['bonus'], struct.pack('>d', 3.3).hex())
-        self.assertEqual(sorted(f['key'] for f in p['features']), ['CombineCraft', 'CraftPriceRatio', 'Delia', 'Disable', 'EnchantSuccessBonus', 'Enchant_DestructibleItems', 'EnhanceSuccessBonus', 'EnhanceSuccessBonus_Limit', 'Enhance_Ferghus_v2', 'Event_enhance_a_shot', 'Event_enhance_change_ratio', 'RestoreItem', 'RestoreItemCount', 'S3_CraftRenewal', 'SkillEnhance', 'enEU', 'manufacture_event_exp', 'zhCN'])
+        self.assertEqual(sorted(f['key'] for f in p['features']), ['CombineCraft', 'CraftPriceRatio', 'Delia', 'Disable', 'EnchantSuccessBonus', 'Enchant_DestructibleItems', 'EnhanceSuccessBonus', 'EnhanceSuccessBonus_Limit', 'Enhance_Ferghus_v2', 'Event_enhance_a_shot', 'Event_enhance_change_ratio', 'RestoreItem', 'RestoreItemCount', 'S3_CraftRenewal', 'SkillEnhance', 'SpiritInjection', 'enEU', 'manufacture_event_exp', 'zhCN'])
         self.assertEqual([c['max_anti_bind'] for c in p['classes']], [3, 0])
         self.assertEqual((p['enchant'][0]['min_ratio'], p['enchant'][0]['max_ratio'], p['enchant'][0]['is_prefix']), (50, 80, True))
         self.assertEqual(p['enchant_stats'][0]['order'], 1)
@@ -146,7 +148,7 @@ class ItemEnhanceExportTests(unittest.TestCase):
 
     def test_combine_craft_rows_keep_their_features_and_groups(self):
         p = read_package(self.db, self.config)
-        self.assertEqual(p['format_version'], 8)
+        self.assertEqual(p['format_version'], 9)
         craft = p['combine_crafts'][0]
         self.assertEqual(craft['feature'], 'Disable')
         self.assertEqual(craft['groups'][2], ['apart3'.encode('utf-16-le').hex(), None])
@@ -155,6 +157,10 @@ class ItemEnhanceExportTests(unittest.TestCase):
         self.assertEqual(part['ability_group'], '2'.encode('utf-16-le').hex())
         self.assertEqual(p['ability_groups'][0]['id'], '2'.encode('utf-16-le').hex())
         self.assertEqual(p['abilities'][0]['id'], 2000101)
+        self.assertEqual(part['rarity'], None)
+        self.assertEqual((part['extract_price'], part['extract_result_utf16']),
+                         (2000, 'combine_material_sign_lv1'.encode('utf-16-le').hex()))
+        self.assertEqual([(g['id'], g['count']) for g in p['changing_material_groups']], [(3, 320000), (3, 15)])
         self.assertIn('Disable', [f['key'] for f in p['features']])
 
     def test_a_null_single_is_refused(self):

@@ -4265,3 +4265,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: B3 CC1–CC4 testáveis.
 - Commits: este commit (docs).
 - Pendente / próxima ação: operador testa B3 CC1–CC4; CC5 (troca de parte e extração).
+
+## 2026-12-20 — CC5: troca de parte e extração (Combine Craft)
+- Feito: `RequestPartChangingMessage` (31), `DecomposeItemMessage` (64) e `DecomposeItemResultMessage` (65) com fixtures do oráculo C# (30 casos novos, antigos idênticos). `combine_craft::change_part` (ordem do `PartChangingSession`, limites de qualidade/scroll/refino da parte nova no índice 0, refino zerado com parte mais rara, materiais do `ChangingMaterialGroupInfo`, parte antiga perdida) e `extraction`; `minimum_combine::change_part` (materiais e parte pelo ID, `PS_<k>`/`COMBINATION`, `UpdateStat` se equipada) e `extract_part` (ouro → `ExtractResultItem`, `part_extract`; outros itens seguem sem migrar); despacho no `lab_frontend` (`DecomposeItem` só com `SpiritInjection` e na cidade). Perfil formato 9 (`ChangingMaterialGroupInfo`, `ExtractPrice`/`ExtractResultItem`/raridade das partes, feature `SpiritInjection`); `Contents::quality_max_level`.
+- Verificação: `test_export_item_enhance` 3 OK; `cargo test --lib combine_craft` 6 OK; `item_sync_wire` 5 OK (2484 casos); `inventory_wire` 3 OK; `item_enhance` 6 OK; PostgreSQL `minimum_part_changing` 1 OK (novo), `minimum_combination` 1 OK, `enhance` 6 OK, `panel_item_upgrade` 2 OK; `cargo clippy --lib --tests` 0 avisos. Logs `.cache/verification/cc5-*.log`.
+- Cliente: `docs/client-tests/B3-equipamento.md`, entrada CC5.
+- Commits: este commit (feat(combine): CC5); Docker e reexportação do perfil logo depois.
+- Pendente / próxima ação: operador testa B3 CC1–CC5; CC6 (habilidades de item em combate e `AbilityBonus` de prop).

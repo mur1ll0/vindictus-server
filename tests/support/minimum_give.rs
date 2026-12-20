@@ -4315,7 +4315,7 @@ fn processor_profile_with(
     let stat = |i: usize, level: i32, v: f32| json!({"source_index":i,"enhance_type":key("BAG"),"level":level,"stat":key("MaxDurability"),"value_type":key("Add"),"value":single(v),"base":key("MaxDurability")});
     let server = |i: usize, level: i32, ratio: f32| json!({"source_index":i,"enhance_type":key(&level.to_string()),"level":level,"success_ratio":single(ratio),"feature":null});
     let feature = |k: &str, v: &str| json!({"key":k,"value":v});
-    let mut profile = json!({"format_version":8,"source":"heroesContents.item-enhance","database_sha256":"a".repeat(64),"config_sha256":"b".repeat(64),
+    let mut profile = json!({"format_version":9,"source":"heroesContents.item-enhance","database_sha256":"a".repeat(64),"config_sha256":"b".repeat(64),
         "equips":rows("equips"),"classes":rows("classes"),
         "enhance":[info(0,1,"NoPenalty",0),info(1,2,"RankDown",0),info(2,3,"Destroy",1)],
         "stats":[stat(0,1,100.0),stat(1,2,200.0),stat(2,3,300.0)],
@@ -4342,7 +4342,7 @@ fn processor_profile_with(
         "manufacture_dependencies":[],
         "quality_dice":[{"source_index":0,"item_type_utf16":key("BAG_Q"),"quality":3,"dice":100}],
         "quality_stats":[{"source_index":0,"item_type_utf16":key("BAG_Q"),"quality":3,"stat":key("ATK"),"value_type":key("Add"),"value":format!("{:08x}",7.0f32.to_bits()),"base":key("ATK")}],
-        "skill_enhance":[],"skill_enhance_materials":[],"skill_enhance_groups":[],"combine_crafts":[],"combine_parts":[],"variable_stats":[],"ability_groups":[],"abilities":[],
+        "skill_enhance":[],"skill_enhance_materials":[],"skill_enhance_groups":[],"combine_crafts":[],"combine_parts":[],"variable_stats":[],"ability_groups":[],"abilities":[],"changing_material_groups":[],
         "features":[feature("CraftPriceRatio","1"),feature("manufacture_event_exp","1"),feature("EnchantSuccessBonus","0"),feature("Enchant_DestructibleItems","1"),feature("EnhanceSuccessBonus","0"),feature("EnhanceSuccessBonus_Limit","10"),feature("Enhance_Ferghus_v2","1"),feature("Event_enhance_a_shot",""),feature("Event_enhance_change_ratio",""),feature("RestoreItem","1"),feature("RestoreItemCount","5"),feature("SkillEnhance","1")]});
     extra(&mut profile);
     vindictus_server::infrastructure::item_enhance::Profile::read(
@@ -7974,9 +7974,9 @@ async fn panel_item_upgrade_writes_combine_craft_parts_offline() {
         v["combine_crafts"] = json!([{"source_index":0,"item_utf16":key("synthetic_bag"),"price":350000,
             "groups":[[key("g1"),key("i1")],[key("g2"),key("i2")],[null,null],[null,null],[null,null]],"feature":null}]);
         v["combine_parts"] = json!([
-            {"source_index":0,"id":1,"group_utf16":key("g1"),"item_utf16":key("part_a"),"changing_material_group":3,"stats":stats(100),"enhance_type":key("BAG"),"quality_type":null,"enchant_max_level":1,"ability_group":key("7"),"feature":null},
-            {"source_index":1,"id":2,"group_utf16":key("g1"),"item_utf16":key("part_b"),"changing_material_group":1,"stats":stats(50),"enhance_type":null,"quality_type":null,"enchant_max_level":null,"ability_group":null,"feature":null},
-            {"source_index":2,"id":3,"group_utf16":key("g2"),"item_utf16":key("part_c"),"changing_material_group":1,"stats":stats(0),"enhance_type":null,"quality_type":null,"enchant_max_level":null,"ability_group":null,"feature":null}]);
+            {"source_index":0,"id":1,"group_utf16":key("g1"),"item_utf16":key("part_a"),"changing_material_group":3,"stats":stats(100),"enhance_type":key("BAG"),"quality_type":null,"enchant_max_level":1,"extract_price":0,"extract_result_utf16":null,"rarity":null,"ability_group":key("7"),"feature":null},
+            {"source_index":1,"id":2,"group_utf16":key("g1"),"item_utf16":key("part_b"),"changing_material_group":1,"stats":stats(50),"enhance_type":null,"quality_type":null,"enchant_max_level":null,"extract_price":0,"extract_result_utf16":null,"rarity":null,"ability_group":null,"feature":null},
+            {"source_index":2,"id":3,"group_utf16":key("g2"),"item_utf16":key("part_c"),"changing_material_group":1,"stats":stats(0),"enhance_type":null,"quality_type":null,"enchant_max_level":null,"extract_price":0,"extract_result_utf16":null,"rarity":null,"ability_group":null,"feature":null}]);
         v["variable_stats"] = json!([
             {"source_index":0,"item_utf16":key("part_a"),"spec":key("DEF(10)"),"feature":null},
             {"source_index":1,"item_utf16":key("part_b"),"spec":key("DEF(5)"),"feature":null},
@@ -8198,7 +8198,7 @@ async fn minimum_enhance_refines_a_combined_item_and_gives_back_its_part() {
             "groups":[[key("g1"),key("i1")],[null,null],[null,null],[null,null],[null,null]],"feature":null}]);
         v["combine_parts"] = json!([{"source_index":0,"id":1,"group_utf16":key("g1"),"item_utf16":key("synthetic_cash"),
             "changing_material_group":1,"stats":vec![0; 18],"enhance_type":key("BAG"),"quality_type":null,
-            "enchant_max_level":null,"ability_group":null,"feature":null}]);
+            "enchant_max_level":null,"extract_price":0,"extract_result_utf16":null,"rarity":null,"ability_group":null,"feature":null}]);
         v["variable_stats"] = json!([{"source_index":0,"item_utf16":key("synthetic_cash"),"spec":key("DEF(10)"),"feature":null}]);
     });
     let assets = skill_assets(&p, 0)
@@ -8362,7 +8362,7 @@ async fn minimum_combination_makes_the_combined_item_from_its_parts() {
             "groups":[[key("g1"),key("i1")],[null,null],[null,null],[null,null],[null,null]],"feature":null}]);
         v["combine_parts"] = json!([{"source_index":0,"id":1,"group_utf16":key("g1"),"item_utf16":key("synthetic_cash"),
             "changing_material_group":1,"stats":vec![0; 18],"enhance_type":key("BAG"),"quality_type":null,
-            "enchant_max_level":null,"ability_group":null,"feature":null}]);
+            "enchant_max_level":null,"extract_price":0,"extract_result_utf16":null,"rarity":null,"ability_group":null,"feature":null}]);
         v["variable_stats"] = json!([{"source_index":0,"item_utf16":key("synthetic_cash"),"spec":key("DEF(10)"),"feature":null}]);
     });
     let assets = skill_assets(&p, 0)
@@ -8506,6 +8506,235 @@ async fn minimum_combination_makes_the_combined_item_from_its_parts() {
     .await
     .unwrap();
     assert_eq!(bags_after, bags_before + 1);
+    cleanup_game_pool(a, p, s).await;
+}
+/// CC5: PartChangingSession puts the new part in the index (the old part is lost) for the
+/// new part's ChangingMaterialGroupInfo; DecomposeItemProcessor turns a part into its
+/// ExtractResultItem for ExtractPrice gold.
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL"]
+async fn minimum_part_changing_and_extraction_follow_the_sessions() {
+    use vindictus_server::{
+        domain::character_stats::Arithmetic,
+        infrastructure::{
+            character_lobby::QueryConfig, minimum_combine, minimum_item_logs, minimum_selection,
+        },
+        protocol::inventory::RequestPartChanging,
+    };
+    let (a, p, s) = isolated_game_pool().await;
+    minimum_character::setup(&p).await;
+    minimum_character::initialize(&p).await.unwrap();
+    let (mut catalog, _, _, _) = appearance_fixture::fixtures();
+    catalog["classes"].as_array_mut().unwrap().push(json!({"item_utf16":appearance_fixture::key("synthetic_gold"),"feature":null,"max_stack":2100000000,"storage":3,"bind":null,"trade_on_bind":null}));
+    catalog["classes"].as_array_mut().unwrap().push(json!({"item_utf16":appearance_fixture::key("enchant_scroll"),"feature":null,"max_stack":1,"storage":1,"bind":null,"trade_on_bind":null}));
+    let key = appearance_fixture::key;
+    // One part class (synthetic_cash, rarity 3) for group g1; a change costs 50 gold; the
+    // extraction costs 30 gold and gives a synthetic_cash.
+    let profile = processor_profile_with(&catalog, |v| {
+        v["features"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"key":"CombineCraft","value":"1"}));
+        v["combine_crafts"] = json!([{"source_index":0,"item_utf16":key("synthetic_bag"),"price":100,
+            "groups":[[key("g1"),key("i1")],[null,null],[null,null],[null,null],[null,null]],"feature":null}]);
+        v["combine_parts"] = json!([{"source_index":0,"id":1,"group_utf16":key("g1"),"item_utf16":key("synthetic_cash"),
+            "changing_material_group":7,"stats":vec![0; 18],"enhance_type":key("BAG"),"quality_type":null,
+            "enchant_max_level":null,"extract_price":30,"extract_result_utf16":key("synthetic_cash"),"rarity":3,
+            "ability_group":null,"feature":null}]);
+        v["variable_stats"] = json!([{"source_index":0,"item_utf16":key("synthetic_cash"),"spec":key("DEF(10)"),"feature":null}]);
+        v["changing_material_groups"] =
+            json!([{"source_index":0,"id":7,"material_utf16":key("synthetic_gold"),"count":50}]);
+    });
+    let assets = skill_assets(&p, 0)
+        .await
+        .with_enhance(profile)
+        .unwrap()
+        .with_item_arithmetic(Arithmetic::FrameworkX64);
+    let owner = super::initial_inventory::key();
+    let log = minimum_item_logs::Context {
+        flags: minimum_item_logs::flags(&assets).unwrap(),
+        civil_offset_seconds: 0,
+    };
+    // The test part class stacks (a real part has MaxStack 1): explicit, distinct bonuses.
+    for (class, count) in [
+        ("synthetic_gold", 1000),
+        ("synthetic_cash[VARIABLESTAT:2;3]", 1),
+        ("synthetic_cash[VARIABLESTAT:2;9]", 1),
+    ] {
+        assert_eq!(
+            minimum_give::lab_grant(&p, &assets, Some(1), class, count, 9)
+                .await
+                .unwrap(),
+            Ok(1)
+        );
+    }
+    let parts: Vec<i64> = sqlx::query_scalar(
+        "SELECT i.id FROM game_items i JOIN game_item_attributes a ON a.item_id=i.id
+         WHERE i.owner_id=1 AND i.item_class_utf16=$1 AND a.attribute_bytes=$2 ORDER BY i.id",
+    )
+    .bind(utf16("synthetic_cash"))
+    .bind(b"VARIABLESTAT".to_vec())
+    .fetch_all(&p)
+    .await
+    .unwrap();
+    let variable = |id: i64| {
+        let p = p.clone();
+        async move {
+            sqlx::query_scalar::<_, Vec<u8>>(
+                "SELECT value_bytes FROM game_item_attributes WHERE item_id=$1 AND attribute_bytes=$2",
+            )
+            .bind(id)
+            .bind(b"VARIABLESTAT".to_vec())
+            .fetch_one(&p)
+            .await
+            .unwrap()
+        }
+    };
+    let second = variable(parts[1]).await;
+    minimum_selection::select(
+        &p,
+        &owner,
+        &assets,
+        0,
+        QueryConfig {
+            max_free: 5,
+            care_clock: None,
+        },
+        Arithmetic::FrameworkX64,
+    )
+    .await
+    .unwrap();
+    let gold = || async {
+        sqlx::query_scalar::<_, i64>("SELECT COALESCE(sum(count),0)::BIGINT FROM game_items WHERE owner_id=1 AND item_class_utf16=$1")
+            .bind(utf16("synthetic_gold"))
+            .fetch_one(&p)
+            .await
+            .unwrap()
+    };
+    let result = |packets: &[vindictus_server::domain::map_partition::OutgoingPacket]| {
+        let last = packets.last().unwrap();
+        let Some(Message::ItemCombinationResult(r)) =
+            inventory::decode(Kind::ItemCombinationResult, &last.body, DEFAULT_MAX_BODY).unwrap()
+        else {
+            panic!("result missing")
+        };
+        r.result_code
+    };
+    // Combine with the first part, then change it for the second.
+    let made = minimum_combine::combine(
+        &p,
+        &owner,
+        &assets,
+        1,
+        &vindictus_server::protocol::inventory::RequestItemCombination {
+            combined_item_class: Some("synthetic_bag".to_owned()),
+            parts_id_list: Some(vec![parts[0]]),
+        },
+        vec![971, 972],
+        log,
+    )
+    .await
+    .unwrap();
+    assert_eq!(result(&made), 0);
+    let bag: i64 = sqlx::query_scalar(
+        "SELECT i.id FROM game_items i JOIN game_item_attributes a ON a.item_id=i.id
+         WHERE i.owner_id=1 AND a.attribute_bytes=$1",
+    )
+    .bind(b"COMBINATION".to_vec())
+    .fetch_one(&p)
+    .await
+    .unwrap();
+    let change = |index: i32, part: i64| {
+        let (p, owner, assets) = (&p, &owner, &assets);
+        let request = RequestPartChanging {
+            combined_item_id: bag,
+            target_index: index,
+            part_id: part,
+        };
+        async move {
+            minimum_combine::change_part(p, owner, assets, 1, &request, vec![973, 974], log)
+                .await
+                .unwrap()
+        }
+    };
+    let gold0 = gold().await;
+    assert_eq!(result(&change(1, parts[1]).await), 15);
+    assert_eq!(result(&change(0, i64::MAX).await), 4);
+    assert!(change(-1, parts[1]).await.is_empty());
+    assert_eq!(gold().await, gold0);
+    assert_eq!(result(&change(0, parts[1]).await), 1);
+    assert_eq!(gold().await, gold0 - 50);
+    let ps: (Vec<u8>, i32) = sqlx::query_as(
+        "SELECT value_bytes, arg FROM game_item_attributes WHERE item_id=$1 AND attribute_bytes=$2",
+    )
+    .bind(bag)
+    .bind(b"PS_0".to_vec())
+    .fetch_one(&p)
+    .await
+    .unwrap();
+    assert_eq!(ps, (second, 1));
+    let left: i64 = sqlx::query_scalar("SELECT count(*) FROM game_items WHERE id=$1")
+        .bind(parts[1])
+        .fetch_one(&p)
+        .await
+        .unwrap();
+    assert_eq!(left, 0);
+    // Extraction: a part becomes its ExtractResultItem for 30 gold.
+    sqlx::query("UPDATE game_character_info SET is_connected=false WHERE id=1")
+        .execute(&p)
+        .await
+        .unwrap();
+    assert_eq!(
+        minimum_give::lab_grant(&p, &assets, Some(1), "synthetic_cash", 1, 9)
+            .await
+            .unwrap(),
+        Ok(1)
+    );
+    sqlx::query("UPDATE game_character_info SET is_connected=true WHERE id=1")
+        .execute(&p)
+        .await
+        .unwrap();
+    let extracted: i64 = sqlx::query_scalar(
+        "SELECT max(i.id) FROM game_items i JOIN game_item_attributes a ON a.item_id=i.id
+         WHERE i.owner_id=1 AND i.item_class_utf16=$1 AND a.attribute_bytes=$2",
+    )
+    .bind(utf16("synthetic_cash"))
+    .bind(b"VARIABLESTAT".to_vec())
+    .fetch_one(&p)
+    .await
+    .unwrap();
+    let gold1 = gold().await;
+    let packets =
+        minimum_combine::extract_part(&p, &owner, &assets, 1, extracted, vec![975, 976], log)
+            .await
+            .unwrap()
+            .expect("a part");
+    let Some(Message::DecomposeItemResult(r)) = inventory::decode(
+        Kind::DecomposeItemResult,
+        &packets[1].body,
+        DEFAULT_MAX_BODY,
+    )
+    .unwrap() else {
+        panic!("decompose result missing")
+    };
+    assert_eq!(
+        (r.give_item_class_list, r.result_exp),
+        (Some(vec![Some("synthetic_cash".to_owned())]), 4)
+    );
+    assert_eq!(gold().await, gold1 - 30);
+    let gone: i64 = sqlx::query_scalar("SELECT count(*) FROM game_items WHERE id=$1")
+        .bind(extracted)
+        .fetch_one(&p)
+        .await
+        .unwrap();
+    assert_eq!(gone, 0);
+    // Not a part: the Manufacture decompose is not migrated.
+    assert!(
+        minimum_combine::extract_part(&p, &owner, &assets, 1, bag, vec![977, 978], log)
+            .await
+            .unwrap()
+            .is_none()
+    );
     cleanup_game_pool(a, p, s).await;
 }
 /// "Reach a level": the level, then the plan's mission quests through the game's success

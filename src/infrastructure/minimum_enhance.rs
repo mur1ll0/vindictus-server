@@ -378,7 +378,7 @@ fn requests<'a>(rows: &'a [(Vec<u8>, i32)], empty: &'a Attributes) -> Vec<Reques
 }
 
 /// The updated slot of an item, or its deleted SlotInfo.
-async fn slot_of(
+pub(super) async fn slot_of(
     tx: &mut Transaction<'_, Postgres>,
     owner: &UserKey<'_>,
     assets: &Assets,

@@ -593,6 +593,35 @@ fn check_inventory(kind: Kind, case: &Value, n: usize) {
                 .map(|o| o.iter().map(|v| v.as_i64().unwrap()).collect());
             assert_eq!(c.parts_id_list, parts, "case {n}");
         }
+        Some(Message::RequestPartChanging(c)) => {
+            assert_eq!(
+                c.combined_item_id,
+                f["combinedEquipItemID"].as_i64().unwrap(),
+                "case {n}"
+            );
+            assert_eq!(
+                i64::from(c.target_index),
+                f["targetIndex"].as_i64().unwrap(),
+                "case {n}"
+            );
+            assert_eq!(c.part_id, f["partID"].as_i64().unwrap(), "case {n}");
+        }
+        Some(Message::DecomposeItem(id)) => {
+            assert_eq!(id, f["ItemID"].as_i64().unwrap(), "case {n}");
+        }
+        Some(Message::DecomposeItemResult(r)) => {
+            let list = f["GiveItemClassList"].as_array().map(|l| {
+                l.iter()
+                    .map(|v| v.as_str().map(str::to_owned))
+                    .collect::<Vec<_>>()
+            });
+            assert_eq!(r.give_item_class_list, list, "case {n}");
+            assert_eq!(
+                i64::from(r.result_exp),
+                f["ResultEXP"]["value__"].as_i64().unwrap(),
+                "case {n}"
+            );
+        }
         // The oracle's capture leaves Color1..3 out; the bodies compare them.
         Some(Message::ItemCombinationResult(r)) => {
             assert_eq!(
@@ -1479,12 +1508,15 @@ fn framework_item_sync_envelopes_match_x86_x64() {
         Kind::EnchantItemResult,
         Kind::RequestItemCombination,
         Kind::ItemCombinationResult,
+        Kind::RequestPartChanging,
+        Kind::DecomposeItem,
+        Kind::DecomposeItemResult,
     ] {
         registered(kind.category(), kind.type_id());
     }
     for profile in profiles {
         let cases = profile["wire_cases"].as_array().unwrap();
-        assert_eq!(cases.len(), 2454);
+        assert_eq!(cases.len(), 2484);
         for (n, case) in cases.iter().enumerate() {
             match case["kind"].as_str().unwrap() {
                 "update_inventory_info" => check_inventory(Kind::UpdateInventoryInfo, case, n),
@@ -1589,6 +1621,9 @@ fn framework_item_sync_envelopes_match_x86_x64() {
                     check_inventory(Kind::RequestItemCombination, case, n)
                 }
                 "item_combination_result" => check_inventory(Kind::ItemCombinationResult, case, n),
+                "request_part_changing" => check_inventory(Kind::RequestPartChanging, case, n),
+                "decompose_item" => check_inventory(Kind::DecomposeItem, case, n),
+                "decompose_item_result" => check_inventory(Kind::DecomposeItemResult, case, n),
                 "manufacture_level_up" => check_inventory(Kind::ManufactureLevelUp, case, n),
                 "unequippable_parts_info" => check_inventory(Kind::UnequippablePartsInfo, case, n),
                 "update_storage_info" => check_inventory(Kind::UpdateStorageInfo, case, n),

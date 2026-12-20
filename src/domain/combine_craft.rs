@@ -113,6 +113,11 @@ pub struct Part {
     pub quality_type: Option<String>,
     pub enchant_max_level: Option<i32>,
     pub ability_group: Option<String>,
+    /// ExtractPrice (gold) and ExtractResultItem of DecomposeItemProcessor.
+    pub extract_price: i32,
+    pub extract_result: Option<String>,
+    /// ItemClassInfo.Rarity of the part item (None without an ItemClassInfo row).
+    pub rarity: Option<i32>,
 }
 
 impl Part {
@@ -156,6 +161,8 @@ pub struct Contents {
     ability_groups: BTreeMap<String, Vec<GroupAbility>>,
     /// AbilityClassInfo ID by AbilityClass.
     abilities: BTreeMap<String, i32>,
+    /// ChangingMaterialGroupInfo by ID (MultiDictionary: provider order).
+    changing: BTreeMap<i32, Vec<(String, i32)>>,
 }
 
 impl Contents {
@@ -202,6 +209,16 @@ impl Contents {
             }
         }
         Ok(out)
+    }
+    /// ChangingMaterialGroupInfo rows (ID, Material, Count).
+    pub fn set_changing_materials(&mut self, rows: Vec<(i32, String, i32)>) {
+        for (id, material, count) in rows {
+            self.changing.entry(id).or_default().push((material, count));
+        }
+    }
+    /// GetChangingMaterialGroupInfo(id): (Material, Count), empty when unknown.
+    pub fn changing_materials(&self, id: i32) -> &[(String, i32)] {
+        self.changing.get(&id).map_or(&[], Vec::as_slice)
     }
     /// The craft row of a class, enabled or not.
     pub fn craft(&self, class: &str) -> Option<&Craft> {
@@ -790,6 +807,142 @@ pub fn combine(
     })
 }
 
+pub const CHANGING_SUCCESS: i32 = 1;
+pub const HAS_NOT_COMBINED_ITEM: i32 = 2;
+pub const HAS_NOT_MATERIALS: i32 = 11;
+pub const WRONG_INDEX: i32 = 15;
+pub const ENHANCE_LEVEL_CONSTRAINT: i32 = 16;
+pub const NO_ENHANCE: i32 = 17;
+pub const QUALITY_LEVEL_CONSTRAINT: i32 = 18;
+pub const NO_QUALITY: i32 = 19;
+pub const ENCHANT_LEVEL_CONSTRAINT: i32 = 20;
+pub const NO_ENCHANT: i32 = 21;
+/// An exception inside the session's try: no message is sent.
+pub const SYSTEM: i32 = 22;
+
+/// What PartChangingSession reads besides the content.
+pub struct ChangeRequest<'a> {
+    /// The combined item's class and attributes (`None`: not held).
+    pub combined: Option<(&'a str, &'a [super::item_attribute::Attribute])>,
+    pub target_index: i32,
+    /// The new part item's class and VARIABLESTAT (`None`: not held).
+    pub part: Option<(&'a str, Option<(&'a str, i32)>)>,
+}
+
+/// The limits of the new main part the session checks (GetQualityMaxLevel,
+/// GetEnchantInfo(...).EnchantLevel, GetEnhanceMaxLevel).
+pub trait ChangeLimits {
+    fn quality_max_level(&self, kind: Option<&str>) -> i32;
+    fn enchant_level(&self, class: &str) -> Option<i32>;
+    fn enhance_max_level(&self, kind: Option<&str>) -> i32;
+}
+
+/// A successful part change: the materials to take, the attributes to set (PS_<k>,
+/// COMBINATION) and whether ENHANCE goes back to 0 (a rarer new main part).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PartChange {
+    pub materials: Vec<(String, i32)>,
+    pub parts_stat: (String, String, i32, i32),
+    pub combination: String,
+    pub reset_enhance: bool,
+}
+
+/// PartChangingSession.Process up to the item changes, in the source's order. `held` is
+/// Owner.GetItems(material).ItemCount(). The error is the ItemCombinationResultCode the
+/// session sends (SYSTEM: an exception, nothing sent).
+pub fn change_part(
+    contents: &Contents,
+    limits: &dyn ChangeLimits,
+    request: &ChangeRequest<'_>,
+    held: &dyn Fn(&str) -> i64,
+) -> Result<PartChange, i32> {
+    let attribute = |list: &[super::item_attribute::Attribute], name: &str| {
+        list.iter().find(|a| a.name == name).cloned()
+    };
+    let (class, attributes) = request.combined.ok_or(HAS_NOT_COMBINED_ITEM)?;
+    let craft = contents.enabled_craft(class).ok_or(NO_COMBINED_ITEM)?;
+    let (part_class, variable) = request.part.ok_or(HAS_NOT_PART_ITEM)?;
+    let new = contents.part_of_class(part_class).ok_or(NO_PART_ITEM)?;
+    let index = usize::try_from(request.target_index).map_err(|_| SYSTEM)?;
+    if craft.groups.len() < index.wrapping_add(1) {
+        return Err(WRONG_INDEX);
+    }
+    if craft.groups[index] != new.group {
+        return Err(NOT_SAME_GROUP);
+    }
+    let combination = attribute(attributes, COMBINATION).ok_or(HAS_NOT_ATTRIBUTE)?;
+    let stat = attribute(attributes, &parts_stat_name(index)).ok_or(HAS_NOT_ATTRIBUTE)?;
+    let old = contents.part(stat.arg).ok_or(NO_PART_ITEM)?;
+    // GetItemClassInfo(old part class) is null without a row.
+    let old_rarity = old.rarity.ok_or(NO_PART_ITEM)?;
+    let mut reset_enhance = false;
+    if index == 0 {
+        if let Some(quality) = attribute(attributes, "QUALITY") {
+            let max = limits.quality_max_level(new.quality_type.as_deref());
+            if max == -1 {
+                return Err(NO_QUALITY);
+            }
+            if quality.arg > max {
+                return Err(QUALITY_LEVEL_CONSTRAINT);
+            }
+        }
+        for slot in ["PREFIX", "SUFFIX"] {
+            if let Some(enchant) = attribute(attributes, slot) {
+                let level = limits.enchant_level(&enchant.value).ok_or(NO_ENCHANT)?;
+                // EnchantLevel > int? is false for a null EnchantMaxLevel.
+                if new.enchant_max_level.is_some_and(|max| level > max) {
+                    return Err(ENCHANT_LEVEL_CONSTRAINT);
+                }
+            }
+        }
+        if let Some(enhance) = attribute(attributes, "ENHANCE") {
+            let max = limits.enhance_max_level(new.enhance_type.as_deref());
+            if max == -1 {
+                return Err(NO_ENHANCE);
+            }
+            let level: i32 = enhance.value.trim().parse().map_err(|_| SYSTEM)?;
+            if level > max {
+                return Err(ENHANCE_LEVEL_CONSTRAINT);
+            }
+            reset_enhance = new.rarity.unwrap_or(0) > old_rarity;
+        }
+    }
+    let mut materials = Vec::new();
+    for (material, count) in contents.changing_materials(new.changing_material_group) {
+        if held(material) < i64::from(*count) {
+            return Err(HAS_NOT_MATERIALS);
+        }
+        materials.push((material.clone(), *count));
+    }
+    let (value, arg) = variable.ok_or(HAS_NOT_ATTRIBUTE)?;
+    let tokens: Vec<&str> = combination.value.split(';').collect();
+    let mut rebuilt = Vec::new();
+    if tokens.len() >= 2 {
+        for (k, pair) in tokens.as_chunks::<2>().0.iter().enumerate() {
+            let id = if k == index {
+                new.id.to_string()
+            } else {
+                pair[1].to_owned()
+            };
+            rebuilt.push(format!("{};{id}", pair[0]));
+        }
+    }
+    Ok(PartChange {
+        materials,
+        parts_stat: (parts_stat_name(index), value.to_owned(), new.id, arg),
+        combination: rebuilt.join(";"),
+        reset_enhance,
+    })
+}
+
+/// DecomposeItemProcessor for a part item: (ExtractPrice, ExtractResultItem); `None` when
+/// the class is not a part (the Manufacture decompose, not this processor's part branch).
+pub fn extraction<'a>(contents: &'a Contents, class: &str) -> Option<(i32, Option<&'a str>)> {
+    contents
+        .part_of_class(class)
+        .map(|p| (p.extract_price, p.extract_result.as_deref()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -807,6 +960,9 @@ mod tests {
             quality_type: Some("ARMOR_LVL_8_5".into()),
             enchant_max_level: Some(enchant),
             ability_group: None,
+            extract_price: 2000,
+            extract_result: Some("combine_material_sign_lv1".into()),
+            rarity: Some(5),
         }
     }
 
@@ -1054,6 +1210,116 @@ mod tests {
         );
         assert_eq!(result_name(HAS_NOT_GOLD), "CombinationError_HasNotGold");
         assert_eq!(result_name(99), "CombinationError_System");
+    }
+
+    struct Limits;
+    impl ChangeLimits for Limits {
+        fn quality_max_level(&self, kind: Option<&str>) -> i32 {
+            if kind.is_some() { 5 } else { -1 }
+        }
+        fn enchant_level(&self, class: &str) -> Option<i32> {
+            match class {
+                "rank7" => Some(7),
+                "rank9" => Some(9),
+                _ => None,
+            }
+        }
+        fn enhance_max_level(&self, kind: Option<&str>) -> i32 {
+            match kind {
+                Some("PLATE_ARMOR_LVL5_15") => 15,
+                Some("PLATE_ARMOR_LVL5_6") => 6,
+                _ => -1,
+            }
+        }
+    }
+
+    #[test]
+    fn a_part_change_follows_the_session_order() {
+        let base = contents();
+        let mut tier4 = base.part(45).unwrap().clone();
+        tier4.rarity = Some(4);
+        tier4.changing_material_group = 2;
+        let parts = vec![
+            base.part(11).unwrap().clone(),
+            base.part(19).unwrap().clone(),
+            tier4,
+        ];
+        let mut c = Contents::new(
+            vec![Craft {
+                item_class: "upper_regina_male".into(),
+                price: 1,
+                groups: vec!["apart1_upper".into(), "apart2".into()],
+                enabled: true,
+            }],
+            parts,
+            vec![],
+            vec![],
+            vec![],
+        )
+        .unwrap();
+        c.set_changing_materials(vec![
+            (2, "gold".into(), 160_000),
+            (2, "cloth_lvl5".into(), 10),
+        ]);
+        let attr = |n: &str, v: &str, arg: i32| super::super::item_attribute::Attribute {
+            name: n.into(),
+            value: v.into(),
+            arg,
+            arg2: 0,
+        };
+        // A tier 5 main part (id 11) at +10 with a rank 9 prefix.
+        let item = vec![
+            attr(COMBINATION, "0;11;1;19", 0),
+            attr("PS_0", "2;139", 11),
+            attr("PS_1", "3;36", 19),
+            attr("ENHANCE", "5", 0),
+        ];
+        let plenty = |_: &str| 1_000_000_i64;
+        let change = |item: &[super::super::item_attribute::Attribute],
+                      index,
+                      held: &dyn Fn(&str) -> i64| {
+            change_part(
+                &c,
+                &Limits,
+                &ChangeRequest {
+                    combined: Some(("upper_regina_male", item)),
+                    target_index: index,
+                    part: Some(("upper_4_1", Some(("2;84", 0)))),
+                },
+                held,
+            )
+        };
+        let done = change(&item, 0, &plenty).unwrap();
+        assert_eq!(
+            done,
+            PartChange {
+                materials: vec![("gold".into(), 160_000), ("cloth_lvl5".into(), 10)],
+                parts_stat: ("PS_0".into(), "2;84".into(), 45, 0),
+                combination: "0;45;1;19".into(),
+                reset_enhance: false,
+            }
+        );
+        assert_eq!(change(&item, 1, &plenty), Err(NOT_SAME_GROUP));
+        assert_eq!(change(&item, 2, &plenty), Err(WRONG_INDEX));
+        assert_eq!(change(&item, -1, &plenty), Err(SYSTEM));
+        assert_eq!(change(&item, 0, &|_| 0), Err(HAS_NOT_MATERIALS));
+        let mut high = item.clone();
+        high[3] = attr("ENHANCE", "10", 0);
+        assert_eq!(change(&high, 0, &plenty), Err(ENHANCE_LEVEL_CONSTRAINT));
+        let mut enchanted = item.clone();
+        enchanted.push(attr("PREFIX", "rank9", 0));
+        assert_eq!(
+            change(&enchanted, 0, &plenty),
+            Err(ENCHANT_LEVEL_CONSTRAINT)
+        );
+        enchanted[4] = attr("PREFIX", "unknown", 0);
+        assert_eq!(change(&enchanted, 0, &plenty), Err(NO_ENCHANT));
+        assert_eq!(change(&item[1..], 0, &plenty), Err(HAS_NOT_ATTRIBUTE));
+        assert_eq!(
+            extraction(&c, "upper_5_1"),
+            Some((2000, Some("combine_material_sign_lv1")))
+        );
+        assert_eq!(extraction(&c, "stone"), None);
     }
 
     #[test]

@@ -7850,6 +7850,166 @@ impl Connection {
                 }
                 return Ok(());
             }
+            if matches(
+                category,
+                body,
+                Kind::RequestPartChanging.category(),
+                Kind::RequestPartChanging.type_id(),
+            ) {
+                let Some(Message::RequestPartChanging(request)) = wire::decode_ingress(
+                    Kind::RequestPartChanging,
+                    category,
+                    body,
+                    DEFAULT_MAX_BODY,
+                )
+                .map_err(|_| RuntimeError::Message)?
+                else {
+                    return Err(RuntimeError::Message);
+                };
+                let (Some(selected), true) = (
+                    self.selected.as_ref(),
+                    self.password
+                        .as_ref()
+                        .is_some_and(|p| p.selection_allowed(&self.frontend)),
+                ) else {
+                    self.log_unhandled(category, body);
+                    return Ok(());
+                };
+                let cid = selected.cid;
+                let id = self
+                    .frontend
+                    .accepted_identity()
+                    .map_err(|_| RuntimeError::Operation)?;
+                let owner = super::character_lobby::UserKey {
+                    uid: id.nexon_sn,
+                    name: &id.nexon_id,
+                    revision: self
+                        .password
+                        .as_ref()
+                        .ok_or(RuntimeError::Operation)?
+                        .revision(),
+                };
+                let minimum = runtime.minimum.as_ref().ok_or(RuntimeError::Profile)?;
+                let assets = &minimum.assets.current();
+                let ids = minimum
+                    .creation
+                    .entity_ids(2)
+                    .await
+                    .map_err(|_| RuntimeError::Operation)?;
+                match super::minimum_combine::change_part(
+                    pool,
+                    &owner,
+                    assets,
+                    cid,
+                    &request,
+                    ids,
+                    runtime.item_log_context(assets)?,
+                )
+                .await
+                {
+                    Ok(packets) => {
+                        for packet in &packets {
+                            send(stream, sender, packet.category, &packet.body).await?;
+                        }
+                        tracing::info!(
+                            categories = ?packets.iter().map(|p| p.category).collect::<Vec<_>>(),
+                            "minimum part changing processed; values omitted"
+                        );
+                    }
+                    Err(_) => tracing::warn!("minimum part changing refused; nothing written"),
+                }
+                return Ok(());
+            }
+            if matches(
+                category,
+                body,
+                Kind::DecomposeItem.category(),
+                Kind::DecomposeItem.type_id(),
+            ) {
+                let Some(Message::DecomposeItem(item)) =
+                    wire::decode_ingress(Kind::DecomposeItem, category, body, DEFAULT_MAX_BODY)
+                        .map_err(|_| RuntimeError::Message)?
+                else {
+                    return Err(RuntimeError::Message);
+                };
+                let (Some(selected), true) = (
+                    self.selected.as_ref(),
+                    self.password
+                        .as_ref()
+                        .is_some_and(|p| p.selection_allowed(&self.frontend)),
+                ) else {
+                    self.log_unhandled(category, body);
+                    return Ok(());
+                };
+                let cid = selected.cid;
+                let id = self
+                    .frontend
+                    .accepted_identity()
+                    .map_err(|_| RuntimeError::Operation)?;
+                let owner = super::character_lobby::UserKey {
+                    uid: id.nexon_sn,
+                    name: &id.nexon_id,
+                    revision: self
+                        .password
+                        .as_ref()
+                        .ok_or(RuntimeError::Operation)?
+                        .revision(),
+                };
+                let minimum = runtime.minimum.as_ref().ok_or(RuntimeError::Profile)?;
+                let assets = &minimum.assets.current();
+                // ItemServiceProxy: only with SpiritInjection, in town (hunting quests are not
+                // migrated); UseSecondPassword passes.
+                let enabled = assets
+                    .enhance
+                    .as_ref()
+                    .and_then(|c| c.policy())
+                    .map(|p| p.is_enabled(Some("SpiritInjection")))
+                    .transpose()
+                    .map_err(|_| RuntimeError::Operation)?;
+                if enabled != Some(true) {
+                    return Ok(());
+                }
+                if self.mission.is_some() {
+                    let packet = super::minimum_shop::system_message(
+                        0,
+                        "Heroes_System_Item_Error_Cannot_Craft_In_Dungeon",
+                        &[],
+                    )
+                    .map_err(|_| RuntimeError::Operation)?;
+                    send(stream, sender, packet.category, &packet.body).await?;
+                    return Ok(());
+                }
+                let ids = minimum
+                    .creation
+                    .entity_ids(2)
+                    .await
+                    .map_err(|_| RuntimeError::Operation)?;
+                match super::minimum_combine::extract_part(
+                    pool,
+                    &owner,
+                    assets,
+                    cid,
+                    item,
+                    ids,
+                    runtime.item_log_context(assets)?,
+                )
+                .await
+                {
+                    Ok(Some(packets)) => {
+                        for packet in &packets {
+                            send(stream, sender, packet.category, &packet.body).await?;
+                        }
+                        tracing::info!(
+                            categories = ?packets.iter().map(|p| p.category).collect::<Vec<_>>(),
+                            "minimum part extraction processed; values omitted"
+                        );
+                    }
+                    // The Manufacture decompose of other items is not migrated.
+                    Ok(None) => self.log_unhandled(category, body),
+                    Err(_) => tracing::warn!("minimum part extraction refused; nothing written"),
+                }
+                return Ok(());
+            }
         }
         if self
             .dye_request(runtime, pool, stream, sender, category, body)
@@ -8098,7 +8258,11 @@ impl Connection {
         if super::channel_server::registered_category(category, body) == Some(ENTER_REGION_CATEGORY)
             && let Some(cid) = self.selected.as_ref().map(|s| s.cid)
         {
-            let fields = if category == 0 { body.get(16..) } else { Some(body) };
+            let fields = if category == 0 {
+                body.get(16..)
+            } else {
+                Some(body)
+            };
             let region = match fields {
                 Some([1, a, b, c, d]) => i32::from_be_bytes([*a, *b, *c, *d]),
                 _ => return Err(RuntimeError::Message),

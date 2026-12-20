@@ -364,6 +364,11 @@ struct CombinePartRow {
     enchant_max_level: Option<i32>,
     #[serde(deserialize_with = "nullable")]
     ability_group: Option<PrivateText>,
+    extract_price: i32,
+    #[serde(deserialize_with = "nullable")]
+    extract_result_utf16: Option<PrivateText>,
+    #[serde(deserialize_with = "nullable")]
+    rarity: Option<i32>,
     #[serde(deserialize_with = "nullable")]
     feature: Option<String>,
 }
@@ -388,6 +393,15 @@ struct AbilityGroupRow {
     ability_utf16: Option<PrivateText>,
     #[serde(deserialize_with = "nullable")]
     probability: Option<String>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ChangingMaterialRow {
+    source_index: usize,
+    id: i32,
+    #[serde(deserialize_with = "nullable")]
+    material_utf16: Option<PrivateText>,
+    count: i32,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -440,6 +454,7 @@ pub struct Profile {
     variable_stats: Vec<VariableStatRow>,
     ability_groups: Vec<AbilityGroupRow>,
     abilities: Vec<AbilityRow>,
+    changing_material_groups: Vec<ChangingMaterialRow>,
     features: Vec<Feature>,
 }
 
@@ -618,8 +633,10 @@ impl Profile {
             + p.combine_parts.len()
             + p.variable_stats.len()
             + p.ability_groups.len()
-            + p.abilities.len();
-        if p.format_version != 8
+            + p.abilities.len()
+            + p.changing_material_groups.len();
+        if p.format_version != 9
+            || !ordered(&p.changing_material_groups, |r| r.source_index)
             || combine_rows > 65536
             || !ordered(&p.combine_crafts, |r| r.source_index)
             || p.combine_crafts.iter().any(|r| r.groups.len() != 5)
@@ -1133,6 +1150,9 @@ impl Profile {
                     quality_type: text(r.quality_type.as_ref())?,
                     enchant_max_level: r.enchant_max_level,
                     ability_group: text(r.ability_group.as_ref())?,
+                    extract_price: r.extract_price,
+                    extract_result: text(r.extract_result_utf16.as_ref())?,
+                    rarity: r.rarity,
                 });
             }
         }
@@ -1159,7 +1179,14 @@ impl Profile {
         for r in &self.abilities {
             abilities.push((key(r.ability_utf16.as_ref())?, r.id));
         }
-        cc::Contents::new(crafts, parts, variable, groups, abilities).map_err(|_| fail())
+        let mut changing = Vec::new();
+        for r in &self.changing_material_groups {
+            changing.push((r.id, key(r.material_utf16.as_ref())?, r.count));
+        }
+        let mut out =
+            cc::Contents::new(crafts, parts, variable, groups, abilities).map_err(|_| fail())?;
+        out.set_changing_materials(changing);
+        Ok(out)
     }
 }
 
@@ -1246,6 +1273,13 @@ impl Contents {
                 .and_then(|l| l.get(&level))
                 .map(Vec::as_slice),
         )
+    }
+    /// GetQualityMaxLevel: the largest Quality of the type's QualityStatInfo rows (at least
+    /// 2), -1 for a null or unknown type.
+    pub fn quality_max_level(&self, kind: Option<&str>) -> i32 {
+        kind.and_then(|k| self.quality_stats.get(k))
+            .and_then(|l| l.keys().next_back().copied())
+            .map_or(-1, |max| max.max(2))
     }
     /// GetEnhanceMaxLevel of an EnhanceType, -1 without enabled rows.
     pub fn max_level_of(&self, kind: Option<&str>) -> i32 {

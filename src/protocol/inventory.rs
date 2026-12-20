@@ -68,6 +68,9 @@ pub enum Kind {
     ManufactureCraft,
     RequestItemCombination,
     ItemCombinationResult,
+    RequestPartChanging,
+    DecomposeItem,
+    DecomposeItemResult,
     ManufactureLevelUp,
     UnequippablePartsInfo,
     MaxDurabilityRepairItem,
@@ -168,6 +171,9 @@ impl Kind {
             Self::ManufactureCraft => 360,
             Self::RequestItemCombination => 30,
             Self::ItemCombinationResult => 32,
+            Self::RequestPartChanging => 31,
+            Self::DecomposeItem => 64,
+            Self::DecomposeItemResult => 65,
             Self::ManufactureLevelUp => 361,
             Self::UnequippablePartsInfo => 614,
             Self::MaxDurabilityRepairItem => 342,
@@ -268,6 +274,9 @@ impl Kind {
             Self::ManufactureCraft => 0x42f64ed3_c84b_3cfb_853b_0dec85cfac07,
             Self::RequestItemCombination => 0x6f5039cc_7b68_3663_a840_7e815d473369,
             Self::ItemCombinationResult => 0xa17b6249_902f_376c_9b9b_8c37a41b6a2d,
+            Self::RequestPartChanging => 0xb465a74f_e290_3d36_8e9d_6b5891caa627,
+            Self::DecomposeItem => 0x29250f9f_cfa7_3c3b_83e8_9d81faa58ede,
+            Self::DecomposeItemResult => 0x47016df8_edc2_30cd_8769_78de2991587e,
             Self::ManufactureLevelUp => 0x4b8c26ec_6412_3016_b31e_157b18638117,
             Self::UnequippablePartsInfo => 0xd0ac3a73_85f7_38bb_ba07_68bec5d8ae21,
             Self::MaxDurabilityRepairItem => 0x66ecfcca_c35b_3005_a79c_ad9fc04da573,
@@ -467,6 +476,10 @@ pub enum Message {
     ManufactureCraft(ManufactureCraft),
     RequestItemCombination(RequestItemCombination),
     ItemCombinationResult(ItemCombinationResult),
+    RequestPartChanging(RequestPartChanging),
+    /// DecomposeItemMessage: ItemID.
+    DecomposeItem(i64),
+    DecomposeItemResult(DecomposeItemResult),
     ManufactureLevelUp(ManufactureLevelUp),
     /// UnequippablePartsInfoMessage.Parts (Gear.ToUnequippableParts).
     UnequippablePartsInfo(Option<Vec<i32>>),
@@ -706,6 +719,21 @@ pub struct ItemCombinationResult {
     pub color1: i32,
     pub color2: i32,
     pub color3: i32,
+}
+/// RequestPartChangingMessage (ServiceCore.EndPointNetwork.Item): combinedEquipItemID,
+/// targetIndex, partID.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RequestPartChanging {
+    pub combined_item_id: i64,
+    pub target_index: i32,
+    pub part_id: i64,
+}
+/// DecomposeItemResultMessage: GiveItemClassList and ResultEXP (DecomposeItemResultEXP as
+/// Int32: fail, increase, not_increase, not_increase_already_max, part_extract).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DecomposeItemResult {
+    pub give_item_class_list: Option<Vec<Option<String>>>,
+    pub result_exp: i32,
 }
 /// SkillEnhanceSessionStartMessage: SkillName, SkillEnhanceStoneItemID.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1119,6 +1147,9 @@ impl Message {
             Self::ManufactureCraft(_) => Kind::ManufactureCraft,
             Self::RequestItemCombination(_) => Kind::RequestItemCombination,
             Self::ItemCombinationResult(_) => Kind::ItemCombinationResult,
+            Self::RequestPartChanging(_) => Kind::RequestPartChanging,
+            Self::DecomposeItem(_) => Kind::DecomposeItem,
+            Self::DecomposeItemResult(_) => Kind::DecomposeItemResult,
             Self::ManufactureLevelUp(_) => Kind::ManufactureLevelUp,
             Self::UnequippablePartsInfo(_) => Kind::UnequippablePartsInfo,
             Self::MaxDurabilityRepairItem(_) => Kind::MaxDurabilityRepairItem,
@@ -1426,6 +1457,15 @@ object!(ItemCombinationResult {
     color1,
     color2,
     color3
+});
+object!(RequestPartChanging {
+    combined_item_id,
+    target_index,
+    part_id
+});
+object!(DecomposeItemResult {
+    give_item_class_list,
+    result_exp
 });
 object!(ManufactureCraft {
     recipe_id,
@@ -1839,6 +1879,9 @@ pub fn encode(
             Message::ManufactureCraft(v) => v.write(&mut w)?,
             Message::RequestItemCombination(v) => v.write(&mut w)?,
             Message::ItemCombinationResult(v) => v.write(&mut w)?,
+            Message::RequestPartChanging(v) => v.write(&mut w)?,
+            Message::DecomposeItem(v) => v.write(&mut w)?,
+            Message::DecomposeItemResult(v) => v.write(&mut w)?,
             Message::ManufactureLevelUp(v) => v.write(&mut w)?,
             Message::UnequippablePartsInfo(v) => v.write(&mut w)?,
             Message::MaxDurabilityRepairItem(v) => v.write(&mut w)?,
@@ -2026,6 +2069,13 @@ fn decode_body(
             }
             Kind::ItemCombinationResult => {
                 Message::ItemCombinationResult(ItemCombinationResult::read(&mut r)?)
+            }
+            Kind::RequestPartChanging => {
+                Message::RequestPartChanging(RequestPartChanging::read(&mut r)?)
+            }
+            Kind::DecomposeItem => Message::DecomposeItem(Wire::read(&mut r)?),
+            Kind::DecomposeItemResult => {
+                Message::DecomposeItemResult(DecomposeItemResult::read(&mut r)?)
             }
             Kind::ManufactureLevelUp => {
                 Message::ManufactureLevelUp(ManufactureLevelUp::read(&mut r)?)

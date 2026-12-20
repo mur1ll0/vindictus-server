@@ -29,6 +29,14 @@ const EVENT_REQUEST_ITEM_COMBINATION: i16 = 90;
 const LOG_DESTROY: i16 = 3;
 const LOG_COMBINE_ITEM: i16 = 52;
 const ACTION_COMBINE_ITEM: i16 = 145;
+/// RequestPartChangingProcessor logs with EventType.RequestMarble (its PreStep), and
+/// ActionType.Combine_Part_Changing; DecomposeItemProcessor with EventType/ActionType
+/// DecomposeItem; DecomposeItemResultEXP.part_extract.
+const EVENT_REQUEST_PART_CHANGING: i16 = 91;
+const ACTION_COMBINE_PART_CHANGING: i16 = 147;
+const EVENT_DECOMPOSE_ITEM: i16 = 20;
+const ACTION_DECOMPOSE_ITEM: i16 = 51;
+const DECOMPOSE_PART_EXTRACT: i32 = 4;
 /// AttributeClass.PartsMaxCount bounds a sane request.
 const MAX_REQUESTED_PARTS: usize = 16;
 
@@ -298,4 +306,389 @@ pub async fn combine(
 
 fn ids_of(request: &RequestItemCombination) -> Vec<i64> {
     request.parts_id_list.clone().unwrap_or_default()
+}
+
+/// GetQualityMaxLevel, GetEnchantInfo(...).EnchantLevel and GetEnhanceMaxLevel.
+struct Limits<'a>(&'a super::item_enhance::Contents);
+impl combine_craft::ChangeLimits for Limits<'_> {
+    fn quality_max_level(&self, kind: Option<&str>) -> i32 {
+        self.0.quality_max_level(kind)
+    }
+    fn enchant_level(&self, class: &str) -> Option<i32> {
+        self.0.enchant(class).map(|i| i.level)
+    }
+    fn enhance_max_level(&self, kind: Option<&str>) -> i32 {
+        self.0.max_level_of(kind)
+    }
+}
+
+/// Owner.GetItem(id): class, count, part and attributes of an item outside the
+/// RestoreStorage.
+async fn owned(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    cid: i64,
+    id: i64,
+) -> Result<Option<(String, i32, Attributes)>, MinimumError> {
+    let row: Option<(Vec<u8>, i32)> = sqlx::query_as(
+        "SELECT item_class_utf16,count FROM game_items WHERE id=$1 AND owner_id=$2 AND collection<>102",
+    )
+    .bind(id)
+    .bind(cid)
+    .fetch_optional(&mut **tx)
+    .await?;
+    let Some((class, count)) = row else {
+        return Ok(None);
+    };
+    let attributes = super::minimum_inventory::load_attributes(tx, &[id])
+        .await?
+        .remove(&id)
+        .unwrap_or_default();
+    Ok(Some((text(&class)?, count, attributes)))
+}
+
+/// Owner.GetItems(class).ItemCount() outside the RestoreStorage.
+async fn held_count(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    cid: i64,
+    class: &[u8],
+) -> Result<i64, MinimumError> {
+    Ok(sqlx::query_scalar(
+        "SELECT COALESCE(sum(count),0)::BIGINT FROM game_items WHERE owner_id=$1 AND item_class_utf16=$2 AND collection<>102",
+    )
+    .bind(cid)
+    .bind(class)
+    .fetch_one(&mut **tx)
+    .await?)
+}
+
+/// RequestPartChangingProcessor / PartChangingSession (CC5): the new part replaces the
+/// part at the index (the old one is not given back), the ChangingMaterialGroupInfo of
+/// the new part is taken, ENHANCE goes back to 0 when a rarer main part arrives.
+#[allow(clippy::too_many_arguments)]
+pub async fn change_part(
+    pool: &PgPool,
+    owner: &UserKey<'_>,
+    assets: &Assets,
+    cid: i64,
+    request: &crate::protocol::inventory::RequestPartChanging,
+    entity_ids: Vec<i64>,
+    log: super::minimum_item_logs::Context,
+) -> Result<Vec<OutgoingPacket>, MinimumError> {
+    let contents = assets.enhance.as_ref().ok_or_else(fail)?;
+    let policy = contents.policy().ok_or_else(fail)?;
+    if !policy
+        .is_enabled(Some("CombineCraft"))
+        .map_err(|_| fail())?
+    {
+        return Ok(Vec::new());
+    }
+    let arithmetic = assets.item_arithmetic.ok_or_else(fail)?;
+    let journal = super::minimum_item_logs::named_journal(pool, log.flags, "PartChanging").await;
+    let mut tx = super::fiona_character_state::owned_first_fiona(pool, owner, cid).await?;
+    let connected: bool =
+        sqlx::query_scalar("SELECT is_connected FROM game_character_info WHERE id=$1")
+            .bind(cid)
+            .fetch_one(&mut *tx)
+            .await?;
+    if !connected {
+        return Err(fail());
+    }
+    sqlx::query("LOCK TABLE game_items,game_equippables IN SHARE ROW EXCLUSIVE MODE")
+        .execute(&mut *tx)
+        .await?;
+    super::minimum_inventory::snapshot_with_equipment(&mut tx, owner, assets, cid, None).await?;
+    let combined = owned(&mut tx, cid, request.combined_item_id).await?;
+    let part = owned(&mut tx, cid, request.part_id).await?;
+    // The materials the session may need, counted before deciding.
+    let new_part = part
+        .as_ref()
+        .and_then(|(c, ..)| contents.combine().part_of_class(c));
+    let mut counts: Vec<(String, i64)> = Vec::new();
+    if let Some(p) = new_part {
+        for (material, _) in contents
+            .combine()
+            .changing_materials(p.changing_material_group)
+        {
+            let n = held_count(&mut tx, cid, &utf16(material)).await?;
+            counts.push((material.clone(), n));
+        }
+    }
+    let decided = combine_craft::change_part(
+        contents.combine(),
+        &Limits(contents),
+        &combine_craft::ChangeRequest {
+            combined: combined
+                .as_ref()
+                .map(|(c, _, a)| (c.as_str(), a.as_slice())),
+            target_index: request.target_index,
+            part: part.as_ref().map(|(c, _, a)| {
+                (
+                    c.as_str(),
+                    a.get("VARIABLESTAT").map(|v| (v.value.as_str(), v.arg)),
+                )
+            }),
+        },
+        &|m| counts.iter().find(|(c, _)| c == m).map_or(0, |(_, n)| *n),
+    );
+    let change = match decided {
+        Ok(c) => c,
+        Err(combine_craft::SYSTEM) => return Ok(Vec::new()),
+        Err(code) => return refused(code),
+    };
+    if part.as_ref().is_some_and(|(_, count, _)| *count != 1) {
+        return Err(fail());
+    }
+    let classes: Vec<Vec<u8>> = change.materials.iter().map(|(c, _)| utf16(c)).collect();
+    let empty = Attributes::default();
+    let destroys: Vec<Request<'_>> = classes
+        .iter()
+        .zip(&change.materials)
+        .map(|(class, (_, count))| Request {
+            class,
+            count: *count,
+            bound: false,
+            equipment: None,
+            attributes: &empty,
+        })
+        .collect();
+    let mut ids = entity_ids.into_iter();
+    let mut next_id = || ids.next().ok_or_else(fail);
+    let applied =
+        match super::minimum_give::apply(&mut tx, owner, assets, cid, &destroys, &[], &mut next_id)
+            .await?
+        {
+            Ok(a) => a,
+            Err(_) => return refused(combine_craft::DESTROY_FAIL),
+        };
+    let mut slots = applied.slots.clone();
+    super::minimum_enhance::delete_item(&mut tx, cid, request.part_id).await?;
+    slots.push(Some(super::minimum_move::deleted_slot(request.part_id)));
+    let item = request.combined_item_id;
+    let current = super::minimum_inventory::load_attributes(&mut tx, &[item])
+        .await?
+        .remove(&item)
+        .unwrap_or_default();
+    if change.reset_enhance {
+        super::minimum_enhance::set_attribute_args(&mut tx, item, &current, "ENHANCE", None, 0, 0)
+            .await?;
+    }
+    let (name, value, arg, arg2) = &change.parts_stat;
+    super::minimum_enhance::set_attribute_args(
+        &mut tx,
+        item,
+        &current,
+        name,
+        Some(value),
+        *arg,
+        *arg2,
+    )
+    .await?;
+    super::minimum_enhance::set_attribute_args(
+        &mut tx,
+        item,
+        &current,
+        combine_craft::COMBINATION,
+        Some(&change.combination),
+        0,
+        0,
+    )
+    .await?;
+    slots.push(Some(
+        super::minimum_enhance::slot_of(&mut tx, owner, assets, cid, item).await?,
+    ));
+    let equipped: Option<i16> = sqlx::query_scalar("SELECT part FROM game_equippables WHERE id=$1")
+        .bind(item)
+        .fetch_optional(&mut *tx)
+        .await?
+        .flatten();
+    let update_stat = match equipped {
+        Some(_) => Some(
+            super::minimum_selection::update_stat(&mut tx, owner, assets, cid, arithmetic)
+                .await?
+                .0,
+        ),
+        None => None,
+    };
+    tx.commit().await?;
+    super::minimum_item_logs::write_give(
+        pool,
+        cid,
+        journal,
+        EVENT_REQUEST_PART_CHANGING,
+        &applied,
+        log,
+    )
+    .await;
+    if let Some((class, ..)) = &part {
+        super::minimum_item_logs::write_requested_ledger(
+            pool,
+            cid,
+            journal,
+            LOG_DESTROY,
+            ACTION_COMBINE_PART_CHANGING,
+            &utf16(class),
+            1,
+            log.flags,
+        )
+        .await;
+    }
+    let mut packets = vec![OutgoingPacket {
+        category: Kind::UpdateInventoryInfo.category(),
+        body: wire::encode(
+            Kind::UpdateInventoryInfo,
+            Some(&Message::UpdateInventoryInfo(Some(slots))),
+            DEFAULT_MAX_BODY,
+        )
+        .map_err(|_| fail())?
+        .to_vec(),
+    }];
+    packets.extend(update_stat);
+    packets.push(result_packet(combine_craft::CHANGING_SUCCESS, "", [-1; 3])?);
+    Ok(packets)
+}
+
+/// DecomposeItemProcessor's part branch (CC5): ExtractPrice gold and the part item for
+/// one ExtractResultItem (mailed when the bag is full). `None`: the item is not a part,
+/// whose Manufacture decompose is not migrated.
+pub async fn extract_part(
+    pool: &PgPool,
+    owner: &UserKey<'_>,
+    assets: &Assets,
+    cid: i64,
+    item: i64,
+    entity_ids: Vec<i64>,
+    log: super::minimum_item_logs::Context,
+) -> Result<Option<Vec<OutgoingPacket>>, MinimumError> {
+    let contents = assets.enhance.as_ref().ok_or_else(fail)?;
+    let journal = super::minimum_item_logs::named_journal(pool, log.flags, "Decompose_Item").await;
+    let mut tx = super::fiona_character_state::owned_first_fiona(pool, owner, cid).await?;
+    let connected: bool =
+        sqlx::query_scalar("SELECT is_connected FROM game_character_info WHERE id=$1")
+            .bind(cid)
+            .fetch_one(&mut *tx)
+            .await?;
+    if !connected {
+        return Err(fail());
+    }
+    sqlx::query("LOCK TABLE game_items,game_equippables IN SHARE ROW EXCLUSIVE MODE")
+        .execute(&mut *tx)
+        .await?;
+    super::minimum_inventory::snapshot_with_equipment(&mut tx, owner, assets, cid, None).await?;
+    let Some((class, count, _)) = owned(&mut tx, cid, item).await? else {
+        return Ok(Some(vec![super::minimum_equip::item_fail(
+            "DecomposeItemFail_NoItem",
+        )?]));
+    };
+    let Some((price, result)) = combine_craft::extraction(contents.combine(), &class) else {
+        return Ok(None);
+    };
+    let gold_class = assets.inventory.gold_class().to_vec();
+    if i64::from(price) > held_count(&mut tx, cid, &gold_class).await? {
+        return Ok(Some(vec![super::minimum_equip::item_fail(
+            "DecomposeItemFail_NoItem",
+        )?]));
+    }
+    // GiveItemRequest(null) would throw; a part stack is not something the game makes.
+    let result = result.ok_or_else(fail)?;
+    if count != 1 {
+        return Err(fail());
+    }
+    let empty = Attributes::default();
+    let result_class = utf16(result);
+    let destroys: Vec<Request<'_>> = (price > 0)
+        .then(|| Request {
+            class: &gold_class,
+            count: price,
+            bound: false,
+            equipment: None,
+            attributes: &empty,
+        })
+        .into_iter()
+        .collect();
+    let gives = [Request {
+        class: &result_class,
+        count: 1,
+        bound: false,
+        equipment: None,
+        attributes: &empty,
+    }];
+    let mut ids = entity_ids.into_iter();
+    let mut next_id = || ids.next().ok_or_else(fail);
+    let given = match super::minimum_give::apply_force_mail(
+        &mut tx,
+        owner,
+        assets,
+        cid,
+        &destroys,
+        &gives,
+        true,
+        &mut next_id,
+    )
+    .await?
+    {
+        Ok(g) => g,
+        Err(GiveError::NotEnoughItem) => {
+            return Ok(Some(vec![super::minimum_equip::item_fail(
+                "DecomposeItemFail_NotEnoughMaterial",
+            )?]));
+        }
+        Err(_) => {
+            return Ok(Some(vec![super::minimum_equip::item_fail(
+                "EnhanceItemFail_System",
+            )?]));
+        }
+    };
+    let mut slots = given.applied.slots.clone();
+    super::minimum_enhance::delete_item(&mut tx, cid, item).await?;
+    slots.push(Some(super::minimum_move::deleted_slot(item)));
+    tx.commit().await?;
+    super::minimum_item_logs::write_give(
+        pool,
+        cid,
+        journal,
+        EVENT_DECOMPOSE_ITEM,
+        &given.applied,
+        log,
+    )
+    .await;
+    super::minimum_item_logs::write_requested_ledger(
+        pool,
+        cid,
+        journal,
+        LOG_DESTROY,
+        ACTION_DECOMPOSE_ITEM,
+        &utf16(&class),
+        1,
+        log.flags,
+    )
+    .await;
+    let mut packets = vec![
+        OutgoingPacket {
+            category: Kind::UpdateInventoryInfo.category(),
+            body: wire::encode(
+                Kind::UpdateInventoryInfo,
+                Some(&Message::UpdateInventoryInfo(Some(slots))),
+                DEFAULT_MAX_BODY,
+            )
+            .map_err(|_| fail())?
+            .to_vec(),
+        },
+        OutgoingPacket {
+            category: Kind::DecomposeItemResult.category(),
+            body: wire::encode(
+                Kind::DecomposeItemResult,
+                Some(&Message::DecomposeItemResult(
+                    crate::protocol::inventory::DecomposeItemResult {
+                        give_item_class_list: Some(vec![Some(result.to_owned())]),
+                        result_exp: DECOMPOSE_PART_EXTRACT,
+                    },
+                )),
+                DEFAULT_MAX_BODY,
+            )
+            .map_err(|_| fail())?
+            .to_vec(),
+        },
+    ];
+    packets.extend(given.packets);
+    Ok(Some(packets))
 }

@@ -326,3 +326,12 @@ Pré-condições: `game` reconstruído com este passo e `item-enhance.json` reex
 - [ ] Tentar uma peça feminina da Regina → recusado (combinação desligada no 1.69).
 - [ ] Relogar → a peça combinada com as partes e os bônus preservados.
 Limites conhecidos: troca de parte e extração (CC5) ainda não; habilidades sem efeito em combate (CC6).
+
+### CC5 — Trocar parte de uma peça e extrair parte
+Pré-condições: `game` reconstruído com este passo e `item-enhance.json` reexportado (formato 9); uma peça combinada (CC4) e outra parte do mesmo grupo de uma das partes dela; ouro e materiais do grupo de troca (ex.: tier 5 = `ChangingMaterialGroup` 3: 320.000 de ouro, `cloth_lvl5` 15, `skin_lvl5` 15, `iron_ore_lvl5` 20, `gathering_orb_lvl0` 20, `gathering_orb_lvl2` 4) — dar pelo painel.
+- [ ] Na janela do Combine Craft, trocar a parte principal pela nova → "ChangingSuccess"; os materiais somem, a parte nova sai do inventário e a peça mostra a parte nova no tooltip do painel (a parte antiga não volta).
+- [ ] Trocar a parte principal de uma peça +10 por uma parte que só refina até +5 → recusado (EnhanceLevelConstraint); por uma de tier mais alto → o refino volta a 0.
+- [ ] Sem materiais → "HasNotMaterials"; nada muda.
+- [ ] Extrair uma parte (opção de decompor/extrair do cliente, relatar onde fica) → custa 2.000 de ouro e dá `combine_material_sign_lv1`; a parte some.
+- [ ] Relogar → peça, partes e materiais preservados.
+Limites conhecidos: decompor itens que não são partes (Manufacture) não está migrado (sem resposta); habilidades sem efeito em combate (CC6).
