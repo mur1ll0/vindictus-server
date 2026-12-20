@@ -4286,3 +4286,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: `docs/client-tests/B3-equipamento.md`, entrada CC6a.
 - Commits: este commit (feat(combine): CC6a); Docker logo depois.
 - Pendente / próxima ação: operador testa B3 CC1–CC6a; CC6b (bônus de drop por habilidade).
+
+## 2026-12-20 — CC6a no Docker
+- Feito: Docker reconstruído no `658fcf2` (perfil inalterado), combinado com a sessão N95.
+- Verificação: build e up exit 0; `game`, `server`, `updates` saudáveis; 0 erros no log do `game`. Logs `.cache/verification/cc6-docker-*.log`.
+- Cliente: B3 CC1–CC6a testáveis.
+- Commits: este commit (docs).
+- Pendente / próxima ação: operador testa B3 CC1–CC6a; CC6b (bônus de drop por habilidade).
