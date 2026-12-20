@@ -150,6 +150,8 @@ pub struct Play {
     pub leave_with_host: Option<BTreeMap<i64, Option<bool>>>,
     /// The players who followed the leaving host.
     pub followers: Vec<i64>,
+    /// MicroPlayer.AbilityList and HasTitles by slot (AbilityBonus reads every player's).
+    pub bonus: BTreeMap<i32, (Vec<i32>, Vec<i32>)>,
 }
 
 struct Seat {
@@ -987,6 +989,26 @@ impl PartyHub {
         }
         Ok(Some(own))
     }
+    /// AddPlayer: the AbilityList and HasTitles of the player in `slot`.
+    pub fn set_bonus(&self, party_id: i64, slot: i32, abilities: Vec<i32>, titles: Vec<i32>) {
+        if let Some(play) = self
+            .lock()
+            .parties
+            .get_mut(&party_id)
+            .and_then(|e| e.play.as_mut())
+        {
+            play.bonus.insert(slot, (abilities, titles));
+        }
+    }
+    /// The AbilityList and HasTitles of the player in `slot` (empty when unknown).
+    pub fn bonus_of(&self, party_id: i64, slot: i32) -> (Vec<i32>, Vec<i32>) {
+        self.lock()
+            .parties
+            .get(&party_id)
+            .and_then(|e| e.play.as_ref())
+            .and_then(|p| p.bonus.get(&slot).cloned())
+            .unwrap_or_default()
+    }
     /// The players of the play in slot order.
     pub fn players(&self, party_id: i64) -> Vec<(i32, Player)> {
         self.lock()
@@ -1568,6 +1590,7 @@ mod tests {
                 restarting: false,
                 leave_with_host: None,
                 followers: Vec::new(),
+                bonus: std::collections::BTreeMap::new(),
             },
         );
         let player = |cid| Player { cid, level: 10 };
@@ -1706,6 +1729,7 @@ mod tests {
             restarting: false,
             leave_with_host: None,
             followers: Vec::new(),
+            bonus: std::collections::BTreeMap::new(),
         }
     }
 

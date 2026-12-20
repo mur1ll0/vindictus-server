@@ -75,6 +75,46 @@ pub type PropItemRow = (
     i32,
     Option<String>,
 );
+/// AbilityClassInfo with an Event: ID, AbilityClass, Event, Arg1, Arg2, Arg3,
+/// TargetQuestGroupID.
+pub type AbilityRow = (
+    i32,
+    Option<String>,
+    i32,
+    Option<String>,
+    Option<String>,
+    i32,
+    Option<String>,
+);
+/// AbilityTypes: the drop table whose AbilityBonus rolls the item abilities.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AbilitySource<'a> {
+    /// AbilityTypes.Prop (1): PropDropTable.AbilityBonus for a broken prop of `quest`.
+    Prop { quest: &'a str },
+    /// AbilityTypes.NamedProp (2): NamedPropDropTable.AbilityBonus for a broken named prop
+    /// or a gathering rock (its EntityName) at a difficulty.
+    NamedProp { entity: &'a str, difficulty: i32 },
+}
+/// A MicroPlayer as AbilityBonus reads it.
+#[derive(Clone, Copy, Debug)]
+pub struct BonusPlayer<'a> {
+    pub slot: i32,
+    /// MicroPlayer.AbilityList (Gear.ToAbilityInfo).
+    pub abilities: &'a [i32],
+    /// MicroPlayer.HasTitles (WhoIs titles in the Acquired state).
+    pub titles: &'a [i32],
+    pub give_up: bool,
+    /// MicroPlayer.HasRewardPanalty (read only with the FatigueSystem feature).
+    pub reward_penalty: bool,
+}
+/// One AbilityBonus roll a player won: the erg (its Winner the player's slot unless
+/// INSTANT) and the AbilityClass of the announcement.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AbilityWin {
+    pub slot: i32,
+    pub ability_class: String,
+    pub erg: ErgDrop,
+}
 /// NamedPropItemInfo: EntityName, Difficulty, Class, Type, Probability, Feature.
 pub type NamedPropItemRow = (
     Option<String>,
@@ -89,6 +129,8 @@ pub type NamedPropItemRow = (
 #[derive(Clone, Debug, Default)]
 struct NamedPropTable {
     candidates: Vec<(String, String, i32)>,
+    /// Every candidate (Class, Type), enabled or not: GetNamedPropElement reads them all.
+    every: Vec<(String, String)>,
     total: i32,
     min: i32,
     max: i32,
@@ -151,6 +193,12 @@ pub struct MissionTables {
     /// EventDropItemInfo in provider order.
     #[serde(default)]
     pub event_drops: Vec<EventDropRow>,
+    /// AbilityClassInfo rows with an Event (abilityClassInfosByEvent), provider order.
+    #[serde(default)]
+    pub abilities: Vec<AbilityRow>,
+    /// QuestInfo: ID, QuestGroupID (QuestInfoDic, every row).
+    #[serde(default)]
+    pub quest_groups: Vec<(Option<String>, Option<String>)>,
 }
 /// EventDropItemInfo: Feature, Condition, ItemClass, MonsterID, Probability, StartTime
 /// (Unix seconds of the stored UTC time), Period (minutes).
@@ -882,6 +930,15 @@ pub struct MissionContents {
     event_drops: BTreeMap<i32, Vec<EventDropTable>>,
     /// MicroPlayContents.dropItemModifier by ItemClassEX.
     drop_modifiers: BTreeMap<String, i32>,
+    /// abilityClassInfosByEvent: Event → AbilityClassInfo rows in provider order.
+    abilities: BTreeMap<i32, Vec<AbilityRow>>,
+    /// QuestInfoDic: QuestID → QuestGroupID.
+    quest_groups: BTreeMap<String, Option<String>>,
+    /// PropDropTable.DropTables with every candidate (GetPropElement): table → rows by
+    /// material group in first-appearance order.
+    prop_elements: BTreeMap<String, Vec<PropGroup>>,
+    /// FeatureMatrix FatigueSystem (AbilityBonus also skips a reward penalty).
+    fatigue_system: bool,
 }
 
 const MAX_TARGET_PATTERN: usize = 512;
@@ -1177,13 +1234,20 @@ impl MissionContents {
             }
         }
         let mut prop_drops: BTreeMap<String, Vec<PropGroup>> = BTreeMap::new();
+        let mut prop_elements: BTreeMap<String, Vec<PropGroup>> = BTreeMap::new();
         for row in t.prop_items {
+            let table = row.1.clone().unwrap_or_default();
+            let group = row.2.clone().unwrap_or_default();
+            // GetPropElement reads every candidate.
+            let all = prop_elements.entry(table.clone()).or_default();
+            match all.iter_mut().find(|(g, _)| *g == group) {
+                Some((_, (rows, _))) => rows.push(row.clone()),
+                None => all.push((group.clone(), (vec![row.clone()], 0))),
+            }
             // Candidates keep every row; only enabled rows weigh and drop.
             if !enabled(row.6.as_deref())? {
                 continue;
             }
-            let table = row.1.clone().unwrap_or_default();
-            let group = row.2.clone().unwrap_or_default();
             let groups = prop_drops.entry(table).or_default();
             match groups.iter_mut().find(|(g, _)| *g == group) {
                 Some((_, (rows, _))) => rows.push(row),
@@ -1195,6 +1259,10 @@ impl MissionContents {
             let table = named_drops
                 .entry((entity.unwrap_or_default(), difficulty))
                 .or_default();
+            table.every.push((
+                class.clone().unwrap_or_default(),
+                kind.clone().unwrap_or_default(),
+            ));
             // CalculateTotalWeight and PickErg only see enabled candidates.
             if enabled(feature.as_deref())? {
                 let weight = probability as i32;
@@ -1299,6 +1367,21 @@ impl MissionContents {
                 }),
             }
         }
+        let mut abilities: BTreeMap<i32, Vec<AbilityRow>> = BTreeMap::new();
+        for row in t.abilities {
+            abilities.entry(row.2).or_default().push(row);
+        }
+        // QuestInfoDic: ToDictionary refuses a repeated ID.
+        let mut quest_groups = BTreeMap::new();
+        for (quest, group) in t.quest_groups {
+            if quest_groups
+                .insert(quest.ok_or(MissionError::Content)?, group)
+                .is_some()
+            {
+                return Err(MissionError::Content);
+            }
+        }
+        let fatigue_system = enabled(Some("FatigueSystem"))?;
         let lucky_bonus = enabled(Some("LuckyBonus"))?;
         let rare_core_rarity = policy
             .get_integer("RareCoreEffectRarity")
@@ -1333,6 +1416,10 @@ impl MissionContents {
             story_sectors,
             event_drops,
             drop_modifiers: BTreeMap::new(),
+            abilities,
+            quest_groups,
+            prop_elements,
+            fatigue_system,
         })
     }
 
@@ -2288,6 +2375,128 @@ impl MissionContents {
         }
         sector.props_registered = true;
         Ok(())
+    }
+
+    /// PropDropTable/NamedPropDropTable.AbilityBonus: for each AbilityClassInfo of the
+    /// source's event (provider order) with an item (Arg1), a positive chance (Arg2,
+    /// Convert.ToInt32) and the play quest's QuestGroupID when TargetQuestGroupID is set,
+    /// the drop table's candidate of that item, then for each player not given up (nor
+    /// with a reward penalty under FatigueSystem) holding the required title (Arg3, 0 for
+    /// none) and the ability: a win when `chance >= Random.Next(100) + 1`. A chance that
+    /// is not a number throws in the source, whose catch returns the wins so far.
+    pub fn ability_bonus(
+        &self,
+        source: AbilitySource<'_>,
+        play_quest: &str,
+        players: &[BonusPlayer<'_>],
+        random: &mut dyn MissionRandom,
+    ) -> Vec<AbilityWin> {
+        let event = match source {
+            AbilitySource::Prop { .. } => 1,
+            AbilitySource::NamedProp { .. } => 2,
+        };
+        let mut wins = Vec::new();
+        let Some(rows) = self.abilities.get(&event) else {
+            return wins;
+        };
+        for (id, class, _, item, chance, title, target) in rows {
+            let Some(item) = item.as_deref().filter(|i| !i.is_empty()) else {
+                continue;
+            };
+            let Some(chance) = chance.as_deref().filter(|c| !c.is_empty()) else {
+                continue;
+            };
+            let Some(chance) = convert_to_int32(chance) else {
+                return wins;
+            };
+            if chance <= 0 {
+                continue;
+            }
+            if let Some(target) = target
+                && self.quest_groups.get(play_quest).and_then(Option::as_deref)
+                    != Some(target.as_str())
+            {
+                continue;
+            }
+            let erg = match source {
+                AbilitySource::Prop { quest } => self.prop_element(quest, item).map(to_erg),
+                AbilitySource::NamedProp { entity, difficulty } => self
+                    .named_element(entity, difficulty, item)
+                    .map(|(c, k)| named_erg(c, k)),
+            };
+            let Some(erg) = erg else {
+                continue;
+            };
+            for p in players {
+                if p.give_up || (self.fatigue_system && p.reward_penalty) {
+                    continue;
+                }
+                if (*title == 0 || p.titles.contains(title))
+                    && p.abilities.contains(id)
+                    // num >= Random.Next(100) + 1
+                    && chance > random.next_range(0, 100)
+                {
+                    let mut erg = erg.clone();
+                    if erg.class != "INSTANT" {
+                        erg.winner = p.slot;
+                    }
+                    wins.push(AbilityWin {
+                        slot: p.slot,
+                        ability_class: class.clone().unwrap_or_default(),
+                        erg,
+                    });
+                }
+            }
+        }
+        wins
+    }
+
+    /// The AbilityBonus ergs join the current sector as Erg objects with their winner
+    /// (INSTANT ones are only announced; `practice` keeps a broken Prop's out too) and
+    /// get their ErgIDs, in order.
+    pub fn place_bonus(
+        &self,
+        sequence: &mut SectorSequence,
+        wins: &mut [AbilityWin],
+        practice: bool,
+    ) {
+        let Some(group) = sequence.current else {
+            return;
+        };
+        let Some(sector) = sequence.sectors.iter_mut().find(|s| s.group_id == group) else {
+            return;
+        };
+        for win in wins {
+            if win.erg.class == "INSTANT" || practice || win.erg.winner == -1 {
+                continue;
+            }
+            win.erg.id = sector.next_erg_id;
+            sector.next_erg_id += 1;
+            sector.ergs.push(win.erg.clone());
+        }
+    }
+
+    /// PropDropTable.GetPropElement: the first candidate of the quest's table (material
+    /// groups in order, every row) whose Item is `item`.
+    fn prop_element(&self, quest: &str, item: &str) -> Option<&PropItemRow> {
+        let table = self.prop_tables.get(quest)?.as_ref()?;
+        self.prop_elements
+            .get(table)?
+            .iter()
+            .flat_map(|(_, (rows, _))| rows)
+            .find(|r| r.4.as_deref() == Some(item))
+    }
+
+    /// NamedPropDropTable.GetNamedPropElement: (Class, Type) of the first candidate of
+    /// (EntityName, difficulty; 99 reads 1) whose Type is `item`.
+    fn named_element(&self, entity: &str, difficulty: i32, item: &str) -> Option<(&str, &str)> {
+        let difficulty = if difficulty == 99 { 1 } else { difficulty };
+        self.named_drops
+            .get(&(entity.to_owned(), difficulty))?
+            .every
+            .iter()
+            .find(|(_, k)| k == item)
+            .map(|(c, k)| (c.as_str(), k.as_str()))
     }
 
     /// PropBrokenProcessor → Prop.BreakProp for the solo player (slot `slot`): an erg of
@@ -3246,6 +3455,12 @@ fn shuffle(list: &mut [i32], n: usize, random: &mut dyn MissionRandom) {
 /// MicroPlayContentsExtension.ToErgInfo(PropItemWeightInfo).
 /// MicroPlayContentsExtension.ToErgInfo(NamedPropItemInfo): "INSTANT" with "HP <n>"
 /// heals; anything else is a SERVER erg of the Type.
+/// Convert.ToInt32(string): Int32.Parse with leading/trailing white space and a sign.
+fn convert_to_int32(text: &str) -> Option<i32> {
+    text.trim_matches(|c: char| c.is_whitespace())
+        .parse::<i32>()
+        .ok()
+}
 fn named_erg(class: &str, kind: &str) -> ErgDrop {
     if class.to_uppercase() == "INSTANT" {
         let parts: Vec<&str> = kind.split([' ', '\t']).collect();

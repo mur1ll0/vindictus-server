@@ -10090,3 +10090,251 @@ async fn all_user_goals_count_announce_and_queue_their_reward() {
     assert!(processed);
     cleanup_game_pool(a, p, s).await;
 }
+/// CC6b: a named prop broken by a player whose equipped Combine Craft part carries a
+/// drop-bonus ability (AbilityClassInfo event 2, the required title acquired) rolls
+/// NamedPropDropTable.AbilityBonus: the play announces GameUI_Heroes_ItemAbility_Enable_Announce
+/// and drops the ability's erg for the player, who picks it.
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL"]
+async fn minimum_mission_named_prop_rolls_the_item_ability_drop_bonus() {
+    use vindictus_server::{
+        domain::character_stats::Arithmetic,
+        infrastructure::{
+            character_lobby::QueryConfig,
+            minimum_mission::{self, Accept, OsMissionRandom, RelayTicket},
+            minimum_quest, minimum_selection,
+        },
+        protocol::{
+            frontend_control::{self as ctl, Message as Ctl},
+            mission::{
+                self as mission_wire, AcceptQuest, GameInfo, Kind as MissionKind,
+                Message as MissionMessage, ShipOption,
+            },
+        },
+    };
+    let (a, p, s) = isolated_game_pool().await;
+    minimum_character::setup(&p).await;
+    minimum_character::initialize(&p).await.unwrap();
+    // The first equippable item, worn, becomes a combined piece: part 1 (PS_0) with
+    // ability 3000501, whose bonus needs title 420403.
+    sqlx::query("UPDATE game_equippables SET part=1 WHERE id=(SELECT min(e.id) FROM game_equippables e JOIN game_items i ON i.id=e.id WHERE i.owner_id=1)")
+        .execute(&p)
+        .await
+        .unwrap();
+    let (item, class): (i64, Vec<u8>) = sqlx::query_as(
+        "SELECT i.id,i.item_class_utf16 FROM game_items i JOIN game_equippables e ON e.id=i.id
+         WHERE i.owner_id=1 AND e.part IS NOT NULL ORDER BY i.id LIMIT 1",
+    )
+    .fetch_one(&p)
+    .await
+    .unwrap();
+    let units: Vec<u16> = class
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|c| u16::from_le_bytes(*c))
+        .collect();
+    let class = String::from_utf16(&units).unwrap();
+    for (name, value, arg, arg2) in [("COMBINATION", "0;1", 0, 0), ("PS_0", "8;10", 1, 3000501)] {
+        sqlx::query("INSERT INTO game_item_attributes(id,item_id,attribute_bytes,value_bytes,arg,arg2) VALUES(nextval('game_item_attribute_id'),$1,$2,$3,$4,$5)")
+            .bind(item)
+            .bind(name.as_bytes())
+            .bind(value.as_bytes())
+            .bind(arg)
+            .bind(arg2)
+            .execute(&p)
+            .await
+            .unwrap();
+    }
+    sqlx::query("INSERT INTO game_titles(cid,title_id,acquired) VALUES(1,420403,true)")
+        .execute(&p)
+        .await
+        .unwrap();
+    let (mut catalog, _, _, _) = appearance_fixture::fixtures();
+    for (extra, stack, storage) in [("synthetic_gold", 2100000000, 3), ("enchant_scroll", 1, 1)] {
+        catalog["classes"].as_array_mut().unwrap().push(json!({"item_utf16":appearance_fixture::key(extra),"feature":null,"max_stack":stack,"storage":storage,"bind":null,"trade_on_bind":null}));
+    }
+    let key = appearance_fixture::key;
+    let enhance = processor_profile_with(&catalog, |v| {
+        v["combine_crafts"] = json!([{"source_index":0,"item_utf16":key(&class),"price":0,
+            "groups":[[key("g1"),key("i1")],[null,null],[null,null],[null,null],[null,null]],"feature":null}]);
+        v["combine_parts"] = json!([
+            {"source_index":0,"id":1,"group_utf16":key("g1"),"item_utf16":key("part_a"),"changing_material_group":1,"stats":vec![0; 18],"enhance_type":null,"quality_type":null,"enchant_max_level":null,"extract_price":0,"extract_result_utf16":null,"rarity":null,"ability_group":null,"feature":null}]);
+        v["abilities"] =
+            json!([{"source_index":0,"id":3000501,"ability_utf16":key("ability_etc_drop_bonus")}]);
+    });
+    // The first sector of the quest holds the named prop "ore_bonus" (difficulty 2: no
+    // erg of its own) and the quest is in the ability's QuestGroupID.
+    let mut export = npc_export_p3(None);
+    let mission_tables = &mut export["mission"];
+    mission_tables["entities"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!([
+            32,
+            [["classname", "func_breakable"], ["entityname", "ore_bonus"]]
+        ]));
+    mission_tables["named_props"] = json!(["ore_bonus"]);
+    mission_tables["named_prop_items"] =
+        json!([["ore_bonus", 2, "server", "synthetic_gold", 100, null]]);
+    mission_tables["named_prop_amounts"] = json!([["ore_bonus", 0, 0]]);
+    mission_tables["abilities"] = json!([
+        [3000500, "ability_atk_x", 0, null, null, 0, "S3CH1"],
+        [
+            3000501,
+            "ability_etc_drop_bonus",
+            2,
+            "synthetic_gold",
+            "100",
+            420403,
+            "S3CH1"
+        ]
+    ]);
+    mission_tables["quest_groups"] = json!([
+        ["quest_gnoll_watchman", "S3CH1"],
+        ["quest_gnoll_shadowfang", null]
+    ]);
+    let assets = skill_assets(&p, 0)
+        .await
+        .with_npc_scripts(npc_profile_from(export))
+        .unwrap()
+        .with_enhance(enhance)
+        .unwrap()
+        .with_item_arithmetic(Arithmetic::FrameworkX64);
+    let owner = super::initial_inventory::key();
+    let config = || QueryConfig {
+        max_free: 5,
+        care_clock: None,
+    };
+    minimum_selection::select(&p, &owner, &assets, 0, config(), Arithmetic::FrameworkX64)
+        .await
+        .unwrap();
+    minimum_quest::login(
+        &p,
+        &owner,
+        &assets,
+        1,
+        vec![940_000_000_000_000_001, 940_000_000_000_000_002],
+        quest_clock(),
+    )
+    .await
+    .unwrap();
+    let accept = AcceptQuest {
+        quest_id: Some("quest_gnoll_watchman".to_owned()),
+        title: Some(String::new()),
+        swear_id: -1,
+        option: Some(ShipOption {
+            max_member_count: 4,
+            swear_member_limit: -1,
+            until_force_start: -1,
+            min_level: 1,
+            max_level: 90,
+            is_party_only: 0,
+            over18_only: 0,
+            difficulty: 2,
+            is_season2: false,
+            selected_boss_quest_ids: None,
+            is_practice_mode: false,
+            user_ds_mode: false,
+        }),
+    };
+    let outcome = minimum_mission::accept_quest(
+        &p,
+        &owner,
+        &assets,
+        1,
+        &accept,
+        master_party(&p, &owner, &assets, 1, config()).await,
+        |_| RelayTicket {
+            address: "127.0.0.1:27016".parse().unwrap(),
+            group: 7,
+            sn: 3,
+            key: 99,
+        },
+        config(),
+        quest_clock(),
+    )
+    .await
+    .unwrap();
+    let Accept::Started { mut mission, .. } = outcome else {
+        panic!("accepted expected")
+    };
+    // AddPlayer keeps MicroPlayer.AbilityList (the equipped part's ability) and HasTitles.
+    assert_eq!(mission.abilities, [3000501]);
+    assert_eq!(mission.titles, [420403]);
+    minimum_mission::register_server(
+        &mut mission,
+        Some(GameInfo {
+            name: Some("host".to_owned()),
+            map: Some("01j".to_owned()),
+            game_dir: None,
+            description: None,
+            host_id: 1,
+            ds_ip: None,
+            ds_port: 0,
+        }),
+    )
+    .unwrap();
+    let contents = assets.mission().unwrap();
+    minimum_mission::start_game(&mut mission, contents, &mut OsMissionRandom).unwrap();
+    assert!(minimum_mission::move_sector(&mut mission, contents, "", 1).unwrap());
+    let broken = minimum_mission::prop_broken(
+        &mut mission,
+        contents,
+        77,
+        Some("ore_bonus"),
+        0,
+        &mut OsMissionRandom,
+    )
+    .unwrap();
+    // The announcement (chance 100) comes before the DropErg of the broken prop.
+    assert_eq!(broken.len(), 2);
+    let Some(Ctl::System { category, text }) =
+        ctl::decode(ctl::Kind::System, &broken[0].body, DEFAULT_MAX_BODY).unwrap()
+    else {
+        panic!("announcement")
+    };
+    let text = text.unwrap();
+    assert_eq!(
+        (
+            category,
+            text.format.unwrap(),
+            text.parameters
+                .unwrap()
+                .into_iter()
+                .map(|p| p.unwrap_or_default().to_owned())
+                .collect::<Vec<_>>()
+        ),
+        (
+            0,
+            "GameUI_Heroes_ItemAbility_Enable_Announce",
+            vec![
+                mission.member.character_id.clone().unwrap_or_default(),
+                "heroes_ability_suffix_ability_etc_drop_bonus".to_owned()
+            ]
+        )
+    );
+    let Some(MissionMessage::DropErg(drop)) =
+        mission_wire::decode(MissionKind::DropErg, &broken[1].body, 1 << 20).unwrap()
+    else {
+        panic!("drop erg")
+    };
+    let ergs: Vec<_> = drop.ergs.unwrap().into_iter().map(|e| e.unwrap()).collect();
+    assert_eq!(drop.broken_prop, 77);
+    assert_eq!(
+        ergs.iter()
+            .map(|e| (
+                e.erg_class.as_deref(),
+                e.erg_type.as_deref(),
+                e.amount,
+                e.winner
+            ))
+            .collect::<Vec<_>>(),
+        [(Some("SERVER"), Some("synthetic_gold"), 1, 0)]
+    );
+    // The bonus erg is the player's to pick, as any erg of the sector.
+    let picked = minimum_mission::pick_erg(&mut mission, contents, ergs[0].erg_id).unwrap();
+    assert_eq!((picked.kind.as_str(), picked.winner), ("synthetic_gold", 0));
+    minimum_selection::disconnect(&p, 1).await.unwrap();
+    cleanup_game_pool(a, p, s).await;
+}

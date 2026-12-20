@@ -559,6 +559,10 @@ pub struct Mission {
     pub base_character: u8,
     /// MicroPlayer.StoryDropData (QueryPlayerInfo → StoryEntity.QueryStoryDropData).
     pub story_drops: Vec<domain::StoryDropData>,
+    /// MicroPlayer.AbilityList (QueryPlayerInfo: Gear.ToAbilityInfo of the equipment).
+    pub abilities: Vec<i32>,
+    /// MicroPlayer.HasTitles: the WhoIs titles in the Acquired state.
+    pub titles: Vec<i32>,
     /// BattleInventory: part → (ItemClass, BringNum, UsedNum, DraftNum).
     pub consumables: Vec<(i32, String, i32, i32, i32)>,
     /// MicroPlayer.actionRecord of the latest CombatRecord.
@@ -907,6 +911,7 @@ pub async fn accept_quest(
             restarting: false,
             leave_with_host: None,
             followers: Vec::new(),
+            bonus: std::collections::BTreeMap::new(),
         },
     );
     // BroadCastCoinInfo (no coin system: empty silver coins) and BlessStone.SendStoneInfo.
@@ -922,6 +927,12 @@ pub async fn accept_quest(
                 },
             )?
             .ok_or_else(fail)?,
+    );
+    mission.party.set_bonus(
+        party_id,
+        0,
+        mission.abilities.clone(),
+        mission.titles.clone(),
     );
     packets.push(connection_request(&ticket)?);
     packets.push(packet(&Message::LaunchShipGranted(Box::new(
@@ -1093,6 +1104,8 @@ fn new_mission(
         luck: 0,
         base_character: 1,
         story_drops: Vec::new(),
+        abilities: Vec::new(),
+        titles: Vec::new(),
         consumables: Vec::new(),
         combat_record: None,
         min_clear_time_reduced: 0,
@@ -1161,6 +1174,17 @@ async fn add_player(
     mission.base_character = u8::try_from(class).map_err(|_| MinimumError::Conflict)?;
     mission.story_drops = story_drop_data(pool, contents, cid, &mission.quest).await?;
     mission.consumables = consumables(&member.join);
+    // AbilityBonus reads MicroPlayer.AbilityList and HasTitles.
+    mission.abilities = member.join.ability_list.clone().unwrap_or_default();
+    mission.titles = sqlx::query_scalar(
+        "SELECT title_id FROM game_titles WHERE cid=$1 AND acquired ORDER BY title_id LIMIT 4097",
+    )
+    .bind(cid)
+    .fetch_all(pool)
+    .await?;
+    if mission.titles.len() > 4096 {
+        return Err(fail());
+    }
     Ok(member)
 }
 
@@ -1301,6 +1325,12 @@ pub async fn join_ship(
     let Some(mut packets) = hub.add_player(party_id, slot, player)? else {
         return Ok(Join::Failed("SlotNotEmpty"));
     };
+    hub.set_bonus(
+        party_id,
+        slot,
+        mission.abilities.clone(),
+        mission.titles.clone(),
+    );
     packets.extend(timer);
     packets.push(connection_request(&ticket)?);
     if candidate {
@@ -1391,6 +1421,14 @@ pub async fn refresh_member(
     )
     .await?;
     mission.consumables = consumables(&member.join);
+    // EquipmentObserver: MicroPlayer.AbilityList follows the new equipment.
+    mission.abilities = member.join.ability_list.clone().unwrap_or_default();
+    mission.party.set_bonus(
+        mission.party_id,
+        mission.member.slot,
+        mission.abilities.clone(),
+        mission.titles.clone(),
+    );
     // QueryCurrentPet → SetForceCurrentPet before SendMemberInfoMessage.
     mission.pets.set_force_current(member.join.pet.clone());
     packet(&Message::MemberInfo(Box::new(wire::MemberInfo {
@@ -1849,15 +1887,74 @@ pub fn prop_broken(
             .and_then(|p| p.group.clone())
     });
     let mut packets = Vec::new();
-    if let Some(ergs) = contents.break_prop(&mission.quest, sequence, prop, slot, practice, random)
+    // AbilityBonus reads every player of the play: this player's own lists and give-up,
+    // the others' lists as their AddPlayer left them in the party authority.
+    let lists: Vec<(i32, Vec<i32>, Vec<i32>, bool)> = slots
+        .iter()
+        .map(|&s| {
+            if s == own {
+                (
+                    s,
+                    mission.abilities.clone(),
+                    mission.titles.clone(),
+                    mission.completion.give_up,
+                )
+            } else {
+                let (abilities, titles) = mission.party.bonus_of(mission.party_id, s);
+                (s, abilities, titles, false)
+            }
+        })
+        .collect();
+    let players: Vec<domain::BonusPlayer<'_>> = lists
+        .iter()
+        .map(|(s, abilities, titles, give_up)| domain::BonusPlayer {
+            slot: *s,
+            abilities,
+            titles,
+            give_up: *give_up,
+            reward_penalty: false,
+        })
+        .collect();
+    // CharacterSummary.CharacterID of each player, for the announcements.
+    let others = mission.party.players(mission.party_id);
+    let names: Vec<(i32, String)> = slots
+        .iter()
+        .map(|&s| {
+            let name = if s == own {
+                mission.member.character_id.clone()
+            } else {
+                others
+                    .iter()
+                    .find(|(o, _)| *o == s)
+                    .and_then(|(_, p)| mission.party.name(p.cid))
+            };
+            (s, name.unwrap_or_default())
+        })
+        .collect();
+    let mut announced = Vec::new();
+    if let Some(mut ergs) =
+        contents.break_prop(&mission.quest, sequence, prop, slot, practice, random)
     {
-        if let Some(group) = group
-            && attacker == own
-        {
-            mission
-                .events
-                .push((mission.completion.cid, format!("destroyprop {group}")));
+        if let Some(group) = &group {
+            // Prop.BreakProp: AbilityBonus after a picked erg of the material group.
+            let mut wins = contents.ability_bonus(
+                domain::AbilitySource::Prop {
+                    quest: &mission.quest,
+                },
+                &mission.quest,
+                &players,
+                random,
+            );
+            contents.place_bonus(sequence, &mut wins, practice);
+            announced.extend(announce(&wins, &names)?);
+            ergs.extend(wins.into_iter().map(|w| w.erg));
+            if attacker == own {
+                mission
+                    .events
+                    .push((mission.completion.cid, format!("destroyprop {group}")));
+            }
         }
+        packets.extend(announced.iter().cloned());
         packets.push(drop_erg(prop, ergs)?);
     }
     let Some(name) = entity_name else {
@@ -1879,7 +1976,22 @@ pub fn prop_broken(
                 _ => None,
             })
     });
-    if let Some(ergs) = contents.break_named_prop(sequence, name, slot, difficulty, random) {
+    if let Some(mut ergs) = contents.break_named_prop(sequence, name, slot, difficulty, random) {
+        // BreakNamedProp: AbilityBonus by the EntityName after PickErg(DropTable).
+        let mut wins = contents.ability_bonus(
+            domain::AbilitySource::NamedProp {
+                entity: name,
+                difficulty,
+            },
+            &mission.quest,
+            &players,
+            random,
+        );
+        contents.place_bonus(sequence, &mut wins, false);
+        let own_announced = announce(&wins, &names)?;
+        packets.extend(own_announced.iter().cloned());
+        announced.extend(own_announced);
+        ergs.extend(wins.into_iter().map(|w| w.erg));
         // BreakNamedProp: UpdateRankBasis_SuccessMining for the breaker of an ore outside
         // practice.
         if attacker == own && !practice && crate::domain::rank::is_mining(name) {
@@ -1894,7 +2006,42 @@ pub fn prop_broken(
         }
         packets.push(drop_erg(prop, ergs)?);
     }
+    // SendMessageAllPlayers: the other players of the play see the announcements too.
+    if !announced.is_empty() {
+        for other in mission
+            .party
+            .others(mission.party_id, mission.completion.cid)
+        {
+            mission.party.send(other, announced.clone());
+        }
+    }
     Ok(packets)
+}
+
+/// AbilityBonus: SystemMessage(System, "GameUI_Heroes_ItemAbility_Enable_Announce",
+/// winner's CharacterID, "heroes_ability_suffix_<AbilityClass>") for each win, and the
+/// "AbilityBonus" log of a non-INSTANT erg.
+fn announce(
+    wins: &[domain::AbilityWin],
+    names: &[(i32, String)],
+) -> Result<Vec<OutgoingPacket>, MinimumError> {
+    let mut out = Vec::new();
+    for win in wins {
+        if win.erg.class != "INSTANT" {
+            tracing::info!(slot = win.slot, "mission AbilityBonus erg; values omitted");
+        }
+        let name = names
+            .iter()
+            .find(|(s, _)| *s == win.slot)
+            .map(|(_, n)| n.clone())
+            .unwrap_or_default();
+        out.push(super::minimum_shop::system_message(
+            0,
+            "GameUI_Heroes_ItemAbility_Enable_Announce",
+            &[name, format!("heroes_ability_suffix_{}", win.ability_class)],
+        )?);
+    }
+    Ok(out)
 }
 
 /// DropErgMessage(BrokenProp, ergs) for the host.

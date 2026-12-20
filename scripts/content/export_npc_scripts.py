@@ -398,6 +398,12 @@ def read_package(base, database, config, edits=content_edits.EMPTY):
                                        for r in db.execute('Select * From [NamedPropItemInfo]')]
         mission['named_prop_amounts'] = [[nullable_text(r['EntityName']), int(r['minDrop']), int(r['maxDrop'])]
                                          for r in db.execute('Select * From [NamedPropDropAmountInfo]')]
+        # MicroPlayContents.abilityClassInfosByEvent (AbilityClassInfo rows with an Event, provider
+        # order: PropDropTable/NamedPropDropTable.AbilityBonus) and QuestInfoDic's QuestGroupID.
+        mission['abilities'] = [[int32(r['ID']), nullable_text(r['AbilityClass']), int32(r['Event']), nullable_text(r['Arg1']),
+                                 nullable_text(None if r['Arg2'] is None else str(r['Arg2'])), int32(r['Arg3']), nullable_text(r['TargetQuestGroupID'])]
+                                for r in db.execute('Select * From [AbilityClassInfo]') if r['Event'] is not None]
+        mission['quest_groups'] = [[nullable_text(r['ID']), nullable_text(r['QuestGroupID'])] for r in overrides.select(db, 'QuestInfo')]
         mission['settings'] = [[int32(r['RowID']), nullable_int32(r['ConditionID']), nullable_text(r['Key']), nullable_text(r['Value'])]
                                for r in db.execute('Select * From [QuestSettingsInfo]')]
         mission['setting_conditions'] = [[int32(r['ConditionID']), nullable_text(r['Condition']), nullable_text(r['Value'])]
@@ -537,7 +543,7 @@ def read_package(base, database, config, edits=content_edits.EMPTY):
     for q in quests['quests']:
         wanted |= feature_atoms(q['Feature'] or ''); wanted |= feature_atoms(q['EnableTodayQuest'] or '')
     for d in quests['difficulties']: wanted |= feature_atoms(d[3] or '')
-    wanted |= {'Gathering', 'GatheringRare', 'AntiSectorSkip', 'bossevilcore_bonus', 'ExpRate_Monster', 'MDRSystem_V1', 'MDRSystem_V2',
+    wanted |= {'Gathering', 'GatheringRare', 'FatigueSystem', 'AntiSectorSkip', 'bossevilcore_bonus', 'ExpRate_Monster', 'MDRSystem_V1', 'MDRSystem_V2',
                'MDRSystem_ActionFilter', 'DirectCollectCoin', 'AntiSectorFail', 'FatigueSystem', 'LuckyBonus', 'RareCoreEffectRarity',
                'ExpRate_Combat', 'GoldRate_Combat', 'APRate_Combat', 'MicroPlayFinishTime', 'CheckMinClearTime', 'FreeRepeatPenalty',
                'Event_RewardItemRate', 'ChristmasCounterEvent', 'ChristmasCounterEvent_EXP_Rate', 'ChristmasCounterEvent_Gold_Rate',

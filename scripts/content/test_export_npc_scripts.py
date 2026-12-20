@@ -30,6 +30,7 @@ class NpcScriptExportTests(unittest.TestCase):
                              "CREATE TABLE EntityAttribute(EntityID INT,Name TEXT,Value TEXT);INSERT INTO EntityAttribute VALUES(302,'classname','npc_template_maker'),(300,'classname','trigger_once'),(302,'Feature','entity_flag'),(301,'classname','x');"
                              "CREATE TABLE NamedPropItemInfo(EntityName TEXT,Difficulty INTEGER,Class TEXT,Type TEXT,Probability INTEGER,Feature TEXT);INSERT INTO NamedPropItemInfo VALUES('barrel',1,'server','erg',300,NULL),('barrel',1,'instant','hp 50',100,'np_feature');"
                              "CREATE TABLE NamedPropDropAmountInfo(EntityName TEXT,minDrop INTEGER,maxDrop INTEGER);INSERT INTO NamedPropDropAmountInfo VALUES('barrel',2,3);"
+                             "CREATE TABLE AbilityClassInfo(ID INT,AbilityClass TEXT,Event INT,Arg1 TEXT,Arg2 TEXT,Arg3 INT,TargetQuestGroupID TEXT);INSERT INTO AbilityClassInfo VALUES(1,'ability_atk',0,NULL,NULL,0,'S3CH1'),(2,'ability_none',NULL,NULL,NULL,0,NULL),(3000501,'ability_etc_bonus',2,'iron_ore',' 15',420403,'S3CH1');ALTER TABLE QuestInfo ADD COLUMN QuestGroupID TEXT;UPDATE QuestInfo SET QuestGroupID='S3CH1';"
                              "CREATE TABLE QuestSettingsInfo(RowID INT,ConditionID INT,Key TEXT,Value TEXT);INSERT INTO QuestSettingsInfo VALUES(1,NULL,'TutorStamp','Basic');"
                              "CREATE TABLE QuestSettingsConditionInfo(RowID INT,ConditionID INT,Condition TEXT,Value TEXT);"
                              "CREATE TABLE MonsterInfo(Identifier INT,Class TEXT,Variation TEXT,Difficulty INT,Exp INT,HP1 INT,HP_Normal_Percent INT);INSERT INTO MonsterInfo VALUES(7,'npc_gnoll','normal',-1,30,500,100);"
@@ -90,6 +91,10 @@ class NpcScriptExportTests(unittest.TestCase):
         # NamedPropDropTable rows in provider order; candidate features join the subset.
         self.assertEqual(m['named_prop_items'], [['barrel', 1, 'server', 'erg', 300, None], ['barrel', 1, 'instant', 'hp 50', 100, 'np_feature']])
         self.assertEqual(m['named_prop_amounts'], [['barrel', 2, 3]])
+        # AbilityClassInfo rows with an Event (Arg2 kept as text) and QuestInfo.QuestGroupID.
+        self.assertEqual(m['abilities'], [[1, 'ability_atk', 0, None, None, 0, 'S3CH1'], [3000501, 'ability_etc_bonus', 2, 'iron_ore', ' 15', 420403, 'S3CH1']])
+        self.assertEqual(m['quest_groups'], [['quest_a', 'S3CH1']])
+        self.assertIn('FatigueSystem', {f['key'] for f in p['features']})
         self.assertIn('np_feature', {f['key'] for f in p['features']})
         self.assertEqual(m['monsters'], [[7, 'npc_gnoll', 'normal', -1, 30, 500, 100]])
         self.assertEqual(m['monster_drops'], [[7, None, 1, 'synthetic[PREFIX:x]', 5000, False, True, False, 'drop_flag']])

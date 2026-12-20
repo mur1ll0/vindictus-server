@@ -341,4 +341,12 @@ Pré-condições: `game` reconstruído com este passo; peça masculina ou arma d
 - [ ] Entrar numa fase e lutar → o efeito da habilidade aparece em combate (relatar o que vê: terremoto, escudo de dano etc.).
 - [ ] A mesma peça desequipada → sem o efeito.
 - [ ] Peça feminina da Regina com habilidade gravada pelo painel → sem efeito (no 1.69 a combinação dela está desligada e o jogo não envia a habilidade).
-Limites conhecidos: bônus de drop por habilidade (evento 2, CC6b) ainda não.
+Limites conhecidos: o bônus de drop por habilidade é o CC6b.
+
+### CC6b — Bônus de drop por habilidade de item
+Pré-condições: perfis republicados (`npc-scripts.json` com `abilities`/`quest_groups`) e `game` reconstruído com este passo; peça masculina ou arma da Regina com uma parte tier 5 cuja habilidade é de drop (`ability_etc_s3ch1_drop_bonus_*`, ex.: `..._ore_lvl5_lv4`, 9%), escolhida no painel; equipada. As de `_lv5`/`_lv5_6` exigem o título 420403/420423 adquirido. Só valem nas quests do grupo `S3CH1` (temporada 3, EP1 a EP4: `quest_s3_ep1_regina`, `quest_s3_ep1_01` a `_05`, EP2 Braha, EP3, EP4 Lugh).
+- [ ] Numa quest `S3CH1`, quebrar várias vezes os props nomeados que dão o item da habilidade (minério `ore_s3ep1` para `iron_ore_lvl5`; potes `stage*_common`/`erg_s3ep1` para `magic_powder`, `life_erg_crystal`, sinais) → de vez em quando aparece o aviso de sistema "habilidade de item ativada" com o nome da personagem e o nome da habilidade, e um erg extra do item cai para a personagem (pegar e conferir na mochila).
+- [ ] A mesma peça numa quest fora de `S3CH1` → nunca aparece o aviso.
+- [ ] Habilidade `_lv5` sem o título exigido → nunca aparece o aviso.
+- [ ] Peça desequipada antes de entrar na fase → nunca aparece o aviso.
+Limites conhecidos: como no original, só o primeiro prop de cada nome num setor pode dar o bônus (os repetidos ganham `_` no nome e não acham tabela); a coleta (`GatheringRock`, pedra de coleta) ainda não está migrada, então o bônus da coleta não acontece; o conteúdo 1.69 não tem habilidade de prop comum (evento 1), só de prop nomeado (evento 2). Em grupo (B5), os outros jogadores também veem o aviso, mas a desistência deles não é conhecida pelo host.

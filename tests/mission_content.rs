@@ -2,8 +2,8 @@ use std::collections::VecDeque;
 use vindictus_server::domain::{
     feature_policy::FeaturePolicy,
     mission::{
-        Consumable, ItemSlotInfo, MissionContents, MissionError, MissionRandom, MissionTables,
-        SlotSource, battle_inventory, multiplier,
+        AbilitySource, BonusPlayer, Consumable, ItemSlotInfo, MissionContents, MissionError,
+        MissionRandom, MissionTables, SlotSource, battle_inventory, multiplier,
     },
     mission_goal::{
         self as goal, Achieved, GoalInfo, GoalTrigger, RewardFacts, RewardLists, TargetTracker,
@@ -424,6 +424,8 @@ fn tables() -> MissionTables {
             (s("quest_tower"), Some(0), false),
         ],
         event_drops: Vec::new(),
+        abilities: Vec::new(),
+        quest_groups: Vec::new(),
     }
 }
 
@@ -1605,4 +1607,296 @@ fn droptable_modifiers_scale_the_drop_weights() {
     };
     assert_eq!(items("a"), ["rare_gem"]);
     assert_eq!(items("b"), ["cloth_lvl1"]);
+}
+
+/// AbilityClassInfo row with an Event.
+fn ability(
+    id: i32,
+    class: &str,
+    event: i32,
+    item: Option<&str>,
+    chance: Option<&str>,
+    title: i32,
+    group: Option<&str>,
+) -> vindictus_server::domain::mission::AbilityRow {
+    (
+        id,
+        s(class),
+        event,
+        item.map(str::to_owned),
+        chance.map(str::to_owned),
+        title,
+        group.map(str::to_owned),
+    )
+}
+
+#[test]
+fn named_prop_ability_bonus_rolls_each_player_holding_the_ability() {
+    let mut t = tables();
+    t.named_prop_items = vec![
+        (s("barrel"), 1, s("server"), s("iron_ore"), 300, None),
+        (s("barrel"), 1, s("server"), s("off_bonus"), 500, s("Off")),
+    ];
+    t.named_prop_amounts = vec![(s("barrel"), 0, 0)];
+    t.quest_groups = vec![(s("quest_a"), s("S3CH1")), (s("quest_tower"), None)];
+    t.abilities = vec![
+        // Event 0 (combat) and event 1 (Prop) rows are not named prop bonuses.
+        ability(10, "ability_atk", 0, None, None, 0, Some("S3CH1")),
+        ability(
+            11,
+            "ability_prop",
+            1,
+            Some("iron_ore"),
+            Some("100"),
+            0,
+            None,
+        ),
+        ability(
+            20,
+            "ability_ore",
+            2,
+            Some("iron_ore"),
+            Some(" 15"),
+            0,
+            Some("S3CH1"),
+        ),
+        // GetNamedPropElement also finds a candidate whose feature is off.
+        ability(
+            21,
+            "ability_off",
+            2,
+            Some("off_bonus"),
+            Some("100"),
+            0,
+            None,
+        ),
+        ability(
+            22,
+            "ability_titled",
+            2,
+            Some("iron_ore"),
+            Some("50"),
+            420403,
+            None,
+        ),
+        ability(
+            23,
+            "ability_other",
+            2,
+            Some("iron_ore"),
+            Some("100"),
+            0,
+            Some("S3CH2"),
+        ),
+        ability(
+            24,
+            "ability_missing",
+            2,
+            Some("nothing"),
+            Some("100"),
+            0,
+            None,
+        ),
+        ability(25, "ability_zero", 2, Some("iron_ore"), Some("0"), 0, None),
+        ability(26, "ability_empty", 2, Some(""), Some("100"), 0, None),
+    ];
+    let contents = MissionContents::load(t, &policy()).unwrap();
+    let digest = contents.digest("quest_a", -1).unwrap();
+    let mut sequence = contents
+        .sector_sequence(
+            &digest,
+            1,
+            false,
+            false,
+            &mut Script {
+                next: [50, 0].into(),
+                ..Script::default()
+            },
+        )
+        .unwrap();
+    assert!(contents.move_next("quest_a", &mut sequence, "", 1).unwrap());
+    let players = [
+        BonusPlayer {
+            slot: 0,
+            abilities: &[20, 21, 22, 23, 24, 25, 26],
+            titles: &[],
+            give_up: false,
+            // Without FatigueSystem a reward penalty does not keep the player out.
+            reward_penalty: true,
+        },
+        BonusPlayer {
+            slot: 1,
+            abilities: &[20, 22],
+            titles: &[420403],
+            give_up: false,
+            reward_penalty: false,
+        },
+        BonusPlayer {
+            slot: 2,
+            abilities: &[20, 21, 22],
+            titles: &[420403],
+            give_up: true,
+            reward_penalty: false,
+        },
+    ];
+    // Row 20 (15%): slot 0 rolls 14 (15 >= 15, won), slot 1 rolls 15 (lost); row 21
+    // (100%): slot 0 rolls 99; row 22 needs the title: only slot 1 rolls, 0 (won). The
+    // player who gave up never rolls.
+    let mut random = Script {
+        range: [14, 15, 99, 0].into(),
+        ..Script::default()
+    };
+    let source = AbilitySource::NamedProp {
+        entity: "barrel",
+        difficulty: 99,
+    };
+    let mut wins = contents.ability_bonus(source, "quest_a", &players, &mut random);
+    assert!(random.range.is_empty());
+    assert_eq!(
+        wins.iter()
+            .map(|w| (
+                w.slot,
+                w.ability_class.as_str(),
+                w.erg.class.as_str(),
+                w.erg.kind.as_str(),
+                w.erg.winner
+            ))
+            .collect::<Vec<_>>(),
+        [
+            (0, "ability_ore", "SERVER", "iron_ore", 0),
+            (0, "ability_off", "SERVER", "off_bonus", 0),
+            (1, "ability_titled", "SERVER", "iron_ore", 1),
+        ]
+    );
+    // The bonus ergs join the sector with consecutive IDs and their winners.
+    contents.place_bonus(&mut sequence, &mut wins, false);
+    let ergs = &sequence.sectors[0].ergs;
+    assert_eq!(
+        ergs.iter().map(|e| (e.id, e.winner)).collect::<Vec<_>>(),
+        wins.iter().map(|w| (w.erg.id, w.slot)).collect::<Vec<_>>()
+    );
+    assert_eq!(wins[1].erg.id, wins[0].erg.id + 1);
+    // Another quest group drops every targeted row (only 21 and 22 remain); a
+    // duplicated entity name ("barrel_") has no table of its own.
+    let mut random = Script {
+        range: [0, 0].into(),
+        ..Script::default()
+    };
+    let other = contents.ability_bonus(source, "quest_tower", &players, &mut random);
+    assert_eq!(
+        other
+            .iter()
+            .map(|w| w.ability_class.as_str())
+            .collect::<Vec<_>>(),
+        ["ability_off", "ability_titled"]
+    );
+    let unknown = AbilitySource::NamedProp {
+        entity: "barrel_",
+        difficulty: 1,
+    };
+    assert!(
+        contents
+            .ability_bonus(unknown, "quest_a", &players, &mut Script::default())
+            .is_empty()
+    );
+}
+
+#[test]
+fn ability_bonus_stops_at_a_chance_that_is_not_a_number() {
+    let mut t = tables();
+    t.named_prop_items = vec![(s("barrel"), 1, s("server"), s("iron_ore"), 300, None)];
+    t.abilities = vec![
+        ability(20, "ability_ore", 2, Some("iron_ore"), Some("100"), 0, None),
+        ability(21, "ability_bad", 2, Some("iron_ore"), Some("ten"), 0, None),
+        ability(
+            22,
+            "ability_late",
+            2,
+            Some("iron_ore"),
+            Some("100"),
+            0,
+            None,
+        ),
+    ];
+    let contents = MissionContents::load(t, &policy()).unwrap();
+    let players = [BonusPlayer {
+        slot: 0,
+        abilities: &[20, 21, 22],
+        titles: &[],
+        give_up: false,
+        reward_penalty: false,
+    }];
+    let source = AbilitySource::NamedProp {
+        entity: "barrel",
+        difficulty: 1,
+    };
+    // Convert.ToInt32 throws on row 21; the catch returns row 20's win alone.
+    let wins = contents.ability_bonus(source, "quest_a", &players, &mut Script::default());
+    assert_eq!(
+        wins.iter()
+            .map(|w| w.ability_class.as_str())
+            .collect::<Vec<_>>(),
+        ["ability_ore"]
+    );
+}
+
+#[test]
+fn prop_ability_bonus_reads_every_candidate_of_the_quest_table() {
+    let mut t = tables();
+    t.abilities = vec![
+        ability(
+            30,
+            "ability_off_erg",
+            1,
+            Some("off_erg"),
+            Some("100"),
+            0,
+            None,
+        ),
+        ability(31, "ability_heal", 1, Some("hp 65"), Some("100"), 0, None),
+    ];
+    // FatigueSystem on: a reward penalty keeps the player out.
+    let policy = FeaturePolicy::npc_source([
+        ("CurrentVer".to_owned(), Some("3.09.00".to_owned())),
+        ("Gathering".to_owned(), Some("2.02".to_owned())),
+        ("GatheringRare".to_owned(), Some("2.02.01".to_owned())),
+        ("Off".to_owned(), None),
+        ("DropRequiredTest".to_owned(), Some(String::new())),
+        ("FatigueSystem".to_owned(), Some("2.02".to_owned())),
+    ]);
+    let contents = MissionContents::load(t, &policy.unwrap()).unwrap();
+    let players = [
+        BonusPlayer {
+            slot: 0,
+            abilities: &[30, 31],
+            titles: &[],
+            give_up: false,
+            reward_penalty: false,
+        },
+        BonusPlayer {
+            slot: 1,
+            abilities: &[30, 31],
+            titles: &[],
+            give_up: false,
+            reward_penalty: true,
+        },
+    ];
+    let wins = contents.ability_bonus(
+        AbilitySource::Prop { quest: "quest_a" },
+        "quest_a",
+        &players,
+        &mut Script::default(),
+    );
+    // The disabled "off_erg" row is still the element; an INSTANT erg keeps Winner -1.
+    assert_eq!(
+        wins.iter()
+            .map(|w| (
+                w.slot,
+                w.erg.class.as_str(),
+                w.erg.kind.as_str(),
+                w.erg.winner
+            ))
+            .collect::<Vec<_>>(),
+        [(0, "SERVER", "off_erg", 0), (0, "INSTANT", "HP", -1)]
+    );
 }
