@@ -4272,3 +4272,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: `docs/client-tests/B3-equipamento.md`, entrada CC5.
 - Commits: este commit (feat(combine): CC5); Docker e reexportação do perfil logo depois.
 - Pendente / próxima ação: operador testa B3 CC1–CC5; CC6 (habilidades de item em combate e `AbilityBonus` de prop).
+
+## 2026-12-20 — CC5 no Docker
+- Feito: `item-enhance.json` reexportado (formato 9: 72 linhas de `ChangingMaterialGroupInfo`, raridade nas 272 partes, features `CombineCraft` e `SpiritInjection`; backup `.pre-cc5.bak`); Docker reconstruído no `9a72ef1`, combinado com a sessão N95.
+- Verificação: build e up exit 0; `game`, `server`, `updates` saudáveis; 0 erros no log do `game`. Logs `.cache/verification/cc5-docker-*.log`.
+- Cliente: B3 CC1–CC5 testáveis.
+- Commits: este commit (docs).
+- Pendente / próxima ação: operador testa B3 CC1–CC5; CC6 (habilidades de item em combate e `AbilityBonus` de prop).
