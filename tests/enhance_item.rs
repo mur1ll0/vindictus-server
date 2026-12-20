@@ -2,7 +2,8 @@ use vindictus_server::domain::{
     character_stats::Arithmetic,
     enhance::{EnhanceInfo, EnhanceStat, Recipe, Rune, RuneExtra, StatRows},
     enhance_item::{
-        Data, Features, Outcome, Random, Refusal, Request, Target, Unsupported, prepare, resolve,
+        Combined, Data, Features, Outcome, Random, Refusal, Request, Target, Unsupported, prepare,
+        resolve,
     },
 };
 
@@ -28,6 +29,7 @@ struct Fake {
     infos: Vec<EnhanceInfo>,
     rows: Vec<(i32, Vec<EnhanceStat>)>,
     recipe: Recipe,
+    combined: Option<Combined>,
 }
 impl Fake {
     fn new() -> Self {
@@ -54,6 +56,7 @@ impl Fake {
             recipe: Recipe {
                 materials: vec![("ingot".into(), 6), ("gold".into(), 900)],
             },
+            combined: None,
         }
     }
 }
@@ -118,6 +121,9 @@ impl Data for Fake {
     }
     fn price(&self, _: &str, num: i32) -> Option<i32> {
         Some(num)
+    }
+    fn combined(&self) -> Option<&Combined> {
+        self.combined.as_ref()
     }
 }
 struct Script {
@@ -339,4 +345,88 @@ fn runes_protect_the_item_and_void_the_fail_rewards() {
     let (o, _) = run(&request("stone", "", "premium"), 2, vec![0.0], vec![]);
     let o = o.unwrap();
     assert_eq!(o.destroy.last(), Some(&("premium".to_owned(), 1)));
+}
+
+/// CC2: a failed enhance that destroys a combined item gives back (int)(PartCount ×
+/// OnFailRecipeRatio) distinct parts drawn with random.Next(0, PartCount), each with its
+/// PS value as VARIABLESTAT; a drawn part without PS counts but gives nothing.
+#[test]
+fn a_destroyed_combined_item_gives_back_drawn_parts() {
+    let combined = |count: i32, tokens: &str, stats: &[(usize, &str, i32)]| Combined {
+        part_count: count,
+        tokens: tokens.split(';').map(str::to_owned).collect(),
+        stats: stats
+            .iter()
+            .map(|(k, v, a)| (*k, ((*v).to_owned(), *a)))
+            .collect(),
+        classes: [
+            (11, "part_a"),
+            (19, "part_b"),
+            (20, "part_c"),
+            (21, "part_d"),
+        ]
+        .into_iter()
+        .map(|(id, c)| (id, c.to_owned()))
+        .collect(),
+    };
+    let fail = |c: Combined, ints: Vec<i32>| {
+        let fake = Fake {
+            combined: Some(c),
+            ..Fake::new()
+        };
+        let req = request("stone", "", "");
+        let prepared = prepare(&req, &target(8), &fake, &features(), &|_| 1)
+            .unwrap()
+            .unwrap();
+        let mut random = Script {
+            doubles: vec![0.99],
+            ints,
+            calls: Vec::new(),
+        };
+        let outcome = resolve(
+            &prepared,
+            &req,
+            &target(8),
+            &fake,
+            &mut random,
+            Arithmetic::FrameworkX64,
+        )
+        .unwrap();
+        (outcome, random.calls)
+    };
+    let (two, calls) = fail(
+        combined(2, "0;11;1;19", &[(0, "2;139;18;1", 900), (1, "3;36", 0)]),
+        vec![1],
+    );
+    assert!(two.destroyed);
+    assert_eq!(calls, [2]);
+    assert_eq!(
+        two.give_parts,
+        [("part_b".to_owned(), "3;36".to_owned(), 0)]
+    );
+    assert_eq!(
+        two.fail_reward,
+        [
+            ("stone".to_owned(), 21),
+            ("ingot".to_owned(), 3),
+            ("part_b".to_owned(), 1)
+        ]
+    );
+    // Four parts: two drawn; a repeated draw is skipped, part 3 has no PS.
+    let (four, calls) = fail(
+        combined(
+            4,
+            "0;11;1;19;2;20;3;21",
+            &[(0, "2;1", 0), (1, "2;2", 0), (2, "2;3", 0)],
+        ),
+        vec![1, 1, 3],
+    );
+    assert_eq!(calls, [4, 4, 4]);
+    assert_eq!(
+        four.give_parts,
+        [("part_b".to_owned(), "2;2".to_owned(), 0)]
+    );
+    // COMBINATION with another pair count than PartCount: nothing is given back.
+    let (none, calls) = fail(combined(3, "0;11;1;19", &[(0, "2;1", 0)]), vec![]);
+    assert!(none.give_parts.is_empty() && calls.is_empty());
 }

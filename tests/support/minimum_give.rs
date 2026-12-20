@@ -8119,7 +8119,12 @@ async fn panel_item_upgrade_writes_combine_craft_parts_offline() {
     // The tooltip lists the parts, main part first (the hover shows its tier).
     assert!(shown.before.parts.is_empty());
     assert_eq!(
-        shown.after.parts.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(),
+        shown
+            .after
+            .parts
+            .iter()
+            .map(|p| p.name.as_str())
+            .collect::<Vec<_>>(),
         ["part_a", "part_c"]
     );
     assert!(matches!(apply(valid(), 15).await, Outcome::Done(_)));
@@ -8157,6 +8162,147 @@ async fn panel_item_upgrade_writes_combine_craft_parts_offline() {
         [(1, vec![10], 900), (3, vec![3], 0)]
     );
     assert_eq!(offered.enhance, 2);
+    cleanup_game_pool(a, p, s).await;
+}
+/// CC2: the blacksmith refines a combined item by its main part's EnhanceType (the class
+/// has none) and a failure that destroys it gives back the drawn part with its
+/// VARIABLESTAT (Value of PS_<k>, Arg = its Arg2), listed in the fail rewards.
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL"]
+async fn minimum_enhance_refines_a_combined_item_and_gives_back_its_part() {
+    use vindictus_server::{
+        domain::character_stats::Arithmetic,
+        infrastructure::{
+            character_lobby::QueryConfig, minimum_enhance, minimum_item_logs, minimum_selection,
+        },
+        protocol::inventory::EnhanceItem,
+    };
+    let (a, p, s) = isolated_game_pool().await;
+    minimum_character::setup(&p).await;
+    minimum_character::initialize(&p).await.unwrap();
+    let (mut catalog, _, _, _) = appearance_fixture::fixtures();
+    catalog["classes"].as_array_mut().unwrap().push(json!({"item_utf16":appearance_fixture::key("synthetic_gold"),"feature":null,"max_stack":2100000000,"storage":3,"bind":null,"trade_on_bind":null}));
+    catalog["classes"].as_array_mut().unwrap().push(json!({"item_utf16":appearance_fixture::key("enchant_scroll"),"feature":null,"max_stack":1,"storage":1,"bind":null,"trade_on_bind":null}));
+    let key = appearance_fixture::key;
+    let single = |v: f32| format!("{:08x}", v.to_bits());
+    // No class has an EnhanceType; the bag's single part (synthetic_cash) gives BAG. The
+    // +3 Destroy row returns every part (OnFailRecipeRatio 1) and no material.
+    let profile = processor_profile_with(&catalog, |v| {
+        for e in v["equips"].as_array_mut().unwrap() {
+            e["enhance_type"] = Value::Null;
+        }
+        v["enhance"][2]["on_fail_recipe_ratio"] = json!(single(1.0));
+        v["enhance"][2]["on_fail_material_num1"] = json!(0);
+        v["combine_crafts"] = json!([{"source_index":0,"item_utf16":key("synthetic_bag"),"price":1,
+            "groups":[[key("g1"),key("i1")],[null,null],[null,null],[null,null],[null,null]],"feature":null}]);
+        v["combine_parts"] = json!([{"source_index":0,"id":1,"group_utf16":key("g1"),"item_utf16":key("synthetic_cash"),
+            "changing_material_group":1,"stats":vec![0; 18],"enhance_type":key("BAG"),"quality_type":null,
+            "enchant_max_level":null,"ability_group":null,"feature":null}]);
+    });
+    let assets = skill_assets(&p, 0)
+        .await
+        .with_enhance(profile)
+        .unwrap()
+        .with_item_arithmetic(Arithmetic::FrameworkX64)
+        .with_enhance_seed(7);
+    let owner = super::initial_inventory::key();
+    let log = minimum_item_logs::Context {
+        flags: minimum_item_logs::flags(&assets).unwrap(),
+        civil_offset_seconds: 0,
+    };
+    assert_eq!(
+        minimum_give::lab_grant(&p, &assets, Some(1), "synthetic_gold", 1000, 9)
+            .await
+            .unwrap(),
+        Ok(1)
+    );
+    minimum_selection::select(
+        &p,
+        &owner,
+        &assets,
+        0,
+        QueryConfig {
+            max_free: 5,
+            care_clock: None,
+        },
+        Arithmetic::FrameworkX64,
+    )
+    .await
+    .unwrap();
+    let bag: i64 = sqlx::query_scalar(
+        "SELECT id FROM game_items WHERE owner_id=1 AND item_class_utf16=$1 ORDER BY id LIMIT 1",
+    )
+    .bind(utf16("synthetic_bag"))
+    .fetch_one(&p)
+    .await
+    .unwrap();
+    let request = EnhanceItem {
+        item_id: bag,
+        material1: Some("synthetic_cash".to_owned()),
+        material2: Some(String::new()),
+        additional_material: Some(String::new()),
+        is_event_enhance_a_shot: false,
+    };
+    let run = || {
+        let (p, owner, assets, request) = (&p, &owner, &assets, &request);
+        async move {
+            minimum_enhance::enhance(
+                p,
+                owner,
+                assets,
+                1,
+                request,
+                vec![951, 952, 953, 954],
+                log,
+                QueryConfig {
+                    max_free: 5,
+                    care_clock: None,
+                },
+            )
+            .await
+            .map(|e| e.packets)
+        }
+    };
+    // Without parts the class has no EnhanceInfo: the processor throws (null info).
+    assert!(run().await.is_err());
+    for (name, value, arg, arg2) in [
+        ("COMBINATION", "0;1", 0, 0),
+        ("PS_0", "2;7", 1, 900),
+        ("ENHANCE", "2", 0, 0),
+    ] {
+        sqlx::query("INSERT INTO game_item_attributes(id,item_id,attribute_bytes,value_bytes,arg,arg2) VALUES(nextval('game_item_attribute_id'),$1,$2,$3,$4,$5)")
+            .bind(bag)
+            .bind(name.as_bytes())
+            .bind(value.as_bytes())
+            .bind(arg)
+            .bind(arg2)
+            .execute(&p)
+            .await
+            .unwrap();
+    }
+    // +3 fails (server ratio 0) with Destroy: the part comes back.
+    let packets = run().await.unwrap();
+    let last = packets.iter().find(|p| p.category == 355).unwrap();
+    let Some(Message::EnhanceItemResult(r)) =
+        inventory::decode(Kind::EnhanceItemResult, &last.body, DEFAULT_MAX_BODY).unwrap()
+    else {
+        panic!("result missing")
+    };
+    assert_eq!(r.result.as_deref(), Some("Destroy"));
+    assert_eq!(
+        r.fail_reward.0,
+        Some(vec![("synthetic_cash".to_owned(), 1)])
+    );
+    let part: Vec<(Vec<u8>, i32, i32)> = sqlx::query_as(
+        "SELECT a.value_bytes, a.arg, a.arg2 FROM game_items i JOIN game_item_attributes a ON a.item_id=i.id
+         WHERE i.owner_id=1 AND i.item_class_utf16=$1 AND a.attribute_bytes=$2",
+    )
+    .bind(utf16("synthetic_cash"))
+    .bind(b"VARIABLESTAT".to_vec())
+    .fetch_all(&p)
+    .await
+    .unwrap();
+    assert_eq!(part, [(b"2;7".to_vec(), 900, 0)]);
     cleanup_game_pool(a, p, s).await;
 }
 /// "Reach a level": the level, then the plan's mission quests through the game's success

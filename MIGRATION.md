@@ -18,7 +18,7 @@ Migração completa: **NÃO CONCLUÍDA**.
 ## Próxima ação retomável
 
 0. Trilha N95 (nível 95): **parado no operador** — sessão de cliente pelo roteiro `docs/client-tests/N95-nivel-95.md`, checkpoint N95-2a (Eochaid no `3_19`) primeiro; camada ligada pelo marcador `.cache/private-content/stage-imports/enabled`.
-0a. Relato Mirilab (19/12): carga (peso) pela classe e nível da personagem corrigida para todas as classes (B3 PW1, `base_loads` em `npc-scripts.json`); Draker Mastery: rank 9 liberado (decisão D-MP1 do operador, 19/12; ranks 10–12 fora pelo teto 95), cliente C4 MP1; tier (azul/roxo/laranja) e refino das peças nível 90: Combine Craft completo decidido pelo operador em 19/12 (`docs/future/combine-craft.md`), CC1 feito (partes, refino e scroll pela parte principal no painel; cliente B3 CC1); próximo CC2 (refino no ferreiro do jogo com devolução de partes). Perfis republicados e Docker reconstruído em 19/12 (inclui o `d54c48d` da N95, cujo refresh das 22:04 tinha falhado).
+0a. Relato Mirilab (19/12): carga (peso) pela classe e nível da personagem corrigida para todas as classes (B3 PW1, `base_loads` em `npc-scripts.json`); Draker Mastery: rank 9 liberado (decisão D-MP1 do operador, 19/12; ranks 10–12 fora pelo teto 95), cliente C4 MP1; tier (azul/roxo/laranja) e refino das peças nível 90: Combine Craft completo decidido pelo operador em 19/12 (`docs/future/combine-craft.md`), CC1, CC1b (tier no tooltip do painel) e CC2 (refino no ferreiro do jogo, partes devolvidas na quebra) feitos em 19–20/12; cliente B3 CC1/CC1b/CC2; próximo CC3 (partes como itens com `VARIABLESTAT` sorteado). Perfis republicados e Docker reconstruído em 19/12 (inclui o `d54c48d` da N95, cujo refresh das 22:04 tinha falhado).
 1. Rebuild do Docker (`COMPOSE_PARALLEL_LIMIT=1 docker compose build`, depois `docker compose up -d --wait`) e sessão de cliente do operador pelo roteiro `docs/client-tests/B5-pets.md` (checkpoints P3 e P6).
 2. Miri: aceita no cliente em 02/11/2026 (combate, grade e customização MG1–MG4, teclas da Delia regravadas MI45; `docs/future/miri-class-port.md`); branch `feat/miri-class` no `main`. Pendentes no cliente: B4 I3 (modelo substituto pelo painel, MG6), MI1–MI3 e MI30–MI36 sem relato isolado.
    - B2 RL1 (do ramo do `engine.dll`): rodar no cliente (barco sem trava; `engine.dll` do laboratório já com o patch).
@@ -77,7 +77,7 @@ Decisões pendentes:
 
 ### B3 — pendências
 
-- [ ] Item 5: Combine Craft completo (`docs/future/combine-craft.md`; decisões de 19/12: femininas `Disable` liberadas só no painel, bônus máximo editável, habilidade escolhida no painel): CC1 partes pelo painel feito em 19/12; faltam CC2 refino no ferreiro com devolução de partes, CC3 partes como itens, CC4 combinação no NPC, CC5 troca/extração, CC6 habilidades em combate (`Gear.ToAbilityInfo`, `AbilityBonus` de prop e de prop nomeado, anúncio `GameUI_Heroes_ItemAbility_Enable_Announce`).
+- [ ] Item 5: Combine Craft completo (`docs/future/combine-craft.md`; decisões de 19/12: femininas `Disable` liberadas só no painel, bônus máximo editável, habilidade escolhida no painel): CC1 partes pelo painel (19/12), CC1b tier no tooltip e CC2 refino no ferreiro com devolução de partes (20/12) feitos; faltam CC3 partes como itens, CC4 combinação no NPC, CC5 troca/extração, CC6 habilidades em combate (`Gear.ToAbilityInfo`, `AbilityBonus` de prop e de prop nomeado, anúncio `GameUI_Heroes_ItemAbility_Enable_Announce`).
 - [ ] Tingir peça com a ampola colorida (`DyeItemCashMessage`).
 
 ### B5 — o que falta

@@ -50,6 +50,20 @@ pub trait Data {
     fn recipe(&self) -> Option<&Recipe>;
     /// PriceCalc of a recipe material row.
     fn price(&self, class: &str, num: i32) -> Option<i32>;
+    /// A combined item with an enabled CombineCraftInfo (GetCombineCraftInfo).
+    fn combined(&self) -> Option<&Combined> {
+        None
+    }
+}
+
+/// What the fail branch reads of a combined item (EnhanceItemByDataProcessor): the craft's
+/// PartCount, the COMBINATION tokens, each PS_<k> (Value, Arg2) and the part classes by ID.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Combined {
+    pub part_count: i32,
+    pub tokens: Vec<String>,
+    pub stats: std::collections::BTreeMap<usize, (String, i32)>,
+    pub classes: std::collections::BTreeMap<i32, String>,
 }
 
 /// The request fields of EnhanceItemByData.
@@ -118,6 +132,8 @@ pub struct Outcome {
     /// EnhanceItemResultMessage.Result; `None` sends no result.
     pub result: Option<String>,
     pub fail_reward: Vec<(String, i32)>,
+    /// Parts given back on failure: (part ItemClass, VARIABLESTAT value, its Arg).
+    pub give_parts: Vec<(String, String, i32)>,
 }
 
 /// Validations and ratios up to the materials, in the source order.
@@ -264,6 +280,7 @@ pub fn resolve(
         destroyed: false,
         result: None,
         fail_reward: Vec::new(),
+        give_parts: Vec::new(),
     };
     let next = prepared.next_level;
     if success {
@@ -304,6 +321,9 @@ pub fn resolve(
     }
     outcome.give = rewards.clone();
     outcome.fail_reward = rewards;
+    if let Some(combined) = data.combined() {
+        give_back_parts(&mut outcome, combined, info, random, arithmetic)?;
+    }
     match on_fail {
         Some("RankDown") => outcome.level = target.level.wrapping_sub(1),
         Some("RankReset") => outcome.level = 0,
@@ -337,4 +357,60 @@ pub fn resolve(
         }
     }
     Ok(outcome)
+}
+
+/// The parts a failed enhance of a combined item gives back (no rune): (int)((float)
+/// PartCount * OnFailRecipeRatio) distinct parts drawn with random.Next(0, PartCount) when
+/// COMBINATION holds PartCount pairs; each drawn part with its PS_<k> becomes a fail reward
+/// (Dictionary.Add: a repeated class throws) and a GiveItemRequest with VARIABLESTAT
+/// (Value, Arg = the PS Arg2).
+fn give_back_parts(
+    outcome: &mut Outcome,
+    combined: &Combined,
+    info: &EnhanceInfo,
+    random: &mut dyn Random,
+    arithmetic: Arithmetic,
+) -> Result<(), Unsupported> {
+    let num = super::enhance::multiply(combined.part_count, info.on_fail_recipe_ratio, arithmetic);
+    let pairs = combined.tokens.len() / 2;
+    let Ok(wanted) = usize::try_from(num) else {
+        return Ok(());
+    };
+    if wanted == 0 || i32::try_from(pairs) != Ok(combined.part_count) || pairs < wanted {
+        return Ok(());
+    }
+    let mut picked: Vec<i32> = Vec::new();
+    // The source loops until enough distinct IDs; repeated IDs could loop forever.
+    let mut draws = 0;
+    while picked.len() < wanted {
+        draws += 1;
+        if draws > 10_000 {
+            return Err(Unsupported);
+        }
+        let k = usize::try_from(random.next(combined.part_count).ok_or(Unsupported)?)
+            .map_err(|_| Unsupported)?;
+        let id: i32 = combined
+            .tokens
+            .get(k * 2 + 1)
+            .ok_or(Unsupported)?
+            .trim()
+            .parse()
+            .map_err(|_| Unsupported)?;
+        if picked.contains(&id) {
+            continue;
+        }
+        picked.push(id);
+        if let (Some((value, arg)), Some(class)) =
+            (combined.stats.get(&k), combined.classes.get(&id))
+        {
+            if outcome.fail_reward.iter().any(|(c, _)| c == class) {
+                return Err(Unsupported);
+            }
+            outcome.fail_reward.push((class.clone(), 1));
+            outcome
+                .give_parts
+                .push((class.clone(), value.clone(), *arg));
+        }
+    }
+    Ok(())
 }

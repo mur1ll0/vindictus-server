@@ -292,10 +292,19 @@ Pré-condições: `game` reconstruído com este passo e `item-enhance.json` reex
 - [ ] Trocar para Azul → refino máximo cai para +5 (um +10 é recusado); Roxo → +6…+10 conforme a variante.
 - [ ] Em jogo, encantar a peça com scroll de rank acima do limite da parte principal → recusado (resultado `LevelConstraint`); dentro do limite funciona.
 - [ ] A janela de personagem mostra a defesa e os atributos somando as partes; relatar os números.
-Limites conhecidos: refino no ferreiro do jogo para peça combinada continua recusado (CC2); partes como itens, combinação no NPC, troca de parte e extração ainda não migradas; a habilidade escolhida fica gravada sem efeito em combate.
+Limites conhecidos: refino no ferreiro do jogo para peça combinada passou a funcionar no CC2 (entrada abaixo); partes como itens, combinação no NPC, troca de parte e extração ainda não migradas; a habilidade escolhida fica gravada sem efeito em combate.
 
 ### CC1b — Qualidade no tooltip do painel
 Pré-condições: `game` reconstruído com este passo; uma peça nível 90 com partes gravadas pelo painel (CC1).
 - [ ] Painel → personagem → passar o mouse sobre a peça → nome na cor do tier da parte principal, linha "Qualidade: Azul/Roxo/Laranja · <raridade>" e a seção "Partes (Combine Craft)" com cada parte na sua cor (★ na principal).
 - [ ] Peça sem partes ou item comum → sem a linha de qualidade nem a seção de partes.
 Limites conhecidos: só o painel; o tooltip do cliente vem do próprio cliente.
+
+### CC2 — Refinar no ferreiro do jogo uma peça nível 90 com partes
+Pré-condições: `game` reconstruído com este passo; peça Regina com partes (CC1), por exemplo uma arma ou peça masculina (Combine Craft ligado) e uma peça feminina (desligado); pedras `enhance_stone_lvl5` e `enhance_elixir` e ouro suficientes (painel).
+- [ ] Ferreiro (Ferghus) → refinar a peça +0 → +1 → a janela aceita e o refino sobe; os materiais são os do tipo da parte principal (tier laranja: pedra lvl5, 20.000 de ouro no +1).
+- [ ] Peça sem partes → o ferreiro recusa como antes (sem tipo de refino).
+- [ ] Falhar um refino +9 ou acima numa peça masculina/arma (pode ajustar a chance no painel, Ajustes de jogo) → a peça quebra e metade das partes (arredondado para baixo) volta ao inventário como itens de parte; a mensagem de falha lista as partes.
+- [ ] O mesmo numa peça feminina → quebra sem devolver partes (combinação desligada no 1.69).
+- [ ] Relogar → refino, partes devolvidas e o estado da peça (ou a peça no armazém de restauração) preservados.
+Limites conhecidos: as partes devolvidas ainda não podem ser recombinadas no NPC (CC4) nem mostram seus stats no painel (CC3).

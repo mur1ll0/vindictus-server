@@ -2,7 +2,9 @@
 //! domain::enhance_item decides; this applies the consumed materials and fail rewards
 //! through the give planner, the ENHANCE attribute, the binding, the durability loss and
 //! Destroy (MoveToBuybackStorage into the RestoreStorage, or out of the inventory), then
-//! answers UpdateInventoryInfo and EnhanceItemResultMessage. Equipped items (their stats
+//! answers UpdateInventoryInfo and EnhanceItemResultMessage. A combined item (CC2) refines
+//! by its main part's EnhanceType and, when a failure destroys it, gives back parts with
+//! their VARIABLESTAT (only with an enabled CombineCraftInfo). Equipped items (their stats
 //! and equipment sync) and the event enhance are not migrated.
 use super::{
     character_lobby::UserKey,
@@ -16,6 +18,7 @@ use super::{
 use crate::{
     domain::{
         character_stats::Arithmetic,
+        combine_craft,
         enhance::{self, EnhanceInfo, Recipe, Rune, RuneExtra, StatRows},
         enhance_item::{self, Data, Features, Random, Refusal, Target},
         give_item::GiveError,
@@ -58,17 +61,22 @@ fn text(b: &[u8]) -> Result<String, MinimumError> {
 
 struct ItemData<'a> {
     contents: &'a Contents,
-    class: &'a [u8],
+    /// GetEnhanceInfo's EnhanceType: the EquipItemInfo one, or a combined item's main part.
+    kind: Option<&'a str>,
     class_text: &'a str,
     ratio: f32,
     arch: Arch,
+    combined: Option<enhance_item::Combined>,
 }
 impl Data for ItemData<'_> {
     fn info(&self, level: i32) -> Option<&EnhanceInfo> {
-        self.contents.info(self.class, level)
+        self.contents.info_of(self.kind?, level)
     }
     fn stat_rows(&self, level: i32) -> Option<StatRows<'_>> {
-        self.contents.stat_rows(self.class, level)
+        self.contents.stat_rows_of(self.kind?, level)
+    }
+    fn combined(&self) -> Option<&enhance_item::Combined> {
+        self.combined.as_ref()
     }
     fn server_ratio(&self, level: i32) -> Option<f32> {
         self.contents.server_ratio(&level.to_string(), level)
@@ -521,12 +529,47 @@ async fn enhance_with(
             .await?
             .get("EnhancePrice"),
     };
+    // Item.MainPart of a combined item gives the EnhanceType; GetCombineCraftInfo (an
+    // enabled row) the parts given back when a failure destroys it.
+    let combine = contents.combine();
+    let combination = attributes.get(combine_craft::COMBINATION);
+    let kind = match combination {
+        Some(c) => combine_craft::main_part(combine, &c.value)
+            .map_err(|_| fail())?
+            .and_then(|p| p.enhance_type.as_deref()),
+        None => contents.enhance_type(&class),
+    };
+    let combined = match (combination, combine.enabled_craft(&class_text)) {
+        (Some(c), Some(craft)) => {
+            let tokens: Vec<String> = c.value.split(';').map(str::to_owned).collect();
+            let mut stats = std::collections::BTreeMap::new();
+            let mut classes = std::collections::BTreeMap::new();
+            for k in 0..combine_craft::PARTS_MAX {
+                if let Some(a) = attributes.get(&combine_craft::parts_stat_name(k)) {
+                    stats.insert(k, (a.value.clone(), a.arg2));
+                }
+            }
+            for pair in tokens.chunks_exact(2) {
+                if let Some(part) = pair[1].trim().parse().ok().and_then(|id| combine.part(id)) {
+                    classes.insert(part.id, part.item_class.clone());
+                }
+            }
+            Some(enhance_item::Combined {
+                part_count: i32::try_from(craft.groups.len()).map_err(|_| fail())?,
+                tokens,
+                stats,
+                classes,
+            })
+        }
+        _ => None,
+    };
     let data = ItemData {
         contents,
-        class: &class,
+        kind,
         class_text: &class_text,
         ratio: contents.craft_price_ratio().ok_or_else(fail)?,
         arch,
+        combined,
     };
     let features = Features {
         event_enhance_a_shot: policy.is_enabled(Some("Event_enhance_a_shot"))?,
@@ -577,6 +620,32 @@ async fn enhance_with(
         .collect();
     let give_rows: Vec<(Vec<u8>, i32)> = outcome.give.iter().map(|(c, n)| (utf16(c), *n)).collect();
     let empty = Attributes::default();
+    // Parts given back by a failure: GiveItemRequest(class, 1, VARIABLESTAT).
+    let part_classes: Vec<Vec<u8>> = outcome.give_parts.iter().map(|(c, ..)| utf16(c)).collect();
+    let part_attributes = outcome
+        .give_parts
+        .iter()
+        .map(|(_, value, arg)| {
+            Attributes::new(vec![
+                item_attribute::Attribute::from_stored(b"VARIABLESTAT", value.as_bytes(), *arg, 0)
+                    .map_err(|_| fail())?,
+            ])
+            .map_err(|_| fail())
+        })
+        .collect::<Result<Vec<_>, MinimumError>>()?;
+    let mut gives = requests(&give_rows, &empty);
+    gives.extend(
+        part_classes
+            .iter()
+            .zip(&part_attributes)
+            .map(|(class, attributes)| Request {
+                class,
+                count: 1,
+                bound: false,
+                equipment: None,
+                attributes,
+            }),
+    );
     let mut next_id = || ids.next().ok_or_else(fail);
     // CraftItem(materials, rewards, out systemItems): the leftovers are mailed at the end
     // (SendGiveItemFailMail after the result).
@@ -586,7 +655,7 @@ async fn enhance_with(
         assets,
         cid,
         &requests(&destroy_rows, &empty),
-        &requests(&give_rows, &empty),
+        &gives,
         true,
         &mut next_id,
     )

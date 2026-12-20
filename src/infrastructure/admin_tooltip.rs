@@ -230,9 +230,8 @@ pub(super) fn build(
                         .item_name(&part.item_class)
                         .unwrap_or_else(|| part.item_class.clone()),
                     rarity,
-                    rarity_name: rarity.and_then(|r| {
-                        names.text(&format!("GAMEUI_HEROES_ITEMTOOLTIP_RARITY_{r}"))
-                    }),
+                    rarity_name: rarity
+                        .and_then(|r| names.text(&format!("GAMEUI_HEROES_ITEMTOOLTIP_RARITY_{r}"))),
                 }
             })
             .collect();

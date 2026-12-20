@@ -4209,3 +4209,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: N95-2a (região 34) e N95-4 (região 36) a testar; conferir que as regiões 30–33 continuam iguais com o filme novo.
 - Commits: (este)
 - Pendente / próxima ação: operador testa o quadro (Rohorran Prairie e Donegal) e a raid do Eochaid.
+
+## 2026-12-20 — CC2: refino de peça combinada no ferreiro do jogo, partes devolvidas na quebra
+- Feito: `EnhanceItemByDataProcessor` recuperado: `GetEnhanceInfo(item)` usa o `EnhanceType` da parte principal; numa falha sem runa, com `CombineCraftInfo` ligada, `(int)((float)PartCount * OnFailRecipeRatio)` partes distintas sorteadas por `random.Next(0, PartCount)` (o mesmo Random da perda de durabilidade) entram nas recompensas de falha e voltam como `GiveItemRequest(classe, 1, VARIABLESTAT = valor do PS, Arg = Arg2 do PS)`. Código: `enhance_item::Combined` e `give_back_parts` (domínio), `minimum_enhance` (tipo pela parte principal, dados das partes, entrega com atributo). Femininas `Disable` refinam pela parte principal e quebram sem devolver partes, como no 1.69. Item sem `EnhanceInfo` segue com a exceção do original (sem diálogo).
+- Verificação: `--test enhance_item` 4 OK (novo `a_destroyed_combined_item_gives_back_drawn_parts`); PostgreSQL `enhance` 6 OK (novo `minimum_enhance_refines_a_combined_item_and_gives_back_its_part`, falha sem a implementação) e `panel_item_upgrade` 2 OK. Docker reconstruído e no ar (`game` saudável, 0 erros). Logs `.cache/verification/cc2-*.log`.
+- Cliente: `docs/client-tests/B3-equipamento.md`, entrada CC2 (e CC1b no mesmo rebuild).
+- Commits: este commit (feat(combine): CC2).
+- Pendente / próxima ação: operador testa B3 CC1/CC1b/CC2; CC3 (partes como itens: `VARIABLESTAT` sorteado na entrega, stats da parte).
