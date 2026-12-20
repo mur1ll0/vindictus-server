@@ -8116,6 +8116,12 @@ async fn panel_item_upgrade_writes_combine_craft_parts_offline() {
     // Part 1 DEF 100 + 10 and part 3 STR 0 + 3 reach Item.Stat.
     assert_eq!(stat(&shown.after, "DEF") - stat(&shown.before, "DEF"), 110);
     assert_eq!(stat(&shown.after, "STR") - stat(&shown.before, "STR"), 3);
+    // The tooltip lists the parts, main part first (the hover shows its tier).
+    assert!(shown.before.parts.is_empty());
+    assert_eq!(
+        shown.after.parts.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(),
+        ["part_a", "part_c"]
+    );
     assert!(matches!(apply(valid(), 15).await, Outcome::Done(_)));
     let mut written: Vec<(Vec<u8>, Vec<u8>, i32, i32)> = sqlx::query_as(
         "SELECT attribute_bytes, value_bytes, arg, arg2 FROM game_item_attributes WHERE item_id=$1",

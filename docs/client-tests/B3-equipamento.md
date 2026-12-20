@@ -293,3 +293,9 @@ Pré-condições: `game` reconstruído com este passo e `item-enhance.json` reex
 - [ ] Em jogo, encantar a peça com scroll de rank acima do limite da parte principal → recusado (resultado `LevelConstraint`); dentro do limite funciona.
 - [ ] A janela de personagem mostra a defesa e os atributos somando as partes; relatar os números.
 Limites conhecidos: refino no ferreiro do jogo para peça combinada continua recusado (CC2); partes como itens, combinação no NPC, troca de parte e extração ainda não migradas; a habilidade escolhida fica gravada sem efeito em combate.
+
+### CC1b — Qualidade no tooltip do painel
+Pré-condições: `game` reconstruído com este passo; uma peça nível 90 com partes gravadas pelo painel (CC1).
+- [ ] Painel → personagem → passar o mouse sobre a peça → nome na cor do tier da parte principal, linha "Qualidade: Azul/Roxo/Laranja · <raridade>" e a seção "Partes (Combine Craft)" com cada parte na sua cor (★ na principal).
+- [ ] Peça sem partes ou item comum → sem a linha de qualidade nem a seção de partes.
+Limites conhecidos: só o painel; o tooltip do cliente vem do próprio cliente.

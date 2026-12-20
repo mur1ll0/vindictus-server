@@ -7,6 +7,14 @@ import { cn } from '@/lib/utils';
 /** Rarity text colors of the tooltip (panel approximation of ItemToolTip.gfx). */
 export const RARITY_COLOR: Record<number, string> = { 1: '#e5e5e5', 2: '#aaed7d', 3: '#7cc4ff', 4: '#d58cff', 5: '#ff9b3d' };
 
+/** The Combine Craft tier names the operator uses (part Rarity 3, 4, 5). */
+export const TIER_NAME: Record<number, string> = { 3: 'Azul', 4: 'Roxo', 5: 'Laranja' };
+
+function tierText(rarity: number | null | undefined, name: string | null | undefined) {
+  const tier = rarity != null ? TIER_NAME[rarity] : undefined;
+  return [tier, name].filter(Boolean).join(' · ') || (rarity != null ? `Raridade ${rarity}` : 'sem raridade');
+}
+
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 
 export function itemColors(item: CharacterItem) {
@@ -32,7 +40,8 @@ function durability(value: number) {
 
 export function ItemTooltipBox({ item }: { item: CharacterItem }) {
   const t = item.tooltip;
-  const color = RARITY_COLOR[t.rarity ?? 1] ?? RARITY_COLOR[1];
+  // A Combine Craft piece shows the tier of its main part.
+  const color = RARITY_COLOR[t.parts[0]?.rarity ?? t.rarity ?? 1] ?? RARITY_COLOR[1];
   const [current = 0, maximum = 0] = t.durability ?? [];
   return (
     <div className="w-80 space-y-2 rounded-lg border border-[#5a4a2a] bg-[#14110c]/95 p-3 text-[12px] leading-snug text-[#cccccc] shadow-2xl">
@@ -48,6 +57,11 @@ export function ItemTooltipBox({ item }: { item: CharacterItem }) {
             {[t.category, t.rarity_name].filter(Boolean).join(' · ')}
             {item.count > 1 && ` · ×${item.count.toLocaleString('pt-BR')}`}
           </p>
+          {t.parts.length > 0 && (
+            <p className="font-semibold" style={{ color: RARITY_COLOR[t.parts[0]?.rarity ?? 1] ?? RARITY_COLOR[1] }}>
+              Qualidade: {tierText(t.parts[0]?.rarity, t.parts[0]?.rarity_name)}
+            </p>
+          )}
           {t.unique && <p className="text-[#eed16a]">Unique Item</p>}
           {item.equipped_part != null && <p className="text-[#aaed7d]">(Equipping)</p>}
         </div>
@@ -62,6 +76,20 @@ export function ItemTooltipBox({ item }: { item: CharacterItem }) {
               </p>
             ))}
           </div>
+        </Section>
+      )}
+      {t.parts.length > 0 && (
+        <Section>
+          <p className="text-[#acacac]">Partes (Combine Craft)</p>
+          {t.parts.map((p, i) => (
+            <p key={`${i}-${p.name}`} className="flex justify-between gap-2">
+              <span style={{ color: RARITY_COLOR[p.rarity ?? 1] ?? RARITY_COLOR[1] }}>
+                {i === 0 ? '★ ' : ''}
+                {p.name}
+              </span>
+              <span className="shrink-0 text-[#acacac]">{tierText(p.rarity, null)}</span>
+            </p>
+          ))}
         </Section>
       )}
       {((t.quality ?? 0) > 0 || t.enchants.length > 0) && (

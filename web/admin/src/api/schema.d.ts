@@ -2129,6 +2129,11 @@ export interface components {
             /** Format: int32 */
             enhance_level: number;
             /**
+             * @description Combine Craft parts in COMBINATION order (the first is the main part, whose tier is
+             *     the piece's); empty for other items.
+             */
+            parts: components["schemas"]["TooltipPart"][];
+            /**
              * Format: int32
              * @description QUALITY attribute (craft quality, 0–5 stars).
              */
@@ -2786,6 +2791,13 @@ export interface components {
         TooltipLine: {
             ok: boolean;
             text: string;
+        };
+        /** @description One Combine Craft part: its name and its item's Rarity (3 blue, 4 purple, 5 orange). */
+        TooltipPart: {
+            name: string;
+            /** Format: int32 */
+            rarity?: number | null;
+            rarity_name?: string | null;
         };
         TooltipStat: {
             key: string;

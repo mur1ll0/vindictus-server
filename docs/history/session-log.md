@@ -4181,3 +4181,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: `docs/client-tests/B3-equipamento.md`, entrada CC1 (tier, refino e scroll da Mirilab pelo painel).
 - Commits: este commit (feat(combine): CC1).
 - Pendente / próxima ação: operador testa B3 CC1; CC2 (refino no ferreiro do jogo para item combinado, com devolução de partes na quebra).
+
+## 2026-12-20 — CC1b: qualidade (tier) das peças combinadas no tooltip do painel
+- Feito: pedido do operador: ao passar o mouse, mostrar se a qualidade é azul, roxa ou laranja. `admin_tooltip::ItemTooltip.parts` (partes do `COMBINATION` em ordem, nome e Rarity do item da parte); `ItemTooltip.tsx` colore o nome pela parte principal, linha "Qualidade: Azul/Roxo/Laranja" e lista das partes; OpenAPI e tipos TS regenerados.
+- Verificação: PostgreSQL `panel_item_upgrade` 2 OK (o teste de partes confere `parts` antes/depois); `admin_http openapi` OK; `tsc --noEmit` OK. Logs `.cache/verification/cc1t-*.log`.
+- Cliente: `docs/client-tests/B3-equipamento.md`, entrada CC1b (painel; Docker reconstruído no fechamento do CC2).
+- Commits: este commit (feat(panel): CC1b).
+- Pendente / próxima ação: CC2 (refino no ferreiro do jogo para item combinado, com devolução de partes na quebra).

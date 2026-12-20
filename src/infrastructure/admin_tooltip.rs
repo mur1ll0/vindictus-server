@@ -73,6 +73,17 @@ pub struct ItemTooltip {
     pub dye_mask: bool,
     pub dyeable: bool,
     pub enchantable: bool,
+    /// Combine Craft parts in COMBINATION order (the first is the main part, whose tier is
+    /// the piece's); empty for other items.
+    pub parts: Vec<TooltipPart>,
+}
+
+/// One Combine Craft part: its name and its item's Rarity (3 blue, 4 purple, 5 orange).
+#[derive(Clone, Debug, Serialize, utoipa::ToSchema)]
+pub struct TooltipPart {
+    pub name: String,
+    pub rarity: Option<i32>,
+    pub rarity_name: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, utoipa::ToSchema)]
@@ -200,6 +211,32 @@ pub(super) fn build(
     let attribute = |name: &str| input.attributes.iter().find(|a| a.name == name);
     tip.enhance_level = attribute("ENHANCE").map_or(0, |a| a.arg.max(a.value.parse().unwrap_or(0)));
     tip.quality = attribute("QUALITY").map(|a| a.arg);
+    if let (Some(combination), Some(contents)) = (
+        attribute(crate::domain::combine_craft::COMBINATION),
+        assets.and_then(|a| a.enhance.as_ref()),
+    ) {
+        let tokens: Vec<&str> = combination.value.split(';').collect();
+        tip.parts = tokens
+            .chunks_exact(2)
+            .filter_map(|pair| pair[1].trim().parse::<i32>().ok())
+            .filter_map(|id| contents.combine().part(id))
+            .map(|part| {
+                let rarity = names
+                    .item_info(&part.item_class)
+                    .and_then(|i| i.get("r")?.as_i64())
+                    .and_then(|r| i32::try_from(r).ok());
+                TooltipPart {
+                    name: names
+                        .item_name(&part.item_class)
+                        .unwrap_or_else(|| part.item_class.clone()),
+                    rarity,
+                    rarity_name: rarity.and_then(|r| {
+                        names.text(&format!("GAMEUI_HEROES_ITEMTOOLTIP_RARITY_{r}"))
+                    }),
+                }
+            })
+            .collect();
+    }
 
     // Item.Stat and durability, as the game computes them.
     let mut status: [Vec<(i32, bool)>; 2] = [Vec::new(), Vec::new()];
