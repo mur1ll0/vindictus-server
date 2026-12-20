@@ -385,7 +385,8 @@ async fn compute_stats(
     // StatManager.CalculateItemStat: GetMediumLoadWeight(Class, Level) of the character
     // itself (the initializer's level-1 value only for exports without the table).
     let base_load = {
-        let class = u8::try_from(row.try_get::<i32, _>("class")?).map_err(|_| MinimumError::Conflict)?;
+        let class =
+            u8::try_from(row.try_get::<i32, _>("class")?).map_err(|_| MinimumError::Conflict)?;
         let level: i32 = row.try_get("level")?;
         let table = assets
             .npc

@@ -439,7 +439,11 @@ fn level_90_plate_set_under_mastery_has_no_overload_with_the_level_row() {
         equipped_skills::{Equipment, apply},
         skill_runtime::{Argument, Cache},
     };
-    let key = |s: &str| s.encode_utf16().flat_map(u16::to_le_bytes).collect::<Vec<u8>>();
+    let key = |s: &str| {
+        s.encode_utf16()
+            .flat_map(u16::to_le_bytes)
+            .collect::<Vec<u8>>()
+    };
     let mut cache = Cache::default();
     // skill_plate_armor_mastery rank 11 and skill_weight_mastery rank 10 (1.69 SkillArgumentInfo).
     cache

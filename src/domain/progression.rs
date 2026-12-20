@@ -351,7 +351,12 @@ impl Progression {
         if self.base_loads.is_empty() {
             return None;
         }
-        Some(self.base_loads.get(&(class, level)).copied().unwrap_or(-1.0))
+        Some(
+            self.base_loads
+                .get(&(class, level))
+                .copied()
+                .unwrap_or(-1.0),
+        )
     }
     /// TitleManager.GetTitleStats for the base stat columns: the TitleStatInfo stats of
     /// every acquired title (`own`), plus the account titles (`account`: titles acquired
