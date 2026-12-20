@@ -4356,3 +4356,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: índice `docs/client-tests/B5-gate.md`; todas as entradas do B5 pendentes.
 - Commits: ver "chore: B5 gate".
 - Pendente / próxima ação: parado no operador — sessão de gameplay do B5 pelo `docs/client-tests/B5-gate.md`; falhas relatadas viram correções do B5.
+
+## 2026-12-20 — Docker com o build do gate do B5
+- Feito: imagens reconstruídas com o commit do gate do B5 (`2ffac60`), a pedido do operador; `docs/client-tests/B5-gate.md` passa a apontar para esse build.
+- Verificação: `COMPOSE_PARALLEL_LIMIT=1 docker compose build` exit 0, 0 erros no log; `docker compose up -d --wait` exit 0; game, server, updates, postgres, bootstrap e legacy-sqlserver saudáveis, client-builder no ar; 0 linhas ERROR/panic no log do `game` (`.cache/verification/b5-final/docker-build.log`, `docker-up.log`).
+- Cliente: não necessário (o roteiro do gate já está em `docs/client-tests/B5-gate.md`).
+- Commits: ver "docs: B5 gate is in the Docker build of 2ffac60".
+- Pendente / próxima ação: parado no operador — sessão de gameplay do B5 pelo `docs/client-tests/B5-gate.md`.

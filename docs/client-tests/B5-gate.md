@@ -4,7 +4,7 @@
 
 ## Preparação comum
 
-1. Docker no ar (`docker compose up -d --wait`; `game`, `server`, `updates` e PostgreSQL saudáveis). As imagens atuais vêm do build de `7bda194`; depois dele o gate só mudou formatação e testes, então não é preciso reconstruir.
+1. Docker no ar (`docker compose up -d --wait`; `game`, `server`, `updates` e PostgreSQL saudáveis). As imagens foram reconstruídas com o commit do gate (`2ffac60`) em 20/12/2026.
 2. Cliente pelo launcher (versão publicada mais recente) ou pela cópia de laboratório `.cache/play-client` (`start-lab.bat`). Para dois computadores, seguir a preparação de rede de `B5-social.md` (portas fora do loopback, `nmcogame.dll` nova).
 3. Contas: `lab169_a` (personagem A) e uma segunda conta (B) criada pelo painel ou por `scripts/dev/create-account.ps1`; uma terceira (C) só para MP5-7 e MP6. A com nível ≥ 10 para o correio; B com a coleta aprendida na Meve para MP9.
 4. Painel aberto (ajustes de PvP, chaves de evento, mercado automático, pets) conforme a preparação de cada roteiro.
