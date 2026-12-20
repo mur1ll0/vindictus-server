@@ -34,6 +34,11 @@ pub struct ProgressionTables {
     /// TitleGoalInfo: ID, Target, TargetCount, IsParty (TitleGoalTracker and Proceed).
     #[serde(default)]
     pub title_goal_targets: Vec<(i32, Option<String>, i32, bool)>,
+    /// CharacterBaseLoadInfo: Character, Level, BaseCharacterLoadWeight as the 16 hex digits
+    /// of the Double's bits (CharacterContents.baseLoad, every class and level). Older
+    /// exports carry none.
+    #[serde(default)]
+    pub base_loads: Vec<(i32, i32, String)>,
 }
 /// Base stat columns in CharacterInfo order (the only TitleStatInfo stats the exported
 /// content uses).
@@ -156,6 +161,9 @@ pub struct Progression {
     account_title_ratio: Option<i32>,
     /// titleGoalInfo by goal ID (empty for exports without targets).
     goal_targets: BTreeMap<i32, GoalTarget>,
+    /// CharacterContents.baseLoad: (Character, Level) → BaseCharacterLoadWeight (empty for
+    /// exports without the table).
+    base_loads: BTreeMap<(u8, i32), f64>,
 }
 
 /// GiveExp result: the stored Exp/Level and CharacterEntity.LevelUpExp.
@@ -311,6 +319,20 @@ impl Progression {
                 },
             );
         }
+        // ToDoubleDictionary(Character, Level) throws on a duplicate key; Character is a Byte.
+        let mut base_loads = BTreeMap::new();
+        for (character, level, bits) in &tables.base_loads {
+            let character = u8::try_from(*character).map_err(|_| ProgressionError::Content)?;
+            if bits.len() != 16 {
+                return Err(ProgressionError::Content);
+            }
+            let value = f64::from_bits(
+                u64::from_str_radix(bits, 16).map_err(|_| ProgressionError::Content)?,
+            );
+            if !value.is_finite() || base_loads.insert((character, *level), value).is_some() {
+                return Err(ProgressionError::Content);
+            }
+        }
         Ok(Self {
             class_stats,
             other_class_stats: BTreeMap::new(),
@@ -319,7 +341,17 @@ impl Progression {
             titles,
             account_title_ratio,
             goal_targets,
+            base_loads,
         })
+    }
+    /// CharacterContents.GetMediumLoadWeight(class, level): the class's base load at the
+    /// level, -1.0 when the table has no such row (StatManager.CalculateItemStat reads it
+    /// with the character's own Class and Level). None for an export without the table.
+    pub fn medium_load_weight(&self, class: u8, level: i32) -> Option<f64> {
+        if self.base_loads.is_empty() {
+            return None;
+        }
+        Some(self.base_loads.get(&(class, level)).copied().unwrap_or(-1.0))
     }
     /// TitleManager.GetTitleStats for the base stat columns: the TitleStatInfo stats of
     /// every acquired title (`own`), plus the account titles (`account`: titles acquired

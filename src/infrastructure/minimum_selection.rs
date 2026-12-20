@@ -377,11 +377,27 @@ async fn compute_stats(
     arithmetic: Arithmetic,
 ) -> Result<Computed, MinimumError> {
     let row = sqlx::query(
-        "SELECT dirty,level,str,dex,int,will,luck,hp,stamina FROM game_character_info WHERE id=$1",
+        "SELECT dirty,level,class::integer AS class,str,dex,int,will,luck,hp,stamina FROM game_character_info WHERE id=$1",
     )
     .bind(cid)
     .fetch_one(&mut **tx)
     .await?;
+    // StatManager.CalculateItemStat: GetMediumLoadWeight(Class, Level) of the character
+    // itself (the initializer's level-1 value only for exports without the table).
+    let base_load = {
+        let class = u8::try_from(row.try_get::<i32, _>("class")?).map_err(|_| MinimumError::Conflict)?;
+        let level: i32 = row.try_get("level")?;
+        let table = assets
+            .npc
+            .as_ref()
+            .and_then(|n| n.progression.as_ref())
+            .and_then(|p| p.medium_load_weight(class, level));
+        match table {
+            Some(value) => crate::domain::character_load::BaseLoad::from_bits(value.to_bits())
+                .map_err(|_| MinimumError::Conflict)?,
+            None => assets.initializer.base_load(),
+        }
+    };
     let mut values = [0; 7];
     for (i, key) in ["str", "dex", "int", "will", "luck", "hp", "stamina"]
         .iter()
@@ -424,7 +440,7 @@ async fn compute_stats(
             Some(EmptyGear),
             &cache,
             arithmetic,
-            || Ok::<_, MinimumError>(assets.initializer.base_load()),
+            || Ok::<_, MinimumError>(base_load),
         )?;
         load.snapshot().clone()
     } else {
@@ -432,7 +448,7 @@ async fn compute_stats(
             items,
             gear.bonus.stats.clone(),
             &cache,
-            assets.initializer.base_load(),
+            base_load,
             arithmetic,
         )
         .map_err(|_| MinimumError::Conflict)?

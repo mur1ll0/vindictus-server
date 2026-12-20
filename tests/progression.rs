@@ -58,6 +58,7 @@ fn tables() -> ProgressionTables {
             (410022, 1, false),
         ],
         title_goal_targets: Vec::new(),
+        base_loads: Vec::new(),
     }
 }
 
@@ -381,4 +382,121 @@ fn level_cap_95_levels_90_to_95_with_the_169_requirements() {
     // With the 1.69 cap of 90 the same character gains nothing at 90.
     let capped = Progression::load(level_95_tables(), &policy("90")).unwrap();
     assert_eq!(capped.give_exp(15_000_000, 90, 1_000_000), None);
+}
+
+/// Relato Mirilab (19/12/2026): CharacterContents.GetMediumLoadWeight(Class, Level) reads the
+/// character's own class and level (StatManager.cs:165); the server used the first class's
+/// level-1 row for everyone. 1.69 values: 297.81 at level 1, 600.53 at level 90 (class 11
+/// rows copied from class 10 by scripts/content/class_imports.py).
+fn bits(value: f64) -> String {
+    format!("{:016x}", value.to_bits())
+}
+fn base_load_tables() -> ProgressionTables {
+    let mut t = tables();
+    t.base_loads = vec![
+        (1, 1, bits(297.81)),
+        (1, 90, bits(600.53)),
+        (11, 1, bits(297.81)),
+        (11, 90, bits(600.53)),
+    ];
+    t
+}
+
+#[test]
+fn medium_load_weight_is_the_class_and_level_row() {
+    let p = Progression::load(base_load_tables(), &policy("95")).unwrap();
+    assert_eq!(p.medium_load_weight(11, 90), Some(600.53));
+    assert_eq!(p.medium_load_weight(1, 1), Some(297.81));
+    // GetMediumLoadWeight returns -1.0 for a missing (class, level).
+    assert_eq!(p.medium_load_weight(11, 91), Some(-1.0));
+    assert_eq!(p.medium_load_weight(12, 90), Some(-1.0));
+    // An export without the table keeps the caller's previous source.
+    let old = Progression::load(tables(), &policy("95")).unwrap();
+    assert_eq!(old.medium_load_weight(11, 90), None);
+}
+
+#[test]
+fn base_load_rows_are_admitted_like_to_double_dictionary() {
+    let mut t = base_load_tables();
+    t.base_loads.push((11, 90, bits(1.0)));
+    assert!(Progression::load(t, &policy("95")).is_err());
+    let mut t = base_load_tables();
+    t.base_loads = vec![(256, 1, bits(1.0))];
+    assert!(Progression::load(t, &policy("95")).is_err());
+    let mut t = base_load_tables();
+    t.base_loads = vec![(1, 1, bits(f64::INFINITY))];
+    assert!(Progression::load(t, &policy("95")).is_err());
+    let mut t = base_load_tables();
+    t.base_loads = vec![(1, 1, "123".to_owned())];
+    assert!(Progression::load(t, &policy("95")).is_err());
+}
+
+#[test]
+fn level_90_plate_set_under_mastery_has_no_overload_with_the_level_row() {
+    use vindictus_server::domain::{
+        character_load::{BaseLoad, equipped_x64},
+        character_stats::{Arithmetic, ItemResult, Stats, empty_gear},
+        equipped_skills::{Equipment, apply},
+        skill_runtime::{Argument, Cache},
+    };
+    let key = |s: &str| s.encode_utf16().flat_map(u16::to_le_bytes).collect::<Vec<u8>>();
+    let mut cache = Cache::default();
+    // skill_plate_armor_mastery rank 11 and skill_weight_mastery rank 10 (1.69 SkillArgumentInfo).
+    cache
+        .load_base(
+            &key("skill_plate_armor_mastery"),
+            11,
+            Some(&[
+                Argument::new(Some(key("weight_reduction_bonus")), Some(30)).unwrap(),
+                Argument::new(Some(key("durability_bonus")), Some(130)).unwrap(),
+                Argument::new(Some(key("def_bonus")), Some(194)).unwrap(),
+            ]),
+        )
+        .unwrap();
+    cache
+        .load_base(
+            &key("skill_weight_mastery"),
+            10,
+            Some(&[Argument::new(Some(key("max_weight_increament_bonus")), Some(160)).unwrap()]),
+        )
+        .unwrap();
+    // The five 1.69 *_regina_female pieces: PLATE_ARMOR, Weight 133.
+    let stats = Stats::default();
+    let names = ["head", "upper", "lower", "hand", "foot"].map(|p| format!("{p}_regina_female"));
+    let pieces: Vec<Equipment<'_>> = names
+        .iter()
+        .enumerate()
+        .map(|(part, class)| Equipment {
+            stats: &stats,
+            item_class: class,
+            equip_class: "PLATE_ARMOR",
+            weight: 133.0,
+            armor_hp: 1380,
+            max_durability: 10000,
+            costume_part: part as i32,
+            destroyed_def: 0,
+            decoration: false,
+        })
+        .collect();
+    let mut items: ItemResult = empty_gear(&stats);
+    apply(&stats, &pieces, &cache, &mut items, |_| Ok(String::new())).unwrap();
+    // The mastery's reduction applies per piece: 5 x (133 - 30).
+    assert_eq!(items.weight, 515.0);
+    let load = |base: f64, items: &ItemResult| {
+        let copy = ItemResult {
+            stats: items.stats.clone(),
+            weight: items.weight,
+            armor_hp: items.armor_hp.clone(),
+            armor_def: items.armor_def.clone(),
+        };
+        let base = BaseLoad::from_bits(base.to_bits()).unwrap();
+        equipped_x64(copy, stats.clone(), &cache, base, Arithmetic::FrameworkX64).unwrap()
+    };
+    let p = Progression::load(base_load_tables(), &policy("95")).unwrap();
+    let right = load(p.medium_load_weight(11, 90).unwrap(), &items);
+    assert!((right.medium - 760.53).abs() < 1e-9);
+    assert_eq!(right.penalty, 0);
+    // The previous source (level 1 for every level) put the same set at 62 % overload.
+    let wrong = load(297.81, &items);
+    assert_eq!(wrong.penalty, 62);
 }

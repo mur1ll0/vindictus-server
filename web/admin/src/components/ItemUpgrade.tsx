@@ -174,6 +174,12 @@ export function ItemUpgradeForm({ cid, item, onCancel, onDone }: { cid: string; 
             ))}
           </select>
         </div>
+        {data.enhance_max === 0 && (
+          <p className="self-end text-sm text-muted">
+            Este item não tem tipo de refino no conteúdo do jogo. Peças de raid de nível 90 (como as da Regina) recebem o tipo de refino
+            pelas partes do Combine Craft, que ainda não foi migrado.
+          </p>
+        )}
         {!data.enchantable && <p className="self-end text-sm text-muted">Este item não aceita encantamento.</p>}
       </div>
       {data.enchantable && (

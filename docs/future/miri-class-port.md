@@ -254,7 +254,8 @@ Cada mudança de conteúdo da classe passa pelo mesmo ciclo. Os três primeiros 
 - **Rastros pretos do Dragon Knight**: não portados.
 - **Condições**: os ids 121–127 estão todos ocupados (Delia 121–124, Miri 125–127; o conjunto de 128 bits acabou). A próxima classe com condições próprias exige medir e ampliar o armazenamento do conjunto.
 - **Flamebreath** usa o campo de rede da barra de febre; só conflita com o título de poluição de Regina.
-- **`CharacterClassInfo`/`CharacterBaseLoadInfo`** copiados da Delia; dados iniciais (`class_additions.json`) são escolha de laboratório.
+- **Draker Mastery para no rank 8** (relato 19/12/2026): os ranks 9–12 do NA dependem das features `S3EP10_1&&Miri`, `S4EP4`, `S4EP9` e `S4EP12`, ausentes no 1.69, e a importação descarta linhas com feature desconhecida; liberar o rank 9 (nível 90) é decisão do operador (`MIGRATION.md`), roteiro C4 MP1.
+- **`CharacterClassInfo`/`CharacterBaseLoadInfo`** copiados da Delia (a carga por nível passou a valer no servidor em 19/12/2026, B3 PW1); dados iniciais (`class_additions.json`) são escolha de laboratório.
 - **Arma**: `weapon_greatsword` com os subtipos `10100 + n` e os rastros da Draker, sem a entidade `weapon_draker` do NA.
 - **Memória**: o conteúdo da Miri leva o jogo a uns 2 GB privados (motivo do patch IOCP).
 - **Tempo do `start-lab.bat`**: qualquer arquivo preparado de novo muda o `classes_sha256` e refaz as 14 exportações (cerca de 12 min).

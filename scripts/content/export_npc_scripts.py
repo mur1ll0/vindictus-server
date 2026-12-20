@@ -1,6 +1,6 @@
 """Readonly NPC script projection: NpcTalkInfo.xml defaults, every StoryLineInfo XML and
 its row, as compact element trees with XElement.Load(LoadOptions.None) text semantics."""
-import argparse, contextlib, hashlib, json, pathlib, re, sqlite3, xml.etree.ElementTree as ET
+import argparse, contextlib, hashlib, json, math, pathlib, re, sqlite3, struct, xml.etree.ElementTree as ET
 import content_additions
 import collabs
 import content_edits
@@ -10,6 +10,12 @@ from export_item_catalog import read_package as catalog_read, digest
 from export_reward_policy import feature_atoms
 
 XML_SPACE = ' \t\r\n'
+
+def double_bits(value):
+    # A finite Double (ToDoubleDictionary's value) as the bits the server reads.
+    if type(value) not in (int, float) or not math.isfinite(float(value)): raise ValueError('Double profile')
+    return format(struct.unpack('<Q', struct.pack('<d', float(value)))[0], '016x')
+
 
 def tree(element):
     """[name, [[attr, value], ...], text, [children], tail]. XElement.Load(None) drops
@@ -344,6 +350,11 @@ def read_package(base, database, config, edits=content_edits.EMPTY):
                                       for r in db.execute('Select * From [TitleStatInfo]')]
         progression['title_sharing'] = [[int32(r['ID']), int32(r['RequiredLevel']), flag(r['AllowShare'])]
                                         for r in db.execute('Select * From [TitleInfo]')]
+        # CharacterBaseLoadInfo (Character, Level, BaseCharacterLoadWeight) for
+        # CharacterContents.GetMediumLoadWeight(Class, Level): every class and level, the Double
+        # as the 16 hex digits of its bits (class_imports copies the new classes' rows).
+        progression['base_loads'] = [[int32(r['Character']), int32(r['Level']), double_bits(r['BaseCharacterLoadWeight'])]
+                                     for r in db.execute('Select * From [CharacterBaseLoadInfo]')]
     # MicroPlayContents/QuestContents tables for mission entry: QuestInfo digest fields,
     # QuestGoalInfo targets and game settings, Sectors, SectorGroupInfo, the tower quests
     # (refused), Entity/EntityAttribute of the quest sectors (provider order),

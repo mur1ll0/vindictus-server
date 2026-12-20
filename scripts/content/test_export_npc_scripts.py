@@ -50,6 +50,7 @@ class NpcScriptExportTests(unittest.TestCase):
                              "INSERT INTO AllUserGoalInfo VALUES(589,1,'goal_flag',NULL,1,'kill npc_gremlin2 rant',150,'event_box',1,'2014-01-15 07:00:00','2014-01-16 07:00:00','GOAL_571',NULL,NULL),(590,1,'goal_flag','3',1,'kill x',1,'x',1,'2014-01-15 07:00:00','2014-01-16 07:00:00','GOAL_572',NULL,NULL);"
                              "CREATE TABLE QuestDifficultyInfo(QuestID TEXT,Difficulty INT,MinLevel INT,Feature TEXT,GameMode INT,EvilCoreCount INT,GoalExpRatio INT,GoalGoldRatio INT,MaxLevel INT);INSERT INTO QuestDifficultyInfo VALUES('quest_a',1,1,NULL,1,2,100,50,9);"
                              "CREATE TABLE CharacterClassInfo(Identifier INT,Level INT,BaseSTR INT,BaseDEX INT,BaseINT INT,BaseWILL INT,BaseHP INT,BaseSTAMINA INT,Feature TEXT);INSERT INTO CharacterClassInfo VALUES(1,1,27,44,14,23,1020,130,NULL),(0,1,1,1,1,1,1,1,NULL);"
+                             "CREATE TABLE CharacterBaseLoadInfo(Character INT,Level INT,BaseCharacterLoadWeight REAL);INSERT INTO CharacterBaseLoadInfo VALUES(1,1,297.81),(11,90,600.53);"
                              "CREATE TABLE TitleInfo(ID INT,AutoGiveLevel INT,ClassRestriction INT,HideUntil INT,Feature TEXT,RequiredLevel INT,AllowShare bit);INSERT INTO TitleInfo VALUES(410017,1,2047,0,NULL,3,'False');"
                              "CREATE TABLE TitleStatInfo(ID INT,TitleID INT,Stat TEXT,Amount INT);INSERT INTO TitleStatInfo VALUES(1,410017,'STR',2),(2,410017,'HP',15);"
                              "CREATE TABLE TitleGoalInfo(ID INT,TitleID INT,Target TEXT,TargetCount INT,IsParty TEXT);INSERT INTO TitleGoalInfo VALUES(1,410017,'kill.+kick',3,'False');"
@@ -119,6 +120,8 @@ class NpcScriptExportTests(unittest.TestCase):
         self.assertEqual((g['title_stats'], g['title_sharing']), ([[410017, 'STR', 2], [410017, 'HP', 15]], [[410017, 3, False]]))
         self.assertIn('AccountTitleStatRatio', keys)
         self.assertEqual(g['title_goal_targets'], [[1, 'kill.+kick', 3, False]])
+        # CharacterBaseLoadInfo of every class and level, Doubles as their bits.
+        self.assertEqual(g['base_loads'], [[1, 1, '40729cf5c28f5c29'], [11, 90, '4082c43d70a3d70a']])
         self.assertIn('UpdateTitleCount', keys)
     def test_missing_storyline_xml_is_refused(self):
         (self.xml / 'QuestSet01' / 'GuidePlay.xml').unlink()

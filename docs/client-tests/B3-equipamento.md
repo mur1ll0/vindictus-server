@@ -273,3 +273,12 @@ Pré-condições: `dye_empty_event_cash` no inventário (a `DeliaLab`, cid 63928
 - [ ] Relogar → a ampola colorida continua com a mesma cor.
 - [ ] Fechar a paleta sem escolher → nada muda; usar a ampola de novo reabre a paleta.
 Limites conhecidos: tingir uma peça com a ampola colorida (`DyeItemCashMessage`) não está portado; os registros SimpleLog da sessão (candidatos, semente) não são gravados; a ampola de avatar (`dye_empty_avatar_*`) segue o mesmo caminho, mas não foi testada.
+
+### PW1 — Carga (peso) pela classe e pelo nível da personagem
+Causa (relato Mirilab, 19/12/2026): o servidor calculava a carga média com a `CharacterBaseLoadInfo` da classe inicial no nível 1 (297,81) para qualquer personagem; o original lê a linha da classe e do nível dela (`StatManager.CalculateItemStat` → `GetMediumLoadWeight(Class, Level)`). No nível 90 o limite é 600,53 (+ Weight Mastery). A redução de peso das maestrias de armadura já era aplicada por peça; o limite é que estava baixo para todo mundo acima do nível 2.
+Pré-condições: `game` reconstruído com este passo e perfis reexportados (`npc-scripts.json` com `base_loads`); `Mirilab` (nível 90, Plate Armor Mastery rank 11, Weight Mastery rank 10) com o set Regina feminino (5 peças de 133); para comparar, uma personagem original de nível alto (ex.: Fiona) com armadura pesada.
+- [ ] Entrar com a `Mirilab` vestindo o set Regina completo → o peso fica abaixo do limite (carga 515 de 760,53); sem marca de excesso e sem lentidão de movimento ou de recuperação de stamina.
+- [ ] Anotar o peso total e o limite que a janela de personagem mostrar → esperado 515 de carga (cada peça 133 − 30 da maestria); relatar os números se forem outros.
+- [ ] Com uma personagem original de nível alto, equipar armadura pesada → o limite acompanha o nível (não o do nível 1).
+- [ ] Relogar → mesmo resultado.
+Limites conhecidos: sem as linhas `base_loads` (perfil antigo) o servidor volta ao valor do nível 1; uma classe/nível sem linha usa −1,0, como o original.
