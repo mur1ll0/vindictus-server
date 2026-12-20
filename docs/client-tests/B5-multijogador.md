@@ -11,7 +11,7 @@ Roteiro das etapas MP1–MP7 do bloco B5 (`docs/multiplayer.md`). Primeiro teste
 
 ## Ordem da sessão
 
-MP1 inteiro → MP7 chat → MP2/MP3 → MP4 (missão completa) → MP7 professor → MP5 (nova missão: desistência de B; depois host desconecta; depois reentrada) → MP6 (lista de navios com outra party). Relogar os dois no fim e conferir EXP, ouro e itens.
+MP1 inteiro → MP7 chat → MP2/MP3 → MP4 (missão completa; numa quest com pedras de coleta, MP9) → MP7 professor → MP5 (nova missão: desistência de B; depois host desconecta; depois reentrada) → MP6 (lista de navios com outra party). Relogar os dois no fim e conferir EXP, ouro e itens.
 
 ## Como relatar
 

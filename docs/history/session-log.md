@@ -4349,3 +4349,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: B3 CC1–CC6c e B5 MP9 (com MP9-5) testáveis.
 - Commits: este commit (docs).
 - Pendente / próxima ação: operador testa B3 CC1–CC6c e, em grupo, B5 MP9.
+
+## 2026-12-20 — Gate do B5 (fechamento do bloco)
+- Feito: gate completo pedido pelo operador. Correções para passar: `cargo fmt --all` (só formatação em `progression_plan.rs`, `channel_server.rs`, `infrastructure/mod.rs`, `tests/postgres.rs`, `tests/quest.rs`, `tests/support/messenger_friends.rs`); os testes de upgrade de schema (`characters`, `user_captcha`, `login_account_effects`, `login_rewards`, `limited_accounts_upgrade`, `login_policy_migration`) não apagavam as tabelas das migrações 70/71 (`launcher_news`, `client_drafts`, `client_draft_items`, `client_build_jobs`, do launcher L5 de 07–08/11) antes de reaplicar as migrações, e quebravam com 42P07. Novo índice da sessão de cliente `docs/client-tests/B5-gate.md` (preparação comum, ordem entre os roteiros do B5, como relatar, pendências fora do gate); MP9 na ordem de `B5-multijogador.md`. B5 marcado como fechado no código no `MIGRATION.md`, com as pendências mantidas na seção "B5 — pendências".
+- Verificação: `scripts/dev/verify.ps1` (dentro do vcvars64 do VS 18): format 0, clippy 0 avisos, 720 Rust (0 falhas, 353 ignorados = PostgreSQL), doc-tests, build, Python cliente 7 e conteúdo 64 (`.cache/verification/b5-final/verify.log`; a primeira passada falhou só no format). PostgreSQL em 5 lotes num tmpfs novo cada (`.cache/b5-final-gate-pg.ps1`): minimum 84, character 55+1 falha, user 25+2, fiona 71, restante 108+4 — as 7 falhas eram a mesma causa (6 testes); depois da correção os 6 passaram num tmpfs novo (`pg-retry.log`); 345 testes PostgreSQL ao todo. Smoke Docker (`scripts/dev/smoke-docker.ps1`): PASS; serviços saudáveis. Imagens do build de 7bda194 (depois dele só formatação e testes).
+- Cliente: índice `docs/client-tests/B5-gate.md`; todas as entradas do B5 pendentes.
+- Commits: ver "chore: B5 gate".
+- Pendente / próxima ação: parado no operador — sessão de gameplay do B5 pelo `docs/client-tests/B5-gate.md`; falhas relatadas viram correções do B5.

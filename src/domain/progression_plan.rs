@@ -318,7 +318,13 @@ mod tests {
         assert_eq!(plan.open, ["side", "third"]);
         assert_eq!(plan.give_quests, ["q2"]);
         // change_phase of each completed storyline, in walk order.
-        assert_eq!(plan.phase_changes, [("side".to_owned(), "B".to_owned()), ("side".to_owned(), "B".to_owned())]);
+        assert_eq!(
+            plan.phase_changes,
+            [
+                ("side".to_owned(), "B".to_owned()),
+                ("side".to_owned(), "B".to_owned())
+            ]
+        );
         assert_eq!(
             (plan.titles, plan.skills),
             (vec![7], vec!["skill_a".to_owned()])

@@ -74,10 +74,12 @@ async fn messenger_whisper_opens_the_session_on_both_sides() {
     };
     use vindictus_server::protocol::nm;
     let (a, p, s) = isolated_game_pool().await;
-    sqlx::query("INSERT INTO game_users(id,name,next_character_sn) VALUES(11,'alpha',0),(12,'Beta',0)")
-        .execute(&p)
-        .await
-        .unwrap();
+    sqlx::query(
+        "INSERT INTO game_users(id,name,next_character_sn) VALUES(11,'alpha',0),(12,'Beta',0)",
+    )
+    .execute(&p)
+    .await
+    .unwrap();
     db::request(&p, 11, 12).await.unwrap();
     db::confirm(&p, 12, 11, true).await.unwrap();
     let service = Service::new(Arc::new(Passports::default()), Some(p.clone()));
@@ -115,14 +117,25 @@ async fn messenger_whisper_opens_the_session_on_both_sides() {
     }
     .write(&mut request);
     let asked = service
-        .call(&mut alpha, &alpha_context, code::REQUEST_CHAT_SESSION_EX, &envelope(&request))
+        .call(
+            &mut alpha,
+            &alpha_context,
+            code::REQUEST_CHAT_SESSION_EX,
+            &envelope(&request),
+        )
         .await;
     assert!(asked.ok);
     // Both get SessionCreated: the requester after its reply (its engine keeps no key), the
     // friend on its game window.
     assert_eq!(asked.events.len(), 1);
-    assert_eq!((asked.events[0].0, asked.events[0].1), (0, code::EVENT_GS_SESSION_CREATED));
-    assert_eq!(event_code(&beta_events.try_recv().unwrap()), code::EVENT_GS_SESSION_CREATED);
+    assert_eq!(
+        (asked.events[0].0, asked.events[0].1),
+        (0, code::EVENT_GS_SESSION_CREATED)
+    );
+    assert_eq!(
+        event_code(&beta_events.try_recv().unwrap()),
+        code::EVENT_GS_SESSION_CREATED
+    );
     assert!(alpha_events.try_recv().is_err());
 
     // Each session window registers (callArg key = 1); Established goes out once both did.
@@ -131,11 +144,37 @@ async fn messenger_whisper_opens_the_session_on_both_sides() {
         w.u32(1).u32(0x1234).u32(0x8001);
         envelope(&w)
     };
-    assert!(service.call(&mut beta, &beta_context, code::GS_REGISTER_CALLBACK, &register()).await.ok);
+    assert!(
+        service
+            .call(
+                &mut beta,
+                &beta_context,
+                code::GS_REGISTER_CALLBACK,
+                &register()
+            )
+            .await
+            .ok
+    );
     assert!(alpha_events.try_recv().is_err() && beta_events.try_recv().is_err());
-    assert!(service.call(&mut alpha, &alpha_context, code::GS_REGISTER_CALLBACK, &register()).await.ok);
-    assert_eq!(event_code(&alpha_events.try_recv().unwrap()), code::EVENT_GS_SESSION_ESTABLISHED);
-    assert_eq!(event_code(&beta_events.try_recv().unwrap()), code::EVENT_GS_SESSION_ESTABLISHED);
+    assert!(
+        service
+            .call(
+                &mut alpha,
+                &alpha_context,
+                code::GS_REGISTER_CALLBACK,
+                &register()
+            )
+            .await
+            .ok
+    );
+    assert_eq!(
+        event_code(&alpha_events.try_recv().unwrap()),
+        code::EVENT_GS_SESSION_ESTABLISHED
+    );
+    assert_eq!(
+        event_code(&beta_events.try_recv().unwrap()),
+        code::EVENT_GS_SESSION_ESTABLISHED
+    );
 
     // A message from Alpha reaches Beta's session.
     let mut chat = nm::Writer::default();
@@ -146,8 +185,21 @@ async fn messenger_whisper_opens_the_session_on_both_sides() {
         text: "oi".into(),
     }
     .write(&mut chat);
-    assert!(service.call(&mut alpha, &alpha_context, code::CS_SEND_CHAT_MESSAGE, &envelope(&chat)).await.ok);
-    assert_eq!(event_code(&beta_events.try_recv().unwrap()), code::EVENT_CS_CHAT_MESSAGE_RECEIVED);
+    assert!(
+        service
+            .call(
+                &mut alpha,
+                &alpha_context,
+                code::CS_SEND_CHAT_MESSAGE,
+                &envelope(&chat)
+            )
+            .await
+            .ok
+    );
+    assert_eq!(
+        event_code(&beta_events.try_recv().unwrap()),
+        code::EVENT_CS_CHAT_MESSAGE_RECEIVED
+    );
     assert!(alpha_events.try_recv().is_err());
     cleanup_game_pool(a, p, s).await;
 }

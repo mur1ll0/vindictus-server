@@ -10,8 +10,8 @@ Migração completa: **NÃO CONCLUÍDA**.
 
 ## Estado atual
 
-- Blocos B0–B4 fechados no código (último gate completo: B4, 27/10/2026 — 524 Rust, 298 PostgreSQL em lotes, 61 Python, smoke Docker exit 0). Só o B0 tem aceite completo no cliente.
-- Bloco atual: **B5** (multijogador e sistemas restantes). Pets (P1–P6) adiantados a pedido do operador, sem teste no cliente.
+- Blocos B0–B5 fechados no código (último gate completo: B5, 20/12/2026 — 720 Rust, 345 PostgreSQL em lotes, 7+64 Python, smoke Docker PASS). Só o B0 tem aceite completo no cliente.
+- Bloco atual: nenhum novo; **B5** fechado no código em 20/12, aguardando a sessão de cliente pelo `docs/client-tests/B5-gate.md`. Pets (P1–P6) adiantados a pedido do operador, sem teste no cliente.
 - Trilha paralela de classes novas: Delia (classe 10) e Miri (classe 11, conteúdo do NA) jogáveis e criáveis pela grade (`docs/future/miri-class-port.md`).
 - Laboratório: `docker compose` (`game`, `server`, PostgreSQL) e cópia do cliente em `.cache/play-client` (`start-lab.bat`, conta `lab169_a`).
 
@@ -19,6 +19,7 @@ Migração completa: **NÃO CONCLUÍDA**.
 
 0. Trilha N95 (nível 95): **parado no operador** — sessão de cliente pelo roteiro `docs/client-tests/N95-nivel-95.md`, N95-2a aprovado em 20/12 (Eochaid nasce e luta); próximos: drops do Eochaid e do Lugh (N95-2a/2b), nível 91 (N95-5a) e raid do Dullahan pelo quadro (checkpoint do `3_23`); camada ligada pelo marcador `.cache/private-content/stage-imports/enabled`.
 0a. Relato Mirilab (19/12): carga (peso) pela classe e nível da personagem corrigida para todas as classes (B3 PW1, `base_loads` em `npc-scripts.json`); Draker Mastery: rank 9 liberado (decisão D-MP1 do operador, 19/12; ranks 10–12 fora pelo teto 95), cliente C4 MP1; tier (azul/roxo/laranja) e refino das peças nível 90: Combine Craft completo decidido pelo operador em 19/12 (`docs/future/combine-craft.md`), CC1, CC1b (tier no tooltip do painel), CC2 (refino no ferreiro do jogo, partes devolvidas na quebra) e CC3 (partes como itens, `VARIABLESTAT` sorteado) , CC4 (combinação no NPC, mensagens 30/32) , CC5 (troca de parte e extração, 31/64/65), CC6a (habilidades na entrada da fase) e CC6b (bônus de drop por habilidade em prop nomeado, `npc-scripts.json` com `abilities`/`quest_groups`) feitos em 19–20/12; CC6c (coleta `GatheringProcessor` com o bônus na coleta, inclusive de outro jogador da party pelo hub, roteiro B5 MP9) também em 20/12; Combine Craft completo; cliente B3 CC1–CC6c. Perfis republicados e Docker reconstruído em 19/12 (inclui o `d54c48d` da N95, cujo refresh das 22:04 tinha falhado).
+0b. **Gate do B5 verde (20/12): parado no operador** — sessão de gameplay pelo índice `docs/client-tests/B5-gate.md` (ordem entre os roteiros do B5); falhas relatadas viram correções do B5.
 1. Rebuild do Docker (`COMPOSE_PARALLEL_LIMIT=1 docker compose build`, depois `docker compose up -d --wait`) e sessão de cliente do operador pelo roteiro `docs/client-tests/B5-pets.md` (checkpoints P3 e P6).
 2. Miri: aceita no cliente em 02/11/2026 (combate, grade e customização MG1–MG4, teclas da Delia regravadas MI45; `docs/future/miri-class-port.md`); branch `feat/miri-class` no `main`. Pendentes no cliente: B4 I3 (modelo substituto pelo painel, MG6), MI1–MI3 e MI30–MI36 sem relato isolado.
    - B2 RL1 (do ramo do `engine.dll`): rodar no cliente (barco sem trava; `engine.dll` do laboratório já com o patch).
@@ -28,7 +29,7 @@ Migração completa: **NÃO CONCLUÍDA**.
 6. B5 mercado implementado em 03/11: sessão de cliente pelo roteiro `docs/client-tests/B5-marketplace.md` (duas contas; Docker reconstruído). Depois, o próximo sistema restante do B5.
 7. B5 eventos: drops de chefe, BoostEvent, histórias por período, lojas de cupom, metas coletivas, agenda, descrição no painel e collabs SAO/Fairy Tail feitos em 03/11; em 05/11 roupas dos collabs por corpo, troca no Kirito/Makarov e mercado automático equilibrado com pergaminhos e abas Delia/Miri; sessão de cliente pelos roteiros `docs/client-tests/B5-eventos.md` (EV1–EV13) e `B5-marketplace.md` (MK12). Texturas próprias e ícones (oficiais do NA) das roupas Fairy Tail em 06/11, revistos depois do relato de peças brancas (`fairytail_textures.py`, roteiro EV14 com o diagnóstico; cópia do cliente atualizada). Relato MiriLab 08/11 corrigido só no servidor: `titlescroll_` (AcquireTitle) e caixas-pacote V2 só do NA no `random-item.json`; roteiro EV15.
 8. B5 social/PvP (`docs/social-systems.md`): SO1, SO2, G1–G5, RK1–RK3 feitos em 04/11; PV1, G6a–G6f, carruagem, I-S3 e o pré-gate em 05/11. D-S2 confirmada no cliente em 06/11 (Arena hospedada por jogador): PV2a–PV4, chat e registro de party no PvP com trava de party, ajustes de PvP no painel, G7 e G8 feitos em 06/11. D-S1 (Messenger próprio em Rust): MS1–MS5 feitos em 06–07/11. **Gate do B5 social em 07/11: verde** (verify sem avisos, 656 Rust, 7+62 Python, PostgreSQL 334 testes em 5 lotes, smoke Docker). RK4 (categorias restantes do ranking) em 07/11 depois do gate, testes focados; entra no mesmo roteiro (rebuild do Docker antes da sessão). Relato de dois computadores em 08/11 corrigido (entrada CH do roteiro): o canal agora manda a tabela de tipos ao conectar (ninguém se via), chat do canal (`Chat` → `NotifyChat`) e o Messenger autenticado pelo ticket do launcher (`nmcogame.dll` novo; publicar versão do cliente). Relato de 09/11: Add Friend sem efeito — o login do jogo nunca guardava o passaporte para o messenger (lia `accepted_identity()` antes da aceitação das políticas); corrigido, com diagnósticos mantidos. Character Info do menu do jogador (`QueryCharacterViewInfo` 422 → `CharacterViewInfo` 595) implementado; fixture do oráculo C# dessa mensagem pendente. CI aceito no cliente em 09/11. AM2: amizade criada no servidor, mas sem caixa nem lista — o engine com `NGM_disable` não registra a janela de eventos (0x1002); `nmcogame.dll` nova posta na janela do jogo (0x8001). Versão 6 do cliente publicada em 09/11 (só a `nmcogame.dll` nova); com ela, "Character login failed": o servidor agora atende o usuário virtual (LoginVirtual/GetMyVirtualUserList, `messenger-protocol.md` §2.6). AM4 e AM5 aceitos em 09–10/11 (lista, aceite e remoção). Whisper congelava o jogo: deadlock no hub do messenger ao abrir a sessão de chat, corrigido em 10/11. O `game` limpa marcas `is_connected` velhas ao subir (seleção recusada depois de reiniciar com personagens no jogo). WH2 em 11/11: quem pede o Whisper não abria a sessão (o engine não guarda a chave da resposta de 0xa00b); o servidor manda 0xa001 aos dois lados (§2.5). **Parado no operador:** repetir WH. Depois sessão de gameplay pelo roteiro completo `docs/client-tests/B5-social.md` (dois clientes; publicar as portas fora do loopback é decisão de distribuição do operador).
-   - Antes do gate do B5: a suíte PostgreSQL só roda em lotes num banco recriado por lote (o tmpfs enche); script local `.cache/pregate-pg-batches.sh` (lotes minimum, character, user, fiona e o resto).
+   - Gates: a suíte PostgreSQL só roda em lotes num banco recriado por lote (o tmpfs enche); script local `.cache/b5-final-gate-pg.ps1` (lotes minimum, character, user, fiona e o resto).
 
 ## Aguardando o operador
 
@@ -37,6 +38,7 @@ Migração completa: **NÃO CONCLUÍDA**.
 | `docs/client-tests/B1-cidade.md` + `B2-fases.md` | Nenhuma entrada testada formalmente (missões já jogadas em sessões de diagnóstico de 22/10). RL1 (barco repetido sem trava, 31/10; patch `patch_engine_iocp_sign.py` já aplicado). RO (Rochester, 08/11: fala de story sector, cena de chegada uma vez, Gwynn, região no relogin). |
 | `docs/client-tests/B3-equipamento.md` | Nenhuma entrada testada (inclui DY1, ampola de tintura, PW1 peso e CC1 tier/refino das peças nível 90). |
 | `docs/client-tests/B4-painel.md` | B4.2-L aceito; demais pendentes (inclui I2 editor de itens, I3 modelo substituto, P3 progressão, S1–S3 exclusão de personagem). |
+| `docs/client-tests/B5-gate.md` | Índice da sessão do B5 inteiro (gate de 20/12): preparação, ordem entre os roteiros abaixo e como relatar. |
 | `docs/client-tests/B5-pets.md` | P1–P9 pendentes (P9: pets no Depot, 30/10). |
 | `docs/client-tests/B5-multijogador.md` | MP1–MP7 pendentes (sessão única); requer duas contas e dois clientes (três para MP6). |
 | `docs/client-tests/B5-correio.md` | CO1–CO11 pendentes; duas personagens (A nível ≥ 10). |
@@ -62,7 +64,7 @@ Decisões pendentes:
 - [x] **B2** — fases e combate: EXP/level up, entrada em missão, relay ProudNet (27005), dungeons/setores, monstros, combate, drops, conclusão/recompensas, desistência/desconexão. Gate 22/10/2026. Cliente pendente (primeira missão completa já jogada em 22/10).
 - [x] **B3** — atributos de item, Craft, Enhance, Enchant, slots, reparo completo, armazenamento, SkillEnhance, caixas RandomItem/V2, cash shop (CS1–CS10), VIP/VVIP, Sort, fontes termais. Gate 24/10/2026. Item 5 adiado. Cliente pendente.
 - [x] **B4** — painel de administração (contas, personagens, itens, progressão, lojas, cash shop, ajustes ao vivo, conteúdo versionado com manutenção, mapas/canais), login do jogo por login/senha, nome livre, criação das 10 classes, relatório de extensões. Gate 27/10/2026. Cliente parcial.
-- [ ] **B5** — multijogador e sistemas restantes (em andamento).
+- [x] **B5** — multijogador e sistemas restantes. Gate 20/12/2026. Cliente pendente (`docs/client-tests/B5-gate.md`); pendências abaixo.
 
 ### B2 — pendências conhecidas (recusadas ou ignoradas sem sucesso falso)
 
@@ -80,7 +82,7 @@ Decisões pendentes:
 - [ ] Item 5: Combine Craft completo (`docs/future/combine-craft.md`; decisões de 19/12: femininas `Disable` liberadas só no painel, bônus máximo editável, habilidade escolhida no painel): CC1 partes pelo painel (19/12), CC1b tier no tooltip e CC2 refino no ferreiro com devolução de partes e CC3 partes como itens e CC4 combinação no NPC, CC5 troca/extração, CC6a habilidades na fase e CC6b bônus de drop por habilidade e CC6c coleta com bônus (20/12) feitos; falta o teste no cliente.
 - [ ] Tingir peça com a ampola colorida (`DyeItemCashMessage`).
 
-### B5 — o que falta
+### B5 — pendências
 
 - [ ] Multijogador (`docs/multiplayer.md`, roteiro `docs/client-tests/B5-multijogador.md`): MP1 party na cidade, MP2 relay, MP3 navio/JoinShip e MP1–MP8 feitos (party, relay, navio, combate/loot por jogador com avisos para todos, saída/migração de host/reentrada inclusive do host, sair com o host, lista e navio de cidade, chat e pedido de professor); sessão de cliente única pendente.
 - [ ] Sussurro e bloqueio (SO1/SO2 feitos 04/11), chat em grupo e amigos (SO3–SO4, `docs/social-systems.md`); amigos pelo Messenger próprio (D-S1).

@@ -204,14 +204,7 @@ async fn type_converter(stream: &mut TcpStream) -> Result<(), RuntimeError> {
         DEFAULT_MAX_BODY,
     )
     .map_err(|_| RuntimeError::Message)?;
-    write(
-        stream,
-        OutgoingPacket {
-            category: 0,
-            body,
-        },
-    )
-    .await
+    write(stream, OutgoingPacket { category: 0, body }).await
 }
 /// `Player.Chat`: NotifyChat {Name = RecentLook.CharacterID, Message} for the speaker's sight.
 fn chat_packets(
@@ -221,9 +214,10 @@ fn chat_packets(
 ) -> Result<BTreeMap<i64, Vec<OutgoingPacket>>, RuntimeError> {
     let look = channel.look_packet(cid).ok_or(RuntimeError::Message)?;
     let chatter = match wire::decode(Kind::NotifyLook, &look.body, DEFAULT_MAX_BODY) {
-        Ok(Some(Message::NotifyLook { look: Some(summary), .. })) => {
-            summary.character_id.unwrap_or("").to_owned()
-        }
+        Ok(Some(Message::NotifyLook {
+            look: Some(summary),
+            ..
+        })) => summary.character_id.unwrap_or("").to_owned(),
         _ => String::new(),
     };
     let body = wire::encode(

@@ -338,5 +338,8 @@ fn panel_completion_keeps_the_trips_of_quests_with_a_play_limit() {
         .iter()
         .map(|q| (q.quest.as_str(), q.status, q.play_count, q.last_play))
         .collect();
-    assert_eq!(counts, [(FIRST_QUEST, 100, 1, 7), ("quest_raid", 100, 0, 7)]);
+    assert_eq!(
+        counts,
+        [(FIRST_QUEST, 100, 1, 7), ("quest_raid", 100, 0, 7)]
+    );
 }
