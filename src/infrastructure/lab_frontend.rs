@@ -1192,6 +1192,7 @@ impl Connection {
                 | Message::RagdollKicked(_)
                 | Message::SectorPropList(_)
                 | Message::PropBroken(_)
+                | Message::Gathering(_)
                 | Message::PickErg(_)
                 | Message::MonsterDamageReport(_)
                 | Message::CombatRecord(_)
@@ -1908,6 +1909,10 @@ impl Connection {
                 let Some(state) = self.mission.as_mut() else {
                     return Ok(());
                 };
+                if mission::forward_gathering(state, &gathering) {
+                    tracing::info!("mission gathering sent to its player; values omitted");
+                    return Ok(());
+                }
                 let contents = assets.mission().ok_or(RuntimeError::Profile)?;
                 let Some(plan) = mission::gathering(
                     state,

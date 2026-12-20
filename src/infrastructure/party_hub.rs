@@ -1035,6 +1035,21 @@ impl PartyHub {
             s.push(p.cid, Notice::Play(Box::new(message.clone())));
         }
     }
+    /// A host message about one player that only that player's replica applies
+    /// (MicroPlay.GetPlayer(tag), e.g. GatheringMessage). False without such a player.
+    pub fn play_for(&self, party_id: i64, slot: i32, message: &Message) -> bool {
+        let s = self.lock();
+        let Some(player) = s
+            .parties
+            .get(&party_id)
+            .and_then(|e| e.play.as_ref())
+            .and_then(|p| p.players.get(&slot).copied())
+        else {
+            return false;
+        };
+        s.push(player.cid, Notice::Play(Box::new(message.clone())));
+        true
+    }
     /// QueryMicroPlayInfo at StartGame: the snapshot every other player starts from.
     pub fn start_play(&self, party_id: i64, from: i64, snapshot: Snapshot) {
         let mut s = self.lock();
@@ -1610,6 +1625,15 @@ mod tests {
         assert!(a.try_recv().is_err());
         assert!(hub.give(100, 1, "gold", 5));
         assert!(matches!(b.try_recv(), Ok(Notice::Give { count: 5, .. })));
+        // A message about one player reaches that player's replica alone.
+        let gathering = Message::Gathering(crate::protocol::mission::Gathering {
+            entity_name: Some("rock".into()),
+            gather_tag: 1,
+        });
+        assert!(hub.play_for(100, 1, &gathering));
+        assert!(matches!(b.try_recv(), Ok(Notice::Play(m)) if *m == gathering));
+        assert!(a.try_recv().is_err());
+        assert!(!hub.play_for(100, 3, &gathering));
         assert_eq!(hub.slot_of(100, 2), Some(1));
         // Without a started play nobody is elected; with one, the other player becomes
         // the master in slot 0 and the game host.

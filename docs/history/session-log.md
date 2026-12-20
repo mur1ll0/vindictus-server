@@ -4321,3 +4321,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: B3 CC1–CC6c testáveis.
 - Commits: este commit (docs).
 - Pendente / próxima ação: operador testa B3 CC1–CC6c (coleta exige a coleta aprendida com a Meve).
+
+## 2026-12-20 — CC6c em grupo: coleta de outro jogador (B5 MP9)
+- Feito: `GatheringMessage` passa a ser mensagem do host (`MicroPlayHost`, como no `BattleServiceProxy`; a de um membro é ignorada). Com a etiqueta de outro jogador, `minimum_mission::forward_gathering` manda a mensagem só à réplica desse jogador pelo `PartyHub::play_for` (`Notice::Play`), e o frontend dele roda `gathering`/`gathering_give` com o próprio inventário, história, habilidades e pontos de coleta; etiqueta sem jogador é ignorada (o original responde `Fail_InvaildCID` sem mensagem). Limite: o `LootedCidList` do jogador fica na réplica dele, não no snapshot do host (reentrada).
+- Verificação: `--lib party_hub` 7 OK (`play_for` no teste do hub); PostgreSQL `mission` 13 OK (o teste da coleta cobre o repasse a um segundo jogador, etiqueta sem jogador e a do próprio host); `cargo clippy --lib --tests` 0 avisos. Logs `.cache/verification/gather-b5-*.log`.
+- Cliente: `docs/client-tests/B5-multijogador.md`, entrada MP9.
+- Commits: este commit (feat(mission): forward gathering); Docker logo depois.
+- Pendente / próxima ação: operador testa B3 CC1–CC6c e, em grupo, B5 MP9.

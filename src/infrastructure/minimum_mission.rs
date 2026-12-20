@@ -2067,9 +2067,23 @@ pub struct Gathered {
     pub required_exp: i32,
 }
 
+/// GatheringMessage of another player's tag at the host: MicroPlay.GetPlayer(tag) loots
+/// for that player, whose frontend owns its inventory, story drops and gathering
+/// experience, so the message reaches that player's replica alone through the party
+/// authority. False when the tag is this player's (the loot runs here) or no player of
+/// the play holds it (Loot answers Fail_InvaildCID without a message).
+pub fn forward_gathering(mission: &Mission, gathering: &wire::Gathering) -> bool {
+    gathering.gather_tag != mission.member.slot
+        && mission.party.play_for(
+            mission.party_id,
+            gathering.gather_tag,
+            &Message::Gathering(gathering.clone()),
+        )
+}
+
 /// GatheringMessage(EntityName, GatherTag): Loot of the current sector's rock by this
-/// player. None when the play has no such rock, the tag is another player's (that
-/// player's frontend owns its inventory and gathering experience; B5) or the name is null.
+/// player. None when the play has no such rock, the tag is another player's (see
+/// `forward_gathering`) or the name is null.
 pub fn gathering(
     mission: &mut Mission,
     contents: &MissionContents,

@@ -10531,7 +10531,45 @@ async fn minimum_mission_gathering_rock_gives_its_item_and_the_ability_bonus() {
     let contents = assets.mission().unwrap();
     minimum_mission::start_game(&mut mission, contents, &mut OsMissionRandom).unwrap();
     assert!(minimum_mission::move_sector(&mut mission, contents, "", 1).unwrap());
-    // Another player's tag is that player's own frontend's to process.
+    // Another player's tag is that player's own frontend's to process: the host sends
+    // the message to that player's replica alone.
+    let (mailbox, mut inbox) = tokio::sync::mpsc::channel(4);
+    mission.party.register(99, "other", mailbox);
+    mission
+        .party
+        .add_player(
+            mission.party_id,
+            1,
+            vindictus_server::infrastructure::party_hub::Player { cid: 99, level: 1 },
+        )
+        .unwrap()
+        .unwrap();
+    while inbox.try_recv().is_ok() {}
+    let other = mission_wire::Gathering {
+        entity_name: Some("gathering_s3ep1".to_owned()),
+        gather_tag: 1,
+    };
+    assert!(minimum_mission::forward_gathering(&mission, &other));
+    assert!(matches!(
+        inbox.try_recv(),
+        Ok(vindictus_server::infrastructure::party_hub::Notice::Play(m))
+            if *m == MissionMessage::Gathering(other.clone())
+    ));
+    // No player holds tag 3; the host's own tag stays here.
+    assert!(!minimum_mission::forward_gathering(
+        &mission,
+        &mission_wire::Gathering {
+            gather_tag: 3,
+            ..other.clone()
+        }
+    ));
+    assert!(!minimum_mission::forward_gathering(
+        &mission,
+        &mission_wire::Gathering {
+            gather_tag: 0,
+            ..other.clone()
+        }
+    ));
     assert!(
         minimum_mission::gathering(
             &mut mission,

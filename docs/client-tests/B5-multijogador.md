@@ -78,3 +78,11 @@ Pré-condição: A e B em party.
 - [ ] MP7-2: dentro de uma dungeon, a party continua conversando pelo chat de party.
 - [ ] MP7-3: (se houver o botão de pedir ajuda/professor) o host solo de nível 1 pede professor → resposta de que ninguém aceitou; com nível maior que 1 → aviso de nível; em party → aviso de que não pode em multijogador.
 Limites conhecidos: assistência por professor nunca encontra candidato no servidor recuperado (TeacherFinder sem candidatos), então ninguém entra como assistente.
+
+### MP9 — coleta de um jogador que não é o host
+Pré-condição: A (host) e B em party numa quest com pedras de coleta (ex.: `quest_s3_ep1_02`), B com a coleta aprendida na Meve; para o bônus, B com a peça de habilidade `ability_etc_s3ch1_drop_bonus_orb_lvl2_*` equipada.
+- [ ] MP9-1: B coleta uma pedra comum → o item chega à mochila de B (não de A); às vezes B recebe "experiência de manufatura +1".
+- [ ] MP9-2: B tenta a mesma pedra de novo → aviso de que já coletou; A ainda consegue coletar a mesma pedra.
+- [ ] MP9-3: B sem a coleta aprendida → aviso de pontos insuficientes para B.
+- [ ] MP9-4: com a peça do bônus, quando sai o bônus os dois veem o aviso "habilidade de item ativada" com o nome de B, e o item extra vai para B.
+Limites conhecidos: a marca de "já coletou" de B fica no estado de B; se B sair e reentrar na missão, a pedra pode aceitar B de novo.

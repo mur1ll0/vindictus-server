@@ -358,4 +358,4 @@ Pré-condições: `game` reconstruído com este passo; personagem com a coleta a
 - [ ] Pedra rara (`rare_gathering_*`, `RequiredExp` 90) com coleta abaixo de 90 → aviso de pontos de coleta insuficientes, sem item.
 - [ ] Com a peça do bônus (`orb_lvl2`) numa pedra `gathering_s3ep1` → às vezes o aviso "habilidade de item ativada" e um `gathering_orb_lvl2` a mais, além do item normal.
 - [ ] Sem a coleta aprendida → aviso de pontos de coleta insuficientes.
-Limites conhecidos: em grupo (B5), a coleta de outro jogador é processada pelo servidor desse jogador; a fadiga (`HasRewardPanalty`) não existe na região. O texto exato dos avisos vem do cliente (relatar o que aparece).
+Limites conhecidos: a coleta em grupo está no roteiro B5 (`B5-multijogador.md`, MP9); a fadiga (`HasRewardPanalty`) não existe na região. O texto exato dos avisos vem do cliente (relatar o que aparece).
