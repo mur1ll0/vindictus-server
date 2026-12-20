@@ -4300,3 +4300,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: `docs/client-tests/B3-equipamento.md`, entrada CC6b.
 - Commits: este commit (feat(combine): CC6b); Docker logo depois.
 - Pendente / próxima ação: operador testa B3 CC1–CC6b; bônus na coleta só com a migração do `GatheringProcessor`.
+
+## 2026-12-20 — CC6b no Docker
+- Feito: Docker reconstruído no `eb38411` com `npc-scripts.json` reexportado (`mission.abilities`, `mission.quest_groups`; backup `.pre-cc6b.bak`), avisando a sessão N95 antes e depois.
+- Verificação: build e up exit 0; `game`, `server`, `updates` saudáveis; 0 erros no log do `game`. Logs `.cache/verification/cc6b-docker-*.log`.
+- Cliente: B3 CC1–CC6b testáveis.
+- Commits: este commit (docs).
+- Pendente / próxima ação: operador testa B3 CC1–CC6b; bônus na coleta só com a migração do `GatheringProcessor`.
