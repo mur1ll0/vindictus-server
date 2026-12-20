@@ -4195,3 +4195,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: N95-2a a repetir (roteiro atualizado); N95-4 marcado bloqueado até decidir Donegal.
 - Commits: (este)
 - Pendente / próxima ação: operador repete o N95-2a; decidir Donegal (raid no `QuestSet` 34 ou editar o filme).
+
+## 2026-12-20 — N95-4: onde o NA mostra Donegal
+- Feito: medição só de leitura nos arquivos do NA (`F:\Games\vindictus\hfsExtracted\scaleform`): `QuestDistrictSelection.gfx` do NA (85.035 bytes; o do 1.69 tem 60.184) tem as áreas `MC_Area35`/`MC_Area36` além das do 1.69; `SailingMapDialog.gfx` (mapa de Berbhe) tem 34–47 e depende da cidade. Interface do filme do NA compatível com o `client.dll` 1.69: as 5 chamadas (`activateMapArea`, `hideAllMapArea`, `showMapArea`, `setBGS3`, `setCombatDistrict`) existem, `activateMapArea` ganhou só o 6º parâmetro opcional `isTestOperation`, mesmos `FSCommand`; 7 texturas novas. Roteiro N95 atualizado com o caminho proposto (filme do NA na cópia de laboratório + região 36 na lista do `patch_quest_districts.py`).
+- Verificação: leitura de strings e cabeçalhos de função dos dois filmes.
+- Cliente: nenhum teste novo.
+- Commits: (este)
+- Pendente / próxima ação: decisão do operador sobre trocar o filme; antes, o operador repete o N95-2a.
