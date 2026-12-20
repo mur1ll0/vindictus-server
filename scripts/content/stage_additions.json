@@ -13,6 +13,10 @@
   "MaxLevel": {
    "from": "90",
    "to": "95"
+  },
+  "S3EP5_X1": {
+   "from": "3.09.00",
+   "to": "3.04.01"
   }
  },
  "level_exp": {
@@ -415,7 +419,7 @@
  "feature_rows": [
   {
    "Feature": "S3EP7_X1",
-   "template": "S3EP5",
+   "template": "S3EP4_X1",
    "_doc": "the Dullahan raid (QuestInfo S3EP7_X1&&!S4EP4 in the NA)"
   },
   {
@@ -712,5 +716,6 @@
    "RestrictionCount": 0,
    "Feature": "S3EP7_X1"
   }
- ]
+ ],
+ "_doc_features": "The client enables a feature only below its CurrentVer (EN-EU-X-GM 3.09.00): the board kept Rohorrain Plains closed with the Eochaid raid on S3EP5_X1 = 3.09.00 while the Lugh raid (S3EP4_X1 = 3.04.01) opened (N95-2a, 2026-12-19); the server takes <=. S3EP5_X1 and S3EP7_X1 take the EP4 raid value; S3EP5 (EP5 free battles, no sectors) stays as the 1.69 has it."
 }

@@ -4146,3 +4146,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: roteiro `docs/client-tests/N95-nivel-95.md` pronto, sem bloqueio.
 - Commits: (este)
 - Pendente / próxima ação: sessão de cliente pelo roteiro N95, checkpoint N95-2a (Eochaid no `3_19`) primeiro.
+
+## 2026-12-19 — N95-2a, relato de cliente: região do EP5 sem clique
+- Feito: relato do operador (MiriLab, nível 90, launcher da pasta `.cache/play-client`): "Rohorrain Plains" aparecia no quadro sem clique. Medido: o launcher manteve a cópia de laboratório (`server.dll` `3873faf6…`, banco com N95); o servidor dá e manda a raid (`game_quests`: `quest_s3_ep5_eochaid` revelada; `QuestOwner.progress` só filtra *feature* desligada no servidor). No cliente, `client.dll` `0x38275560` monta o quadro e, por região, `0x3826fa40` percorre as fases da personagem: conta a fase do `QuestSet` se a `Feature` dela (coluna 19 do `SELECT` do `engine.dll`, gravada em `QuestInfo+0x14c`; `QuestSet` em `+0xa4`) estiver ligada no `FeatureMatrix` do cliente. Região do cliente `en-eu-x-gm` (launcher). A raid do Lugh (`S3EP4_X1` = 3.04.01) abre e a do Eochaid (`S3EP5_X1` = 3.09.00 = `CurrentVer`) não: o cliente liga só abaixo do `CurrentVer` (bate com a nota da `Delia` 3.09.00 no `lab_content_additions.json`); o servidor aceita igual. A comparação dentro do `engine.dll` não foi lida. Correção de dados em `stage_additions.json`: `S3EP5_X1` 3.09.00→3.04.01 e `S3EP7_X1` copiada de `S3EP4_X1` (3.04.01); `S3EP5` (batalhas livres do EP5, sem setor) inalterada. Perfis republicados (`refresh_item_content.py --force`) e cópia do cliente reaplicada.
+- Verificação: camada no servidor conferida (`S3EP5_X1`/`S3EP7_X1` 3.04.01, `S3EP5` 3.09.00, `S3EP7` vazia); `test_stage_imports` OK; logs em `.cache/verification/n95/`.
+- Cliente: N95-2a a repetir (entrada atualizada no roteiro).
+- Commits: (este)
+- Pendente / próxima ação: operador repete o N95-2a com a MiriLab.

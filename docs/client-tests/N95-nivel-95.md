@@ -31,6 +31,7 @@ Pré-condição: `server.dll` da cópia com o patch de entidades (`3873faf6…`;
 - [ ] Ele anda, ataca (investida, golpe frontal, combo, salto para trás) e recebe dano; não fica em pose T.
 - [ ] Ao morrer, a fase termina com a tela de recompensa; caem materiais `etc_eochaid_*` (presa, crina, garra, cauda).
 - [ ] Relogar → os materiais continuam no inventário.
+Relato 19/12 (MiriLab, nível 90): "Rohorrain Plains" aparecia sem clique. Causa: o quadro só conta fases cuja `Feature` está ligada no banco do cliente, e o cliente só liga *features* **abaixo** do `CurrentVer` (3.09.00); a raid usava `S3EP5_X1` = 3.09.00. Corrigido: `S3EP5_X1` e `S3EP7_X1` = 3.04.01 (valor da raid do Lugh). As batalhas livres do EP5 (`S3EP5`) continuam fechadas de propósito (sem setor).
 Limites conhecidos: sem montaria, escalada, balistas e ponto fraco (classe substituta); os objetivos de bônus `weakpoint_break` e `armorbroken` podem não disparar. Se o cliente fechar ao nascer o chefe, guardar o relatório de `Documents\Vindictus EU GM\Report Error` e parar aqui.
 
 ### N95-2b — Drops do Lugh (`quest_s3_ep4_lughlamhfada`)
