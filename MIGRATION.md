@@ -18,7 +18,7 @@ Migração completa: **NÃO CONCLUÍDA**.
 ## Próxima ação retomável
 
 0. Trilha N95 (nível 95): **parado no operador** — sessão de cliente pelo roteiro `docs/client-tests/N95-nivel-95.md`, checkpoint N95-2a (Eochaid no `3_19`) primeiro; camada ligada pelo marcador `.cache/private-content/stage-imports/enabled`.
-0a. Relato Mirilab (19/12): carga (peso) pela classe e nível da personagem corrigida para todas as classes (B3 PW1, `base_loads` em `npc-scripts.json`); Draker Mastery acima do rank 8 parada na decisão D-MP1 (C4 MP1); refino e qualidade (tier azul/roxo/laranja) das peças nível 90 da Regina dependem do Combine Craft (B3 item 5), o painel agora explica a falta de refino. Perfis republicados e Docker reconstruído em 19/12 (inclui o `d54c48d` da N95, cujo refresh das 22:04 tinha falhado).
+0a. Relato Mirilab (19/12): carga (peso) pela classe e nível da personagem corrigida para todas as classes (B3 PW1, `base_loads` em `npc-scripts.json`); Draker Mastery: rank 9 liberado (decisão D-MP1 do operador, 19/12; ranks 10–12 fora pelo teto 95), cliente C4 MP1; refino e qualidade (tier azul/roxo/laranja) das peças nível 90 da Regina dependem do Combine Craft (B3 item 5), o painel agora explica a falta de refino. Perfis republicados e Docker reconstruído em 19/12 (inclui o `d54c48d` da N95, cujo refresh das 22:04 tinha falhado).
 1. Rebuild do Docker (`COMPOSE_PARALLEL_LIMIT=1 docker compose build`, depois `docker compose up -d --wait`) e sessão de cliente do operador pelo roteiro `docs/client-tests/B5-pets.md` (checkpoints P3 e P6).
 2. Miri: aceita no cliente em 02/11/2026 (combate, grade e customização MG1–MG4, teclas da Delia regravadas MI45; `docs/future/miri-class-port.md`); branch `feat/miri-class` no `main`. Pendentes no cliente: B4 I3 (modelo substituto pelo painel, MG6), MI1–MI3 e MI30–MI36 sem relato isolado.
    - B2 RL1 (do ramo do `engine.dll`): rodar no cliente (barco sem trava; `engine.dll` do laboratório já com o patch).
@@ -51,7 +51,6 @@ Migração completa: **NÃO CONCLUÍDA**.
 Testes de cliente adiados do B0: aprender skill nova com ouro (B1.2), empilhar pilhas da mesma classe (B1.4 ou B2.6), usar consumível pela barra (B2.5).
 
 Decisões pendentes:
-- D-MP1 Miri (19/12): liberar o rank 9 da Draker Mastery (nível 90, 520 AP; no NA atrás de `S3EP10_1&&Miri`, ausente no 1.69, por isso descartado pela importação)? Ranks 10–12 exigem nível 100–120, acima do teto 95. As maestrias de arma das classes do 1.69 vão ao rank 10 ou 11.
 - Launcher (`docs/future/game-launcher.md` §5): D-L5 assinatura do exe (D-L2, D-L3, D-L4 e D-L6 decididos em 03/11).
 - Social/PvP (`docs/social-systems.md`, `docs/nexon-services-replacement.md`): D-S1 amigos (Messenger próprio recomendado), D-S2 PvP (host jogador recomendado, ou lançador próprio do DS); I-A4, I-P4 e I-P5 opcionais do operador.
 - Customização: poses animadas e rotação dos atores da grade (opcional, comando `cc_create_character_selection_play_sequence` do NA).

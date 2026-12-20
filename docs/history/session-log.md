@@ -4167,3 +4167,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: N95-2a a repetir com a MiriLab.
 - Commits: (este)
 - Pendente / próxima ação: operador repete o N95-2a.
+
+## 2026-12-19 — D-MP1: Draker Mastery da Miri até o rank 9 (MP1)
+- Feito: decisão do operador (19/12/2026): liberar o rank 9 da `skill_miri_draker_mastery`. `class_imports.py` ganha `FEATURE_OVERRIDES` (por classe, tabela e (skill, rank)), aplicado antes do filtro de features desconhecidas: o rank 9 do NA (`S3EP10_1&&Miri`, nível 90, 520 AP, descrição `_7`) entra sob a feature `Miri`; ranks 10–12 (`S4EP4/9/12`, níveis 100–120) seguem fora pelo teto 95. `miri.db3` refeito (backup `miri.db3.pre-dmp1.bak`): única diferença é a linha 8042 do `SkillRankInfo`. Perfis republicados e cópia do cliente reaplicada (`SkillRankInfo` do `.cache/play-client/sql/heroes.db3` com o rank 9), coordenado com a sessão N95.
+- Verificação: `test_class_imports` 12 OK (o novo falha sem o override); `skill-profile` exportado à parte e validado por `inspect-minimum-creation-assets` (`assets_validated: true`); `refresh_item_content.py --force` 1.223 s, `game` saudável, 0 erros; `apply_lab_content_additions.py --apply` exit 0. Logs em `.cache/verification/prof/` (`*-dmp1*`, `apply*.log`).
+- Cliente: C4 MP1 (treinar do rank 8 ao 9 com a `Mirilab`, 520 AP).
+- Commits: este commit (feat(miri): Draker Mastery rank 9).
+- Pendente / próxima ação: operador testa C4 MP1 e B3 PW1; Combine Craft na sessão própria.

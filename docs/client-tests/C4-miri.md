@@ -559,8 +559,11 @@ Relatar: cada botão, e a peça que ainda mostrar pele ou ficar descolada.
 
 Resultado da MG1–MG4, MI44 e MI45 (02/11/2026, `GradeMiri`, `MiriLab`, `DeliaLab`): o operador confirmou "a Miri e a Delia funcionando perfeitamente". Grade, customização (cabelos, *body type*, roupas de amostra sem a pele atravessando), criação até a cidade e volta à seleção ok; dragão do SP5 e Tab ok; teclas da Delia ok. Ao sair, o jogo gravou um `config_delia_ex.cfg` novo de 2.883 bytes, idêntico byte a byte aos da Fiona e da Miri (SHA-256 `9625543c…`): os padrões EU bastam para uma classe nova. Sem relato isolado: MI1–MI3 e MI30–MI36. Modelo substituto pelo painel (MG6): entrada I3 do `B4-painel.md`, pendente.
 
-### MP1 — Draker Mastery acima do rank 8 (decisão do operador)
+### MP1 — Draker Mastery até o rank 9 (decisão D-MP1)
 Causa (relato Mirilab, 19/12/2026): a tabela do NA tem os ranks 9–12 da `skill_miri_draker_mastery` (níveis 90/100/110/120, AP 520/640/760/880) atrás das features `S3EP10_1&&Miri`, `S4EP4`, `S4EP9` e `S4EP12`, que o 1.69 não tem; a importação (`scripts/content/class_imports.py`) descarta linhas com feature desconhecida, e o servidor não deixa treinar um rank sem linha (o clique não faz nada; o log do `game` mostra "minimum skill training processed" com `changed=false`). Só a Miri é afetada: é a única linha de rank que a importação descartou. As maestrias de arma das classes do 1.69 vão até o rank 10 ou 11.
-Pré-condições: decisão do operador (ver `MIGRATION.md`, decisões pendentes); depois da mudança na camada de importação e do refresh dos perfis.
-- [ ] Com a `Mirilab` no rank 8 e AP suficiente, treinar a maestria → passa ao rank seguinte, de acordo com a decisão.
-Limites conhecidos: ranks com nível acima de 95 continuam fora (teto do laboratório).
+Decisão do operador (19/12/2026): liberar o rank 9 (nível 90, 520 AP) sob a feature `Miri` (`FEATURE_OVERRIDES` em `class_imports.py`).
+Pré-condições: perfis republicados e cópia do cliente reaplicada (`apply_lab_content_additions.py --apply`); `Mirilab` nível 90, Draker Mastery no rank 8, AP ≥ 520.
+- [ ] Abrir as skills → a Draker Mastery mostra o próximo rank (descrição do rank 7 do jogo, `_7`) com custo de 520 AP.
+- [ ] Treinar → passa ao rank 9 (o AP cai 520); o log do `game` mostra "minimum skill training processed" com `changed=true`.
+- [ ] Relogar → continua no rank 9; não há rank seguinte para treinar.
+Limites conhecidos: ranks 10–12 (níveis 100–120) seguem fora, acima do teto 95.

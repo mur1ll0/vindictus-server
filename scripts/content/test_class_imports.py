@@ -127,6 +127,18 @@ class ClassImportsTest(unittest.TestCase):
             # The NA shop becomes the 1.69 shop with the same recipes, after its last row.
             self.assertEqual(db.execute('SELECT * FROM CraftShopInfo').fetchall(), [('_Craft', 41, 'recipe_draker')])
 
+    def test_draker_mastery_rank_9_opens_under_the_class_feature(self):
+        # D-MP1: the NA rank 9 behind S3EP10_1&&Miri takes the Miri feature; rank 10 (S4EP4) stays out.
+        with closing(sqlite3.connect(self.na)) as db:
+            db.execute("INSERT INTO SkillInfo VALUES('skill_miri_draker_mastery', 'miri')")
+            db.executemany('INSERT INTO SkillRankInfo VALUES(?,?,?)', [('skill_miri_draker_mastery', 8, 'Miri'),
+                           ('skill_miri_draker_mastery', 9, 'S3EP10_1&&Miri'), ('skill_miri_draker_mastery', 10, 'S4EP4')])
+            db.commit()
+        class_imports.build('miri', 'draker', 11, 10, self.na, self.base, self.out)
+        with closing(sqlite3.connect(self.imported)) as db:
+            ranks = db.execute("SELECT Rank, Feature FROM SkillRankInfo WHERE SkillID='skill_miri_draker_mastery' ORDER BY Rank").fetchall()
+        self.assertEqual(ranks, [(8, 'Miri'), (9, 'Miri')])
+
     def test_server_overlay_converts_columns_masks_features_and_stats(self):
         with closing(sqlite3.connect(f'file:{self.base}?mode=ro', uri=True)) as db:
             report = class_imports.install_server(db, [self.imported], {'miri': {('inner_armor', '9100'): '9044'}})

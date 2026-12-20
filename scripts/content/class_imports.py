@@ -57,6 +57,10 @@ FEATURE_TOKEN = re.compile(r'[A-Za-z0-9_.]+')
 REGION_FEATURES = {'enus': 'enEU'}
 REGION_TAGS = {'en-US': 'en-EU'}
 FEATURE_SKIP = re.compile(r'relationship|startmovie|event_', re.IGNORECASE)
+# Operator decision D-MP1 (19/12/2026): rows the NA gates behind content the 1.69 lacks, opened under
+# the class's own feature: the Miri's Draker Mastery rank 9 (level 90, 520 AP; NA `S3EP10_1&&Miri`).
+# Ranks 10-12 (S4EP4/S4EP9/S4EP12, levels 100-120) stay out: above the laboratory cap of 95.
+FEATURE_OVERRIDES = {'miri': {'SkillRankInfo': {('skill_miri_draker_mastery', 9): 'Miri'}}}
 STAT_TABLES = {'CharacterClassInfo': 'Identifier', 'CharacterBaseLoadInfo': 'Character'}
 # 1.69 classes with a female body (Fiona, Evy, Vella, Lynn, Arisha, Delia).
 FEMALE_169 = (1 << 1) | (1 << 2) | (1 << 5) | (1 << 7) | (1 << 8) | (1 << 10)
@@ -200,6 +204,11 @@ def select(na: sqlite3.Connection, base: sqlite3.Connection, name: str, weapon: 
     # never be enabled and the server's profiles refuse unknown features: they stay out.
     known_features = {r[0].lower() for r in base.execute('SELECT Feature FROM FeatureMatrix') if r[0]}
     known_features |= {r[0].lower() for r in out['FeatureMatrix'][1]}
+    for table, overrides in FEATURE_OVERRIDES.get(name, {}).items():
+        cols, rows = out[table]
+        at, skill_at, rank_at = cols.index('Feature'), cols.index('SkillID'), cols.index('Rank')
+        out[table] = (cols, [tuple(overrides[(r[skill_at], r[rank_at])] if i == at else v for i, v in enumerate(r))
+                             if (r[skill_at], r[rank_at]) in overrides else r for r in rows])
     for table, (cols, rows) in out.items():
         if 'Feature' not in cols or table == 'FeatureMatrix':
             continue
