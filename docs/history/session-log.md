@@ -4258,3 +4258,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: `docs/client-tests/B3-equipamento.md`, entrada CC4 (qual NPC/menu abre a combinação a relatar).
 - Commits: este commit (feat(combine): CC4); Docker e reexportação do perfil logo depois.
 - Pendente / próxima ação: operador testa B3 CC1–CC4; CC5 (troca de parte e extração).
+
+## 2026-12-20 — CC4 no Docker
+- Feito: `item-enhance.json` reexportado (formato 8, feature `CombineCraft` 3.01.00; backup `.pre-cc4.bak`); Docker reconstruído no `2103a08` (`COMPOSE_PARALLEL_LIMIT=1 docker compose build`, `up -d --wait`), combinado antes com a sessão N95.
+- Verificação: build e up exit 0; `game`, `server`, `updates` saudáveis; 0 erros no log do `game`. Logs `.cache/verification/cc4-docker-*.log`.
+- Cliente: B3 CC1–CC4 testáveis.
+- Commits: este commit (docs).
+- Pendente / próxima ação: operador testa B3 CC1–CC4; CC5 (troca de parte e extração).
