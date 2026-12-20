@@ -4216,3 +4216,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: `docs/client-tests/B3-equipamento.md`, entrada CC2 (e CC1b no mesmo rebuild).
 - Commits: este commit (feat(combine): CC2).
 - Pendente / próxima ação: operador testa B3 CC1/CC1b/CC2; CC3 (partes como itens: `VARIABLESTAT` sorteado na entrega, stats da parte).
+
+## 2026-12-20 — CC3: partes do Combine Craft como itens (VARIABLESTAT sorteado)
+- Feito: `ItemRequestProperty.AddVariableStat` (C#): toda criação de item sorteia o `VARIABLESTAT` de uma parte pedida sem ele. Domínio `combine_craft::roll`/`draw` (Box-Muller com `(float)` do original, `(int)` truncado e limitado; entradas sem índice de Stats consomem o sorteio sem serem gravadas; habilidade pela `Probability`, grupo desconhecido não grava nada, como o `try` do original) e `variable_stat_entity`; `minimum_give::with_variable_stat` no `apply_with` (todas as entregas pelo planejador), `System.Random` semeado com `(int)Ticks`; tooltip do painel com stats e habilidade da parte e habilidade de cada parte da peça combinada; OpenAPI e tipos TS regenerados.
+- Verificação: `cargo test --lib combine_craft` 4 OK (novo `the_roll_stays_in_the_ranges_and_draws_an_ability`); PostgreSQL `enhance` 6 OK (o teste do CC2 agora também dá uma parte sem `VARIABLESTAT` e confere o sorteio em DEF 0..+10), `panel_item_upgrade` 2 OK, `minimum_give_` 3 OK; `admin_http openapi` OK; `tsc --noEmit` OK. Docker **não** reconstruído: outra sessão tinha mudanças não commitadas na pasta; o rebuild fica para o fechamento do próximo grupo. Logs `.cache/verification/cc3-*.log`.
+- Cliente: `docs/client-tests/B3-equipamento.md`, entrada CC3.
+- Commits: este commit (feat(combine): CC3).
+- Pendente / próxima ação: operador testa B3 CC1–CC3; CC4 (combinação no NPC: mensagens `ItemCombination`/`ItemCombinationResult` a recuperar).

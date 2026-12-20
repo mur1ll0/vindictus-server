@@ -283,6 +283,23 @@ async fn apply_with(
     {
         return Err(MinimumError::Conflict);
     }
+    // ItemRequestProperty.AddVariableStat: a part requested without VARIABLESTAT gets one.
+    let rolled = gives
+        .iter()
+        .map(|g| with_variable_stat(assets, g.class, g.attributes))
+        .collect::<Result<Vec<_>, _>>()?;
+    let rolled_gives: Vec<Request<'_>> = gives
+        .iter()
+        .zip(&rolled)
+        .map(|(g, r)| Request {
+            class: g.class,
+            count: g.count,
+            bound: g.bound,
+            equipment: g.equipment,
+            attributes: r.as_ref().unwrap_or(g.attributes),
+        })
+        .collect();
+    let gives = &rolled_gives[..];
     sqlx::query("LOCK TABLE game_items,game_equippables IN SHARE ROW EXCLUSIVE MODE")
         .execute(&mut **tx)
         .await?;
@@ -679,6 +696,65 @@ async fn write(
         system,
         failure: None,
     })
+}
+
+/// ItemRequestProperty.AddVariableStat for a Combine Craft part requested without a
+/// VARIABLESTAT: the request's attributes plus the drawn one (Value, Arg = ability ID).
+/// Both draws use a System.Random seeded with (int)Ticks, as the source; a failure inside
+/// the source's try adds nothing. `None` keeps the request as it is.
+pub(super) fn with_variable_stat(
+    assets: &Assets,
+    class: &[u8],
+    attributes: &Attributes,
+) -> Result<Option<Attributes>, MinimumError> {
+    use crate::domain::{combine_craft, item_colors::ColorRandom};
+    if attributes
+        .as_slice()
+        .iter()
+        .any(|a| a.name.contains("VARIABLESTAT"))
+    {
+        return Ok(None);
+    }
+    let Some(contents) = assets.enhance.as_ref() else {
+        return Ok(None);
+    };
+    let combine = contents.combine();
+    let units: Vec<u16> = class
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|c| u16::from_le_bytes(*c))
+        .collect();
+    let Ok(text) = String::from_utf16(&units) else {
+        return Ok(None);
+    };
+    let (Some(part), Some(spec)) = (combine.part_of_class(&text), combine.variable_stat(&text))
+    else {
+        return Ok(None);
+    };
+    let ticks = super::lab_clock::utc_now()
+        .map_err(|_| MinimumError::Conflict)?
+        .ticks();
+    // (int)DateTime.Now.Ticks: the low 32 bits.
+    let seed = ticks as i32;
+    let (mut entries, mut abilities) = (ColorRandom::from_seed(seed), ColorRandom::from_seed(seed));
+    let Ok(Some((value, ability))) = combine_craft::roll(
+        combine,
+        part,
+        spec,
+        &mut || entries.next_double(),
+        &mut || abilities.next_double(),
+    ) else {
+        return Ok(None);
+    };
+    let mut list = attributes.as_slice().to_vec();
+    list.push(
+        item_attribute::Attribute::from_stored(b"VARIABLESTAT", value.as_bytes(), ability, 0)
+            .map_err(|_| MinimumError::Conflict)?,
+    );
+    Attributes::new(list)
+        .map(Some)
+        .map_err(|_| MinimumError::Conflict)
 }
 
 /// Item.InitAttribute rows, inserted in Attribute.Values order so their identity

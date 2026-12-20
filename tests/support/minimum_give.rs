@@ -8166,7 +8166,8 @@ async fn panel_item_upgrade_writes_combine_craft_parts_offline() {
 }
 /// CC2: the blacksmith refines a combined item by its main part's EnhanceType (the class
 /// has none) and a failure that destroys it gives back the drawn part with its
-/// VARIABLESTAT (Value of PS_<k>, Arg = its Arg2), listed in the fail rewards.
+/// VARIABLESTAT (Value of PS_<k>, Arg = its Arg2), listed in the fail rewards. CC3: a part
+/// given without VARIABLESTAT gets one drawn (AddVariableStat).
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL"]
 async fn minimum_enhance_refines_a_combined_item_and_gives_back_its_part() {
@@ -8198,6 +8199,7 @@ async fn minimum_enhance_refines_a_combined_item_and_gives_back_its_part() {
         v["combine_parts"] = json!([{"source_index":0,"id":1,"group_utf16":key("g1"),"item_utf16":key("synthetic_cash"),
             "changing_material_group":1,"stats":vec![0; 18],"enhance_type":key("BAG"),"quality_type":null,
             "enchant_max_level":null,"ability_group":null,"feature":null}]);
+        v["variable_stats"] = json!([{"source_index":0,"item_utf16":key("synthetic_cash"),"spec":key("DEF(10)"),"feature":null}]);
     });
     let assets = skill_assets(&p, 0)
         .await
@@ -8303,6 +8305,31 @@ async fn minimum_enhance_refines_a_combined_item_and_gives_back_its_part() {
     .await
     .unwrap();
     assert_eq!(part, [(b"2;7".to_vec(), 900, 0)]);
+    // CC3: a part given without VARIABLESTAT gets one drawn inside its range (DEF 0..+10).
+    // The lab grant needs the character offline.
+    sqlx::query("UPDATE game_character_info SET is_connected=false WHERE id=1")
+        .execute(&p)
+        .await
+        .unwrap();
+    assert_eq!(
+        minimum_give::lab_grant(&p, &assets, Some(1), "synthetic_cash", 1, 9)
+            .await
+            .unwrap(),
+        Ok(1)
+    );
+    let drawn: Vec<(Vec<u8>, i32)> = sqlx::query_as(
+        "SELECT a.value_bytes, a.arg FROM game_items i JOIN game_item_attributes a ON a.item_id=i.id
+         WHERE i.owner_id=1 AND i.item_class_utf16=$1 AND a.attribute_bytes=$2 ORDER BY i.id",
+    )
+    .bind(utf16("synthetic_cash"))
+    .bind(b"VARIABLESTAT".to_vec())
+    .fetch_all(&p)
+    .await
+    .unwrap();
+    assert_eq!(drawn.len(), 2);
+    let value = String::from_utf8(drawn[1].0.clone()).unwrap();
+    let delta: i32 = value.strip_prefix("2;").unwrap().parse().unwrap();
+    assert!((0..=10).contains(&delta) && drawn[1].1 == 0, "{value}");
     cleanup_game_pool(a, p, s).await;
 }
 /// "Reach a level": the level, then the plan's mission quests through the game's success

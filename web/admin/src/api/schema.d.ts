@@ -2113,6 +2113,8 @@ export interface components {
             source: string;
         };
         ItemTooltip: {
+            /** @description The item ability (AbilityClass) a Combine Craft part item carries (VARIABLESTAT Arg). */
+            ability?: string | null;
             /** @description The category text (Weapon, Pants, Consumable, ...) or the raw Category. */
             category?: string | null;
             /** @description The item's three colors (game_equippables), 0xRRGGBB. */
@@ -2794,6 +2796,8 @@ export interface components {
         };
         /** @description One Combine Craft part: its name and its item's Rarity (3 blue, 4 purple, 5 orange). */
         TooltipPart: {
+            /** @description The ability of the part (PS Arg2), as its AbilityClass. */
+            ability?: string | null;
             name: string;
             /** Format: int32 */
             rarity?: number | null;

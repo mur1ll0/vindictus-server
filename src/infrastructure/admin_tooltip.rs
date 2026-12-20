@@ -76,6 +76,8 @@ pub struct ItemTooltip {
     /// Combine Craft parts in COMBINATION order (the first is the main part, whose tier is
     /// the piece's); empty for other items.
     pub parts: Vec<TooltipPart>,
+    /// The item ability (AbilityClass) a Combine Craft part item carries (VARIABLESTAT Arg).
+    pub ability: Option<String>,
 }
 
 /// One Combine Craft part: its name and its item's Rarity (3 blue, 4 purple, 5 orange).
@@ -84,6 +86,8 @@ pub struct TooltipPart {
     pub name: String,
     pub rarity: Option<i32>,
     pub rarity_name: Option<String>,
+    /// The ability of the part (PS Arg2), as its AbilityClass.
+    pub ability: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, utoipa::ToSchema)]
@@ -218,9 +222,13 @@ pub(super) fn build(
         let tokens: Vec<&str> = combination.value.split(';').collect();
         tip.parts = tokens
             .chunks_exact(2)
-            .filter_map(|pair| pair[1].trim().parse::<i32>().ok())
-            .filter_map(|id| contents.combine().part(id))
-            .map(|part| {
+            .enumerate()
+            .filter_map(|(k, pair)| Some((k, pair[1].trim().parse::<i32>().ok()?)))
+            .filter_map(|(k, id)| Some((k, contents.combine().part(id)?)))
+            .map(|(k, part)| {
+                let ability = attribute(&crate::domain::combine_craft::parts_stat_name(k))
+                    .and_then(|a| contents.combine().ability_class(a.arg2))
+                    .map(str::to_owned);
                 let rarity = names
                     .item_info(&part.item_class)
                     .and_then(|i| i.get("r")?.as_i64())
@@ -232,9 +240,40 @@ pub(super) fn build(
                     rarity,
                     rarity_name: rarity
                         .and_then(|r| names.text(&format!("GAMEUI_HEROES_ITEMTOOLTIP_RARITY_{r}"))),
+                    ability,
                 }
             })
             .collect();
+    }
+    // A Combine Craft part item: its VariableStat (part stats plus the drawn deltas) and
+    // the ability its VARIABLESTAT Arg names.
+    if let (Some(variable), Some(contents)) = (
+        attribute("VARIABLESTAT"),
+        assets.and_then(|a| a.enhance.as_ref()),
+    ) && let Some(part) = contents.combine().part_of_class(input.class)
+    {
+        if let Ok(Some(lines)) =
+            crate::domain::combine_craft::variable_stat_entity(part, &variable.value)
+        {
+            for key in STAT_ORDER {
+                if let Some((_, value)) = lines.iter().find(|(n, v)| *n == key && *v != 0) {
+                    tip.stats.push(TooltipStat {
+                        key: key.to_owned(),
+                        label: names
+                            .text(&format!(
+                                "GAMEUI_HEROES_ITEMSTAT_{}",
+                                key.to_ascii_uppercase()
+                            ))
+                            .unwrap_or_else(|| key.to_owned()),
+                        value: *value,
+                    });
+                }
+            }
+        }
+        tip.ability = contents
+            .combine()
+            .ability_class(variable.arg)
+            .map(str::to_owned);
     }
 
     // Item.Stat and durability, as the game computes them.

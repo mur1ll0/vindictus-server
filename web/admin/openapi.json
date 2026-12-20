@@ -6722,6 +6722,13 @@
           "parts"
         ],
         "properties": {
+          "ability": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The item ability (AbilityClass) a Combine Craft part item carries (VARIABLESTAT Arg)."
+          },
           "category": {
             "type": [
               "string",
@@ -8715,6 +8722,13 @@
           "name"
         ],
         "properties": {
+          "ability": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The ability of the part (PS Arg2), as its AbilityClass."
+          },
           "name": {
             "type": "string"
           },

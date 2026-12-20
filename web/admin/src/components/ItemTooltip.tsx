@@ -10,6 +10,11 @@ export const RARITY_COLOR: Record<number, string> = { 1: '#e5e5e5', 2: '#aaed7d'
 /** The Combine Craft tier names the operator uses (part Rarity 3, 4, 5). */
 export const TIER_NAME: Record<number, string> = { 3: 'Azul', 4: 'Roxo', 5: 'Laranja' };
 
+/** ability_def_s3ch1_damage_shield_lv1 → "def s3ch1 damage shield lv1". */
+function abilityText(ability: string | null | undefined) {
+  return (ability ?? '').replace(/^ability_/, '').replaceAll('_', ' ');
+}
+
 function tierText(rarity: number | null | undefined, name: string | null | undefined) {
   const tier = rarity != null ? TIER_NAME[rarity] : undefined;
   return [tier, name].filter(Boolean).join(' · ') || (rarity != null ? `Raridade ${rarity}` : 'sem raridade');
@@ -90,6 +95,18 @@ export function ItemTooltipBox({ item }: { item: CharacterItem }) {
               <span className="shrink-0 text-[#acacac]">{tierText(p.rarity, null)}</span>
             </p>
           ))}
+          {t.parts
+            .filter((p) => p.ability)
+            .map((p, i) => (
+              <p key={`ability-${i}-${p.ability}`} className="text-[#aaed7d]">
+                Habilidade: {abilityText(p.ability)}
+              </p>
+            ))}
+        </Section>
+      )}
+      {t.ability && t.parts.length === 0 && (
+        <Section>
+          <p className="text-[#aaed7d]">Habilidade: {abilityText(t.ability)}</p>
         </Section>
       )}
       {((t.quality ?? 0) > 0 || t.enchants.length > 0) && (

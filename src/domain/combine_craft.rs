@@ -235,6 +235,13 @@ impl Contents {
     pub fn ability_id(&self, class: &str) -> Option<i32> {
         self.abilities.get(class).copied()
     }
+    /// GetAbilityClassInfo(id).AbilityClass.
+    pub fn ability_class(&self, id: i32) -> Option<&str> {
+        self.abilities
+            .iter()
+            .find(|(_, v)| **v == id)
+            .map(|(k, _)| k.as_str())
+    }
 }
 
 /// Convert.ToInt32(string) of a token (leading/trailing white space and a sign allowed).
@@ -323,6 +330,15 @@ pub fn parts_stat_entity(
     let Some(part) = contents.part(arg) else {
         return Ok(None);
     };
+    variable_stat_entity(part, value)
+}
+
+/// VariableStat.Stat of a part item (GetCombineCraftPartStat of its own class): the same
+/// sums as a PartsStat entity; `None` without a delta.
+pub fn variable_stat_entity(
+    part: &Part,
+    value: &str,
+) -> Result<Option<Vec<(&'static str, i32)>>, CombineError> {
     let deltas = value_deltas(value)?;
     if deltas.is_empty() {
         return Ok(None);
@@ -367,6 +383,15 @@ impl Range {
 /// raises the maximum, "%" makes it a percentage of the part's stat (integer division).
 /// Stats without a Stats index are not written.
 pub fn ranges(part: &Part, spec: &str) -> Result<Vec<Range>, CombineError> {
+    Ok(entries(part, spec)?
+        .into_iter()
+        .filter_map(|(_, range)| range)
+        .collect())
+}
+
+/// Every entry of the spec with its bounds (name, min, max) and, when the stat has a Stats
+/// index, its Range; AddVariableStat rolls every entry, writes only the indexed ones.
+fn entries(part: &Part, spec: &str) -> Result<Vec<((i32, i32), Option<Range>)>, CombineError> {
     let mut out = Vec::new();
     for entry in spec.split(':') {
         if entry.is_empty() {
@@ -396,17 +421,94 @@ pub fn ranges(part: &Part, spec: &str) -> Result<Vec<Range>, CombineError> {
                 max = bound;
             }
         }
-        if let Some(index) = stat_index(name) {
-            out.push(Range {
+        let range = match stat_index(name) {
+            Some(index) => Some(Range {
                 stat: STATS[usize::try_from(index).map_err(|_| CombineError::Value)?],
                 index,
                 base,
                 min,
                 max,
-            });
-        }
+            }),
+            None => None,
+        };
+        out.push(((min, max), range));
     }
     Ok(out)
+}
+
+/// AddVariableStat's draw inside [min, max]: a normal around the middle with a sixth of the
+/// width as deviation (Box-Muller with two NextDouble), (int) truncated and clamped. A
+/// non-finite value casts to int.MinValue in the CLR, so it clamps to the minimum.
+pub fn draw(min: i32, max: i32, d: f64, e: f64) -> i32 {
+    let middle = f64::from((min.wrapping_add(max)) as f32 / 2.0);
+    let deviation = f64::from((max.wrapping_sub(min)) as f32 / 2.0 / 3.0);
+    let z = (-2.0 * d.ln()).sqrt() * (std::f64::consts::PI * 2.0 * e).sin();
+    let value = middle + deviation * z;
+    let rolled = if value.is_finite()
+        && value > f64::from(i32::MIN) - 1.0
+        && value < f64::from(i32::MAX) + 1.0
+    {
+        value.trunc() as i32
+    } else {
+        i32::MIN
+    };
+    if rolled > max {
+        max
+    } else if rolled < min {
+        min
+    } else {
+        rolled
+    }
+}
+
+/// ItemRequestProperty.AddVariableStat for a part item without VARIABLESTAT: the deltas
+/// drawn for each indexed entry and the ability drawn by Probability from the part's
+/// AbilityClassGroup (0 when the drawn class has no AbilityClassInfo). `None` when nothing
+/// is written (no spec, no indexed entry, or an unknown ability group, whose Sum throws
+/// inside the source's try). `next` is the entry Random, `ability` the group Random.
+pub fn roll(
+    contents: &Contents,
+    part: &Part,
+    spec: &str,
+    next: &mut dyn FnMut() -> f64,
+    ability: &mut dyn FnMut() -> f64,
+) -> Result<Option<(String, i32)>, CombineError> {
+    if spec.is_empty() {
+        return Ok(None);
+    }
+    let mut text = Vec::new();
+    for ((min, max), range) in entries(part, spec)? {
+        let (d, e) = (next(), next());
+        let value = draw(min, max, d, e);
+        if let Some(range) = range {
+            text.push(format!(
+                "{};{}",
+                range.index,
+                value.wrapping_sub(range.base)
+            ));
+        }
+    }
+    if text.is_empty() {
+        return Ok(None);
+    }
+    let mut id = 0;
+    if let Some(group) = part.ability_group.as_deref().filter(|g| !g.is_empty()) {
+        let rows = contents.ability_group(group);
+        if rows.is_empty() && !contents.ability_groups.contains_key(group) {
+            return Ok(None);
+        }
+        let probability = |r: &GroupAbility| r.probability.trim().parse::<f64>().unwrap_or(0.0);
+        let total: f64 = rows.iter().map(probability).sum();
+        let mut left = ability() * total;
+        for row in rows {
+            left -= probability(row);
+            if left <= 0.0 {
+                id = contents.ability_id(&row.ability_class).unwrap_or(0);
+                break;
+            }
+        }
+    }
+    Ok(Some((text.join(";"), id)))
 }
 
 /// The VARIABLESTAT text AddVariableStat writes for these deltas (ranges order).
@@ -711,6 +813,44 @@ mod tests {
         let mut wrong = choices.clone();
         wrong.swap(0, 1);
         assert_eq!(refused(&wrong), Refusal::WrongGroup);
+    }
+
+    #[test]
+    fn the_roll_stays_in_the_ranges_and_draws_an_ability() {
+        let c = contents();
+        let part = c.part(11).unwrap();
+        // d = 1 gives z = 0: the middle of [793, 932] and of [0, 1].
+        let mut middle = || 1.0;
+        let mut first = || 0.0;
+        assert_eq!(
+            roll(
+                &c,
+                part,
+                "DEF(139):Res_Critical(1)",
+                &mut middle,
+                &mut first
+            )
+            .unwrap(),
+            Some(("2;69;18;0".to_owned(), 2_000_101))
+        );
+        // Tiny d: far tails clamp to the bounds; the unknown stat still draws.
+        let mut values = [1e-300, 0.25, 1e-300, 0.75, 1.0, 0.0].into_iter();
+        let mut next = || values.next().unwrap();
+        let mut last = || 0.99;
+        assert_eq!(
+            roll(
+                &c,
+                part,
+                "DEF(139):Unknown(3):Res_Critical(1)",
+                &mut next,
+                &mut last
+            )
+            .unwrap(),
+            Some(("2;139;18;0".to_owned(), 2_000_101))
+        );
+        assert_eq!(draw(5, 10, 0.0, 0.25), 5);
+        assert_eq!(roll(&c, part, "", &mut middle, &mut first).unwrap(), None);
+        assert_eq!(c.ability_class(2_000_101), Some("ability_def_shield_lv1"));
     }
 
     #[test]

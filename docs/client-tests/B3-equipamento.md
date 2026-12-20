@@ -308,3 +308,12 @@ Pré-condições: `game` reconstruído com este passo; peça Regina com partes (
 - [ ] O mesmo numa peça feminina → quebra sem devolver partes (combinação desligada no 1.69).
 - [ ] Relogar → refino, partes devolvidas e o estado da peça (ou a peça no armazém de restauração) preservados.
 Limites conhecidos: as partes devolvidas ainda não podem ser recombinadas no NPC (CC4) nem mostram seus stats no painel (CC3).
+
+### CC3 — Partes do Combine Craft como itens
+Pré-condições: `game` reconstruído com este passo; personagem com espaço no inventário.
+- [ ] Painel → dar uma parte (ex.: `combine_apart1_upper_lv90_regina_5_1`) → no inventário do jogo aparece o item de parte; o tooltip do painel mostra DEF da parte + bônus sorteado (793…932 neste exemplo) e, nas partes tier 5 com grupo de habilidade, "Habilidade: …".
+- [ ] Dar a mesma parte de novo → o bônus sorteado muda (cada entrega sorteia).
+- [ ] Passar o mouse sobre uma peça combinada → cada parte com a sua habilidade, quando houver.
+- [ ] Tooltip do cliente da parte → relatar o que mostra (stats e habilidade vêm do `VARIABLESTAT`).
+- [ ] Relogar → a parte mantém o mesmo bônus.
+Limites conhecidos: a parte ainda não pode ser usada na combinação do NPC (CC4); drops de parte só onde o conteúdo já os tem.
