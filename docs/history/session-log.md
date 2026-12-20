@@ -4188,3 +4188,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: `docs/client-tests/B3-equipamento.md`, entrada CC1b (painel; Docker reconstruído no fechamento do CC2).
 - Commits: este commit (feat(panel): CC1b).
 - Pendente / próxima ação: CC2 (refino no ferreiro do jogo para item combinado, com devolução de partes na quebra).
+
+## 2026-12-20 — N95-2a: região 34 do quadro fixa no client.dll
+- Feito: relato do operador: depois da correção de *feature*, "Rohorran Prairie" (região 34) seguia sem clique; as regiões 30–33 abrem. Medição com o jogo aberto (`scripts/dev/lab_memory.py` e leituras pontuais, só leitura): lista de fases da MiriLab no cliente (`Quest` singleton `[0x42eb81bc]+0xa8`) contém `quest_s3_ep5_eochaid` e `quest_s3_ep7_dullahan`; `QuestInfo` carregado (`[[0x38cd2f7c]+0x38]`, registro 0x1d0) dá à raid `QuestSet` 34, `S3EP5_X1`, grupo `S3CH2`; o `FeatureMatrix` do motor (`0x4240b980`) liga uma *feature* com `strcmp(CurrentVer, valor) >= 0` (valor do mapa de *overrides* do servidor, 21 entradas, ou do banco), então 3.09.00 já passava e a mudança `S3EP5_X1`/`S3EP7_X1` → 3.04.01 foi inócua (mantida). Causa: `client.dll` `0x3826e0b0` devolve listas fixas de regiões por quadro; a da Temporada 3 é {30, 31, 32, 33} (`0x38b45344`/`0x38b45388`), e `0x38275560` só chama `QuestDistrictSelection.activateMapArea(questSet, isActived, isNew, seasonNumber, isToday)` para elas. `scripts/client/patch_quest_districts.py` (seção `.hqds` com {30–34}, contagem 5 nos dois pontos; o endereço já é relocado) aplicado na cópia: `client.dll` `59b60e7a1fd5cc74` → `b3c0a6e91b096292`, *backup* `pre-districts`. O filme só tem áreas 30–34: Donegal (36) fica sem área (decisão pendente). "Rohorrain Plains" do relato = texto `GAMEUI_HEROES_QUEST_SET_34` "Rohorran Prairie".
+- Verificação: `test_patch_quest_districts` 3 OK; leituras de memória em `.cache/verification/n95/` (scripts de leitura em scratchpad).
+- Cliente: N95-2a a repetir (roteiro atualizado); N95-4 marcado bloqueado até decidir Donegal.
+- Commits: (este)
+- Pendente / próxima ação: operador repete o N95-2a; decidir Donegal (raid no `QuestSet` 34 ou editar o filme).

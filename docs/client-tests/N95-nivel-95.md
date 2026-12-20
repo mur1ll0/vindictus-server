@@ -32,6 +32,7 @@ Pré-condição: `server.dll` da cópia com o patch de entidades (`3873faf6…`;
 - [ ] Ao morrer, a fase termina com a tela de recompensa; caem materiais `etc_eochaid_*` (presa, crina, garra, cauda).
 - [ ] Relogar → os materiais continuam no inventário.
 Relato 19/12 (MiriLab, nível 90): "Rohorrain Plains" aparecia sem clique. Causa: o quadro só conta fases cuja `Feature` está ligada no banco do cliente, e o cliente só liga *features* **abaixo** do `CurrentVer` (3.09.00); a raid usava `S3EP5_X1` = 3.09.00. Corrigido: `S3EP5_X1` e `S3EP7_X1` = 3.04.01 (valor da raid do Lugh). As batalhas livres do EP5 (`S3EP5`) continuam fechadas de propósito (sem setor).
+Relato 20/12 (depois da correção acima, ainda sem clique): a causa real era o `client.dll`, que só ativa as regiões de uma lista fixa da Temporada 3 ({30–33}); `scripts/client/patch_quest_districts.py` inclui a 34 (`client.dll` `b3c0a6e9…`). A mudança de *feature* anterior foi inócua (o cliente compara `CurrentVer >= valor`).
 Limites conhecidos: sem montaria, escalada, balistas e ponto fraco (classe substituta); os objetivos de bônus `weakpoint_break` e `armorbroken` podem não disparar. Se o cliente fechar ao nascer o chefe, guardar o relatório de `Documents\Vindictus EU GM\Report Error` e parar aqui.
 
 ### N95-2b — Drops do Lugh (`quest_s3_ep4_lughlamhfada`)
@@ -49,7 +50,7 @@ Limites conhecidos: 23 ranks de habilidade com `LevelConstraint` entre 91 e 95 p
 
 ### N95-3/N95-4/N95-5 — Raid do Dullahan pelo quadro (`quest_s3_ep7_dullahan`, mapa `3_23`)
 Pré-condição: N95-2a passou (a classe substituta funciona); cópia do cliente com o conteúdo do EP7 aplicado (pacotes novos do `3_23`, modelos do Dullahan, textos de Donegal); perfil reexportado e `game` reiniciado; personagem de nível 95 (painel → progressão).
-- [ ] O quadro do barco mostra a região **Donegal** ("Lv. 95 - 100", `QuestSet` 36) com a fase "The Missing Soul". **Hipótese:** o quadro da Temporada 3 desenha um conjunto novo sem arte própria; se a região não aparecer, relatar com captura.
+- [ ] **Bloqueado (20/12):** o filme do quadro (`QuestDistrictSelection.gfx`) só tem áreas `questSet_30` a `_34`; Donegal (36) não tem área. Decisão pendente: pôr a raid no `QuestSet` 34 (Rohorran Prairie) ou editar o filme. O quadro do barco mostra a região **Donegal** ("Lv. 95 - 100", `QuestSet` 36) com a fase "The Missing Soul". **Hipótese:** o quadro da Temporada 3 desenha um conjunto novo sem arte própria; se a região não aparecer, relatar com captura.
 - [ ] Entrar (dificuldade disponível: a 2, nível mínimo 95) → o mapa `3_23` do NA carrega (checkpoint do BSP do NA no motor 1.69). Texturas roxas ou modelos de erro em objetos do cenário: relatar onde.
 - [ ] A cena de abertura do mapa pode tocar com o ator do Dullahan; depois o Dullahan nasce em `boss_spawn`, com modelo, nome e barra de vida.
 - [ ] Ele anda, ataca e morre (HP 4.387.500, escalado pela proporção do Lugh 1.69/NA). Sem separação da alma, selo, escudo e raio (N95-8).
