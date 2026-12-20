@@ -1097,8 +1097,15 @@ impl QuestOwner {
             &|_, _, _, _, _| false,
         );
         self.update_quest_status(contents, quest);
+        // A quest with QuestInfo.MaxPlayCount (the raids) keeps its trips: without a
+        // QuestPeriodInfo row its PlayCount never resets, so a counted trip would close it.
+        let limited = contents
+            .info(quest)
+            .is_some_and(|i| i.max_play_count.is_some());
         if let Some(q) = self.quests.iter_mut().find(|q| q.quest == quest) {
-            q.play_count = q.play_count.max(1);
+            if !limited {
+                q.play_count = q.play_count.max(1);
+            }
             q.last_play = now;
         }
         true

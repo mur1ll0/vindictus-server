@@ -4223,3 +4223,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: `docs/client-tests/B3-equipamento.md`, entrada CC3.
 - Commits: este commit (feat(combine): CC3).
 - Pendente / próxima ação: operador testa B3 CC1–CC3; CC4 (combinação no NPC: mensagens `ItemCombination`/`ItemCombinationResult` a recuperar).
+
+## 2026-12-20 — N95-2c: limite de viagens das raids e progressão do painel
+- Feito: relato do operador ("Daily trip count exceeded" em todas as raids). Causa: `QuestOwner::complete_for_panel` (progressão do painel) punha `PlayCount` ≥ 1 em cada fase concluída; Lugh e Eochaid têm `MaxPlayCount` 1 (banco original, restaurado por `content_overrides.py`) sem `QuestPeriodInfo`, então nunca zeram (Regina/Braha/Glas zeram em 24 h). `src/domain/quest.rs`: fase com `MaxPlayCount` não conta viagem na progressão do painel. `src/domain/content_overlay.rs`: `Event_PlayCount_Unlimited` (chave) e `Event_PlayCount_Plus` (0–99) entre os ajustes publicados; `web/admin/src/pages/Tuning.tsx`: aba "Missões". Docs: `docs/content-tuning.md`, roteiro N95-2c.
+- Verificação: `cargo test --test quest` 5/5 (teste novo `panel_completion_keeps_the_trips_of_quests_with_a_play_limit`), `--lib content_overlay` 5/5, `tsc --noEmit` do painel OK; logs em `.cache/verification/n95/raid_limit_*.log`. Banco: MiriLab com `play_count` 1 nas cinco raids (nível automático de 19/12).
+- Cliente: N95-2c (ligar "Raids sem limite diário" e partir no Eochaid/Lugh).
+- Commits: (este)
+- Pendente / próxima ação: rebuild do Docker (servidor + painel, leva o CC3 junto); operador liga o ajuste e testa N95-2a/2c.

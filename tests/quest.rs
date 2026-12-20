@@ -309,3 +309,34 @@ fn daily_process_resets_day_and_hour_period_counts_like_the_source() {
     fresh.login(&c, 1);
     assert!(fresh.daily_process(&c, &p, now).unwrap());
 }
+
+#[test]
+fn panel_completion_keeps_the_trips_of_quests_with_a_play_limit() {
+    let p = policy();
+    let mut raid = info("quest_raid", 1, 1, None);
+    raid.max_play_count = Some(1);
+    let c = QuestContents::load(
+        QuestTables {
+            quests: vec![info(FIRST_QUEST, 1, 1, None), raid],
+            goals: vec![
+                (10, Some(FIRST_QUEST.to_owned()), 0, 100),
+                (30, Some("quest_raid".to_owned()), 0, 100),
+            ],
+            constraints: vec![],
+            difficulties: vec![],
+            periods: vec![],
+        },
+        &p,
+    )
+    .unwrap();
+    let mut owner = QuestOwner::load(vec![], vec![], vec![], &c).unwrap();
+    owner.login(&c, 1);
+    assert!(owner.complete_for_panel(&c, FIRST_QUEST, 1, 7));
+    assert!(owner.complete_for_panel(&c, "quest_raid", 1, 7));
+    let counts: Vec<(&str, i32, i32, i64)> = owner
+        .quests
+        .iter()
+        .map(|q| (q.quest.as_str(), q.status, q.play_count, q.last_play))
+        .collect();
+    assert_eq!(counts, [(FIRST_QUEST, 100, 1, 7), ("quest_raid", 100, 0, 7)]);
+}

@@ -407,6 +407,14 @@ const GUILD_LABEL: Record<string, { title: string; hint: string }> = {
     title: 'DeathMatch p03 sem exigir guilda',
     hint: '1 = qualquer jogador entra no p03 (original: só times de guilda, de guildas diferentes).',
   },
+  Event_PlayCount_Unlimited: {
+    title: 'Raids sem limite diário',
+    hint: '1 = as fases com limite de viagens (raids) não têm limite; 0 = vale o limite de cada fase (MaxPlayCount).',
+  },
+  Event_PlayCount_Plus: {
+    title: 'Viagens extras por período',
+    hint: 'Somadas ao limite de cada raid (MaxPlayCount, em geral 1 por dia). Original: 0.',
+  },
   GuildLevel: { title: 'Nível de guilda (GP)', hint: '1 = ligado, 0 = desligado. Desligado, a guilda não ganha GP nem sobe de nível.' },
   GuildLevel_APGainRatio: { title: 'GP por AP gasto', hint: 'Porcentagem do AP gasto pelos membros que vira GP da guilda.' },
   GuildLevel_DailyGPResetTimeAdder: {
@@ -431,7 +439,7 @@ type Item = {
   build: (values: number[]) => EditRequest;
 };
 
-type Tab = 'rates' | 'guild' | 'pvp' | 'drops' | 'enhance' | 'enchant' | 'market' | 'events' | 'schedule';
+type Tab = 'rates' | 'guild' | 'pvp' | 'missions' | 'drops' | 'enhance' | 'enchant' | 'market' | 'events' | 'schedule';
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 const show = (values: number[], unit: string) => values.map((v) => `${v}${unit}`).join('–');
@@ -462,7 +470,19 @@ function items(t: Tuning): Record<Exclude<Tab, 'market' | 'events' | 'schedule'>
       fromPending: (v) => [v.value ?? 0],
       build: ([value]) => ({ kind: 'feature', key: g.key, value: value ?? 0 }),
     })),
-    guild: t.guild.filter((g) => !g.key.startsWith('Pvp')).map((g) => ({
+    missions: t.guild.filter((g) => g.key.startsWith('Event_PlayCount')).map((g) => ({
+      key: `feature|${g.key}`,
+      title: GUILD_LABEL[g.key]?.title ?? g.key,
+      detail: g.key,
+      hint: GUILD_LABEL[g.key]?.hint,
+      unit: '',
+      labels: [g.switch ? 'Ligado (1) ou desligado (0)' : 'Valor'],
+      max: g.max,
+      current: [g.value],
+      fromPending: (v) => [v.value ?? 0],
+      build: ([value]) => ({ kind: 'feature', key: g.key, value: value ?? 0 }),
+    })),
+    guild: t.guild.filter((g) => !g.key.startsWith('Pvp') && !g.key.startsWith('Event_PlayCount')).map((g) => ({
       key: `feature|${g.key}`,
       title: GUILD_LABEL[g.key]?.title ?? g.key,
       detail: g.key,
@@ -637,6 +657,7 @@ export function TuningPage() {
     { id: 'rates', label: 'Taxas', n: all?.rates.length },
     { id: 'guild', label: 'Guilda', n: all?.guild.length },
     { id: 'pvp', label: 'PvP', n: all?.pvp.length },
+    { id: 'missions', label: 'Missões', n: all?.missions.length },
     { id: 'drops', label: 'Drops por fase', n: all?.drops.length },
     { id: 'enhance', label: 'Enhance', n: all?.enhance.length },
     { id: 'enchant', label: 'Enchant', n: all?.enchant.length },
@@ -645,7 +666,7 @@ export function TuningPage() {
     { id: 'schedule', label: 'Agenda', n: undefined },
   ] as const;
   const shown = (tab === 'market' || tab === 'events' || tab === 'schedule' ? [] : (all?.[tab] ?? []))
-    .filter((i) => tab === 'rates' || tab === 'guild' || tab === 'pvp' || tab === 'enhance' || !term || `${i.title} ${i.detail}`.toLowerCase().includes(term))
+    .filter((i) => tab === 'rates' || tab === 'guild' || tab === 'pvp' || tab === 'missions' || tab === 'enhance' || !term || `${i.title} ${i.detail}`.toLowerCase().includes(term))
     .slice(0, 300);
 
   return (
@@ -719,7 +740,15 @@ export function TuningPage() {
           </p>
         </Card>
       )}
-      {tab !== 'rates' && tab !== 'guild' && tab !== 'pvp' && tab !== 'enhance' && tab !== 'market' && tab !== 'events' && (
+      {tab === 'missions' && (
+        <Card>
+          <p className="text-sm text-muted">
+            Limite de viagens das fases que têm limite (as raids, em geral 1 por dia). Salvar aplica no jogo na hora, na próxima tentativa
+            de partir; as viagens já feitas hoje continuam contadas.
+          </p>
+        </Card>
+      )}
+      {tab !== 'rates' && tab !== 'guild' && tab !== 'pvp' && tab !== 'missions' && tab !== 'enhance' && tab !== 'market' && tab !== 'events' && (
         <div className="relative max-w-sm">
           <Search className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted" />
           <Input aria-label="Buscar" placeholder="Buscar (nome ou ID)" className="pl-9" value={filter} onChange={(e) => setFilter(e.target.value)} />

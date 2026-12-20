@@ -33,7 +33,15 @@ Pré-condição: `server.dll` da cópia com o patch de entidades (`3873faf6…`;
 - [ ] Relogar → os materiais continuam no inventário.
 Relato 19/12 (MiriLab, nível 90): "Rohorrain Plains" aparecia sem clique. Causa: o quadro só conta fases cuja `Feature` está ligada no banco do cliente, e o cliente só liga *features* **abaixo** do `CurrentVer` (3.09.00); a raid usava `S3EP5_X1` = 3.09.00. Corrigido: `S3EP5_X1` e `S3EP7_X1` = 3.04.01 (valor da raid do Lugh). As batalhas livres do EP5 (`S3EP5`) continuam fechadas de propósito (sem setor).
 Relato 20/12 (depois da correção acima, ainda sem clique): a causa real era o `client.dll`, que só ativa as regiões de uma lista fixa da Temporada 3 ({30–33}); `scripts/client/patch_quest_districts.py` inclui a 34 (`client.dll` `b3c0a6e9…`). A mudança de *feature* anterior foi inócua (o cliente compara `CurrentVer >= valor`).
+Relato 20/12 (região abre, fase não parte): "Daily trip count exceeded" em todas as raids. Causa: a progressão pelo painel contava uma viagem de cada raid concluída (`PlayCount` 1), e o Lugh e o Eochaid têm `MaxPlayCount` 1 sem linha de `QuestPeriodInfo`, então a contagem não zera nunca (o Regina zera a cada 24 h). Corrigido: a progressão do painel não conta viagem das fases com limite, e o painel ganhou **Ajustes de jogo → Missões** (`Event_PlayCount_Unlimited` liga raids sem limite; `Event_PlayCount_Plus` soma viagens). Para a MiriLab, que já tem as viagens contadas: ligar "Raids sem limite diário" = 1 e salvar.
 Limites conhecidos: sem montaria, escalada, balistas e ponto fraco (classe substituta); os objetivos de bônus `weakpoint_break` e `armorbroken` podem não disparar. Se o cliente fechar ao nascer o chefe, guardar o relatório de `Documents\Vindictus EU GM\Report Error` e parar aqui.
+
+### N95-2c — Limite de viagens das raids no painel
+Pré-condição: servidor e painel com a aba **Ajustes de jogo → Missões** (Docker reconstruído); personagem com a raid do Lugh já feita hoje (ou a MiriLab, com as viagens contadas pela progressão antiga).
+- [ ] Com "Raids sem limite diário" = 0, o quadro recusa a raid com "Daily trip count exceeded".
+- [ ] Ligar = 1 e salvar (sem reiniciar) → a mesma raid parte; repetir a raid → parte de novo.
+- [ ] Voltar a 0 e pôr "Viagens extras por período" = 2 → a raid parte até completar as viagens (1 + 2) e depois recusa.
+- [ ] Progressão pelo painel numa personagem nova até o nível 90 → as raids concluídas partem sem mexer no ajuste.
 
 ### N95-2b — Drops do Lugh (`quest_s3_ep4_lughlamhfada`)
 Pré-condição: a mesma do N95-2a (perfil reexportado), personagem de nível ≥ 80.

@@ -73,7 +73,7 @@ pub struct GuildSetting {
 
 /// The guild values the migrated server reads (B5 G2/G6b); all within the overlay's rate
 /// bound so the client copy accepts them.
-pub const GUILD_SETTINGS: [GuildSetting; 12] = [
+pub const GUILD_SETTINGS: [GuildSetting; 14] = [
     GuildSetting {
         key: "GuildStorage",
         switch: true,
@@ -138,6 +138,19 @@ pub const GUILD_SETTINGS: [GuildSetting; 12] = [
         key: "PvpNotGuild_p03",
         switch: true,
         max: 1,
+    },
+    // Daily trips of the quests with QuestInfo.MaxPlayCount (the raids), as the source reads them
+    // (QuestContentsExtension.GetMaxPlayCount): no limit, or that many more trips per period
+    // (panel Ajustes de jogo → Missões, N95).
+    GuildSetting {
+        key: "Event_PlayCount_Unlimited",
+        switch: true,
+        max: 1,
+    },
+    GuildSetting {
+        key: "Event_PlayCount_Plus",
+        switch: false,
+        max: 99,
     },
 ];
 
@@ -383,6 +396,10 @@ mod tests {
                 .all(|s| (1..=MAX_GOLD_PRICE).contains(&s.max))
         );
         assert_eq!(feature_value("GuildStoargeSlotFree", 1), "1");
+        // The raid trip limit (N95): a switch published as an event value, and a count.
+        assert_eq!(feature_value("Event_PlayCount_Unlimited", 1), "1");
+        assert_eq!(feature_value("Event_PlayCount_Unlimited", 0), "");
+        assert_eq!(feature_value("Event_PlayCount_Plus", 3), "3");
         assert_eq!(
             feature_value("GuildStorageSlotGoldPrice", 30_000_000),
             "30000000"
