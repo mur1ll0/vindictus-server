@@ -8332,6 +8332,182 @@ async fn minimum_enhance_refines_a_combined_item_and_gives_back_its_part() {
     assert!((0..=10).contains(&delta) && drawn[1].1 == 0, "{value}");
     cleanup_game_pool(a, p, s).await;
 }
+/// CC4: the NPC combination (ItemCombinationSession) checks the craft, the parts, the gold
+/// and each part's VARIABLESTAT in the source's order, then gives the combined item with
+/// COMBINATION/PS_<k>, takes the gold and the part items, and answers the result.
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL"]
+async fn minimum_combination_makes_the_combined_item_from_its_parts() {
+    use vindictus_server::{
+        domain::character_stats::Arithmetic,
+        infrastructure::{
+            character_lobby::QueryConfig, minimum_combine, minimum_item_logs, minimum_selection,
+        },
+        protocol::inventory::RequestItemCombination,
+    };
+    let (a, p, s) = isolated_game_pool().await;
+    minimum_character::setup(&p).await;
+    minimum_character::initialize(&p).await.unwrap();
+    let (mut catalog, _, _, _) = appearance_fixture::fixtures();
+    catalog["classes"].as_array_mut().unwrap().push(json!({"item_utf16":appearance_fixture::key("synthetic_gold"),"feature":null,"max_stack":2100000000,"storage":3,"bind":null,"trade_on_bind":null}));
+    catalog["classes"].as_array_mut().unwrap().push(json!({"item_utf16":appearance_fixture::key("enchant_scroll"),"feature":null,"max_stack":1,"storage":1,"bind":null,"trade_on_bind":null}));
+    let key = appearance_fixture::key;
+    // synthetic_bag combines from one part of group g1 (synthetic_cash) for 100 gold.
+    let profile = processor_profile_with(&catalog, |v| {
+        v["features"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"key":"CombineCraft","value":"1"}));
+        v["combine_crafts"] = json!([{"source_index":0,"item_utf16":key("synthetic_bag"),"price":100,
+            "groups":[[key("g1"),key("i1")],[null,null],[null,null],[null,null],[null,null]],"feature":null}]);
+        v["combine_parts"] = json!([{"source_index":0,"id":1,"group_utf16":key("g1"),"item_utf16":key("synthetic_cash"),
+            "changing_material_group":1,"stats":vec![0; 18],"enhance_type":key("BAG"),"quality_type":null,
+            "enchant_max_level":null,"ability_group":null,"feature":null}]);
+        v["variable_stats"] = json!([{"source_index":0,"item_utf16":key("synthetic_cash"),"spec":key("DEF(10)"),"feature":null}]);
+    });
+    let assets = skill_assets(&p, 0)
+        .await
+        .with_enhance(profile)
+        .unwrap()
+        .with_item_arithmetic(Arithmetic::FrameworkX64);
+    let owner = super::initial_inventory::key();
+    let log = minimum_item_logs::Context {
+        flags: minimum_item_logs::flags(&assets).unwrap(),
+        civil_offset_seconds: 0,
+    };
+    for (class, count) in [("synthetic_gold", 1000), ("synthetic_cash", 1)] {
+        assert_eq!(
+            minimum_give::lab_grant(&p, &assets, Some(1), class, count, 9)
+                .await
+                .unwrap(),
+            Ok(1)
+        );
+    }
+    // The granted part drew its VARIABLESTAT; a held synthetic_cash without one is not a
+    // usable part.
+    let part: i64 = sqlx::query_scalar(
+        "SELECT i.id FROM game_items i JOIN game_item_attributes a ON a.item_id=i.id
+         WHERE i.owner_id=1 AND i.item_class_utf16=$1 AND a.attribute_bytes=$2",
+    )
+    .bind(utf16("synthetic_cash"))
+    .bind(b"VARIABLESTAT".to_vec())
+    .fetch_one(&p)
+    .await
+    .unwrap();
+    let rolled: Vec<u8> = sqlx::query_scalar(
+        "SELECT value_bytes FROM game_item_attributes WHERE item_id=$1 AND attribute_bytes=$2",
+    )
+    .bind(part)
+    .bind(b"VARIABLESTAT".to_vec())
+    .fetch_one(&p)
+    .await
+    .unwrap();
+    let plain: i64 = sqlx::query_scalar(
+        "SELECT i.id FROM game_items i WHERE i.owner_id=1 AND i.item_class_utf16=$1
+         AND NOT EXISTS (SELECT 1 FROM game_item_attributes a WHERE a.item_id=i.id) ORDER BY i.id LIMIT 1",
+    )
+    .bind(utf16("synthetic_cash"))
+    .fetch_one(&p)
+    .await
+    .unwrap();
+    minimum_selection::select(
+        &p,
+        &owner,
+        &assets,
+        0,
+        QueryConfig {
+            max_free: 5,
+            care_clock: None,
+        },
+        Arithmetic::FrameworkX64,
+    )
+    .await
+    .unwrap();
+    let gold = || async {
+        sqlx::query_scalar::<_, i64>("SELECT COALESCE(sum(count),0)::BIGINT FROM game_items WHERE owner_id=1 AND item_class_utf16=$1")
+            .bind(utf16("synthetic_gold"))
+            .fetch_one(&p)
+            .await
+            .unwrap()
+    };
+    let gold0 = gold().await;
+    let run = |class: &str, parts: Vec<i64>| {
+        let (p, owner, assets) = (&p, &owner, &assets);
+        let request = RequestItemCombination {
+            combined_item_class: Some(class.to_owned()),
+            parts_id_list: Some(parts),
+        };
+        async move {
+            let packets =
+                minimum_combine::combine(p, owner, assets, 1, &request, vec![961, 962], log)
+                    .await
+                    .unwrap();
+            let last = packets.last().unwrap();
+            let Some(Message::ItemCombinationResult(r)) =
+                inventory::decode(Kind::ItemCombinationResult, &last.body, DEFAULT_MAX_BODY)
+                    .unwrap()
+            else {
+                panic!("result missing")
+            };
+            (packets.len(), r)
+        }
+    };
+    let code = |r: &vindictus_server::protocol::inventory::ItemCombinationResult| {
+        (r.result_code, r.result_message.clone().unwrap())
+    };
+    let (_, r) = run("unknown_class", vec![part]).await;
+    assert_eq!(code(&r), (3, "CombinationError_NoCombinedItem".to_owned()));
+    let (_, r) = run("synthetic_bag", vec![i64::MAX]).await;
+    assert_eq!(r.result_code, 4);
+    let (_, r) = run("synthetic_bag", vec![plain]).await;
+    assert_eq!(code(&r), (9, "CombinationError_HasNotAttribute".to_owned()));
+    assert_eq!(gold().await, gold0);
+    let bags_before: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM game_items WHERE owner_id=1 AND item_class_utf16=$1",
+    )
+    .bind(utf16("synthetic_bag"))
+    .fetch_one(&p)
+    .await
+    .unwrap();
+    let (count, r) = run("synthetic_bag", vec![part]).await;
+    assert_eq!(count, 2);
+    assert_eq!(
+        (r.result_code, r.item_class.as_deref()),
+        (0, Some("synthetic_bag"))
+    );
+    assert_eq!(gold().await, gold0 - 100);
+    let left: i64 = sqlx::query_scalar("SELECT count(*) FROM game_items WHERE id=$1")
+        .bind(part)
+        .fetch_one(&p)
+        .await
+        .unwrap();
+    assert_eq!(left, 0);
+    let combined: Vec<(Vec<u8>, Vec<u8>, i32, i32)> = sqlx::query_as(
+        "SELECT a.attribute_bytes, a.value_bytes, a.arg, a.arg2 FROM game_items i
+         JOIN game_item_attributes a ON a.item_id=i.id
+         WHERE i.owner_id=1 AND i.item_class_utf16=$1 ORDER BY a.id",
+    )
+    .bind(utf16("synthetic_bag"))
+    .fetch_all(&p)
+    .await
+    .unwrap();
+    assert_eq!(
+        combined,
+        [
+            (b"COMBINATION".to_vec(), b"0;1".to_vec(), 0, 0),
+            (b"PS_0".to_vec(), rolled, 1, 0)
+        ]
+    );
+    let bags_after: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM game_items WHERE owner_id=1 AND item_class_utf16=$1",
+    )
+    .bind(utf16("synthetic_bag"))
+    .fetch_one(&p)
+    .await
+    .unwrap();
+    assert_eq!(bags_after, bags_before + 1);
+    cleanup_game_pool(a, p, s).await;
+}
 /// "Reach a level": the level, then the plan's mission quests through the game's success
 /// path (goal achieved at the difficulty bit, clear count, status), once, offline.
 #[tokio::test]

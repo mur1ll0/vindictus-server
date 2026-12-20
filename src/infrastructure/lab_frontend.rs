@@ -7780,6 +7780,76 @@ impl Connection {
                 }
                 return Ok(());
             }
+            if matches(
+                category,
+                body,
+                Kind::RequestItemCombination.category(),
+                Kind::RequestItemCombination.type_id(),
+            ) {
+                let Some(Message::RequestItemCombination(request)) = wire::decode_ingress(
+                    Kind::RequestItemCombination,
+                    category,
+                    body,
+                    DEFAULT_MAX_BODY,
+                )
+                .map_err(|_| RuntimeError::Message)?
+                else {
+                    return Err(RuntimeError::Message);
+                };
+                let (Some(selected), true) = (
+                    self.selected.as_ref(),
+                    self.password
+                        .as_ref()
+                        .is_some_and(|p| p.selection_allowed(&self.frontend)),
+                ) else {
+                    self.log_unhandled(category, body);
+                    return Ok(());
+                };
+                let cid = selected.cid;
+                let id = self
+                    .frontend
+                    .accepted_identity()
+                    .map_err(|_| RuntimeError::Operation)?;
+                let owner = super::character_lobby::UserKey {
+                    uid: id.nexon_sn,
+                    name: &id.nexon_id,
+                    revision: self
+                        .password
+                        .as_ref()
+                        .ok_or(RuntimeError::Operation)?
+                        .revision(),
+                };
+                let minimum = runtime.minimum.as_ref().ok_or(RuntimeError::Profile)?;
+                let assets = &minimum.assets.current();
+                let ids = minimum
+                    .creation
+                    .entity_ids(2)
+                    .await
+                    .map_err(|_| RuntimeError::Operation)?;
+                match super::minimum_combine::combine(
+                    pool,
+                    &owner,
+                    assets,
+                    cid,
+                    &request,
+                    ids,
+                    runtime.item_log_context(assets)?,
+                )
+                .await
+                {
+                    Ok(packets) => {
+                        for packet in &packets {
+                            send(stream, sender, packet.category, &packet.body).await?;
+                        }
+                        tracing::info!(
+                            categories = ?packets.iter().map(|p| p.category).collect::<Vec<_>>(),
+                            "minimum item combination processed; values omitted"
+                        );
+                    }
+                    Err(_) => tracing::warn!("minimum item combination refused; nothing written"),
+                }
+                return Ok(());
+            }
         }
         if self
             .dye_request(runtime, pool, stream, sender, category, body)

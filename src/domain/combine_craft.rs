@@ -285,7 +285,7 @@ pub fn parts_stats<'a>(
         }
         let tokens: Vec<&str> = value.split(';').collect();
         if tokens.len() >= 2 {
-            for pair in tokens.chunks_exact(2) {
+            for pair in tokens.as_chunks::<2>().0 {
                 // The delta is converted only for a known stat.
                 if let Some(name) = stat_name(int(pair[0])?) {
                     let delta = int(pair[1])?;
@@ -303,10 +303,10 @@ pub fn parts_stats<'a>(
 pub fn value_deltas(value: &str) -> Result<Vec<(&'static str, i32)>, CombineError> {
     let tokens: Vec<&str> = value.split(';').collect();
     let mut out: Vec<(&'static str, i32)> = Vec::new();
-    if tokens.len() % 2 != 0 {
+    if !tokens.len().is_multiple_of(2) {
         return Ok(out);
     }
-    for pair in tokens.chunks_exact(2) {
+    for pair in tokens.as_chunks::<2>().0 {
         let index = int(pair[0])?;
         let delta = int(pair[1])?;
         if let Some(name) = stat_name(index) {
@@ -391,7 +391,10 @@ pub fn ranges(part: &Part, spec: &str) -> Result<Vec<Range>, CombineError> {
 
 /// Every entry of the spec with its bounds (name, min, max) and, when the stat has a Stats
 /// index, its Range; AddVariableStat rolls every entry, writes only the indexed ones.
-fn entries(part: &Part, spec: &str) -> Result<Vec<((i32, i32), Option<Range>)>, CombineError> {
+/// One spec entry: its (min, max) and its Range when the stat has a Stats index.
+type Entry = ((i32, i32), Option<Range>);
+
+fn entries(part: &Part, spec: &str) -> Result<Vec<Entry>, CombineError> {
     let mut out = Vec::new();
     for entry in spec.split(':') {
         if entry.is_empty() {
@@ -650,7 +653,7 @@ pub fn stored_choices<'a>(
 ) -> Option<Vec<Choice>> {
     let tokens: Vec<&str> = combination.split(';').collect();
     let mut out = Vec::new();
-    for (k, pair) in tokens.chunks_exact(2).enumerate() {
+    for (k, pair) in tokens.as_chunks::<2>().0.iter().enumerate() {
         let part = contents.part(int(pair[1]).ok()?)?;
         let (value, _, ability) = attribute(&parts_stat_name(k))?;
         let spec = contents.variable_stat(&part.item_class)?;
@@ -671,6 +674,120 @@ pub fn stored_choices<'a>(
         });
     }
     Some(out)
+}
+
+/// ItemCombinationResultCode names in enum order (the ResultMessage text).
+pub const RESULT_NAMES: [&str; 23] = [
+    "CombinationSuccess",
+    "ChangingSuccess",
+    "CombinationError_HasNotCombinedItem",
+    "CombinationError_NoCombinedItem",
+    "CombinationError_HasNotPartItem",
+    "CombinationError_NoPartItem",
+    "CombinationError_SamePartItem",
+    "CombinationError_NotSamePartsCount",
+    "CombinationError_NotSameGroup",
+    "CombinationError_HasNotAttribute",
+    "CombinationError_HasNotGold",
+    "CombinationError_HasNotMaterials",
+    "CombinationError_CreateItemFail",
+    "CombinationError_DestroyFail",
+    "CombinationError_SaveFail",
+    "CombinationError_WrongIndex",
+    "CombinationError_EnhanceLevelConstraint",
+    "CombinationError_NoEnhance",
+    "CombinationError_QualityLevelConstraint",
+    "CombinationError_NoQuality",
+    "CombinationError_EnchantLevelConstraint",
+    "CombinationError_NoEnchant",
+    "CombinationError_System",
+];
+pub const COMBINATION_SUCCESS: i32 = 0;
+pub const NO_COMBINED_ITEM: i32 = 3;
+pub const HAS_NOT_PART_ITEM: i32 = 4;
+pub const NO_PART_ITEM: i32 = 5;
+pub const SAME_PART_ITEM: i32 = 6;
+pub const NOT_SAME_PARTS_COUNT: i32 = 7;
+pub const NOT_SAME_GROUP: i32 = 8;
+pub const HAS_NOT_ATTRIBUTE: i32 = 9;
+pub const HAS_NOT_GOLD: i32 = 10;
+pub const CREATE_ITEM_FAIL: i32 = 12;
+pub const DESTROY_FAIL: i32 = 13;
+
+/// The name a result code is sent with.
+pub fn result_name(code: i32) -> &'static str {
+    usize::try_from(code)
+        .ok()
+        .and_then(|i| RESULT_NAMES.get(i).copied())
+        .unwrap_or("CombinationError_System")
+}
+
+/// One requested part item as the session reads it: its class and its VARIABLESTAT
+/// (Value, Arg) when present; `None` for an ID the owner does not hold.
+#[derive(Clone, Copy, Debug)]
+pub struct HeldPart<'a> {
+    pub class: &'a str,
+    pub variable_stat: Option<(&'a str, i32)>,
+}
+
+/// What a successful combination does: take `price` gold and the part items, give the
+/// combined class with these attributes (COMBINATION, then PS_<k>).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Combination {
+    pub item_class: String,
+    pub price: i32,
+    pub attributes: Vec<(String, String, i32, i32)>,
+}
+
+/// ItemCombinationSession.Process up to the item changes (IsManufacture false), in the
+/// source's order: an enabled CombineCraftInfo, each ID held and a part, no part twice,
+/// the craft's part count and group order, the gold, then a VARIABLESTAT on every part.
+/// The error is the ItemCombinationResultCode the session sends.
+pub fn combine(
+    contents: &Contents,
+    combined_class: &str,
+    parts: &[Option<HeldPart<'_>>],
+    gold: i64,
+) -> Result<Combination, i32> {
+    let craft = contents
+        .enabled_craft(combined_class)
+        .ok_or(NO_COMBINED_ITEM)?;
+    let mut infos: Vec<&Part> = Vec::new();
+    for held in parts {
+        let held = held.ok_or(HAS_NOT_PART_ITEM)?;
+        let info = contents.part_of_class(held.class).ok_or(NO_PART_ITEM)?;
+        if infos.iter().any(|p| p.id == info.id) {
+            return Err(SAME_PART_ITEM);
+        }
+        infos.push(info);
+    }
+    if craft.groups.len() != infos.len() {
+        return Err(NOT_SAME_PARTS_COUNT);
+    }
+    if craft.groups.iter().zip(&infos).any(|(g, p)| *g != p.group) {
+        return Err(NOT_SAME_GROUP);
+    }
+    if gold < i64::from(craft.price) {
+        return Err(HAS_NOT_GOLD);
+    }
+    let combination = infos
+        .iter()
+        .enumerate()
+        .map(|(k, p)| format!("{k};{}", p.id))
+        .collect::<Vec<_>>()
+        .join(";");
+    let mut attributes = vec![(COMBINATION.to_owned(), combination, 0, 0)];
+    for (k, (held, info)) in parts.iter().zip(&infos).enumerate() {
+        let (value, arg) = held
+            .and_then(|h| h.variable_stat)
+            .ok_or(HAS_NOT_ATTRIBUTE)?;
+        attributes.push((parts_stat_name(k), value.to_owned(), info.id, arg));
+    }
+    Ok(Combination {
+        item_class: craft.item_class.clone(),
+        price: craft.price,
+        attributes,
+    })
 }
 
 #[cfg(test)]
@@ -851,6 +968,92 @@ mod tests {
         assert_eq!(draw(5, 10, 0.0, 0.25), 5);
         assert_eq!(roll(&c, part, "", &mut middle, &mut first).unwrap(), None);
         assert_eq!(c.ability_class(2_000_101), Some("ability_def_shield_lv1"));
+    }
+
+    #[test]
+    fn the_npc_combination_follows_the_session_order() {
+        let mut crafts = vec![Craft {
+            item_class: "upper_regina_male".into(),
+            price: 350_000,
+            groups: vec!["apart1_upper".into(), "apart2".into()],
+            enabled: true,
+        }];
+        crafts.push(Craft {
+            item_class: "upper_regina_female".into(),
+            price: 350_000,
+            groups: vec!["apart1_upper".into(), "apart2".into()],
+            enabled: false,
+        });
+        let base = contents();
+        let parts: Vec<Part> = [11, 19, 45]
+            .iter()
+            .map(|id| base.part(*id).unwrap().clone())
+            .collect();
+        let c = Contents::new(crafts, parts, vec![], vec![], vec![]).unwrap();
+        let part = |class, v: Option<(&'static str, i32)>| {
+            Some(HeldPart {
+                class,
+                variable_stat: v,
+            })
+        };
+        let good = [
+            part("upper_5_1", Some(("2;139;18;1", 2_000_101))),
+            part("apart2_5_1", Some(("3;36", 0))),
+        ];
+        let made = combine(&c, "upper_regina_male", &good, 350_000).unwrap();
+        assert_eq!(made.price, 350_000);
+        assert_eq!(
+            made.attributes,
+            [
+                (COMBINATION.into(), "0;11;1;19".into(), 0, 0),
+                ("PS_0".into(), "2;139;18;1".into(), 11, 2_000_101),
+                ("PS_1".into(), "3;36".into(), 19, 0),
+            ]
+        );
+        assert_eq!(
+            combine(&c, "upper_regina_female", &good, 350_000),
+            Err(NO_COMBINED_ITEM)
+        );
+        assert_eq!(
+            combine(&c, "upper_regina_male", &[None, good[1]], 350_000),
+            Err(HAS_NOT_PART_ITEM)
+        );
+        assert_eq!(
+            combine(
+                &c,
+                "upper_regina_male",
+                &[part("stone", None), good[1]],
+                350_000
+            ),
+            Err(NO_PART_ITEM)
+        );
+        assert_eq!(
+            combine(&c, "upper_regina_male", &[good[0], good[0]], 350_000),
+            Err(SAME_PART_ITEM)
+        );
+        assert_eq!(
+            combine(&c, "upper_regina_male", &good[..1], 350_000),
+            Err(NOT_SAME_PARTS_COUNT)
+        );
+        assert_eq!(
+            combine(&c, "upper_regina_male", &[good[1], good[0]], 350_000),
+            Err(NOT_SAME_GROUP)
+        );
+        assert_eq!(
+            combine(&c, "upper_regina_male", &good, 349_999),
+            Err(HAS_NOT_GOLD)
+        );
+        assert_eq!(
+            combine(
+                &c,
+                "upper_regina_male",
+                &[good[0], part("apart2_5_1", None)],
+                350_000
+            ),
+            Err(HAS_NOT_ATTRIBUTE)
+        );
+        assert_eq!(result_name(HAS_NOT_GOLD), "CombinationError_HasNotGold");
+        assert_eq!(result_name(99), "CombinationError_System");
     }
 
     #[test]

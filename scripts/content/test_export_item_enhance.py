@@ -121,7 +121,7 @@ class ItemEnhanceExportTests(unittest.TestCase):
         self.assertEqual(p['stats'][1]['value'], single(-0.1))
         self.assertEqual([e['enhance_type'] for e in p['equips']], ['SWORD'.encode('utf-16-le').hex(), None])
         self.assertEqual(p['bonus'][0]['bonus'], struct.pack('>d', 3.3).hex())
-        self.assertEqual(sorted(f['key'] for f in p['features']), ['CraftPriceRatio', 'Delia', 'Disable', 'EnchantSuccessBonus', 'Enchant_DestructibleItems', 'EnhanceSuccessBonus', 'EnhanceSuccessBonus_Limit', 'Enhance_Ferghus_v2', 'Event_enhance_a_shot', 'Event_enhance_change_ratio', 'RestoreItem', 'RestoreItemCount', 'S3_CraftRenewal', 'SkillEnhance', 'enEU', 'manufacture_event_exp', 'zhCN'])
+        self.assertEqual(sorted(f['key'] for f in p['features']), ['CombineCraft', 'CraftPriceRatio', 'Delia', 'Disable', 'EnchantSuccessBonus', 'Enchant_DestructibleItems', 'EnhanceSuccessBonus', 'EnhanceSuccessBonus_Limit', 'Enhance_Ferghus_v2', 'Event_enhance_a_shot', 'Event_enhance_change_ratio', 'RestoreItem', 'RestoreItemCount', 'S3_CraftRenewal', 'SkillEnhance', 'enEU', 'manufacture_event_exp', 'zhCN'])
         self.assertEqual([c['max_anti_bind'] for c in p['classes']], [3, 0])
         self.assertEqual((p['enchant'][0]['min_ratio'], p['enchant'][0]['max_ratio'], p['enchant'][0]['is_prefix']), (50, 80, True))
         self.assertEqual(p['enchant_stats'][0]['order'], 1)

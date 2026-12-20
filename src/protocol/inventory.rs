@@ -66,6 +66,8 @@ pub enum Kind {
     EnchantItemResult,
     ManufactureInfo,
     ManufactureCraft,
+    RequestItemCombination,
+    ItemCombinationResult,
     ManufactureLevelUp,
     UnequippablePartsInfo,
     MaxDurabilityRepairItem,
@@ -164,6 +166,8 @@ impl Kind {
             Self::EnchantItemResult => 353,
             Self::ManufactureInfo => 359,
             Self::ManufactureCraft => 360,
+            Self::RequestItemCombination => 30,
+            Self::ItemCombinationResult => 32,
             Self::ManufactureLevelUp => 361,
             Self::UnequippablePartsInfo => 614,
             Self::MaxDurabilityRepairItem => 342,
@@ -262,6 +266,8 @@ impl Kind {
             Self::EnchantItemResult => 0x0a5b1d79_7e63_32d7_9520_ab7d8bfaa7ed,
             Self::ManufactureInfo => 0x9848342d_cc2f_326e_9b4e_d30c6decd5b5,
             Self::ManufactureCraft => 0x42f64ed3_c84b_3cfb_853b_0dec85cfac07,
+            Self::RequestItemCombination => 0x6f5039cc_7b68_3663_a840_7e815d473369,
+            Self::ItemCombinationResult => 0xa17b6249_902f_376c_9b9b_8c37a41b6a2d,
             Self::ManufactureLevelUp => 0x4b8c26ec_6412_3016_b31e_157b18638117,
             Self::UnequippablePartsInfo => 0xd0ac3a73_85f7_38bb_ba07_68bec5d8ae21,
             Self::MaxDurabilityRepairItem => 0x66ecfcca_c35b_3005_a79c_ad9fc04da573,
@@ -459,6 +465,8 @@ pub enum Message {
     EnchantItemResult(EnchantItemResult),
     ManufactureInfo(ManufactureInfo),
     ManufactureCraft(ManufactureCraft),
+    RequestItemCombination(RequestItemCombination),
+    ItemCombinationResult(ItemCombinationResult),
     ManufactureLevelUp(ManufactureLevelUp),
     /// UnequippablePartsInfoMessage.Parts (Gear.ToUnequippableParts).
     UnequippablePartsInfo(Option<Vec<i32>>),
@@ -680,6 +688,24 @@ pub struct ManufactureInfo {
 pub struct ManufactureCraft {
     pub recipe_id: Option<String>,
     pub parts_id_list: Option<Vec<i64>>,
+}
+/// RequestItemCombinationMessage (ServiceCore.EndPointNetwork.Item): combinedEquipItemClass,
+/// partsIDList.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RequestItemCombination {
+    pub combined_item_class: Option<String>,
+    pub parts_id_list: Option<Vec<i64>>,
+}
+/// ItemCombinationResultMessage (ServiceCore.EndPointNetwork.Item): ResultCode,
+/// ResultMessage (the ItemCombinationResultCode name), ItemClass and Color1..3.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ItemCombinationResult {
+    pub result_code: i32,
+    pub result_message: Option<String>,
+    pub item_class: Option<String>,
+    pub color1: i32,
+    pub color2: i32,
+    pub color3: i32,
 }
 /// SkillEnhanceSessionStartMessage: SkillName, SkillEnhanceStoneItemID.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1091,6 +1117,8 @@ impl Message {
             Self::EnchantItemResult(_) => Kind::EnchantItemResult,
             Self::ManufactureInfo(_) => Kind::ManufactureInfo,
             Self::ManufactureCraft(_) => Kind::ManufactureCraft,
+            Self::RequestItemCombination(_) => Kind::RequestItemCombination,
+            Self::ItemCombinationResult(_) => Kind::ItemCombinationResult,
             Self::ManufactureLevelUp(_) => Kind::ManufactureLevelUp,
             Self::UnequippablePartsInfo(_) => Kind::UnequippablePartsInfo,
             Self::MaxDurabilityRepairItem(_) => Kind::MaxDurabilityRepairItem,
@@ -1386,6 +1414,18 @@ object!(ManufactureInfo {
     exp,
     grade,
     recipes
+});
+object!(RequestItemCombination {
+    combined_item_class,
+    parts_id_list
+});
+object!(ItemCombinationResult {
+    result_code,
+    result_message,
+    item_class,
+    color1,
+    color2,
+    color3
 });
 object!(ManufactureCraft {
     recipe_id,
@@ -1797,6 +1837,8 @@ pub fn encode(
             Message::EnchantItemResult(v) => v.write(&mut w)?,
             Message::ManufactureInfo(v) => v.write(&mut w)?,
             Message::ManufactureCraft(v) => v.write(&mut w)?,
+            Message::RequestItemCombination(v) => v.write(&mut w)?,
+            Message::ItemCombinationResult(v) => v.write(&mut w)?,
             Message::ManufactureLevelUp(v) => v.write(&mut w)?,
             Message::UnequippablePartsInfo(v) => v.write(&mut w)?,
             Message::MaxDurabilityRepairItem(v) => v.write(&mut w)?,
@@ -1979,6 +2021,12 @@ fn decode_body(
             Kind::EnchantItemResult => Message::EnchantItemResult(EnchantItemResult::read(&mut r)?),
             Kind::ManufactureInfo => Message::ManufactureInfo(ManufactureInfo::read(&mut r)?),
             Kind::ManufactureCraft => Message::ManufactureCraft(ManufactureCraft::read(&mut r)?),
+            Kind::RequestItemCombination => {
+                Message::RequestItemCombination(RequestItemCombination::read(&mut r)?)
+            }
+            Kind::ItemCombinationResult => {
+                Message::ItemCombinationResult(ItemCombinationResult::read(&mut r)?)
+            }
             Kind::ManufactureLevelUp => {
                 Message::ManufactureLevelUp(ManufactureLevelUp::read(&mut r)?)
             }

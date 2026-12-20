@@ -582,6 +582,31 @@ fn check_inventory(kind: Kind, case: &Value, n: usize) {
                 .map(|o| o.iter().map(|v| v.as_i64().unwrap()).collect());
             assert_eq!(c.parts_id_list, parts, "case {n}");
         }
+        Some(Message::RequestItemCombination(c)) => {
+            assert_eq!(
+                c.combined_item_class.as_deref(),
+                f["combinedEquipItemClass"].as_str(),
+                "case {n}"
+            );
+            let parts = f["partsIDList"]
+                .as_array()
+                .map(|o| o.iter().map(|v| v.as_i64().unwrap()).collect());
+            assert_eq!(c.parts_id_list, parts, "case {n}");
+        }
+        // The oracle's capture leaves Color1..3 out; the bodies compare them.
+        Some(Message::ItemCombinationResult(r)) => {
+            assert_eq!(
+                i64::from(r.result_code),
+                f["ResultCode"].as_i64().unwrap(),
+                "case {n}"
+            );
+            assert_eq!(
+                r.result_message.as_deref(),
+                f["ResultMessage"].as_str(),
+                "case {n}"
+            );
+            assert_eq!(r.item_class.as_deref(), f["ItemClass"].as_str(), "case {n}");
+        }
         Some(Message::SkillEnhanceSessionStart(m)) => {
             assert_eq!(m.skill_name.as_deref(), f["SkillName"].as_str(), "case {n}");
             assert_eq!(
@@ -1452,12 +1477,14 @@ fn framework_item_sync_envelopes_match_x86_x64() {
         Kind::RestoreItemList,
         Kind::EnchantItem,
         Kind::EnchantItemResult,
+        Kind::RequestItemCombination,
+        Kind::ItemCombinationResult,
     ] {
         registered(kind.category(), kind.type_id());
     }
     for profile in profiles {
         let cases = profile["wire_cases"].as_array().unwrap();
-        assert_eq!(cases.len(), 2430);
+        assert_eq!(cases.len(), 2454);
         for (n, case) in cases.iter().enumerate() {
             match case["kind"].as_str().unwrap() {
                 "update_inventory_info" => check_inventory(Kind::UpdateInventoryInfo, case, n),
@@ -1558,6 +1585,10 @@ fn framework_item_sync_envelopes_match_x86_x64() {
                 "enchant_item_result" => check_inventory(Kind::EnchantItemResult, case, n),
                 "manufacture_info" => check_inventory(Kind::ManufactureInfo, case, n),
                 "manufacture_craft" => check_inventory(Kind::ManufactureCraft, case, n),
+                "request_item_combination" => {
+                    check_inventory(Kind::RequestItemCombination, case, n)
+                }
+                "item_combination_result" => check_inventory(Kind::ItemCombinationResult, case, n),
                 "manufacture_level_up" => check_inventory(Kind::ManufactureLevelUp, case, n),
                 "unequippable_parts_info" => check_inventory(Kind::UnequippablePartsInfo, case, n),
                 "update_storage_info" => check_inventory(Kind::UpdateStorageInfo, case, n),

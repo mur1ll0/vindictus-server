@@ -106,6 +106,8 @@ fn framework_inventory_snapshots_match_all_envelopes_and_roundtrip() {
                 | Kind::EnchantItemResult
                 | Kind::ManufactureInfo
                 | Kind::ManufactureCraft
+                | Kind::RequestItemCombination
+                | Kind::ItemCombinationResult
                 | Kind::ManufactureLevelUp
                 | Kind::UnequippablePartsInfo
                 | Kind::MaxDurabilityRepairItem

@@ -4251,3 +4251,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: N95-2a linhas 1–4 confirmadas; drops `etc_eochaid_*` e relogin ainda sem relato.
 - Commits: (este)
 - Pendente / próxima ação: operador segue a ordem do roteiro: drops do Eochaid, N95-2b (Lugh), N95-5a (nível 91), raid do Dullahan pelo quadro (checkpoint do `3_23`); N95-7 espera o `3_23` carregar no cliente.
+
+## 2026-12-20 — CC4: combinação de partes no NPC (Combine Craft)
+- Feito: `RequestItemCombinationMessage` (categoria 30) e `ItemCombinationResultMessage` (32) em `protocol/inventory.rs`, com fixtures do oráculo C# (`ItemSyncWireOracle.cs`, 24 casos novos, casos antigos idênticos; o script agora acha o compilador do SDK instalado e as referências .NETFramework v4.8.1 e roda com saída UTF-8). `combine_craft::combine` (ordem do `ItemCombinationSession`) e `minimum_combine` (entrega sem vínculo com correio na mochila cheia, ouro e partes pelo ID, registros `RequestItemCombination`/`Combine_Item`); despacho no `lab_frontend`; feature `CombineCraft` no perfil `item-enhance.json`.
+- Verificação: `test_export_item_enhance` 3 OK; `cargo test --lib combine_craft` 5 OK; `--test item_sync_wire` 5 OK (2454 casos); `--test inventory_wire` 3 OK; PostgreSQL `minimum_combination` 1 OK (novo), `enhance` 6 OK, `panel_item_upgrade` 2 OK; `cargo clippy --lib --tests` 0 avisos. Logs `.cache/verification/cc4-*.log`.
+- Cliente: `docs/client-tests/B3-equipamento.md`, entrada CC4 (qual NPC/menu abre a combinação a relatar).
+- Commits: este commit (feat(combine): CC4); Docker e reexportação do perfil logo depois.
+- Pendente / próxima ação: operador testa B3 CC1–CC4; CC5 (troca de parte e extração).

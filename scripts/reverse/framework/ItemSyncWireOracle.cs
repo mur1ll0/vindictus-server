@@ -8,6 +8,7 @@ using System.Runtime.Serialization;
 using System.Web.Script.Serialization;
 using Devcat.Core.Net.Message;
 using ServiceCore.EndPointNetwork;
+using ServiceCore.EndPointNetwork.Item;
 using ServiceCore.ItemServiceOperations;
 using ServiceCore.CharacterServiceOperations;
 class ItemSyncWireOracle {
@@ -243,6 +244,9 @@ class ItemSyncWireOracle {
   AddCases("enhance_item",354,new Guid("04804f38-5cec-31f6-885a-cc0fc33628eb"),enhances,cases);
   var rewards=new Dictionary<string,int>{{"enhance_stone_lvl1",21},{"iron_ingot",int.MinValue},{"",int.MaxValue}};
   AddCases("enhance_item_result",355,new Guid("1726cb88-3409-3a2b-8923-56e0250aab6a"),new[]{null,new EnhanceItemResultMessage(null,0,null,null,null),new EnhanceItemResultMessage("Success",long.MaxValue,"longsword_swordwind","longsword_swordwind[ENHANCE:1]",new Dictionary<string,int>()),new EnhanceItemResultMessage("Destroy",long.MinValue,"longsword_swordwind[ENHANCE:9]","",rewards),new EnhanceItemResultMessage("NoPenalty_RankDown",-1,"",null,new Dictionary<string,int>{{"x",0}})},cases);
+  var combinations=new List<RequestItemCombinationMessage>{null,Obj<RequestItemCombinationMessage>("combinedEquipItemClass",null,"partsIDList",null),Obj<RequestItemCombinationMessage>("combinedEquipItemClass","","partsIDList",new List<long>()),Obj<RequestItemCombinationMessage>("combinedEquipItemClass","upper_regina_male","partsIDList",new List<long>{1L,long.MaxValue,long.MinValue})};
+  AddCases("request_item_combination",30,new Guid("6f5039cc-7b68-3663-a840-7e815d473369"),combinations,cases);
+  AddCases("item_combination_result",32,new Guid("a17b6249-902f-376c-9b9b-8c37a41b6a2d"),new[]{null,new ItemCombinationResultMessage(10,"CombinationError_HasNotGold"),new ItemCombinationResultMessage(0,"CombinationSuccess","upper_regina_male",-1,0x123456,int.MinValue),new ItemCombinationResultMessage(int.MaxValue,null,null,0,int.MaxValue,0)},cases);
   AddCases("query_restore_item_list",152,new Guid("a91b7337-2cad-3eae-8175-e1763f2413ee"),new[]{null,new QueryRestoreItemListMessage()},cases);
   var restoreSlot=new SlotInfo(77L,"longsword_swordwind",1,102,0,null,null,new int[]{1,2,3},180,200,-100,false,"",new Dictionary<string,ItemAttributeElement>{{"ENHANCE",new ItemAttributeElement("ENHANCE","9",0,0)},{"ANTIBIND",new ItemAttributeElement("ANTIBIND","2",0,0)},{"RESTORED",new ItemAttributeElement("RESTORED","1",0,0)}},new Dictionary<int,bool>(),new Dictionary<int,bool>(),0,0,0);
   var restores=new List<RestoreItemInfo>{new RestoreItemInfo(restoreSlot,"AP",300),null,new RestoreItemInfo(null,null,int.MinValue)};

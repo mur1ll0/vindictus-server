@@ -221,7 +221,9 @@ pub(super) fn build(
     ) {
         let tokens: Vec<&str> = combination.value.split(';').collect();
         tip.parts = tokens
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .enumerate()
             .filter_map(|(k, pair)| Some((k, pair[1].trim().parse::<i32>().ok()?)))
             .filter_map(|(k, id)| Some((k, contents.combine().part(id)?)))

@@ -549,7 +549,7 @@ async fn enhance_with(
                     stats.insert(k, (a.value.clone(), a.arg2));
                 }
             }
-            for pair in tokens.chunks_exact(2) {
+            for pair in tokens.as_chunks::<2>().0 {
                 if let Some(part) = pair[1].trim().parse().ok().and_then(|id| combine.part(id)) {
                     classes.insert(part.id, part.item_class.clone());
                 }

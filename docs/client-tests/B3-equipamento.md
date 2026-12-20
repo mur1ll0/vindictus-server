@@ -317,3 +317,12 @@ Pré-condições: `game` reconstruído com este passo; personagem com espaço no
 - [ ] Tooltip do cliente da parte → relatar o que mostra (stats e habilidade vêm do `VARIABLESTAT`).
 - [ ] Relogar → a parte mantém o mesmo bônus.
 Limites conhecidos: a parte ainda não pode ser usada na combinação do NPC (CC4); drops de parte só onde o conteúdo já os tem.
+
+### CC4 — Combinar partes no NPC (Combine Craft)
+Pré-condições: `game` reconstruído com este passo e `item-enhance.json` reexportado (feature `CombineCraft`); personagem com 350.000 de ouro e as partes de uma peça masculina ou arma da Regina (painel: dar `combine_wpart1_lv90_regina_5_1`, `combine_wpart2_lv90_…` etc. conforme os grupos da arma; cada parte sai com bônus sorteado).
+- [ ] Abrir a combinação do Combine Craft no NPC (relatar qual NPC/menu abre a janela) → a janela lista os grupos da peça e aceita as partes do inventário.
+- [ ] Combinar → mensagem de sucesso, a peça nova aparece no inventário, o ouro cai 350.000 e as partes somem. Tooltip do painel: qualidade/tier da parte principal e as partes.
+- [ ] Tentar com ouro insuficiente → erro "HasNotGold"; nada muda.
+- [ ] Tentar uma peça feminina da Regina → recusado (combinação desligada no 1.69).
+- [ ] Relogar → a peça combinada com as partes e os bônus preservados.
+Limites conhecidos: troca de parte e extração (CC5) ainda não; habilidades sem efeito em combate (CC6).

@@ -229,10 +229,12 @@ def read_package(database, config):
                 + combine_parts + variable_stats)
     if any(r['feature'] is not None and not isinstance(r['feature'], str) for r in featured):
         raise ValueError('Enhance feature type')
-    # Values read by EnhanceItemByDataProcessor, ItemServiceProxy and RestoreStorage.
+    # Values read by EnhanceItemByDataProcessor, ItemServiceProxy (CombineCraft gates the
+    # item combination) and RestoreStorage.
     atoms = {'CraftPriceRatio', 'EnhanceSuccessBonus', 'EnhanceSuccessBonus_Limit', 'Event_enhance_a_shot',
              'Event_enhance_change_ratio', 'Enhance_Ferghus_v2', 'RestoreItem', 'RestoreItemCount',
-             'EnchantSuccessBonus', 'Enchant_DestructibleItems', 'manufacture_event_exp', 'SkillEnhance'}
+             'EnchantSuccessBonus', 'Enchant_DestructibleItems', 'manufacture_event_exp', 'SkillEnhance',
+             'CombineCraft'}
     for r in featured:
         atoms |= feature_atoms(r['feature'] or '')
     if len(atoms) > 256 or any(not k.isascii() or not k or len(k) > 256 for k in atoms):
