@@ -9,7 +9,7 @@ Decisões do operador (N95-0) aceitas em 19/12/2026 (seção 11: cópia autoriza
 | Etapa | Estado | Onde |
 |---|---|---|
 | N95-1 | feito | `scripts/client/stage_na_content.py`, `scripts/content/stage_imports.py`, `scripts/content/stage_additions.json` |
-| N95-2 | feito, checkpoint N95-2a pendente | `scripts/client/patch_npc_entities.py`: `npc_eochaid` e mais 5 nomes do NA sobre `CNPC_NormalMonster` (no NA as 6 classes herdam direto da base `CHeroes_AI_BaseActor`, como o NormalMonster; ele sobrescreve 8 métodos da base, o Lugh 29); setor 15100 no `3_19`; drops do Eochaid e do Lugh |
+| N95-2 | feito; checkpoint N95-2a aprovado no cliente em 20/12 (Eochaid nasce e luta no `3_19`) | `scripts/client/patch_npc_entities.py`: `npc_eochaid` e mais 5 nomes do NA sobre `CNPC_NormalMonster` (no NA as 6 classes herdam direto da base `CHeroes_AI_BaseActor`, como o NormalMonster; ele sobrescreve 8 métodos da base, o Lugh 29); setor 15100 no `3_19`; drops do Eochaid e do Lugh |
 | N95-3/4/5 | feito no banco e nos arquivos, cliente pendente | raid `quest_s3_ep7_dullahan` revelada no quadro (`QuestSet` 36), setor 17100 no `3_23` do NA, `MonsterInfo` escalado pela proporção do Lugh, teto 95 |
 | N95-6 | parcial | 18 armas e escudos + `draker_dullahan` na loja do Ferghus; peças e materiais; **fora:** armaduras, avatares, `underseal`/`truth` (o `EnchantInfo` do NA tem outro formato) |
 | N95-7 | pendente | batalhas livres importadas e ocultas (`S3EP7` desligada) até os setores serem reconstruídos |

@@ -4244,3 +4244,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: N95-2a linha 1 e N95-2c linha 2 confirmadas; nascimento/combate do Eochaid no `3_19` ainda sem relato.
 - Commits: (este)
 - Pendente / próxima ação: operador relata o resto do N95-2a (Eochaid nasce, luta, drops) e segue para N95-2b/5a/4.
+
+## 2026-12-20 — N95-2a: checkpoint do método aprovado no cliente
+- Feito: relato do operador ("Nasceu e lutou"): o Eochaid do NA, registrado sobre `CNPC_NormalMonster` (caminho A), nasce e luta no `3_19`. A hipótese central do N95 (entidade nova sobre classe substituta, roteiros do NA rodando nela) vale. Roteiro, `01-nivel-95-dullahan.md` e MIGRATION.md atualizados.
+- Verificação: cliente (MiriLab, 20/12).
+- Cliente: N95-2a linhas 1–4 confirmadas; drops `etc_eochaid_*` e relogin ainda sem relato.
+- Commits: (este)
+- Pendente / próxima ação: operador segue a ordem do roteiro: drops do Eochaid, N95-2b (Lugh), N95-5a (nível 91), raid do Dullahan pelo quadro (checkpoint do `3_23`); N95-7 espera o `3_23` carregar no cliente.
