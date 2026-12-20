@@ -4237,3 +4237,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: B3 CC1–CC3 testáveis.
 - Commits: este commit (docs).
 - Pendente / próxima ação: operador testa B3 CC1–CC3; CC4 (combinação no NPC) quando o operador mandar seguir.
+
+## 2026-12-20 — N95-2a/2c: relato do operador
+- Feito: roteiro N95 atualizado com o relato ("liguei o ajuste e consegui entrar na raid do Eochaid").
+- Verificação: cliente (MiriLab): "Raids sem limite diário" = 1 → a fase `quest_s3_ep5_eochaid` parte pela Rohorran Prairie.
+- Cliente: N95-2a linha 1 e N95-2c linha 2 confirmadas; nascimento/combate do Eochaid no `3_19` ainda sem relato.
+- Commits: (este)
+- Pendente / próxima ação: operador relata o resto do N95-2a (Eochaid nasce, luta, drops) e segue para N95-2b/5a/4.

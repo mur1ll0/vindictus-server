@@ -25,7 +25,7 @@ Para cada linha: ID da entrada e número da linha (ex.: `N95-2a-3`), o que apare
 
 ### N95-2a — Eochaid nasce e luta no `3_19` (checkpoint do método)
 Pré-condição: `server.dll` da cópia com o patch de entidades (`3873faf6…`; *backup* `server.dll.5f0429365ee0ccd1.pre-npc.bak`); perfil `npc-scripts.json` reexportado com o setor 15100 e o `game` reiniciado; personagem de nível ≥ 80 (painel → Personagens → progressão).
-- [ ] Quadro do barco, região "Lochlann Plains" (`QuestSet` 34) → a fase "Agony and Despair" (`quest_s3_ep5_eochaid`) aparece e entra.
+- [x] Quadro do barco, região "Rohorran Prairie" (`QuestSet` 34) → a fase "Agony and Despair" (`quest_s3_ep5_eochaid`) aparece e entra (20/12, MiriLab, com o ajuste de raids ligado).
 - [ ] O mapa `3_19` carrega (a cena de abertura do próprio mapa pode tocar; o Eochaid da cena é a mesma entidade nova).
 - [ ] Ao chegar à arena, o Eochaid nasce com o modelo dele, barra de vida e nome "Infected Eochaid".
 - [ ] Ele anda, ataca (investida, golpe frontal, combo, salto para trás) e recebe dano; não fica em pose T.
@@ -39,7 +39,7 @@ Limites conhecidos: sem montaria, escalada, balistas e ponto fraco (classe subst
 ### N95-2c — Limite de viagens das raids no painel
 Pré-condição: servidor e painel com a aba **Ajustes de jogo → Missões** (Docker reconstruído); personagem com a raid do Lugh já feita hoje (ou a MiriLab, com as viagens contadas pela progressão antiga).
 - [ ] Com "Raids sem limite diário" = 0, o quadro recusa a raid com "Daily trip count exceeded".
-- [ ] Ligar = 1 e salvar (sem reiniciar) → a mesma raid parte; repetir a raid → parte de novo.
+- [x] Ligar = 1 e salvar (sem reiniciar) → a mesma raid parte (20/12, MiriLab, Eochaid); repetir a raid → parte de novo (pendente).
 - [ ] Voltar a 0 e pôr "Viagens extras por período" = 2 → a raid parte até completar as viagens (1 + 2) e depois recusa.
 - [ ] Progressão pelo painel numa personagem nova até o nível 90 → as raids concluídas partem sem mexer no ajuste.
 
