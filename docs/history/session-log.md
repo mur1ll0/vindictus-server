@@ -4314,3 +4314,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: `docs/client-tests/B3-equipamento.md`, entrada CC6c.
 - Commits: este commit (feat(mission): CC6c); Docker logo depois.
 - Pendente / próxima ação: operador testa B3 CC1–CC6c (coleta exige a coleta aprendida com a Meve).
+
+## 2026-12-20 — CC6c no Docker
+- Feito: Docker reconstruído no `ad0b0f1` (perfis inalterados), avisando a sessão N95 antes e depois.
+- Verificação: build e up exit 0; `game`, `server`, `updates` saudáveis; 0 erros no log do `game`. Logs `.cache/verification/gather-docker-*.log`.
+- Cliente: B3 CC1–CC6c testáveis.
+- Commits: este commit (docs).
+- Pendente / próxima ação: operador testa B3 CC1–CC6c (coleta exige a coleta aprendida com a Meve).
