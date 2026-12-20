@@ -10592,6 +10592,16 @@ async fn minimum_mission_gathering_rock_gives_its_item_and_the_ability_bonus() {
     .unwrap();
     assert_eq!(plan.gives, ["synthetic_gold", "synthetic_gold"]);
     assert!(plan.gather_object);
+    // The play keeps the loot: the snapshot a rejoining player starts from has it.
+    let current = mission.sequence.as_ref().unwrap().current.unwrap();
+    let snapshot = mission.party.snapshot_of(mission.party_id).unwrap();
+    let sector = snapshot
+        .sequence
+        .sectors
+        .iter()
+        .find(|s| s.group_id == current)
+        .unwrap();
+    assert_eq!(sector.looted, [("gathering_s3ep1".to_owned(), 1)]);
     let system = |packet: &vindictus_server::domain::map_partition::OutgoingPacket| {
         let Some(Ctl::System { text, .. }) =
             ctl::decode(ctl::Kind::System, &packet.body, DEFAULT_MAX_BODY).unwrap()

@@ -85,4 +85,4 @@ Pré-condição: A (host) e B em party numa quest com pedras de coleta (ex.: `qu
 - [ ] MP9-2: B tenta a mesma pedra de novo → aviso de que já coletou; A ainda consegue coletar a mesma pedra.
 - [ ] MP9-3: B sem a coleta aprendida → aviso de pontos insuficientes para B.
 - [ ] MP9-4: com a peça do bônus, quando sai o bônus os dois veem o aviso "habilidade de item ativada" com o nome de B, e o item extra vai para B.
-Limites conhecidos: a marca de "já coletou" de B fica no estado de B; se B sair e reentrar na missão, a pedra pode aceitar B de novo.
+- [ ] MP9-5: B coleta uma pedra, sai da missão e reentra (reentrada de combate) → a mesma pedra ainda recusa B com o aviso de que já coletou.

@@ -915,6 +915,7 @@ pub async fn accept_quest(
             leave_with_host: None,
             followers: Vec::new(),
             bonus: std::collections::BTreeMap::new(),
+            looted: Vec::new(),
         },
     );
     // BroadCastCoinInfo (no coin system: empty silver coins) and BlessStone.SendStoneInfo.
@@ -2114,6 +2115,7 @@ pub fn gathering(
     let Some(sequence) = mission.sequence.as_mut() else {
         return Ok(None);
     };
+    let group = sequence.current;
     let Some(loot) = contents.loot_gathering(
         sequence,
         &mut mission.story_drops,
@@ -2140,6 +2142,14 @@ pub fn gathering(
             gather_object: false,
             required_exp: loot.required_exp,
         }));
+    }
+    // LootedCidList: the play keeps every player's loot for the rejoin snapshot.
+    if loot.result == domain::LootResult::Success
+        && let Some(group) = group
+    {
+        mission
+            .party
+            .note_looted(mission.party_id, group, entity, mission.completion.cid);
     }
     // GiveAbilityBonus → AbilityBonus: the announcement reaches every player of the play.
     let names = vec![(

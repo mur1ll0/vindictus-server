@@ -4335,3 +4335,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: B3 CC1–CC6c e B5 MP9 testáveis.
 - Commits: este commit (docs).
 - Pendente / próxima ação: operador testa B3 CC1–CC6c e, em grupo, B5 MP9.
+
+## 2026-12-20 — coleta em grupo: LootedCidList no snapshot de reentrada (B5 MP9)
+- Feito: `PartyHub` guarda as coletas da partida (`Play.looted`: grupo do setor, EntityName, CID) por `note_looted`, chamado pelo frontend que coletou (`minimum_mission::gathering` em `Success`), e as mescla no snapshot guardado e em cada `update_snapshot` do host; quem reentra parte de um snapshot com a marca de "já coletou" de todos os jogadores.
+- Verificação: `--lib party_hub` 8 OK (novo `every_players_gathering_loot_reaches_the_snapshot_of_a_rejoin`); PostgreSQL `mission` 13 OK (o teste da coleta confere o snapshot); `cargo clippy --lib --tests` 0 avisos. Logs `.cache/verification/looted-*.log`.
+- Cliente: `docs/client-tests/B5-multijogador.md`, MP9-5 (limite antigo removido).
+- Commits: este commit (feat(mission): looted in the rejoin snapshot); Docker logo depois.
+- Pendente / próxima ação: operador testa B3 CC1–CC6c e, em grupo, B5 MP9.

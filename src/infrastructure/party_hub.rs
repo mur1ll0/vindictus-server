@@ -152,6 +152,24 @@ pub struct Play {
     pub followers: Vec<i64>,
     /// MicroPlayer.AbilityList and HasTitles by slot (AbilityBonus reads every player's).
     pub bonus: BTreeMap<i32, (Vec<i32>, Vec<i32>)>,
+    /// GatheringRock.LootedCidList of every player's loot: (sector group, EntityName,
+    /// CID). Each frontend loots on its own replica; the play keeps them all so the
+    /// snapshot a rejoining player starts from has them.
+    pub looted: Vec<(i32, String, i64)>,
+}
+/// The recorded loots in the snapshot's sectors.
+fn merge_looted(snapshot: &mut Snapshot, looted: &[(i32, String, i64)]) {
+    for (group, entity, cid) in looted {
+        if let Some(sector) = snapshot
+            .sequence
+            .sectors
+            .iter_mut()
+            .find(|s| s.group_id == *group)
+            && !sector.looted.iter().any(|(e, c)| e == entity && c == cid)
+        {
+            sector.looted.push((entity.clone(), *cid));
+        }
+    }
 }
 
 struct Seat {
@@ -1067,14 +1085,32 @@ impl PartyHub {
             s.push(cid, Notice::Started(Box::new(snapshot.clone())));
         }
     }
-    /// The host's sector state after a sector move (for later joiners).
-    pub fn update_snapshot(&self, party_id: i64, snapshot: Snapshot) {
+    /// A player's GatheringRock loot (its LootedCidList entry), kept for the snapshot.
+    pub fn note_looted(&self, party_id: i64, group: i32, entity: &str, cid: i64) {
         if let Some(play) = self
             .lock()
             .parties
             .get_mut(&party_id)
             .and_then(|e| e.play.as_mut())
         {
+            let entry = (group, entity.to_owned(), cid);
+            if !play.looted.contains(&entry) {
+                play.looted.push(entry);
+            }
+            if let Some(snapshot) = play.snapshot.as_mut() {
+                merge_looted(snapshot, &play.looted);
+            }
+        }
+    }
+    /// The host's sector state after a sector move (for later joiners).
+    pub fn update_snapshot(&self, party_id: i64, mut snapshot: Snapshot) {
+        if let Some(play) = self
+            .lock()
+            .parties
+            .get_mut(&party_id)
+            .and_then(|e| e.play.as_mut())
+        {
+            merge_looted(&mut snapshot, &play.looted);
             play.snapshot = Some(snapshot);
         }
     }
@@ -1606,6 +1642,7 @@ mod tests {
                 leave_with_host: None,
                 followers: Vec::new(),
                 bonus: std::collections::BTreeMap::new(),
+                looted: Vec::new(),
             },
         );
         let player = |cid| Player { cid, level: 10 };
@@ -1754,6 +1791,7 @@ mod tests {
             leave_with_host: None,
             followers: Vec::new(),
             bonus: std::collections::BTreeMap::new(),
+            looted: Vec::new(),
         }
     }
 
@@ -1799,6 +1837,53 @@ mod tests {
         assert_eq!(kinds(&joined), [PARTY_INFO]);
         assert!(matches!(hub.role(2), Role::Member { .. }));
         hub.return_with_host(200, &[]);
+    }
+
+    #[test]
+    fn every_players_gathering_loot_reaches_the_snapshot_of_a_rejoin() {
+        let hub = PartyHub::new(false, true);
+        let _a = seat(&hub, 21);
+        hub.open(400, member(21)).unwrap();
+        hub.set_play(400, play(21));
+        let sector = |group_id| crate::domain::mission::SectorInstance {
+            group_id,
+            base: 0,
+            objects: Vec::new(),
+            props: Vec::new(),
+            props_registered: false,
+            ergs: Vec::new(),
+            next_erg_id: 0,
+            looted: Vec::new(),
+        };
+        // A member's loot is recorded before the host's next snapshot and kept after it.
+        hub.note_looted(400, 2, "rock", 22);
+        hub.note_looted(400, 2, "rock", 22);
+        let mut snapshot = hub.snapshot_of(400).unwrap();
+        assert!(snapshot.sequence.sectors.is_empty());
+        snapshot.sequence.sectors = vec![sector(1), sector(2)];
+        hub.update_snapshot(400, snapshot);
+        let looted = |hub: &PartyHub| {
+            hub.snapshot_of(400)
+                .unwrap()
+                .sequence
+                .sectors
+                .iter()
+                .map(|s| (s.group_id, s.looted.clone()))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            looted(&hub),
+            [(1, vec![]), (2, vec![("rock".to_owned(), 22)])]
+        );
+        // A later loot reaches the stored snapshot at once.
+        hub.note_looted(400, 1, "ore", 21);
+        assert_eq!(
+            looted(&hub),
+            [
+                (1, vec![("ore".to_owned(), 21)]),
+                (2, vec![("rock".to_owned(), 22)])
+            ]
+        );
     }
 
     #[test]
