@@ -60,7 +60,10 @@ CONTENTS = {
                                     'bow', 'crossgun', 'dualblade', 'greatsword', 'battleglaive', 'longblade', 'phantomdagger',
                                     'bastardsword', 'draker')) + ('scripts/shields.txt',),
                                 'text': ('s3_ep7', 'dullahan', 'deathfreeze', 'npc_ghost', 'npc_priest', 'quest_set_36',
-                                         'quest_set_level_36', 'lv95')},
+                                         'quest_set_level_36', 'lv95'),
+                                # 1.69 files the NA copy replaces: the NA board movie has the Donegal area
+                                # (MC_Area36) and calls the client.dll the 1.69 way (N95-4, 2026-12-20)
+                                'replace': ('scaleform/questdistrictselection.gfx', 'scaleform/questdistrictselection_i*.dds')},
 }
 EVENT_BLOCK = re.compile(rb'^[ \t]*"[^"\r\n]*"[ \t]*\r?\n[ \t]*\{[^{}]*?"event"[ \t]+"(AE_[A-Z0-9_]+)[^{}]*?\}[ \t]*(?:\r?\n|$)', re.M)
 EVENT_COMMENT = re.compile(rb'^[ \t]*//[^\r\n]*__AEE__[^\r\n]*"(AE_[A-Z0-9_]+)[^\r\n]*(?:\r?\n|$)', re.M)
@@ -263,6 +266,15 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
                 sources.setdefault(need, need)
             else:
                 missing.add(need)
+    replaces = []
+    for rel in sorted(p for p in na if any(fnmatch.fnmatchcase(p, g) for g in spec.get('replace', ()))):
+        source = na[rel].read_bytes()
+        target = out / 'replace' / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if not target.is_file() or sc.sha256(target.read_bytes()) != sc.sha256(source):
+            target.write_bytes(source)
+        replaces.append({'path': rel, 'source': na[rel].relative_to(na_root).as_posix(), 'source_sha256': sc.sha256(source),
+                         'sha256': sc.sha256(source), 'bytes': len(source), 'in_169': rel in lab})
     merges = []
     for rel in SHARED_SCRIPTS + tuple(spec.get('scripts', ())):
         if rel not in na or rel not in lab:
@@ -278,7 +290,7 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
     (out / TEXT_FILE).parent.mkdir(parents=True, exist_ok=True)
     (out / TEXT_FILE).write_text(json.dumps(tokens, indent=0, ensure_ascii=False), encoding='utf-8')
     manifest = {'format_version': 1, 'content': slug, 'text_tokens': len(tokens), 'source_root': str(na_root), 'monsters': {k: sorted(v) if v else None for k, v in (monsters or {}).items()},
-                'files': [records[k] for k in sorted(records)], 'merge': merges, 'missing': sorted(missing),
+                'files': [records[k] for k in sorted(records)], 'replace': replaces, 'merge': merges, 'missing': sorted(missing),
                 'stripped_events': stripped}
     out.mkdir(parents=True, exist_ok=True)
     (out / MANIFEST).write_text(json.dumps(manifest, indent=1), encoding='utf-8')

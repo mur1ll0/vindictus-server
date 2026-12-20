@@ -363,6 +363,26 @@ def content_asset_files(assets: Path = ASSETS) -> list[tuple[str, Path, str]]:
     return manifest_files(content_manifests(assets), CONTENT_PREFIXES, 'content')
 
 
+CONTENT_REPLACE_PREFIXES = ('scaleform/',)
+
+
+def content_replacements(assets: Path = ASSETS) -> list[tuple[str, Path, str]]:
+    """(game path, NA file, content) of the 1.69 files a staged content replaces (`replace` of content-assets.json,
+    the NA board movie of N95-4): rewritten in their own pack, as the item editor's model kits."""
+    out = []
+    for manifest in content_manifests(assets):
+        root = manifest.parent.resolve()
+        for record in json.loads(manifest.read_text(encoding='utf-8')).get('replace', []):
+            path = str(record.get('path', ''))
+            file = (root / 'replace' / path).resolve()
+            if (not GAME_PATH.match(path) or not path.startswith(CONTENT_REPLACE_PREFIXES) or '..' in path.split('/')
+                    or not file.is_relative_to(root) or not file.is_file()
+                    or hashlib.sha256(file.read_bytes()).hexdigest() != record.get('sha256')):
+                raise PreparationError(f'Bad content replacement entry in {manifest}.')
+            out.append((path, file, f'content:{manifest.parent.name}'))
+    return out
+
+
 def content_merges(assets: Path = ASSETS) -> list[tuple[str, Path, tuple[str, ...]]]:
     """(game path, NA copy, needles) of each shared 1.69 script a staged content adds blocks to."""
     merges = []
@@ -726,6 +746,8 @@ def apply_hfs(client_copy: Path, items: list[dict], keystream: Path, apply_chang
     # Replacement models of base items (item editor): staged class files are swapped, 1.69 files
     # rewritten inside their pack and new files packed after the classes.
     replacements = replacement_files(overrides, assets)
+    if classes is None and stage_imports.active():
+        replacements += content_replacements(assets)  # the NA board movie (N95-4), laboratory copy only
     class_files, replaced, replacement_new = split_replacements(
         hfs.decode_index(original_index.read_bytes()), replacements, class_files, client_copy)
     injected = injected_packs(hfs.decode_index(original_index.read_bytes()), class_files, client_copy)

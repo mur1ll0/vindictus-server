@@ -27,7 +27,8 @@ from prepare_lab_client import PreparationError, reject_original  # noqa: E402
 
 SECTION = b'.hqds\0\0\0'
 ORIGINAL = (30, 31, 32, 33)
-DISTRICTS = (30, 31, 32, 33, 34)  # 34: Rohorran Prairie (S3 EP5); the movie has no area for 35/36
+DISTRICTS = (30, 31, 32, 33, 34, 36)  # 34 Rohorran Prairie (S3 EP5), 36 Donegal (S3 EP7, the NA board movie's
+# MC_Area36, N95-4); 35 (downtown Berbhe, S3 EP6) has no content here
 # `mov edx, [esp+0xc]; mov dword [edx], COUNT; mov eax, ARRAY; ret` of the two Season 3 lists.
 SITES = {0x3826E0EA: 0x38B45344, 0x3826E131: 0x38B45388}
 HEAD = bytes.fromhex('8b54240cc702')

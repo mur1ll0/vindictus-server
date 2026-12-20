@@ -34,6 +34,22 @@ class StageContentManifestTest(unittest.TestCase):
         self.assertEqual([(m[0], m[2]) for m in a.content_merges(assets)], [('scripts/npc_variations.txt', ('dullahan', 'npc_ghost'))])
         self.assertEqual(a.class_asset_files(assets), [])  # content is not a class layer
 
+    def test_replacements_of_169_files(self):
+        import hashlib
+        assets = self.manifest()
+        root = assets / 'content' / 's3-ep7-donegal-dullahan'
+        (root / 'replace/scaleform').mkdir(parents=True)
+        (root / 'replace/scaleform/questdistrictselection.gfx').write_bytes(b'GFX-NA')
+        data = json.loads((root / a.CONTENT_MANIFEST).read_text(encoding='utf-8'))
+        data['replace'] = [{'path': 'scaleform/questdistrictselection.gfx', 'sha256': hashlib.sha256(b'GFX-NA').hexdigest()}]
+        (root / a.CONTENT_MANIFEST).write_text(json.dumps(data), encoding='utf-8')
+        self.assertEqual([(r[0], r[2]) for r in a.content_replacements(assets)],
+                         [('scaleform/questdistrictselection.gfx', 'content:s3-ep7-donegal-dullahan')])
+        data['replace'][0]['sha256'] = '0' * 64  # a changed file is refused
+        (root / a.CONTENT_MANIFEST).write_text(json.dumps(data), encoding='utf-8')
+        with self.assertRaises(PreparationError):
+            a.content_replacements(assets)
+
     def test_bad_entries_are_refused(self):
         with self.assertRaises(PreparationError):
             a.content_merges(self.manifest(needles=('a',)))

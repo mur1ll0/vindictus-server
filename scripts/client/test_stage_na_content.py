@@ -104,6 +104,8 @@ class StageTest(unittest.TestCase):
             'models/monster/dullahan/_dullahan_attack_motion.txt': MOTION,
             'scripts/npc_variations.txt': VARIATIONS,
             'sound/monster/dullahan/roar.wav': b'RIFF',
+            'scaleform/questdistrictselection.gfx': b'GFX-NA',
+            'scaleform/questdistrictselection_i1e.dds': b'DDS-NA',
         }
         for rel, data in files.items():
             (na / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -111,6 +113,8 @@ class StageTest(unittest.TestCase):
         (lab / 'scripts').mkdir(parents=True)
         (lab / 'scripts/npc_variations.txt').write_bytes(b'"npc_variations"\n{\n}\n')
         (lab / 'maps/3_15').mkdir(parents=True)
+        (lab / 'scaleform').mkdir(parents=True)
+        (lab / 'scaleform/questdistrictselection.gfx').write_bytes(b'GFX-169')
         dll = root / 'client.dll'
         dll.write_bytes(b'AE_CL_PLAY_EFFECT\0')
         manifest = snc.stage('s3-ep7-donegal-dullahan', na, lab, out, {'npc_dullahan': None}, [dll])
@@ -121,6 +125,11 @@ class StageTest(unittest.TestCase):
         self.assertEqual(manifest['missing'], ['models/props/dullahan_pillar.mdl'])
         self.assertEqual(manifest['stripped_events'], {'models/monster/dullahan/_dullahan_attack_motion.txt': ['AE_EOCHAID_FORCE_AI_MODE']})
         self.assertEqual([m['path'] for m in manifest['merge']], ['scripts/npc_variations.txt'])
+        # the NA board movie replaces the 1.69 one (not a new file); its texture comes along
+        self.assertEqual([(r['path'], r['in_169']) for r in manifest['replace']],
+                         [('scaleform/questdistrictselection.gfx', True), ('scaleform/questdistrictselection_i1e.dds', False)])
+        self.assertEqual((out / 'replace/scaleform/questdistrictselection.gfx').read_bytes(), b'GFX-NA')
+        self.assertFalse(any(f['path'].startswith('scaleform/questdistrict') for f in manifest['files']))
         self.assertEqual((out / 'maps/3_23/3_23.bsp').read_bytes(), files['maps/3_23.bsp'])
         self.assertEqual(json.loads((out / snc.MANIFEST).read_text())['content'], 's3-ep7-donegal-dullahan')
 

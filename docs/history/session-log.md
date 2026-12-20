@@ -4202,3 +4202,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: nenhum teste novo.
 - Commits: (este)
 - Pendente / próxima ação: decisão do operador sobre trocar o filme; antes, o operador repete o N95-2a.
+
+## 2026-12-20 — N95-4: quadro do NA com Donegal na cópia de laboratório
+- Feito: decisão do operador ("Sim, troque o quadro"). `stage_na_content.py`: lista `replace` por conteúdo (arquivos do 1.69 que a cópia do NA substitui, em `replace/` e no manifesto); para o EP7, `scaleform/questdistrictselection.gfx` e as 20 `questdistrictselection_i*.dds` do NA. `apply_lab_content_additions.py`: `content_replacements` (só a cópia de laboratório e com a camada ligada) entra no mesmo caminho das substituições do editor de itens (arquivo regravado no pacote do 1.69; os que o 1.69 não tem vão para pacote novo). `patch_quest_districts.py`: regiões {30–34, 36}; reaplicado a partir do `client.dll.59b60e7a1fd5cc74.pre-districts.bak` (`→ 2e524d6df1ae82c4`; a versão só com a 34 guardada em `client.dll.b3c0a6e91b096292.districts-34.bak`). Cópia do cliente reaplicada: 21 substituições, 1 pacote regravado, 7 texturas novas; filme no pacote igual ao do NA (85.035 bytes).
+- Verificação: `test_stage_na_content`, `test_apply_lab_content_additions` (teste novo das substituições), `test_apply_lab_hfs`, `test_patch_quest_districts` OK; conferência do pacote `090A8CF5…hfs`; logs em `.cache/verification/n95/`.
+- Cliente: N95-2a (região 34) e N95-4 (região 36) a testar; conferir que as regiões 30–33 continuam iguais com o filme novo.
+- Commits: (este)
+- Pendente / próxima ação: operador testa o quadro (Rohorran Prairie e Donegal) e a raid do Eochaid.

@@ -52,6 +52,7 @@ class LabCopyTest(unittest.TestCase):
         self.assertEqual(struct.unpack_from(f'<{len(qd.DISTRICTS)}i', image.data, image.offset(array)), qd.DISTRICTS)
         self.assertEqual(qd.DISTRICTS[:4], qd.ORIGINAL)
         self.assertIn(34, qd.DISTRICTS)
+        self.assertIn(36, qd.DISTRICTS)
 
     def test_patched_copy_is_recognized_and_bad_input_refused(self):
         again, _, already = qd.plan(self.patched)
