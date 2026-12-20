@@ -1,4 +1,6 @@
 """build_client_version.py rules (the builds themselves run against the original; see the session log)."""
+import json
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -34,10 +36,55 @@ class RulesTest(unittest.TestCase):
         self.assertFalse(recipe.matches('cfg/autoexec.cfg', recipe.PRESERVE_GLOBS))
 
     def test_versions_and_their_dll_checks(self):
-        self.assertEqual(class_layers.VERSIONS, {1: (), 2: ('delia',), 3: ('delia', 'miri')})
+        self.assertEqual(class_layers.VERSIONS, {1: (), 2: ('delia',), 3: ('delia', 'miri'), 4: ('delia', 'miri')})
+        self.assertEqual(class_layers.STAGE_VERSIONS, {4})
         self.assertEqual(set(recipe.DLL_RESULTS), set(class_layers.VERSIONS))
         self.assertTrue(all(set(v) == {'client.dll', 'server.dll', 'engine.dll'} for v in recipe.DLL_RESULTS.values()))
         self.assertTrue(all(len(h) == 16 for v in recipe.DLL_RESULTS.values() for h in v.values()))
+        # The stage layer adds a step to the client.dll and server.dll chains of v3 and none to engine.dll.
+        changed = {dll for dll, sha in recipe.DLL_RESULTS[4].items() if sha != recipe.DLL_RESULTS[3][dll]}
+        self.assertEqual(changed, {'client.dll', 'server.dll'})
+
+    def test_a_tree_is_raised_only_to_a_later_layer_of_the_same_classes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tree = Path(tmp)
+            with self.assertRaisesRegex(PreparationError, 'keep-state'):
+                recipe.raise_layer(tree, 4)
+            (tree / 'lab-backup').mkdir()
+            marker = tree / 'lab-backup' / recipe.STATE_NAME
+            marker.write_text(json.dumps({'version': 3, 'keep_test_items': False, 'commit': 'c'}), encoding='utf-8')
+            for bad in (2, 3, 9):
+                with self.assertRaisesRegex(PreparationError, 'later one'):
+                    recipe.raise_layer(tree, bad)
+            self.assertEqual(recipe.raise_layer(tree, 4)['previous'], 3)
+            self.assertEqual(json.loads(marker.read_text(encoding='utf-8')),
+                             {'version': 4, 'keep_test_items': False, 'commit': 'c'})
+            marker.write_text(json.dumps({'version': 2}), encoding='utf-8')
+            with self.assertRaisesRegex(PreparationError, 'other classes'):
+                recipe.raise_layer(tree, 4)
+
+    def test_a_refresh_gives_a_stage_layer_its_dll_steps(self):
+        # Over the real v3 DLLs (the lab copy's backups of before the two N95 patches): a tree synced back to
+        # a published v3 gets the v4 DLLs again, and a second refresh leaves them alone.
+        lab = recipe.ROOT / '.cache/play-client/bin'
+        v3 = recipe.DLL_RESULTS[3]
+        sources = {'client.dll': lab / f"client.dll.{v3['client.dll']}.pre-districts.bak",
+                   'server.dll': lab / f"server.dll.{v3['server.dll']}.pre-npc.bak", 'engine.dll': lab / 'engine.dll'}
+        if not all(p.is_file() for p in sources.values()):
+            self.skipTest('no laboratory copy with the v3 DLL backups')
+        with tempfile.TemporaryDirectory(dir=recipe.ROOT / '.cache') as tmp:
+            tree = Path(tmp)
+            (tree / 'bin').mkdir()
+            for name, source in sources.items():
+                shutil.copyfile(source, tree / 'bin' / name)
+            self.assertEqual({dll: steps[-1]['result_sha256'][:16] for dll, steps in recipe.refresh_dlls(tree, 3).items()}, v3)
+            first = recipe.refresh_dlls(tree, 4)
+            self.assertEqual({dll: steps[-1]['result_sha256'][:16] for dll, steps in first.items()}, recipe.DLL_RESULTS[4])
+            self.assertEqual([first[dll][0]['already_patched'] for dll in ('client.dll', 'server.dll')], [False, False])
+            again = recipe.refresh_dlls(tree, 4)
+            self.assertEqual([again[dll][0]['already_patched'] for dll in ('client.dll', 'server.dll')], [True, True])
+            with self.assertRaisesRegex(PreparationError, 'expected'):
+                recipe.refresh_dlls(tree, 3)
 
     def test_only_a_new_folder_is_built(self):
         with tempfile.TemporaryDirectory() as tmp:

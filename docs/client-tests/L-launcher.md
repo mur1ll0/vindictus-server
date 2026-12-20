@@ -111,3 +111,12 @@ Pré-condição: espaço livre para ≈ 29 GB em `${CLIENT_SERVER_DIR}` (padrão
 - [ ] Mudar o preço de um item de loja no painel e publicar o conteúdo (manutenção B4.4c) → "Gerar a partir do conteúdo publicado" → em alguns minutos o rascunho traz `sql/heroes.db3` alterado (origem "conteúdo do painel") → publicar → atualizar pelo launcher → o preço novo aparece na loja do NPC.
 - [ ] Clicar de novo em "Gerar a partir do conteúdo publicado" sem mudar nada → em ≈ 4 min, rascunho vazio (o banco de mesmo conteúdo fica com os bytes publicados; 08/11/2026). Se `sql/heroes.db3` voltar como alterado, relatar com a mensagem da tarefa.
 Relato: a mensagem do construtor (linha "Construtor do cliente" do painel) e, em falha, `build-state/refresh.log` ou `seed.log` da pasta do cliente do servidor.
+
+### LV14 — versão com o conteúdo do nível 95 (camada 4, 20/12/2026)
+Pedido do operador: levar ao launcher os arquivos do cliente mudados pela trilha N95 (`docs/future/game-launcher.md` 4.7, camada 4).
+Pré-condição: camada N95 ligada no servidor; árvore do cliente do servidor na camada 4 e rascunho gerado sobre a versão 6 em 20/12 (175 arquivos, ≈ 749 MB: `bin/client.dll`, `bin/server.dll`, `sql/heroes.db3`, 13 pacotes alterados e 159 novos; a árvore confere com a cópia de laboratório, fora os itens de teste); conta admin; jogo fechado.
+- [ ] Painel → Versões do cliente → "Próxima versão" mostra o rascunho sobre a versão 6 com 175 arquivos, origem "conteúdo do painel" → "Publicar a versão 7" com título (por exemplo "Nível 95: Rohorran Prairie, Donegal e Dullahan") → a lista mostra a versão 7.
+- [ ] Launcher de uma pasta na versão 6 (outro PC ou pasta instalada) → o botão grande diz "Atualizar" → baixa a diferença (centenas de MB) → "Cliente na versão 7" → "Jogar".
+- [ ] No jogo, pelo launcher: quadro do navio → Temporada 3 mostra Rohorran Prairie e Donegal ativas; a raid do Eochaid abre e o chefe nasce (personagem 80+); uma personagem de nível 90 ganha EXP além do 90; o Ferghus vende as armas do Dullahan.
+- [ ] Instalação limpa numa pasta nova → instala direto a versão 7 e joga.
+Relato: o tamanho baixado, a mensagem do launcher em cada passo e, numa queda ao entrar na fase, o relatório de `Documents\Vindictus EU GM\Report Error`.

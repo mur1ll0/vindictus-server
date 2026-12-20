@@ -16,12 +16,13 @@
 # Uso (pasta do projeto, Docker com a imagem vindictus-server:local montada):
 #   .\scripts\dev\publish-client-version.ps1 -Title "Conteúdo de 08/11"
 #   .\scripts\dev\publish-client-version.ps1 -Version 2 -Title "Só até a Delia"
+# Camadas: 1 base, 2 + Delia, 3 + Miri, 4 + conteúdo do nível 95 (padrão; game-launcher.md 4.7).
 # Leva ~25 min para montar (cópia de ~16 GB e os pacotes da Miri) e alguns minutos para publicar.
 param(
     [Parameter(Mandatory)][string]$Title,
     [string]$EndpointHost = '127.0.0.1',
     [string]$Notes = '',
-    [ValidateSet(1, 2, 3)][int]$Version = 3,
+    [ValidateSet(1, 2, 3, 4)][int]$Version = 4,
     [string]$Name = ''
 )
 $ErrorActionPreference = 'Stop'

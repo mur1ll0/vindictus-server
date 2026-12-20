@@ -10,6 +10,7 @@ Trilha paralela `docs/future/na-content/01-nivel-95-dullahan.md` (etapas N95-1 a
 2. Servidor: perfis reexportados e `game` reiniciado por `py -3.13 scripts/content/refresh_item_content.py --force` (sem rebuild do Docker: o código do servidor não mudou). `docker compose ps` deve mostrar `game` saudável.
 3. Abrir pelo `.cache/play-client/start-lab.bat` (conta `lab169_a`). Personagens: uma de nível 80+ para o EP5 e o Lugh; uma de nível 90 para o teto; uma de nível 95 para Donegal (painel → Personagens → progressão até o nível; ouro pelo painel para a loja).
 4. Relatórios de queda: `Documents\Vindictus EU GM\Report Error`.
+5. Pelo launcher (outro PC ou pasta instalada): o conteúdo deste roteiro vai na camada 4 do cliente (`docs/future/game-launcher.md` 4.7), publicada como versão nova no painel → Versões do cliente; o roteiro do launcher é o LV14 de `docs/client-tests/L-launcher.md`.
 
 ## Ordem de jogo (uma sessão)
 1. **N95-2a (checkpoint):** raid do Eochaid. Se o cliente fechar quando o chefe nascer, pare aqui e relate: tudo o mais usa a mesma classe substituta.

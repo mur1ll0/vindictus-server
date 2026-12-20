@@ -31,7 +31,7 @@ Para ele funcionar no cliente e no servidor 1.69 faltam sete coisas, em ordem de
 | 6 | **Teto de nível** 90 → 95 e o nome da região no quadro | 3 pontos de dados | baixo |
 | 7 | **História** `S3E07` (14 linhas, 931 textos) e a cidade de Berbhe | roteiro é do servidor; a cidade exige código de cliente | alto; **dispensável** no primeiro corte |
 
-Download a mais para o jogador: ≈ 1,07 GiB (seria a versão 5 do cliente no launcher).
+Download a mais para o jogador: ≈ 1,07 GiB (seria a versão 5 do cliente no launcher; virou a camada 4 da receita em 20/12/2026, `docs/future/game-launcher.md` 4.7).
 
 ## 2. Onde o 1.69 está hoje
 

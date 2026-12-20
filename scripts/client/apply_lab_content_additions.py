@@ -721,7 +721,8 @@ def class_packs(client_copy: Path, plan: list, ks: bytes, apply_changes: bool) -
 
 def apply_hfs(client_copy: Path, items: list[dict], keystream: Path, apply_changes: bool, assets: Path = ASSETS,
               overrides: dict | None = None, collab_texts: dict | None = None,
-              classes: tuple[str, ...] | None = None, numbering: list[dict] | None = None) -> dict:
+              classes: tuple[str, ...] | None = None, numbering: list[dict] | None = None,
+              stage: bool = False) -> dict:
     """Rebuilds the English text packs (item text) and the scripts pack (player_costume.txt entries) from their
     backups, adds packs for the items' asset files and points the HFS index at them (docs/future/
     game-launcher.md, L0-e to L0-g). Without items, the original packs and index come back."""
@@ -734,20 +735,20 @@ def apply_hfs(client_copy: Path, items: list[dict], keystream: Path, apply_chang
     texts = [(client_copy / 'hfs' / (hfs.pack_name(f) + '.hfs'), f.rsplit('/', 1)[1]) for f in TEXT_FOLDERS]
     scripts = client_copy / 'hfs' / (hfs.pack_name(SCRIPTS_FOLDER) + '.hfs')
     merges = class_merges(assets, classes)
-    if classes is None and stage_imports.active():
-        merges += content_merges(assets)  # NA stage content: the laboratory copy only, as its rows
+    if stage:
+        merges += content_merges(assets)  # NA stage content, as its rows (apply)
     original_index = backup_dir / index.name if (backup_dir / index.name).exists() else index
     merged = merge_packs(hfs.decode_index(original_index.read_bytes()), merges, client_copy) if merges else {}
     class_files = class_asset_files(assets, classes)
-    if classes is None and stage_imports.active():
+    if stage:
         # a file a staged class also has (the Miri's draker_dullahan.mdl) keeps the class's copy
         taken = {f[0] for f in class_files}
         class_files = sorted(class_files + [f for f in content_asset_files(assets) if f[0] not in taken])
     # Replacement models of base items (item editor): staged class files are swapped, 1.69 files
     # rewritten inside their pack and new files packed after the classes.
     replacements = replacement_files(overrides, assets)
-    if classes is None and stage_imports.active():
-        replacements += content_replacements(assets)  # the NA board movie (N95-4), laboratory copy only
+    if stage:
+        replacements += content_replacements(assets)  # the NA board movie (N95-4)
     class_files, replaced, replacement_new = split_replacements(
         hfs.decode_index(original_index.read_bytes()), replacements, class_files, client_copy)
     injected = injected_packs(hfs.decode_index(original_index.read_bytes()), class_files, client_copy)
@@ -780,8 +781,8 @@ def apply_hfs(client_copy: Path, items: list[dict], keystream: Path, apply_chang
     costumes += class_weapon_costumes(assets, classes=classes)
     imports = layer_imports(classes)
     class_tokens = class_imports.class_text(assets / 'classes', imports)
-    if classes is None and stage_imports.active():
-        class_tokens = {**content_text(assets), **class_tokens}  # NA stage content texts (laboratory copy only)
+    if stage:
+        class_tokens = {**content_text(assets), **class_tokens}  # NA stage content texts
     class_names = [class_imports.read_meta(p)['name'] for p in imports]
     # Collab texts (collabs.py): English where the EU text has no line or a Korean one.
     collab_texts = collab_texts or {}
@@ -914,8 +915,10 @@ def apply_hfs(client_copy: Path, items: list[dict], keystream: Path, apply_chang
 def apply(client_copy: Path, apply_changes: bool = False, additions: Path = ADDITIONS, edits: dict | None = None,
           items: list[dict] | None = None, keystream: Path | None = None, collab_texts: dict | None = None,
           classes: tuple[str, ...] | None = None, exclude_items: tuple[str, ...] = (),
-          sql_dir: Path | None = None) -> dict:
+          sql_dir: Path | None = None, stage: bool | None = None) -> dict:
     """`classes`: the class layer of a client version (class_layers; None = every staged class, the lab copy).
+    `stage`: whether the copy takes the NA stage content (stage_imports, the level-95 layer) when the server
+    has it on; None = the laboratory copy does, a class layer does not (class_layers.STAGE_VERSIONS do).
     `exclude_items`: added items (item_additions.json or the panel's) left out of the copy, e.g. the item
     editor's test items in the distributed versions; their costume numbers stay taken, so an imported
     class keeps the numbers the server gives it (class_costumes).
@@ -926,9 +929,10 @@ def apply(client_copy: Path, apply_changes: bool = False, additions: Path = ADDI
         database = reject_original(sql_dir / 'heroes.db3')
     if not database.is_file():
         raise PreparationError('The client copy must contain sql/heroes.db3.')
+    stage = (classes is None if stage is None else stage) and stage_imports.active()
     rows = json.loads(additions.read_text(encoding='utf-8')).get('ShopInfo', [])
-    if classes is None:
-        rows = rows + stage_imports.shop_rows()  # the N95 layer's shop rows, when it is on
+    if stage:
+        rows = rows + stage_imports.shop_rows()  # the N95 layer's shop rows
     categories = [r for r in json.loads(additions.read_text(encoding='utf-8')).get('SubCategoryInfo', [])
                   if classes is None or r.get('class') is None or r['class'] in classes]
     ported = None if classes is None else tuple(range(10)) + class_layers.indices(classes)
@@ -953,7 +957,7 @@ def apply(client_copy: Path, apply_changes: bool = False, additions: Path = ADDI
         target_category_rows = target_categories(original_categories, categories) if current_categories else []
         plan = {'mode': 'apply' if apply_changes else 'dry-run', 'database': str(database),
                 'shop_rows_missing': len(missing_rows(db, rows)), 'shop_rows': len(rows),
-                'edits_version': edits.get('version', 0), 'changed': current != target,
+                'edits_version': edits.get('version', 0), 'changed': current != target, 'stage_content': stage,
                 'category_rows_changed': current_categories != target_category_rows if current_categories else False}
         numbering = content_additions.load(edits=edits) if items is None else items
         items = [i for i in numbering if i['ItemClass'] not in exclude_items]
@@ -989,9 +993,9 @@ def apply(client_copy: Path, apply_changes: bool = False, additions: Path = ADDI
                         plan['class_rows'] = class_imports.apply_client(db, original, imports,
                                                                         content_additions.class_remap(imports, numbering))
                     # NA stage content (stage_imports: quests, monsters, FeatureMatrix, level cap), after the
-                    # classes (FeatureMatrix is theirs to restore); only in the laboratory copy for now: the
-                    # distributed versions (a class layer) leave it out until it has a version of its own.
-                    if classes is None and stage_imports.active():
+                    # classes (FeatureMatrix is theirs to restore): the laboratory copy and the distributed
+                    # versions of a stage layer (v4), never the class layers below it.
+                    if stage:
                         plan['stage_rows'] = stage_imports.apply_client(db, original)
                     plan['item_rows'] = content_additions.apply_client(db, items, overrides, original, previous)
             finally:
@@ -1022,7 +1026,7 @@ def apply(client_copy: Path, apply_changes: bool = False, additions: Path = ADDI
     keystream = client_copy / 'hfs-keystream.bin' if keystream is None else keystream
     plan.update(apply_hfs(client_copy, items, keystream, apply_changes, overrides=overrides,
                           collab_texts=collabs.texts() if collab_texts is None else collab_texts,
-                          classes=classes, numbering=numbering))
+                          classes=classes, numbering=numbering, stage=stage))
     return plan
 
 

@@ -1,6 +1,6 @@
 """Recipe of the client versions the launcher distributes (docs/future/game-launcher.md 4.7).
 
-    py -3.13 scripts/client/build_client_version.py --version 1|2|3 --out .cache/client-versions/v<N>
+    py -3.13 scripts/client/build_client_version.py --version 1|2|3|4 --out .cache/client-versions/v<N>
 
 Builds, in a NEW folder, version N from the 1.69 EU original (read only) and the code of this commit:
   v1 = 1.69 EU + everything that is not a new class: the good Mss32.dll (recover_mss32.py), the ProudNet
@@ -8,7 +8,10 @@ Builds, in a NEW folder, version N from the 1.69 EU original (read only) and the
        Messenger's nmcogame.dll (tools/nmcogame), the EndPoint, the original content values, the server's
        story goals, the B1-B5 content, the collabs and the published panel edits (heroes.db3 and packs);
   v2 = v1 + the Delia (class 10): .hcls/.hrte, the engine item byte, her creation movie and town motion;
-  v3 = v2 + the Miri (class 11, NA assets staged in .cache/private-assets/classes/miri).
+  v3 = v2 + the Miri (class 11, NA assets staged in .cache/private-assets/classes/miri);
+  v4 = v3 + the NA stage content the server has on (scripts/content/stage_imports.py, the level-95 layer:
+       Rohorran Prairie and Donegal on the board, the NA entities on a substitute class, rows, maps and texts
+       staged in .cache/private-content/stage-imports and .cache/private-assets/content).
 The item editor's test items (TEST_ITEMS) stay out of every version; their costume numbers stay taken.
 
 Steps, in the order of docs/client-dll-patches.md: copy the original minus EXCLUDED (never the player's
@@ -73,6 +76,7 @@ DLL_RESULTS = {
     1: {'client.dll': '57ea793688bcf97f', 'server.dll': 'd7727e182f6cdec1', 'engine.dll': '60c3f4aaf3da6b0a'},
     2: {'client.dll': 'bb6852295cff9642', 'server.dll': '651527214e9356a1', 'engine.dll': 'c4e97a77bd8b2c28'},
     3: {'client.dll': '59b60e7a1fd5cc74', 'server.dll': '5f0429365ee0ccd1', 'engine.dll': 'df6c70d2d66f52ed'},
+    4: {'client.dll': '2e524d6df1ae82c4', 'server.dll': '3873faf62cfffd16', 'engine.dll': 'df6c70d2d66f52ed'},
 }
 
 
@@ -178,11 +182,40 @@ def patch_dlls(out: Path, version: int, classes: tuple[str, ...]) -> dict:
     if classes:
         step('engine.dll', 'patch_engine_class_flags.py', patch_engine_class_flags.patch(out, True, classes))
     step('engine.dll', 'patch_engine_iocp_sign.py', patch_engine_iocp_sign.patch(out, True))
+    if version in class_layers.STAGE_VERSIONS:
+        for dll, name, result in stage_dll_steps(out):
+            step(dll, name, result)
+    check_dlls(out, version, steps)
+    return steps
+
+
+def stage_dll_steps(out: Path) -> list[tuple[str, str, dict]]:
+    """The DLL steps of a stage layer (v4), at the end of the client.dll and server.dll chains: the Season 3
+    regions of the board and the NA entities on a substitute class. Both leave a patched DLL as it is."""
+    import patch_npc_entities
+    import patch_quest_districts
+    return [('client.dll', 'patch_quest_districts.py', patch_quest_districts.patch(out, True)),
+            ('server.dll', 'patch_npc_entities.py', patch_npc_entities.patch(out, True))]
+
+
+def check_dlls(out: Path, version: int, steps: dict) -> None:
     for dll, expected in DLL_RESULTS[version].items():
         found = dll_sha(out, dll)
-        steps[dll].append({'result_sha256': found})
+        steps.setdefault(dll, []).append({'result_sha256': found})
         if expected and not found.startswith(expected):
             raise PreparationError(f'v{version} {dll} is {found[:16]}, expected {expected}.')
+
+
+def refresh_dlls(out: Path, version: int) -> dict:
+    """The DLLs of the server's client tree at a refresh. The class chains are the seed's and are only
+    checked; a stage layer's own steps run again, so a tree raised to the layer (raise_layer), or synced
+    back to a published version of the layer below, gets them without a new seed."""
+    steps: dict = {}
+    if version in class_layers.STAGE_VERSIONS:
+        for dll, name, result in stage_dll_steps(out):
+            steps.setdefault(dll, []).append({'script': name, **{k: v for k, v in result.items()
+                                                                if k in ('before_sha256', 'after_sha256', 'already_patched')}})
+    check_dlls(out, version, steps)
     return steps
 
 
@@ -261,7 +294,8 @@ def build(version: int, out: Path, original: Path = ORIGINAL, keystream: Path = 
         if 'delia' in classes:
             result['steps']['delia_movie'] = apply_delia_creation_movie.apply(out, keystream, True)
         # 6. Content of the layer: shops, panel edits, items, collabs, classes, packs and index.
-        result['steps']['content'] = apply_content(out, classes, original, keystream, edits, keep_test_items, work)
+        result['steps']['content'] = apply_content(out, classes, original, keystream, edits, keep_test_items, work,
+                                                   stage=version in class_layers.STAGE_VERSIONS)
 
     if keep_state:
         # The server's client tree (client builder, game-launcher.md 4.10): the backups stay, so the content
@@ -282,10 +316,11 @@ def build(version: int, out: Path, original: Path = ORIGINAL, keystream: Path = 
 
 
 def apply_content(out: Path, classes: tuple[str, ...], original: Path, keystream: Path, edits: Path,
-                  keep_test_items: bool, work: Path, sql_dir: Path | None = None) -> dict:
+                  keep_test_items: bool, work: Path, sql_dir: Path | None = None, stage: bool = False) -> dict:
     """Step 6: shops, panel edits, items, collabs, classes, packs and index (idempotent: the packs and the
     database come back from the backups the first run kept, then the edits go on top). `sql_dir`: a copy
-    of the tree's sql/ to work on (refresh)."""
+    of the tree's sql/ to work on (refresh). `stage`: a stage layer, which takes the NA stage content while
+    the server has it on (the step's `stage_content` says whether it did)."""
     import apply_lab_content_additions
     import content_edits
     import hfs
@@ -293,21 +328,19 @@ def apply_content(out: Path, classes: tuple[str, ...], original: Path, keystream
     with base_costume(original, ks, work) as costume_sha:
         plan = apply_lab_content_additions.apply(
             out, True, edits=content_edits.load(edits), keystream=keystream, classes=classes,
-            exclude_items=() if keep_test_items else TEST_ITEMS, sql_dir=sql_dir)
+            exclude_items=() if keep_test_items else TEST_ITEMS, sql_dir=sql_dir, stage=stage)
     return {'base_costume_sha256': costume_sha, 'edits': str(edits),
             'edits_sha256': sha256_file(edits) if edits.is_file() else None, **plan}
 
 
 def refresh(out: Path, original: Path = ORIGINAL, keystream: Path = KEYSTREAM, edits: Path | None = None) -> dict:
     """Runs only the content step again over a tree built with keep_state (the server's client tree): the
-    published panel edits change heroes.db3, the item packs and the index without rebuilding the client."""
+    published panel edits change heroes.db3, the item packs and the index without rebuilding the client.
+    A stage layer's DLL steps run first (refresh_dlls)."""
     sys.path.insert(0, str(ROOT / 'scripts/content'))
     import content_edits
     out = reject_original(out)
-    marker = out / 'lab-backup' / STATE_NAME
-    if not marker.is_file():
-        raise PreparationError(f'{out} was not built with --keep-state (no lab-backup/{STATE_NAME}).')
-    state = json.loads(marker.read_text(encoding='utf-8'))
+    state = tree_state(out)
     version = int(state['version'])
     classes = class_layers.VERSIONS[version]
     for path, what in ((original / 'bin/client.dll', 'the 1.69 EU original'), (keystream, 'the pack keystream')):
@@ -317,6 +350,7 @@ def refresh(out: Path, original: Path = ORIGINAL, keystream: Path = KEYSTREAM, e
         raise PreparationError('The keystream differs from the recorded one.')
     edits = content_edits.EDITS if edits is None else edits
     started = time.time()
+    dlls = refresh_dlls(out, version)
     database = out / 'sql/heroes.db3'
     # The database step runs on a local copy (the system's temporary folder: the container's own tmpfs in
     # the client builder) and starts again from the build's own backup, the database before the content
@@ -332,13 +366,36 @@ def refresh(out: Path, original: Path = ORIGINAL, keystream: Path = KEYSTREAM, e
         shutil.copyfile(sql / DATABASE_BACKUP if (sql / DATABASE_BACKUP).is_file() else database, sql / 'heroes.db3')
         (Path(tmp) / 'work').mkdir()
         content = apply_content(out, classes, original, keystream, edits, bool(state.get('keep_test_items')),
-                                Path(tmp) / 'work', sql_dir=sql)
+                                Path(tmp) / 'work', sql_dir=sql, stage=version in class_layers.STAGE_VERSIONS)
         content['database'] = 'written' if install_database(sql / 'heroes.db3', database) else 'same content, kept'
         for name in (DATABASE_BACKUP, DATABASE_ITEMS):
             if (sql / name).is_file() and not (name == DATABASE_BACKUP and (out / 'sql' / name).is_file()):
                 shutil.copyfile(sql / name, out / 'sql' / name)
     return {'version': version, 'classes': list(classes), 'out': str(out), 'git': git_state(),
-            'steps': {'content': content}, 'totals': {'seconds': round(time.time() - started)}}
+            'steps': {'dlls': dlls, 'content': content}, 'totals': {'seconds': round(time.time() - started)}}
+
+
+def tree_state(out: Path) -> dict:
+    """lab-backup/client-build.json of a tree built with keep_state (the server's client tree)."""
+    marker = out / 'lab-backup' / STATE_NAME
+    if not marker.is_file():
+        raise PreparationError(f'{out} was not built with --keep-state (no lab-backup/{STATE_NAME}).')
+    return json.loads(marker.read_text(encoding='utf-8'))
+
+
+def raise_layer(out: Path, version: int) -> dict:
+    """Marks the server's client tree as a later layer with the same classes (v3 -> v4): the next refresh
+    applies the layer's DLL steps and content. A layer with other classes needs a new seed (the class chains
+    start from the original DLLs)."""
+    out = reject_original(out)
+    state = tree_state(out)
+    current = int(state['version'])
+    if version not in class_layers.VERSIONS or version <= current:
+        raise PreparationError(f'The tree is at layer {current}; --raise-layer takes a later one.')
+    if class_layers.VERSIONS[version] != class_layers.VERSIONS[current]:
+        raise PreparationError(f'Layer {version} has other classes than layer {current}: seed the tree again.')
+    (out / 'lab-backup' / STATE_NAME).write_bytes(json.dumps({**state, 'version': version}).encode('utf-8'))
+    return {'version': version, 'previous': current, 'out': str(out), 'totals': {'seconds': 0}}
 
 
 def database_digest(path: Path) -> str:
@@ -447,6 +504,8 @@ def main() -> int:
                         help="the server's client tree: keep the backups so --refresh can apply the content again")
     parser.add_argument('--refresh', action='store_true',
                         help='only the content step again, over a tree built with --keep-state')
+    parser.add_argument('--raise-layer', type=int, metavar='N',
+                        help='mark a --keep-state tree as layer N (same classes, e.g. 3 -> 4); then --refresh')
     parser.add_argument('--original', type=Path, default=ORIGINAL, help='1.69 EU client (read only)')
     parser.add_argument('--keystream', type=Path, default=KEYSTREAM)
     parser.add_argument('--edits', type=Path, help='published panel edits (default: content_edits.EDITS)')
@@ -459,10 +518,12 @@ def main() -> int:
     parser.add_argument('--link-from', type=Path,
                         help='an earlier version folder (with its report): identical files become read-only hard links')
     args = parser.parse_args()
-    if args.version is None and not args.refresh:
-        parser.error('--version is required unless --refresh')
+    if args.version is None and not args.refresh and args.raise_layer is None:
+        parser.error('--version is required unless --refresh or --raise-layer')
     try:
-        if args.refresh:
+        if args.raise_layer is not None:
+            result = raise_layer(args.out, args.raise_layer)
+        elif args.refresh:
             result = refresh(args.out, args.original, args.keystream, args.edits)
         else:
             result = build(args.version, args.out, args.original, args.keystream, args.edits, args.nmcogame,

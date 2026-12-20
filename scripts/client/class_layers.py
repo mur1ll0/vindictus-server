@@ -3,13 +3,18 @@
 The versions are cumulative: v1 has no new class, v2 adds the Delia (class 10), v3 the Miri (class
 11). Every script that patches or fills the client for a class takes `--classes none|delia|delia,miri`
 (default: every class, the output of before the layers); a layer is always a prefix of LAYERS.
+
+v4 has the classes of v3 plus the NA stage content (scripts/content/stage_imports.py: the level-95 layer,
+Rohorran Prairie and Donegal) and its two DLL steps (patch_quest_districts.py, patch_npc_entities.py).
 """
 from __future__ import annotations
 import argparse
 
 LAYERS = ('delia', 'miri')
 INDEX = {'delia': 10, 'miri': 11}
-VERSIONS = {1: (), 2: ('delia',), 3: ('delia', 'miri')}
+VERSIONS = {1: (), 2: ('delia',), 3: ('delia', 'miri'), 4: ('delia', 'miri')}
+# Layers that carry the NA stage content, when the server has it on (stage_imports.active()).
+STAGE_VERSIONS = frozenset({4})
 
 
 def parse(text: str) -> tuple[str, ...]:

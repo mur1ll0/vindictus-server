@@ -181,6 +181,27 @@ class ApplyLabContentAdditionsTest(unittest.TestCase):
         apply(self.root, True, self.additions, items=[])
         self.assertEqual(tabs(), [('WEAPON', 'BASTARDSWORD', None), ('WEAPON', 'DRAKER', None), ('ETC', 'ETC_ETC', None)])
 
+    def test_the_stage_content_goes_to_the_lab_copy_and_to_a_stage_layer_only(self):
+        # The level-95 layer (stage_imports), on at the server: the lab copy (no class layer) and a stage
+        # layer (v4, `stage`) take its shop rows and its tables; the class layers below it do not.
+        from unittest import mock
+        shop = dict(ROW, Order=125, ItemClass='dullahan_longsword')
+        rows = mock.Mock(return_value={'tables': 1})
+        with mock.patch.object(a.stage_imports, 'active', return_value=True), \
+                mock.patch.object(a.stage_imports, 'shop_rows', return_value=[shop]), \
+                mock.patch.object(a.stage_imports, 'apply_client', rows):
+            plan = apply(self.root, True, self.additions, items=[], classes=('delia', 'miri'))
+            self.assertEqual((plan['stage_content'], plan['shop_rows'], rows.call_count), (False, 1, 0))
+            plan = apply(self.root, True, self.additions, items=[], classes=('delia', 'miri'), stage=True)
+            self.assertEqual((plan['stage_content'], plan['shop_rows'], plan['stage_rows']), (True, 2, {'tables': 1}))
+            plan = apply(self.root, True, self.additions, items=[])
+            self.assertEqual((plan['stage_content'], rows.call_count), (True, 2))
+            plan = apply(self.root, True, self.additions, items=[], stage=False)
+            self.assertEqual((plan['stage_content'], plan['shop_rows']), (False, 1))
+        # Off at the server (no marker): a stage layer has nothing to take.
+        plan = apply(self.root, True, self.additions, items=[], classes=('delia', 'miri'), stage=True)
+        self.assertEqual((plan['stage_content'], plan['shop_rows']), (False, 1))
+
     def test_dry_run_changes_nothing_and_apply_is_idempotent(self):
         self.assertEqual(apply(self.root, False, self.additions, items=[])['shop_rows_missing'], 1)
         self.assertEqual(self.count(), 0)
