@@ -4160,3 +4160,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: B3 PW1 (peso com o set Regina na Mirilab e numa classe original) e C4 MP1 (após D-MP1).
 - Commits: este commit (fix(stats): medium load by class and level).
 - Pendente / próxima ação: decisão D-MP1 (rank 9 da Draker Mastery); operador testa B3 PW1; Combine Craft (B3 item 5) para refino e tier das peças nível 90.
+
+## 2026-12-19 — N95-2a, correção do registro anterior
+- Feito: correção da entrada "N95-2a, relato de cliente": o `refresh_item_content.py --force` das 22:04 **falhou** (coincidiu com o *rebuild* do Docker da sessão das proficiências da Miri; `game` não ficou saudável e o script restaurou os perfis anteriores; log em `.cache/verification/prof/refresh-n95-2204.log`). A cópia do cliente foi reaplicada naquela etapa (`S3EP5_X1`/`S3EP7_X1` = 3.04.01 no `heroes.db3`). Os perfis do servidor com o `d54c48d` foram publicados depois pela outra sessão (`refresh` de 943 s, `game` saudável) e conferidos aqui: `S3EP5_X1` e `S3EP7_X1` = 3.04.01, `MaxLevel` 95.
+- Verificação: perfil `npc-scripts.json` lido; `game` saudável.
+- Cliente: N95-2a a repetir com a MiriLab.
+- Commits: (este)
+- Pendente / próxima ação: operador repete o N95-2a.
