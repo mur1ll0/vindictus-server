@@ -4,6 +4,7 @@ Pasta criada em 09/11/2026 a pedido do operador. Cada documento cobre um conteú
 
 - Comece por [00-metodo-e-bloqueios.md](00-metodo-e-bloqueios.md): fontes, formatos, conversões, ferramentas do projeto e os bloqueios comuns.
 - A análise pedida do nível 95 está em [01-nivel-95-dullahan.md](01-nivel-95-dullahan.md).
+- O estudo de viabilidade da cidade de Berbhe, da história S3E04–S3E07 e das fases está em [02-berbhe-cidade-e-historia.md](02-berbhe-cidade-e-historia.md).
 - Os sistemas do NA que o 1.69 não lê (349 tabelas) estão em [sistemas-tabelas-do-na.md](sistemas-tabelas-do-na.md).
 - Classes novas (o NA tem 28) não entram aqui: seguem [../new-classes.md](../new-classes.md), [../miri-class-port.md](../miri-class-port.md) e a skill `new-class-port`.
 - Os demais documentos são gerados por `scripts/reverse/na_content_inventory.py` a partir do catálogo `scripts/reverse/na_content_catalog.py`; para atualizar, rode o script de novo.

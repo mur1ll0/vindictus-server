@@ -59,7 +59,7 @@ Recomendação: **A primeiro, B por mecânica**, com checkpoint de cliente entre
 
 | Tipo | NA | 1.69 | Ação |
 |---|---|---|---|
-| `.bsp` | VBSP 20, lumps 7/9/27 versão 2, 8/10/56 versão 1, *game lump* `sprp` versão 0 | idêntico | copiar (**hipótese**: carrega sem mudança) |
+| `.bsp` | VBSP 20, lumps 7/9/27 versão 2, 8/10/56 versão 1, *game lump* `sprp` versão 7 ou 8 (80 ou 88 bytes por objeto estático) | igual nos lumps; `sprp` versão 5 ou 6 (76 bytes) | copiar (**hipótese**: carrega sem mudança; se o `sprp` v7 não carregar, converter o lump para v6 — ver [02-berbhe-cidade-e-historia.md](02-berbhe-cidade-e-historia.md), seção 7) |
 | `.mdl` | v44 e v45 (589 de 2.340 modelos de monstro são v45) | só v44 | `scripts/client/mdl_v45_to_v44.py` |
 | `.vvd` / `.vtx` / `.phy` | v4 / v7 / 16 | iguais | copiar |
 | `.vtf` | 7.2 | 7.2 | copiar |

@@ -4468,3 +4468,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: `docs/client-tests/L-launcher.md` LV15 atualizado; nada jogado.
 - Commits: (este)
 - Pendente / próxima ação: operador joga B3 GG1, N95-2d, N95-6b, C4 MI46 e MT1 na cópia de laboratório; depois painel → Versões do cliente → "Publicar a versão 8" e LV15. Decisão D-N95-H aberta.
+
+## 2026-12-21 — Estudo de Berbhe (D-N95-H, trilha BB)
+- Feito: estudo de viabilidade e custo de trazer a cidade de Berbhe, a história S3E04–S3E07 e as fases ao 1.69: `docs/future/na-content/02-berbhe-cidade-e-historia.md`. Levantamentos: dados do NA e servidor 1.69/Rust por dois subagentes; DLLs lidos por strings e trechos (capstone instalado no Python do usuário). Corrigido em `00-metodo-e-bloqueios.md` o `sprp` (NA v7/v8, 1.69 v5/v6); índice e gerador (`na_content_inventory.py`) com o documento novo.
+- Verificação: sem código de produto; conferidos à mão o `sprp` (t04 v7 80 bytes/objeto, t03 1.69 v6 76), `Stage` Berbe 109 de 1.724, 14 referências a `morvan` no `client.dll` 1.69 e 5 a `berbe` no NA. Evidência em `.cache/verification/berbhe/` (`na-survey.md`, `server-survey.md`).
+- Cliente: não necessário (estudo); testes T1–T5 propostos no documento.
+- Commits: (este)
+- Pendente / próxima ação: operador confirma a trilha BB (Berbhe como cidade, cópia da cidade, início por BB-1 e BB-4).
