@@ -94,7 +94,7 @@ class OriginalDllTest(unittest.TestCase):
 
     def test_every_class_layer_is_the_output_of_before(self):
         for name, data, expected in (('client.dll', self.shop, 'c0b5d4164cc122a3'),
-                                     ('server.dll', self.server, '5f0429365ee0ccd1')):
+                                     ('server.dll', self.server, 'c5b976ab8efa490b')):
             source = self.hcls(name, data, class_layers.LAYERS)
             self.assertEqual(sha16(source), routing.EXPECTED[name])
             with routing.class_layer():

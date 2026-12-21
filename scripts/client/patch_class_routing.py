@@ -499,21 +499,34 @@ FLAMEBREATH_ENTRY = 12  # player, next restore time, player handle
 # does the same on her transformed state: per player (DRAGON_KNIGHT_PLAYERS entries: player, handle
 # (vtable +8, GetRefEHandle; a new entity at the same address starts clean), dressed, saved fields),
 # it saves the 12 costume slots (part 0x408154b0 -> 0x40547530(slot, part, 0); three colours 0x40815510
-# -> 0x40531a40(slot, i, colour); extra 0x40815550 -> 0x40531aa0(slot, value); the armour state redone
-# as the metamorphosis does, 0x40530e10 / 0x40547480(slot, 1, 0)), the body and face fields
+# -> 0x40531a40(slot, i, colour); extra 0x40815550 -> 0x40531aa0(slot, value); the armour state of
+# the slot, below), the body and face fields
 # (0x408155d0 -> 0x40538e00(0, v); 0x408155f0 -> three 0x40531b10(0, i, v); 0x40816a40..aa0 ->
 # 0x40531b20..b80) on the costume (+0x156c), dresses her and rebuilds; when the state ends it puts them
 # back, then 0x40530df0(0.0), the weapon refresh 0x40559440(-1), the armour status 0x4054e160 and the
 # rebuild, in the metamorphosis' order. Its weapon and model blocks (+0x20c, +0x244) are not taken:
 # this .csf load does not change them.
+# Armour state (C4 MI46, 2026-12-21: the second transformation showed only her head). Each costume slot
+# has a broken byte (+0xd0 + slot; read by 0x408154f0, set by 0x40547480(slot, broken, notify) through
+# 0x4081c170); the costume recompute 0x4081be60 then takes the part's `broken` models of
+# player_costume.txt (the second string, vector +0x60) instead of the `normal` ones (+0x4c). The .csf load
+# (0x40547610) sets parts, colours and extras but keeps those bytes, and the Dragon Knight suit 500152
+# (upper_body) has `"broken" "null"`: with the slot broken she wore nothing but the face. The metamorphosis'
+# restore (0x40596380) sets the byte for every slot that has armour (0x40530e10 -> 0x40814620 false: max
+# HP >= 0, intact or not), so after the first transformation every armoured slot was broken and the second
+# one lost the suit; an armour broken in combat did the same to the first. Now: dressing un-breaks the
+# slots without notify (0x40547480(slot, 0, 0) where the byte is set), so does every think while she is
+# dressed (a break during the state; then the model is rebuilt), and the restore sets each slot broken
+# only when its armour is broken (0x40814660 on [[player + 0x148c] + 4]: max HP >= 0 and HP <= 0).
 DRAGON_KNIGHT_CSF = 'csf/metamorphosis/miri_dragon_knight.csf'
 DRAGON_KNIGHT_PLAYERS = 16
 DRAGON_KNIGHT_ENTRY = 0x130
 DRAGON_KNIGHT_LOOK = {
     'apply': 0x4056A140, 'rebuild': 0x405465D0, 'costume': 0x156C,
     'part_get': 0x408154B0, 'color_get': 0x40815510, 'extra_get': 0x40815550,
-    'body_get': 0x408155D0, 'body3_get': 0x408155F0,
-    'part_set': 0x40547530, 'intact': 0x40530E10, 'broken_set': 0x40547480, 'color_set': 0x40531A40,
+    'body_get': 0x408155D0, 'body3_get': 0x408155F0, 'state_get': 0x408154F0,
+    'armor': 0x148C, 'armor_broken': 0x40814660,
+    'part_set': 0x40547530, 'broken_set': 0x40547480, 'color_set': 0x40531A40,
     'extra_set': 0x40531AA0, 'scale_set': 0x40530DF0, 'body_set': 0x40538E00, 'body3_set': 0x40531B10,
     'weapon_refresh': 0x40559440, 'armor_update': 0x4054E160,
     # (getter, setter) of the face/body values, in the metamorphosis' restore order
@@ -524,7 +537,8 @@ DRAGON_KNIGHT_LOOK = {
 DRAGON_KNIGHT_LOOK_HEADS = {
     'apply': '566a28e8', 'rebuild': '83ec1853568b', 'part_get': '8b44240483f8', 'color_get': '8b44240483f8',
     'extra_get': '8b44240483f8', 'body_get': '8b44240485c0', 'body3_get': '8b44240485c0',
-    'part_set': '538b5c240c55', 'intact': '8b898c140000', 'broken_set': '8b442408568b',
+    'state_get': '8b44240483f80b', 'armor_broken': '568bf18b0d',
+    'part_set': '538b5c240c55', 'broken_set': '8b442408568b',
     'color_set': '81c16c150000', 'extra_set': '81c16c150000', 'scale_set': 'd9442404518b',
     'body_set': '8b4424085657', 'body3_set': '81c16c150000', 'weapon_refresh': '8b4424046aff',
     'armor_update': '83ec08568bf1'}
@@ -2589,10 +2603,9 @@ def dragon_knight_look(image: Image, layout: Layout) -> dict:
     b('53 33db')
     loop = L.here()
     b('6a00 ffb49f' + d32(parts) + '53 8bce'); call(k['part_set'])
-    b('53 8bce'); call(k['intact'])
-    b('84c0'); intact = fwd('0f85')
-    b('6a00 6a01 53 8bce'); call(k['broken_set'])
-    L.land(intact)
+    # broken look only where the armour is broken: 0x40814660(slot) on [[player + armor] + 4]
+    b('8b8e' + d32(k['armor']) + '8b4904 53'); call(k['armor_broken'])
+    b('0fb6c0 6a00 50 53 8bce'); call(k['broken_set'])  # (slot, broken, no notify)
     for i in range(3):
         b('8d045b ffb487' + d32(colours + 4 * i) + '6a' + bytes((i,)).hex() + '53 8bce'); call(k['color_set'])
     b('ffb49f' + d32(extra) + '53 8bce'); call(k['extra_set'])
@@ -2608,6 +2621,20 @@ def dragon_knight_look(image: Image, layout: Layout) -> dict:
     b('8bce'); call(k['armor_update'])
     b('8bce'); call(k['rebuild'])
     b('5b c3')
+
+    # unbreak(esi = player) -> eax = slots whose broken byte was set (now cleared, no notify)
+    L.pad()
+    unbreak = L.here()
+    b('53 55 33db 33ed')
+    loop = L.here()
+    costume(); b('53'); call(k['state_get'])
+    b('84c0'); whole = fwd('0f84')
+    b('6a00 6a00 53 8bce'); call(k['broken_set'])
+    b('45')
+    L.land(whole)
+    b('43 83fb0c')
+    L.to(b'\x0f\x8c', loop)
+    b('8bc5 5d 5b c3')
 
     # look(esi = player, ebx = transformed)
     L.pad()
@@ -2634,20 +2661,27 @@ def dragon_knight_look(image: Image, layout: Layout) -> dict:
     L.land(stale)
     b('896f04 c7470800000000')  # a new entity: handle, not dressed
     L.land(have)
-    b('395f08'); out.append(fwd('0f84'))  # already as it should be
+    b('395f08'); steady = fwd('0f84')  # already as it should be
     b('85db'); undress = fwd('0f84')
     call(save)
+    call(unbreak)
     b('6a00 6a00 6a01 6a00 6a00 6a01 68'); L.pointer(path)
     b('56'); call(k['apply'])
     b('83c420 8bce'); call(k['rebuild'])
     b('c7470801000000'); out.append(fwd('e9'))
     L.land(undress)
     call(restore)
-    b('c7470800000000')
+    b('c7470800000000'); out.append(fwd('e9'))
+    # dressed and transformed: an armour broken during the state would hide the suit again
+    L.land(steady)
+    b('85db'); out.append(fwd('0f84'))
+    call(unbreak)
+    b('85c0'); out.append(fwd('0f84'))
+    b('8bce'); call(k['rebuild'])
     for j in out:
         L.land(j)
     b('5d 5f c3')
-    return {'look': hex(look), 'save': hex(save), 'restore': hex(restore), 'table': hex(table),
+    return {'look': hex(look), 'save': hex(save), 'restore': hex(restore), 'unbreak': hex(unbreak), 'table': hex(table),
             'csf': DRAGON_KNIGHT_CSF, 'entry': DRAGON_KNIGHT_ENTRY, 'players': DRAGON_KNIGHT_PLAYERS}
 
 

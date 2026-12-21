@@ -576,3 +576,12 @@ Pré-condições: jogo fechado durante a aplicação (feita em 21/12: texturas p
 - [ ] Transformação Dragon Knight numa fase → asas, corpo e efeitos como antes.
 - [ ] Entrar na raid do Eochaid (`3_19`) depois dos passos acima → o mapa carrega, sem a mensagem de memória.
 Relato: se alguma peça ficar errada, o nome dela e uma captura; para a memória, o gravador `Get-Process Vindictus` (pedir à sessão) ou, numa queda, o `heroes_*.log` de `Documents\Vindictus EU GM\Report Error`. Esperado: bem abaixo dos 3,3 GB da queda; os números de antes eram ≈ 2,0 GB na lista de personagens e 2,2–2,3 GB na fase.
+
+### MI46 — Dragon Knight: transformar, destransformar e transformar de novo na mesma fase (relato de 21/12)
+Causa (relato de 21/12/2026, raid do Eochaid: "na 2ª transformação carrega apenas a cabeça"): cada slot do traje tem um byte de armadura quebrada, que troca a peça pelo modelo `broken` do `player_costume.txt`; o traje do Dragon Knight (500152, no tronco) tem `"broken" "null"`. Vestir o `.csf` não mexe nesse byte, e a devolução copiada da metamorfose do 1.69 marcava como quebrado todo slot com armadura; na segunda transformação o tronco estava "quebrado" e só o rosto aparecia (uma armadura quebrada em combate causava o mesmo já na primeira). Memória descartada: o log do cliente dessa sessão (00:34–00:51) não tem falha de alocação. Correção no `server.dll` (`patch_class_routing.py`, v3 `c5b976ab…`, v4 `ac80b5eb…`): vestir desfaz a quebra dos slots, cada *think* transformada refaz isso se uma armadura quebrar, e a devolução marca quebrado só o slot cuja armadura está quebrada.
+Pré-condições: `server.dll` da cópia com o patch novo (reaplicar `patch_class_routing.py` e `patch_npc_entities.py` na cópia, ou a versão do cliente seguinte à 7); MiriLab com SP para duas transformações (200 cada).
+- [ ] Numa fase, transformar (Dragon Knight) → traje, asas e cabeça completos; esperar acabar → volta à roupa de antes, sem peças rasgadas que não estavam rasgadas.
+- [ ] Transformar de novo na mesma fase → traje completo outra vez (não só a cabeça).
+- [ ] Deixar uma armadura quebrar (aviso de armadura quebrada) e transformar → traje completo; ao acabar, só a peça quebrada aparece rasgada.
+- [ ] Transformada, tomar golpes até quebrar uma armadura → o traje pode piscar um instante e continua completo.
+Relato: horário de cada transformação e captura se faltar alguma parte.

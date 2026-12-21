@@ -75,8 +75,8 @@ PRESERVE_GLOBS = ('SAVE/*', 'cfg/config.cfg', 'cfg/config_env.cfg', 'cfg/config_
 DLL_RESULTS = {
     1: {'client.dll': '57ea793688bcf97f', 'server.dll': 'd7727e182f6cdec1', 'engine.dll': '60c3f4aaf3da6b0a'},
     2: {'client.dll': 'bb6852295cff9642', 'server.dll': '651527214e9356a1', 'engine.dll': 'c4e97a77bd8b2c28'},
-    3: {'client.dll': '59b60e7a1fd5cc74', 'server.dll': '5f0429365ee0ccd1', 'engine.dll': 'df6c70d2d66f52ed'},
-    4: {'client.dll': '2e524d6df1ae82c4', 'server.dll': '3873faf62cfffd16', 'engine.dll': 'df6c70d2d66f52ed'},
+    3: {'client.dll': '59b60e7a1fd5cc74', 'server.dll': 'c5b976ab8efa490b', 'engine.dll': 'df6c70d2d66f52ed'},
+    4: {'client.dll': '2e524d6df1ae82c4', 'server.dll': 'ac80b5eb7c5d8051', 'engine.dll': 'df6c70d2d66f52ed'},
 }
 
 

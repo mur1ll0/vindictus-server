@@ -14,7 +14,7 @@ Vale para `bin/client.dll`, `bin/server.dll` e `bin/engine.dll` da cópia `.cach
 | DLL | Original 1.69 (SHA-256, tamanho) | Cadeia de patches (ordem) | Atual (02/11/2026) |
 |---|---|---|---|
 | `client.dll` | `b284ba719047556b`, 14.719.200 | `patch_shop_list_limit.py` → `314272ec…` → `patch_class_table.py` → `0a0b866d…` → `patch_class_routing.py` → `c0b5d416…` → `patch_client_launcher_login.py` (→ `59b60e7a…`) → `patch_quest_districts.py` (só a cópia de laboratório, N95) | `2e524d6df1ae82c4` (20/12/2026) |
-| `server.dll` | `d7727e182f6cdec1`, 16.311.216 | `patch_class_table.py` → `c85a56d5…` → `patch_class_routing.py` (→ `5f042936…`) → `patch_npc_entities.py` (só a cópia de laboratório, N95) | `3873faf62cfffd16` (19/12/2026) |
+| `server.dll` | `d7727e182f6cdec1`, 16.311.216 | `patch_class_table.py` → `c85a56d5…` → `patch_class_routing.py` (→ `c5b976ab…`; Dragon Knight sem armadura quebrada, MI46) → `patch_npc_entities.py` (só a cópia de laboratório, N95) | `ac80b5eb7c5d8051` (21/12/2026; a cópia de laboratório segue em `3873faf6…` até a reaplicação) |
 | `engine.dll` | `a3add9742f7fa03c`, 11.237.760 | `patch_engine_class_flags.py` → `51ea90e7…` → `patch_engine_iocp_sign.py` | `df6c70d2d66f52ed`, 11.238.400 |
 
 Os hashes intermediários são os que os *scripts* esperam na entrada. O hash final muda a cada mudança em `patch_class_routing.py` ou `EXTRA_CLASSES`. A lista acima vale para o *commit* da verificação; nos passos seguintes, o hash atual fica registrado no `docs/history/session-log.md`.
@@ -26,8 +26,8 @@ O launcher distribui quatro camadas (`docs/future/game-launcher.md` 4.7), montad
 |---|---|---|---|
 | v1 (sem classe nova) | loja → login do launcher: `57ea793688bcf97f` | original `d7727e182f6cdec1` | IOCP sobre o original: `60c3f4aaf3da6b0a` |
 | v2 (+ Delia) | loja → `.hcls` (bound 11, `a9591d3a…`) → roteamento só da Delia → login: `bb6852295cff9642` | `.hcls` (`af43431e…`) → roteamento: `651527214e9356a1` | *flags* só da classe 10 → IOCP: `c4e97a77bd8b2c28` |
-| v3 (+ Miri) | a cadeia da tabela acima: `59b60e7a1fd5cc74` | `5f0429365ee0ccd1` | `df6c70d2d66f52ed` |
-| v4 (+ nível 95, 20/12/2026) | v3 → regiões do quadro (`patch_quest_districts.py`): `2e524d6df1ae82c4` | v3 → entidades do NA (`patch_npc_entities.py`): `3873faf62cfffd16` | igual à v3 |
+| v3 (+ Miri) | a cadeia da tabela acima: `59b60e7a1fd5cc74` | `c5b976ab8efa490b` (21/12/2026, MI46; antes `5f0429365ee0ccd1`) | `df6c70d2d66f52ed` |
+| v4 (+ nível 95, 20/12/2026) | v3 → regiões do quadro (`patch_quest_districts.py`): `2e524d6df1ae82c4` | v3 → entidades do NA (`patch_npc_entities.py`): `ac80b5eb7c5d8051` (21/12/2026; antes `3873faf62cfffd16`) | igual à v3 |
 
 - O roteamento só da Delia deixa de fora os grupos da Miri (FLAMEBREATH, CHAIN, CUSTOM_EFFECT, FLAMEBREATH_LEAVE, SUMMON_PARENT, SUMMON_FOLLOW, a guarda dela e o tipo de status Dragon Knight). Os nomes de condição da Miri continuam na tabela de condições, com os mesmos ids da v3; nenhum *script* da Delia os usa.
 - Os dois passos da v4 ficam no fim das cadeias e deixam um DLL já patchado como está. Por isso a árvore do cliente do servidor sobe da v3 para a v4 sem montagem nova: `build_client_version.py --raise-layer 4` marca a camada e cada `--refresh` aplica os dois passos e confere os hashes (`refresh_dlls`).

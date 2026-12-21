@@ -728,7 +728,7 @@ class LabCopyTest(unittest.TestCase):
         look = flame['look']
         tick = self.text_at(image, int(flame['tick'], 16), 0x300)
         self.assertIn(f'call {look["look"]}', tick)
-        code = self.text_at(image, int(look['look'], 16), 0x120)
+        code = self.text_at(image, int(look['look'], 16), 0x180)
         # dress: save, the .csf through the 1.69 loader (cdecl, eight arguments), rebuild; else restore
         self.assertIn(f'call {look["save"]}', code)
         self.assertIn(f'call {look["restore"]}', code)
@@ -742,12 +742,32 @@ class LabCopyTest(unittest.TestCase):
         restore = self.text_at(image, int(look['restore'], 16), 0x300)
         for getter in (k['part_get'], k['color_get'], k['extra_get'], k['body_get'], k['body3_get'], *(g for g, _ in k['face'])):
             self.assertIn(f'call {getter:#x}', save)
-        for setter in (k['part_set'], k['intact'], k['broken_set'], k['color_set'], k['extra_set'], k['scale_set'],
+        for setter in (k['part_set'], k['armor_broken'], k['broken_set'], k['color_set'], k['extra_set'], k['scale_set'],
                        k['body_set'], k['body3_set'], *(t for _, t in k['face']), k['weapon_refresh'], k['armor_update'], k['rebuild']):
             self.assertIn(f'call {setter:#x}', restore)
         self.assertEqual(restore.count(f'call {k["color_set"]:#x}'), 3)
         self.assertEqual(restore.count(f'call {k["body3_set"]:#x}'), 3)
         self.assertEqual(restore[-2:], ['pop ebx', 'ret'])
+        # C4 MI46: the restore breaks a slot only when its armour is broken (not every armoured slot, as the
+        # metamorphosis' 0x40814620 test did), with the state the armour gives and no notify
+        self.assertNotIn('call 0x40530e10', restore)
+        broken = restore.index(f'call {k["armor_broken"]:#x}')
+        self.assertEqual(restore[broken - 3:broken], [f'mov ecx, dword ptr [esi + {k["armor"]:#x}]',
+                                                      'mov ecx, dword ptr [ecx + 4]', 'push ebx'])
+        self.assertEqual(restore[broken + 1:broken + 7], ['movzx eax, al', 'push 0', 'push eax', 'push ebx',
+                                                          'mov ecx, esi', f'call {k["broken_set"]:#x}'])
+        # dressing clears the slots' broken bytes before the .csf (the suit's `broken` model is null) ...
+        unbreak = self.text_at(image, int(look['unbreak'], 16), 0x60)
+        self.assertIn(f'call {k["state_get"]:#x}', unbreak)
+        clear = unbreak.index(f'call {k["broken_set"]:#x}')
+        self.assertEqual(unbreak[clear - 4:clear], ['push 0', 'push 0', 'push ebx', 'mov ecx, esi'])
+        self.assertEqual(unbreak[-4:], ['mov eax, ebp', 'pop ebp', 'pop ebx', 'ret'])
+        self.assertLess(code.index(f'call {look["save"]}'), code.index(f'call {look["unbreak"]}'))
+        self.assertLess(code.index(f'call {look["unbreak"]}'), at)
+        # ... and every think while dressed, rebuilding only when a slot was broken meanwhile
+        again = code.index(f'call {look["unbreak"]}', at)
+        self.assertEqual(code[again + 1:again + 5][0], 'test eax, eax')
+        self.assertEqual(code[again + 3:again + 5], ['mov ecx, esi', f'call {k["rebuild"]:#x}'])
 
     def test_flamebreath_drives_the_miri_skill_dialog_on_the_client(self):
         image, report = self.plan('client.dll')

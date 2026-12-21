@@ -4433,3 +4433,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: `docs/client-tests/N95-nivel-95.md` N95-2d; arquivos do cliente que mudam: `scripts/npc_variations.txt` e `models/monster/eochaid/_eochaid_attack_motion.txt` (camada 4).
 - Commits: (este)
 - Pendente / próxima ação: aplicar na cópia de laboratório (`apply_lab_content_additions.py --apply`) e na próxima versão do cliente; roteiro N95-2d.
+
+## 2026-12-21 — MI46 Dragon Knight sem o estado de armadura quebrada
+- Feito: memória descartada pelo log do cliente (sessão 00:34–00:51 sem MemAllocFail; a falha das 00:28 foi outra carga). Causa no `server.dll` 1.69 (leitura pontual com capstone): byte de quebra por slot (+0xd0; 0x408154f0, 0x40547480 -> 0x4081c170) faz 0x4081be60 usar o vetor `broken` (+0x60) do `player_costume.txt` (leitor 0x40819740); traje 500152 tem `broken null`; o `.csf` (0x40547610) não mexe no byte; a devolução da metamorfose (0x40596380) marca quebrado todo slot com armadura (0x40814620 = HP máximo < 0). Log do `game`: ArmorBroken 03:36:26 e 03:37:08. `patch_class_routing.py` `DRAGON_KNIGHT_LOOK`: rotina `unbreak` ao vestir e a cada think transformada (reconstrói se algo mudou); devolução com 0x40814660 (armadura de fato quebrada). `server.dll` v3 c5b976ab8efa490b, v4 ac80b5eb7c5d8051 (calculados em memória a partir do backup pre-routing; v2 inalterada); `DLL_RESULTS`, `docs/client-dll-patches.md`, `test_class_layers.py`.
+- Verificação: `test_patch_class_routing` 49 ok (975 s); `test_class_layers` + `test_build_client_version` 19 ok, 1 pulado (precisa do backup pre-npc com o hash novo na cópia).
+- Cliente: `docs/client-tests/C4-miri.md` MI46; arquivo do cliente que muda: `bin/server.dll` (camadas 3 e 4).
+- Commits: (este)
+- Pendente / próxima ação: reaplicar o `server.dll` na cópia de laboratório e na próxima versão do cliente; roteiro C4 MI46.
