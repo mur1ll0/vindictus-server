@@ -362,7 +362,8 @@ Limites conhecidos: a coleta em grupo está no roteiro B5 (`B5-multijogador.md`,
 
 ### BR1 — Bracelet Crafting (gemas na pulseira)
 Pré-condições: `game` reconstruído com este passo e perfil `item-enhance.json` republicado (formato 10); pulseira (`bracelet_skin`/`copper`/`silver`/`gold`, 1 a 4 slots) obtida depois do passo, ou a `bracelet_gold` da MiriLab já reparada; gemas (`gemstone_<tipo>_rank5` custa 5.000 de ouro; `rank3` 98.500) e ouro suficiente.
-- [ ] General Store → Bracelet Crafting → arrastar a pulseira → a janela aceita e mostra os slots (a `bracelet_gold` tem os quatro tipos: diamante, safira, rubi, esmeralda).
+- [ ] General Store → Bracelet Crafting → arrastar a pulseira → a janela aceita e mostra os slots; as cores são sorteadas por slot e podem se repetir (comprar algumas pulseiras e comparar).
+- [ ] Painel → personagem → inventário → passar o mouse na pulseira → "Slots de gema" com a cor de cada slot igual à do jogo, "vazio" ou o nome e o grau da gema encaixada.
 - [ ] Arrastar uma gema para o slot do mesmo tipo e confirmar → ouro e uma gema consumidos, o slot fica preenchido, os bônus aparecem no tooltip da pulseira e ela fica vinculada (não negociável).
 - [ ] Gema de tipo diferente do slot → recusada; ouro insuficiente → recusada sem consumir nada.
 - [ ] Pulseira equipada com gema → os atributos da personagem sobem (ATK/MATK/DEF/HP da gema).

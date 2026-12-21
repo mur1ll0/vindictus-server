@@ -665,6 +665,34 @@ mod tests {
     }
 
     #[test]
+    fn the_laboratory_rule_lets_a_color_fill_every_slot() {
+        let rules = SlotSettings {
+            duplication_count: 4,
+            duplication_probability: 100,
+            type_probability: "10;30;30;30".into(),
+        };
+        let c = Contents::new(
+            vec![("bracelet_gold".into(), BRACELET.into(), Some("4".into()))],
+            vec![],
+            rules,
+        )
+        .unwrap();
+        // Every slot draws Ruby (0.5), then the repeat check (any value <= 1.0) passes.
+        let mut ruby = [0.5].into_iter().cycle();
+        let mut next = || ruby.next().unwrap();
+        assert_eq!(
+            c.gemstone_info("bracelet_gold", &mut next).as_deref(),
+            Some("2;0;2;0;2;0;2;0")
+        );
+        let mut mixed = [0.05, 0.2, 0.95, 0.9, 0.5].into_iter().cycle();
+        let mut next = || mixed.next().unwrap();
+        assert_eq!(
+            c.gemstone_info("bracelet_gold", &mut next).as_deref(),
+            Some("0;0;1;0;3;0;3;0")
+        );
+    }
+
+    #[test]
     fn more_slots_than_types_are_refused_instead_of_looping() {
         let c = Contents::new(
             vec![("bracelet_x".into(), BRACELET.into(), Some("5".into()))],

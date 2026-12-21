@@ -21,6 +21,10 @@ from export_npc_scripts import region_features
 from export_reward_policy import feature_atoms
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+# Laboratory rule (operator decision, 20/12/2026): a bracelet's gemstone slots are drawn one by
+# one by BraceletGemstoneTypeProbability, so a color can repeat up to every slot. The content
+# keeps DuplicationCount 1 (every slot a different color) and DuplicationProbability 10.
+BRACELET_SLOT_RULES = {'BraceletSlotTypeDuplicationCount': '4', 'BraceletSlotTypeDuplicationProbability': '100'}
 # ItemContents.GetCombineCraftPartStat: the part's stat columns in the order it sets them.
 PART_STATS = ('STR', 'DEX', 'INT', 'LUCK', 'WILL', 'HP', 'STAMINA', 'ATK', 'DEF', 'MATK', 'ATK_Speed', 'Critical',
               'Balance', 'Res_Critical', 'PVP_ATK', 'PVP_MATK', 'PVP_DEF', 'TOWN_SPEED')
@@ -269,7 +273,7 @@ def read_package(database, config):
         atoms |= feature_atoms(r['feature'] or '')
     if len(atoms) > 256 or any(not k.isascii() or not k or len(k) > 256 for k in atoms):
         raise ValueError('Enhance feature subset bound')
-    features = [dict(key=k, value=values.get(k)) for k in sorted(atoms)]
+    features = [dict(key=k, value=BRACELET_SLOT_RULES.get(k, values.get(k))) for k in sorted(atoms)]
     if any(f['value'] is not None and (not isinstance(f['value'], str) or len(f['value']) > 256) for f in features):
         raise ValueError('Enhance feature value bound')
     if digest(database) != manifest['database_sha256'] or digest(config) != manifest['config_sha256']:

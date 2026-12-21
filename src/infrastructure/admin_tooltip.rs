@@ -78,6 +78,17 @@ pub struct ItemTooltip {
     pub parts: Vec<TooltipPart>,
     /// The item ability (AbilityClass) a Combine Craft part item carries (VARIABLESTAT Arg).
     pub ability: Option<String>,
+    /// A bracelet's gemstone slots in GEMSTONEINFO order; empty for other items.
+    pub gem_slots: Vec<TooltipGemSlot>,
+}
+
+/// One bracelet slot: its GemstoneType (0 Diamond, 1 Sapphire, 2 Ruby, 3 Emerald), the
+/// grade of the gemstone in it (0: empty) and that gemstone's name (GS_<slot> Arg2).
+#[derive(Clone, Debug, Serialize, utoipa::ToSchema)]
+pub struct TooltipGemSlot {
+    pub kind: i32,
+    pub grade: i32,
+    pub gemstone: Option<String>,
 }
 
 /// One Combine Craft part: its name and its item's Rarity (3 blue, 4 purple, 5 orange).
@@ -278,6 +289,38 @@ pub(super) fn build(
             .map(str::to_owned);
     }
 
+    // A bracelet's slots (GEMSTONEINFO "<type>;<grade>;…") and the gemstone in each filled
+    // one (GS_<slot> Arg2 = GemstoneInfo.ID).
+    if let Some(info) = attribute(crate::domain::bracelet::GEMSTONE_INFO) {
+        let tokens: Vec<&str> = info.value.split(';').collect();
+        if tokens.len().is_multiple_of(2) {
+            tip.gem_slots = tokens
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .enumerate()
+                .filter_map(|(slot, pair)| {
+                    let kind = pair[0].trim().parse::<i32>().ok()?;
+                    let grade = pair[1].trim().parse::<i32>().ok()?;
+                    let name =
+                        crate::domain::bracelet::gemstone_stat_name(i32::try_from(slot).ok()?);
+                    let gemstone = attribute(&name)
+                        .zip(assets.and_then(|a| a.enhance.as_ref()))
+                        .and_then(|(a, c)| c.bracelet().gemstone(a.arg2))
+                        .map(|g| {
+                            names
+                                .item_name(&g.item_class)
+                                .unwrap_or_else(|| g.item_class.clone())
+                        });
+                    Some(TooltipGemSlot {
+                        kind,
+                        grade,
+                        gemstone,
+                    })
+                })
+                .collect();
+        }
+    }
     // Item.Stat and durability, as the game computes them.
     let mut status: [Vec<(i32, bool)>; 2] = [Vec::new(), Vec::new()];
     if let (Some(assets), Some((reduced, bonus, _))) = (assets, input.equippable) {

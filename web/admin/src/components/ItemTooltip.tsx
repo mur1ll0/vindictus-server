@@ -10,6 +10,14 @@ export const RARITY_COLOR: Record<number, string> = { 1: '#e5e5e5', 2: '#aaed7d'
 /** The Combine Craft tier names the operator uses (part Rarity 3, 4, 5). */
 export const TIER_NAME: Record<number, string> = { 3: 'Azul', 4: 'Roxo', 5: 'Laranja' };
 
+/** GemstoneType of a bracelet slot (0 Diamond, 1 Sapphire, 2 Ruby, 3 Emerald). */
+export const GEM_KIND: Record<number, { name: string; color: string }> = {
+  0: { name: 'Diamante', color: '#e8f4ff' },
+  1: { name: 'Safira', color: '#4a8cff' },
+  2: { name: 'Rubi', color: '#ff4a4a' },
+  3: { name: 'Esmeralda', color: '#3ddc84' },
+};
+
 /** ability_def_s3ch1_damage_shield_lv1 → "def s3ch1 damage shield lv1". */
 function abilityText(ability: string | null | undefined) {
   return (ability ?? '').replace(/^ability_/, '').replaceAll('_', ' ');
@@ -102,6 +110,25 @@ export function ItemTooltipBox({ item }: { item: CharacterItem }) {
                 Habilidade: {abilityText(p.ability)}
               </p>
             ))}
+        </Section>
+      )}
+      {t.gem_slots.length > 0 && (
+        <Section>
+          <p className="text-[#acacac]">Slots de gema</p>
+          {t.gem_slots.map((g, i) => {
+            const kind = GEM_KIND[g.kind] ?? { name: `Tipo ${g.kind}`, color: '#cccccc' };
+            return (
+              <p key={`gem-${i}`} className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5">
+                  <span className="inline-block size-2.5 rounded-full" style={{ backgroundColor: kind.color }} />
+                  <span style={{ color: kind.color }}>{kind.name}</span>
+                </span>
+                <span className="shrink-0 text-[#acacac]">
+                  {g.grade > 0 ? `${g.gemstone ?? 'Gema'} (grau ${g.grade})` : 'vazio'}
+                </span>
+              </p>
+            );
+          })}
         </Section>
       )}
       {t.ability && t.parts.length === 0 && (

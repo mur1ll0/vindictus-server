@@ -177,6 +177,8 @@ class ItemEnhanceExportTests(unittest.TestCase):
         # PART_STATS order: STR, DEX, INT, LUCK, WILL, HP, STAMINA, ATK, DEF, MATK, ...
         self.assertEqual(gem['stats'][5:10], [75, 0, 5, 6, 5])
         self.assertIn('BraceletGemstoneTypeProbability', [f['key'] for f in p['features']])
+        rules = {f['key']: f['value'] for f in p['features'] if f['key'].startswith('BraceletSlotType')}
+        self.assertEqual(rules, {'BraceletSlotTypeDuplicationCount': '4', 'BraceletSlotTypeDuplicationProbability': '100'})
 
     def test_a_null_single_is_refused(self):
         with contextlib.closing(sqlite3.connect(self.db)) as db:

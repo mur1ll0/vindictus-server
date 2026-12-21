@@ -4384,3 +4384,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: `docs/client-tests/B3-equipamento.md` BR1 (pendente; relogar a MiriLab).
 - Commits: (este)
 - Pendente / próxima ação: operador roda o B3 BR1 no cliente.
+
+## 2026-12-20 — BR1b: cores de slot repetíveis e slots no painel
+- Feito: pedido do operador depois do teste do BR1 (pulseiras saíam com uma cor de cada). `export_item_enhance.py` aplica a regra do laboratório `BRACELET_SLOT_RULES` (`BraceletSlotTypeDuplicationCount` 1 → 4, `BraceletSlotTypeDuplicationProbability` 10 → 100): cada slot sorteado sozinho por 10;30;30;30, cores repetíveis até todos os slots (documentado em `docs/content-tuning.md`). Tooltip do painel ganhou `gem_slots` (tipo, grau, gema do `GS_<slot>`; `admin_tooltip.rs`, `ItemTooltip.tsx` "Slots de gema"), `openapi.json` e `schema.d.ts` regenerados. As 8 pulseiras do laboratório (todas sem gema) foram resorteadas pela regra nova no banco.
+- Verificação: exportador 4 testes Python OK; `cargo test --lib` 7 (`domain::bracelet` 6, incluindo a regra nova, e o tooltip) e `admin_http` `committed_openapi_matches_the_code` OK; `tsc --noEmit` do painel OK; `cargo fmt --check` limpo; perfil reexportado; Docker reconstruído, `game` sem WARN/ERROR e o bundle do painel com "Slots de gema". Logs em `.cache/verification/bracelet2-*`.
+- Cliente: `docs/client-tests/B3-equipamento.md` BR1 (passos de cores repetidas e painel acrescentados).
+- Commits: (este)
+- Pendente / próxima ação: operador roda o B3 BR1 no cliente.

@@ -2130,6 +2130,8 @@ export interface components {
             enchants: components["schemas"]["TooltipEnchant"][];
             /** Format: int32 */
             enhance_level: number;
+            /** @description A bracelet's gemstone slots in GEMSTONEINFO order; empty for other items. */
+            gem_slots: components["schemas"]["TooltipGemSlot"][];
             /**
              * @description Combine Craft parts in COMBINATION order (the first is the main part, whose tier is
              *     the piece's); empty for other items.
@@ -2789,6 +2791,17 @@ export interface components {
             prefix: boolean;
             /** Format: int32 */
             rank?: number | null;
+        };
+        /**
+         * @description One bracelet slot: its GemstoneType (0 Diamond, 1 Sapphire, 2 Ruby, 3 Emerald), the
+         *     grade of the gemstone in it (0: empty) and that gemstone's name (GS_<slot> Arg2).
+         */
+        TooltipGemSlot: {
+            gemstone?: string | null;
+            /** Format: int32 */
+            grade: number;
+            /** Format: int32 */
+            kind: number;
         };
         TooltipLine: {
             ok: boolean;
