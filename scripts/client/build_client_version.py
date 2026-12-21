@@ -206,11 +206,48 @@ def check_dlls(out: Path, version: int, steps: dict) -> None:
             raise PreparationError(f'v{version} {dll} is {found[:16]}, expected {expected}.')
 
 
-def refresh_dlls(out: Path, version: int) -> dict:
-    """The DLLs of the server's client tree at a refresh. The class chains are the seed's and are only
-    checked; a stage layer's own steps run again, so a tree raised to the layer (raise_layer), or synced
-    back to a published version of the layer below, gets them without a new seed."""
+def rebuild_class_chains(out: Path, classes: tuple[str, ...]) -> dict:
+    """client.dll and server.dll again from the seed's own backups of before the class routing (the .hcls
+    copies), for a tree whose DLLs come from an older patch_class_routing.py: the routing, then the launcher
+    login on client.dll, as the build does. The steps before the routing (shop list limit, class table)
+    and engine.dll still need a new seed."""
+    import patch_class_routing
+    import patch_client_launcher_login
+    with patch_class_routing.class_layer(classes):
+        expected = dict(patch_class_routing.EXPECTED)
     steps: dict = {}
+    for name, prefix in expected.items():
+        dll = out / 'bin' / name
+        backup = dll.with_name(f'{name}.{prefix}.pre-routing.bak')
+        if not backup.is_file() or not sha256_file(backup).startswith(prefix):
+            raise PreparationError(f'{name} comes from an older class routing and {backup.name} is missing: seed the tree again.')
+        partial = dll.with_name(name + '.partial')
+        shutil.copyfile(backup, partial)
+        os.replace(partial, dll)
+    for d in patch_class_routing.patch(out, True, classes=classes)['dlls']:
+        steps.setdefault(Path(d['dll']).name, []).append(
+            {'script': 'patch_class_routing.py', 'before_sha256': d['before_sha256'], 'after_sha256': d['after_sha256']})
+    login = patch_client_launcher_login.patch(out, True)
+    steps['client.dll'].append({'script': 'patch_client_launcher_login.py',
+                                **{k: v for k, v in login.items() if k in ('before_sha256', 'after_sha256')}})
+    return steps
+
+
+def refresh_dlls(out: Path, version: int) -> dict:
+    """The DLLs of the server's client tree at a refresh. A client.dll or server.dll that is neither the
+    layer's result nor the input of its stage steps (the tree was synced back to a version published before
+    patch_class_routing.py changed) is rebuilt from the seed's backups (rebuild_class_chains). A stage
+    layer's own steps run again, so a tree raised to the layer (raise_layer), or synced back to a published
+    version of the layer below, gets them without a new seed. The result is checked against DLL_RESULTS."""
+    steps: dict = {}
+    classes = class_layers.VERSIONS[version]
+    accepted = [DLL_RESULTS[version]]
+    if version in class_layers.STAGE_VERSIONS:  # the stage steps start from the class layer below
+        accepted += [DLL_RESULTS[v] for v in DLL_RESULTS
+                     if v not in class_layers.STAGE_VERSIONS and class_layers.VERSIONS[v] == classes]
+    if classes and any(not any(dll_sha(out, dll).startswith(known[dll]) for known in accepted)
+                       for dll in ('client.dll', 'server.dll')):
+        steps = rebuild_class_chains(out, classes)
     if version in class_layers.STAGE_VERSIONS:
         for dll, name, result in stage_dll_steps(out):
             steps.setdefault(dll, []).append({'script': name, **{k: v for k, v in result.items()

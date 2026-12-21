@@ -4447,3 +4447,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: B3 GG1, N95-2d e C4 MI46 prontos para jogar na cópia de laboratório.
 - Commits: (este)
 - Pendente / próxima ação: roteiros B3 GG1, N95-2d e C4 MI46 no cliente; versão nova do cliente pelo rascunho da sessão das texturas (`bin/server.dll`, pacotes de `scripts/` e do modelo do Eochaid).
+
+## 2026-12-21 — Launcher: refresh refaz as cadeias de classe; rascunho da versão 8
+- Feito: `build_client_version.py`: `rebuild_class_chains` (um `client.dll`/`server.dll` de um `patch_class_routing.py` antigo é refeito dos backups `<dll>.<hash>.pre-routing.bak` da árvore: roteamento, login do launcher, depois os passos da camada) chamado por `refresh_dlls` quando o DLL não é o resultado da camada nem a entrada dos passos dela; sem os backups, erro pedindo `seed`. Necessário porque o MI46 mudou o `server.dll` (v3 `c5b976ab…`, v4 `ac80b5eb…`) e a árvore do servidor volta à versão publicada (v7, `3873faf6…`) antes de cada refresh. Docs: `client-dll-patches.md`, `game-launcher.md` 4.10 (limites), roteiro LV15.
+- Verificação: `py -3.13 -m unittest test_build_client_version` → 12 OK, nenhum pulado (o teste refaz as cadeias sobre os DLLs reais da cópia e chega aos hashes de `DLL_RESULTS[4]` e `[3]`; `.cache/verification/textures/recipe-tests.log`). Imagem `vindictus-client-builder:local` reconstruída e construtor recriado; tarefa `content` 7 (enfileirada direto em `client_build_jobs`, sem auditoria do painel): 399 s, rascunho 8 sobre a versão 7 com 31 `put` (≈ 711 MB: `bin/server.dll` e 30 pacotes) e 11 `remove`. Árvore do servidor contra a cópia de laboratório (`compare_reference`): 3.710 arquivos, 3.702 idênticos, 5 diferentes só pelos itens de teste, 2 pacotes só do laboratório (itens de teste), 0 sem explicação (`.cache/verification/textures/compare-lab.json`).
+- Cliente: roteiro LV15; antes dele, B3 GG1, N95-2d, C4 MI46 e MT1 na cópia de laboratório.
+- Commits: (este)
+- Pendente / próxima ação: operador joga os roteiros na cópia de laboratório e publica a versão 8 no painel.

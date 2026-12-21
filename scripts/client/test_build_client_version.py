@@ -83,8 +83,25 @@ class RulesTest(unittest.TestCase):
             self.assertEqual([first[dll][0]['already_patched'] for dll in ('client.dll', 'server.dll')], [False, False])
             again = recipe.refresh_dlls(tree, 4)
             self.assertEqual([again[dll][0]['already_patched'] for dll in ('client.dll', 'server.dll')], [True, True])
-            with self.assertRaisesRegex(PreparationError, 'expected'):
-                recipe.refresh_dlls(tree, 3)
+            # A DLL from an older class routing (a tree synced back to a version published before the
+            # patch changed) is rebuilt from the seed's backups of before the routing.
+            routing = {'client.dll': lab / 'client.dll.0a0b866dcc0a1852.pre-routing.bak',
+                       'server.dll': lab / 'server.dll.c85a56d5b845810f.pre-routing.bak'}
+            stale = lab / 'server.dll.3873faf62cfffd16.pre-mi46.bak'  # the v4 of before MI46
+            if not all(p.is_file() for p in (*routing.values(), stale)):
+                self.skipTest('no laboratory copy with the routing backups')
+            shutil.copyfile(stale, tree / 'bin/server.dll')
+            with self.assertRaisesRegex(PreparationError, 'seed the tree again'):
+                recipe.refresh_dlls(tree, 4)
+            for name, source in routing.items():
+                shutil.copyfile(source, tree / 'bin' / source.name)
+            rebuilt = recipe.refresh_dlls(tree, 4)
+            self.assertEqual({dll: steps[-1]['result_sha256'][:16] for dll, steps in rebuilt.items()}, recipe.DLL_RESULTS[4])
+            self.assertEqual([s['script'] for s in rebuilt['client.dll'][:-1]],
+                             ['patch_class_routing.py', 'patch_client_launcher_login.py', 'patch_quest_districts.py'])
+            self.assertEqual([s['script'] for s in rebuilt['server.dll'][:-1]], ['patch_class_routing.py', 'patch_npc_entities.py'])
+            # The tree back at the class layer: the stage DLLs are not its input, so they are rebuilt too.
+            self.assertEqual({dll: steps[-1]['result_sha256'][:16] for dll, steps in recipe.refresh_dlls(tree, 3).items()}, v3)
 
     def test_only_a_new_folder_is_built(self):
         with tempfile.TemporaryDirectory() as tmp:

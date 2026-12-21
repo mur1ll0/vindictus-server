@@ -31,6 +31,7 @@ O launcher distribui quatro camadas (`docs/future/game-launcher.md` 4.7), montad
 
 - O roteamento só da Delia deixa de fora os grupos da Miri (FLAMEBREATH, CHAIN, CUSTOM_EFFECT, FLAMEBREATH_LEAVE, SUMMON_PARENT, SUMMON_FOLLOW, a guarda dela e o tipo de status Dragon Knight). Os nomes de condição da Miri continuam na tabela de condições, com os mesmos ids da v3; nenhum *script* da Delia os usa.
 - Os dois passos da v4 ficam no fim das cadeias e deixam um DLL já patchado como está. Por isso a árvore do cliente do servidor sobe da v3 para a v4 sem montagem nova: `build_client_version.py --raise-layer 4` marca a camada e cada `--refresh` aplica os dois passos e confere os hashes (`refresh_dlls`).
+- Mudança no `patch_class_routing.py` (21/12/2026, MI46): a árvore do cliente do servidor também não pede montagem nova. No `--refresh`, um `client.dll` ou `server.dll` que não é o resultado da camada nem a entrada dos passos dela é refeito a partir dos *backups* `<dll>.<hash>.pre-routing.bak` da própria árvore (`rebuild_class_chains`: roteamento, login do launcher no `client.dll`, depois os passos da camada). Mudança antes do roteamento (limite da loja, `.hcls`) ou no `engine.dll` continua pedindo `seed`.
 - A receita confere esses hashes (`DLL_RESULTS`). Quem mudar um patch atualiza a tabela e `DLL_RESULTS` no mesmo *commit*.
 
 ## Os *scripts*
