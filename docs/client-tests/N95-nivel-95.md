@@ -37,6 +37,16 @@ Relato 20/12 (depois da correção acima, ainda sem clique): a causa real era o 
 Relato 20/12 (região abre, fase não parte): "Daily trip count exceeded" em todas as raids. Causa: a progressão pelo painel contava uma viagem de cada raid concluída (`PlayCount` 1), e o Lugh e o Eochaid têm `MaxPlayCount` 1 sem linha de `QuestPeriodInfo`, então a contagem não zera nunca (o Regina zera a cada 24 h). Corrigido: a progressão do painel não conta viagem das fases com limite, e o painel ganhou **Ajustes de jogo → Missões** (`Event_PlayCount_Unlimited` liga raids sem limite; `Event_PlayCount_Plus` soma viagens). Para a MiriLab, que já tem as viagens contadas: ligar "Raids sem limite diário" = 1 e salvar.
 Limites conhecidos: sem montaria, escalada, balistas e ponto fraco (classe substituta); os objetivos de bônus `weakpoint_break` e `armorbroken` podem não disparar. Se o cliente fechar ao nascer o chefe, guardar o relatório de `Documents\Vindictus EU GM\Report Error` e parar aqui.
 
+### N95-2d — Eochaid: fase de infecção, ganchos e dano da terceira barra (relato de 21/12)
+Pré-condição: cópia do cliente com as correções da camada de conteúdo (`scripts/client/eochaid_fixes.py`, aplicadas por `apply_lab_content_additions.py --apply` com o marcador da camada N95, ou a versão do cliente seguinte à 7); personagem de nível ≥ 80; raids sem limite diário ligadas no painel.
+- [ ] Bater até ele perder 2 barras (abaixo de 80 % de vida) → a animação de infecção toca **uma vez**, a mensagem "Infected Creature takes over Yohaad…" e "Chain Hooks have been supplied…" aparecem e ele volta a atacar (golpes do modo infectado); nunca fica parado tomando dano.
+- [ ] Ir a um dos dois baús rachados com luz (perto de (-923, 195) e (890, -2159) no mapa) → pega 3 Chain Hooks (`hookshot_eochaid_normal`) no subarma; o baú volta a dar ganchos 10 s depois.
+- [ ] Lançar o gancho no olho da infecção → anotar o que acontece (quebra do ponto fraco ou nada; a reação de puxar a infecção é da classe nativa, N95-8).
+- [ ] Ao sobrar 3 barras (30 %) → segunda animação (uma vez), mensagem "The power of the Infected Creature has gotten stronger…", ataque 25 % maior; ele segue atacando até morrer.
+- [ ] Dano "invisível": o cone do olho (`eochaid_attack_big_eye`, 1.650 unidades, não esquivável, envenena até 3 níveis por 15 s; também no fim do salto para trás do modo infectado) → relatar se o veneno aparece no HUD.
+Causa do relato: no 1.69 o modo `mode_change_lv1` só saía abaixo de 30 % de vida; quem encerra a infecção é o evento nativo `AE_EOCHAID_FORCE_AI_MODE`, que a classe substituta ignora. Os baús 1 e 2 só eram ligados aos 30 %. Correção: saída pela própria animação (como no NA e no `mode_change_lv2` do 1.69) e baús ligados também no começo da infecção.
+Limites conhecidos (N95-8): sem escalada, montaria, quebra do ponto fraco com queda, balistas do céu nem pele infectada (o olho não aparece, `AE_CL_TEXTURE_TRANSITION` não existe no 1.69).
+
 ### N95-2c — Limite de viagens das raids no painel
 Pré-condição: servidor e painel com a aba **Ajustes de jogo → Missões** (Docker reconstruído); personagem com a raid do Lugh já feita hoje (ou a MiriLab, com as viagens contadas pela progressão antiga).
 - [ ] Com "Raids sem limite diário" = 0, o quadro recusa a raid com "Daily trip count exceeded".

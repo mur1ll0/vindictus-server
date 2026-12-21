@@ -4426,3 +4426,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: `docs/client-tests/B3-equipamento.md` GG1 (Docker reconstruído).
 - Commits: (este)
 - Pendente / próxima ação: Docker reconstruído (coordenar com a sessão das texturas) e roteiro B3 GG1.
+
+## 2026-12-21 — N95-2d Eochaid: infecção, ganchos e dano da terceira barra
+- Feito: causa medida nos arquivos do 1.69 e do NA: `npc_eochaid` general do 1.69 sai de `mode_change_lv1` (abaixo de 80 %) só abaixo de 30 %; o fim da infecção é o evento nativo `AE_EOCHAID_FORCE_AI_MODE mode_pm_lv1` do roteiro `eochaid_pm_change_lv1`, ignorado por `CNPC_NormalMonster`; o NA sai por `do_action eochaid_pm_change_lv1 1`, como o `mode_change_lv2` do 1.69 (que funcionou no teste aos 30 %). Baús de gancho do `3_19`: `trigger_givesubweapon` trigger_givehook1/2 (`hookshot_eochaid_normal` x3) ligados só por `eochaid_pm_change_lv2`; o texto HEROES_MESSAGE_EOCHAID_CHANGE_LV1 manda usar o gancho já na infecção. Dano da terceira barra: `status_eochaid_strength` (ATK x1,25) e o cone `eochaid_attack_big_eye` (frustum 1650, `not_avoid`, veneno `status_eochaid_eye` até 3 níveis/15 s), sem o olho visível (`AE_CL_TEXTURE_TRANSITION` inexistente no 1.69). `scripts/client/eochaid_fixes.py` (saída por `do_action`, sem `enter_conditions` de escalada, baús 1/2 também no `pm_change_lv1`) aplicado como STAGE_FIXES de `apply_lab_content_additions.py` (só camada de conteúdo e cópia com o marcador). N95-8 registra as mecânicas nativas do `CNPC_Eochaid`.
+- Verificação: `test_eochaid_fixes` 7 ok (inclui os arquivos reais do 1.69, diff de 2 trechos), `test_apply_lab_hfs` + `test_apply_lab_content_additions` + `test_eochaid_fixes` 35 ok; logs em `.cache/verification/fix-1221/`.
+- Cliente: `docs/client-tests/N95-nivel-95.md` N95-2d; arquivos do cliente que mudam: `scripts/npc_variations.txt` e `models/monster/eochaid/_eochaid_attack_motion.txt` (camada 4).
+- Commits: (este)
+- Pendente / próxima ação: aplicar na cópia de laboratório (`apply_lab_content_additions.py --apply`) e na próxima versão do cliente; roteiro N95-2d.

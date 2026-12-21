@@ -271,6 +271,13 @@ class ApplyLabHfsTest(unittest.TestCase):
         self.assertEqual(set(lab.layer_fixes(('delia', 'miri'), [])), set(lab.DELIA_FIXES))
         self.assertEqual(set(lab.layer_fixes(('delia', 'miri'), ['file'])), set(lab.ORIGINAL_FIXES))
         self.assertEqual(list(lab.ORIGINAL_FIXES)[0], 'models/player/_anim/female/delia/pc_delia_town_motion.mdl')
+        # the Eochaid's 1.69 files (N95) change with the stage content only
+        self.assertEqual(set(lab.STAGE_FIXES), {'scripts/npc_variations.txt',
+                                                'models/monster/eochaid/_eochaid_attack_motion.txt'})
+        self.assertEqual(set(lab.layer_fixes(('delia', 'miri'), ['file'], stage=True)),
+                         set(lab.ORIGINAL_FIXES) | set(lab.STAGE_FIXES))
+        self.assertEqual(set(lab.layer_fixes(None, [], stage=True)), set(lab.STAGE_FIXES))
+        self.assertFalse(set(lab.STAGE_FIXES) & set(lab.layer_fixes(('delia', 'miri'), ['file'])))
         root = self.assets / 'classes/miri'
         (root / 'merge/scripts').mkdir(parents=True)
         na = COSTUME.replace(b'"hair"', b'"miri"\r\n{\r\n\t"default"\t"11"\r\n}\r\n"hair"').replace(

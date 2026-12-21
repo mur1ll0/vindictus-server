@@ -9,7 +9,7 @@ Decisões do operador (N95-0) aceitas em 19/12/2026 (seção 11: cópia autoriza
 | Etapa | Estado | Onde |
 |---|---|---|
 | N95-1 | feito | `scripts/client/stage_na_content.py`, `scripts/content/stage_imports.py`, `scripts/content/stage_additions.json` |
-| N95-2 | feito; checkpoint N95-2a aprovado no cliente em 20/12 (Eochaid nasce e luta no `3_19`) | `scripts/client/patch_npc_entities.py`: `npc_eochaid` e mais 5 nomes do NA sobre `CNPC_NormalMonster` (no NA as 6 classes herdam direto da base `CHeroes_AI_BaseActor`, como o NormalMonster; ele sobrescreve 8 métodos da base, o Lugh 29); setor 15100 no `3_19`; drops do Eochaid e do Lugh |
+| N95-2 | feito; checkpoint N95-2a aprovado no cliente em 20/12 (Eochaid nasce e luta no `3_19`); relato de 21/12 corrigido por dados (N95-2d: infecção sai pela animação, baús de gancho ligados com ela; `scripts/client/eochaid_fixes.py`), cliente pendente | `scripts/client/patch_npc_entities.py`: `npc_eochaid` e mais 5 nomes do NA sobre `CNPC_NormalMonster` (no NA as 6 classes herdam direto da base `CHeroes_AI_BaseActor`, como o NormalMonster; ele sobrescreve 8 métodos da base, o Lugh 29); setor 15100 no `3_19`; drops do Eochaid e do Lugh |
 | N95-3/4/5 | feito no banco e nos arquivos, cliente pendente | raid `quest_s3_ep7_dullahan` revelada no quadro (`QuestSet` 36), setor 17100 no `3_23` do NA, `MonsterInfo` escalado pela proporção do Lugh, teto 95 |
 | N95-6 | parcial | 18 armas e escudos + `draker_dullahan` na loja do Ferghus; peças e materiais; **fora:** armaduras, avatares, `underseal`/`truth` (o `EnchantInfo` do NA tem outro formato) |
 | N95-7 | pendente | batalhas livres importadas e ocultas (`S3EP7` desligada) até os setores serem reconstruídos |
@@ -158,7 +158,7 @@ Cada linha é uma etapa com teste focado; **C** marca checkpoint de cliente.
 | N95-5 | Teto 95, `QuestSet` 36 no quadro, fase da raid completa (banco dos dois lados, setor, drops) | **C:** raid pelo quadro até a recompensa; relogin |
 | N95-6 | Itens de nível 95 das 12 classes (armas, armadura, materiais, encantamentos novos) | **C:** equipar cada arma; modelo e ícone |
 | N95-7 | Batalhas livres de Donegal (`DeathFreeze`, `Priest`, `Morbus`; setores e spawns reconstruídos) | **C:** uma batalha por subchefe |
-| N95-8 | Mecânicas próprias do Dullahan (separação da alma, selo, escudo, raio), uma por etapa | **C:** cada mecânica |
+| N95-8 | Mecânicas próprias do Dullahan (separação da alma, selo, escudo, raio) e do Eochaid (`CNPC_Eochaid`: escalada e queda `TASK_EOCHAID_CLIMB_*`, reação à quebra do olho pelo gancho `SCHED_EOCHAID_WEAKPOINT_BREAK`, montaria `AE_EOCHAID_MOUNTING`/`DISMOUNTING`, balistas do céu `AE_EOCHAID_*_ENV_BALISTA_*` e `cc_env_ballista_manager_regist_in_eochaid`, pele infectada `AE_CL_TEXTURE_TRANSITION`, troca de modo `AE_EOCHAID_FORCE_AI_MODE`/`RANDOM_CHANGE_MODE`), uma por etapa | **C:** cada mecânica |
 | N95-9 | Opcionais: Combine Craft (B3 item 5), EP6, Berbhe, história | — |
 
 ## 11. Decisões que são do operador

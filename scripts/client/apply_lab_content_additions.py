@@ -31,6 +31,7 @@ import kv_merge  # noqa: E402
 import bsp_entities  # noqa: E402
 import gfx_patch  # noqa: E402
 import mdl_anim  # noqa: E402
+import eochaid_fixes  # noqa: E402
 
 ADDITIONS = Path(__file__).resolve().parents[1] / 'content/lab_content_additions.json'
 SHOP_COLUMNS = ('ShopID', 'Order', 'ItemClass', 'Count', 'PriceItemClass', 'PriceCount', 'AppearQuestID',
@@ -617,14 +618,21 @@ MIRI_FIXES = {UI_ELEMENTS: lambda data, read: ui_elements_with_classes(data),
               GRID_DIALOG: lambda data, read: grid_dialog_with_classes(data),
               CREATION_SCENE: lambda data, read: creation_scene_with_classes(data)}
 ORIGINAL_FIXES = {**DELIA_FIXES, **MIRI_FIXES}
+# 1.69 files the NA stage content needs changed (stage layer, class_layers.STAGE_VERSIONS, and the lab copy
+# with the stage marker): the Eochaid on the substitute class (eochaid_fixes.py, N95 2026-12-21).
+STAGE_FIXES = {eochaid_fixes.VARIATIONS: lambda data, read: eochaid_fixes.variations(data),
+               eochaid_fixes.MOTION: lambda data, read: eochaid_fixes.motion(data)}
 
 
-def layer_fixes(classes: tuple[str, ...] | None, class_files: list) -> dict:
-    """ORIGINAL_FIXES of a class layer: the Delia's with her, the Miri's with her staged files."""
+def layer_fixes(classes: tuple[str, ...] | None, class_files: list, stage: bool = False) -> dict:
+    """ORIGINAL_FIXES of a class layer: the Delia's with her, the Miri's with her staged files; STAGE_FIXES
+    with the stage content."""
     if classes is None:
-        return ORIGINAL_FIXES if class_files else {}
-    return {**(DELIA_FIXES if 'delia' in classes else {}),
-            **(MIRI_FIXES if 'miri' in classes and class_files else {})}
+        base = ORIGINAL_FIXES if class_files else {}
+    else:
+        base = {**(DELIA_FIXES if 'delia' in classes else {}),
+                **(MIRI_FIXES if 'miri' in classes and class_files else {})}
+    return {**base, **STAGE_FIXES} if stage else base
 
 
 def fixed_packs(plain: bytes, client_copy: Path, fixes: dict = ORIGINAL_FIXES) -> dict[Path, dict[str, object]]:
@@ -753,7 +761,7 @@ def apply_hfs(client_copy: Path, items: list[dict], keystream: Path, apply_chang
         hfs.decode_index(original_index.read_bytes()), replacements, class_files, client_copy)
     injected = injected_packs(hfs.decode_index(original_index.read_bytes()), class_files, client_copy)
     injected_paths = {path for pack in injected.values() for path, _, _ in pack}
-    fixes = layer_fixes(classes, class_files)
+    fixes = layer_fixes(classes, class_files, stage)
     fixed = fixed_packs(hfs.decode_index(original_index.read_bytes()), client_copy, fixes) if fixes else {}
     for pack, files in replaced.items():
         for name, fix in files.items():
