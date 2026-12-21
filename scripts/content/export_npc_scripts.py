@@ -207,6 +207,11 @@ def read_package(base, database, config, edits=content_edits.EMPTY):
         path = base.joinpath(*relative.parts).with_suffix('.xml')
         if not path.resolve().is_relative_to(base.resolve()): raise ValueError('Default script outside XML root')
         defaults.append({'feature': feature, 'path': str(relative), 'tree': load(path, hasher)})
+    import npc_script_additions  # noqa: PLC0415
+    if npc_script_additions.active():
+        # laboratory changes to default scripts (the Colhen ferryman's Berbhe branch, BB-2)
+        if npc_script_additions.apply(defaults):
+            hasher.update(pathlib.Path(npc_script_additions.__file__).read_bytes())
     coerced = 0
     def integer(v):
         # Declared INT: SQLite3.GetValue converts sqlite3_column_int64 to Int32, so a

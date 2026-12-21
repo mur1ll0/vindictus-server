@@ -79,8 +79,49 @@ CONTENTS = {
                                 'replace': ('scaleform/questdistrictselection.gfx', 'scaleform/questdistrictselection_i*.dds')},
 }
 # Laboratory test contents (lab_tests.py): applied only to a client copy that asked for them, never distributed.
-# BB-1: does the 1.69 engine load the NA town map of Berbhe (static-prop lump version 7)?
-CONTENTS['lab-berbhe-town-map'] = {'keywords': (), 'maps': ('t04',), 'needles': (), 'shared': False}
+# BB-2: Berbhe as a town of its own. The NA map `t04.bsp`, the town's block of scripts/section_data2.txt (in the
+# 1.69 layout, town_maps_as_169) and the ferryman's new lines under keys of our own (the NA renumbered the
+# ferryman's keys, so its own names would replace the 1.69 lines the script still uses).
+FERRY_KEY = 'HEROES_STORYLINE_DEFAULT_FERRY_COLHEN_XML_'
+CONTENTS['lab-berbhe-town'] = {
+    'keywords': (), 'maps': ('t04',), 'needles': ('berbe',), 'shared': False,
+    'scripts': ('scripts/section_data2.txt',), 'town_maps': ('scripts/section_data2.txt',),
+    'globs': ('materials/sprites/town_icon/*berbe*',),
+    'text_as': {FERRY_KEY + 'BERBE_1': FERRY_KEY + 'TALK_FERRY_COLHEN_15',
+                FERRY_KEY + 'BERBE_MALINA_BTN': FERRY_KEY + 'TALK_FERRY_COLHEN_16_BTN',
+                FERRY_KEY + 'BERBE_BERBHE_BTN': FERRY_KEY + 'TALK_FERRY_COLHEN_18_BTN',
+                FERRY_KEY + 'BERBE_CANCEL_BTN': FERRY_KEY + 'TALK_FERRY_COLHEN_15_BTN',
+                FERRY_KEY + 'BERBE_2': FERRY_KEY + 'TALK_FERRY_COLHEN_10',
+                FERRY_KEY + 'BERBE_3': FERRY_KEY + 'TALK_FERRY_COLHEN_22',
+                FERRY_KEY + 'BERBE_4': FERRY_KEY + 'TALK_FERRY_COLHEN_23'}}
+# seasonal map entries the 1.69 reads in a town's `map` block
+TOWN_SEASONS = ('MapSelectDefault', 'MapSelectSpring', 'MapSelectHalloween', 'MapSelectWinter')
+
+
+def town_maps_as_169(data: bytes, staged: set[str]) -> bytes:
+    """scripts/section_data2.txt of the NA with every town's `map` block in the 1.69 layout: the NA writes
+    `"MapSelectDefault" { "map" "t04.bsp" "partition" ... }`, the 1.69 `"t04.bsp" "MapSelectDefault"`. A season
+    whose BSP is not among `staged` (names with .bsp) takes the default one."""
+    root = kv_merge.parse(data)
+    edits = []
+    for town in root.children:
+        block = next((c for c in town.children if c.block and c.key.lower() == 'map'), None) if town.block else None
+        seasons = {c.key: next((v.value for v in c.children if not v.block and v.key.lower() == 'map'), None)
+                   for c in (block.children if block else []) if c.block}
+        if not seasons or not seasons.get(TOWN_SEASONS[0]):
+            continue
+        default = seasons[TOWN_SEASONS[0]]
+        newline = b'\r\n' if b'\r\n' in data else b'\n'
+        lines = [b'\t\t"%s"\t"%s"' % ((seasons.get(s) if (seasons.get(s) or '').lower() in staged else default).encode('latin-1'),
+                                       s.encode('latin-1')) for s in TOWN_SEASONS]
+        opening = data.index(b'{', block.start, block.close)
+        edits.append((opening + 1, block.close, newline + newline.join(lines) + newline + b'\t'))
+    out = bytearray(data)
+    for start, end, text in sorted(edits, reverse=True):
+        out[start:end] = text
+    return bytes(out)
+
+
 EVENT_BLOCK = re.compile(rb'^[ \t]*"[^"\r\n]*"[ \t]*\r?\n[ \t]*\{[^{}]*?"event"[ \t]+"(AE_[A-Z0-9_]+)[^{}]*?\}[ \t]*(?:\r?\n|$)', re.M)
 EVENT_COMMENT = re.compile(rb'^[ \t]*//[^\r\n]*__AEE__[^\r\n]*"(AE_[A-Z0-9_]+)[^\r\n]*(?:\r?\n|$)', re.M)
 AE_NAME = re.compile(rb'(AE_[A-Z0-9_]{2,64})\x00')
@@ -121,6 +162,52 @@ def without_unknown_events(data: bytes, known: set[str]) -> tuple[bytes, list[st
 
 def is_event_script(rel: str) -> bool:
     return rel.startswith('models/') and rel.endswith('.txt')
+
+
+SPRP = int.from_bytes(b'sprp', 'big')
+# Static-prop lump of a Vindictus BSP: model names (128 bytes each), leaves (2 bytes each), the prop count, 4 bytes,
+# 16 bytes per prop and then one entry per prop: 60 bytes in the 1.69 (versions 5 and 6), 64 in the NA's version 7
+# and 72 in its version 8, the extra bytes at the end of each entry. The 1.69 engine reads 60 bytes whatever the
+# version (engine.dll 0x421b22b5), so a newer lump is read out of step from the second prop on and the map load
+# stops on a null model (BB-1, 2026-12-21). Measured on 3_15 (1.69 v6, NA v7) and 3_19 (1.69 v6, NA v8).
+STATIC_PROP_ENTRY = {7: 64, 8: 72}
+STATIC_PROP_169 = 60
+STATIC_PROP_VERSION = 6
+
+
+def static_props_as_169(data: bytes) -> bytes:
+    """The BSP with its static-prop lump in the 1.69 layout (version 6); the same bytes when it already is."""
+    if data[:4] != b'VBSP':
+        return data
+    offset, length = struct.unpack_from('<ii', data, 8 + 16 * LUMP_GAME)
+    if length < 4:
+        return data
+    for i in range(max(0, min(struct.unpack_from('<i', data, offset)[0], 64))):
+        entry_at = offset + 4 + GAME_LUMP_ENTRY * i
+        ident, flags, version, at, size = struct.unpack_from('<iiiii', data, entry_at)
+        if ident != SPRP or version <= STATIC_PROP_VERSION:
+            continue
+        if version not in STATIC_PROP_ENTRY or flags or at < 0 or at + size > len(data) or size < 12:
+            raise StageError(f'Static-prop lump version {version} (flags {flags}) is not one this stager converts.')
+        entry = STATIC_PROP_ENTRY[version]
+        try:
+            names = struct.unpack_from('<i', data, at)[0]
+            leaves_at = at + 4 + STATIC_PROP_NAME * names
+            leaves = struct.unpack_from('<i', data, leaves_at)[0]
+            count_at = leaves_at + 4 + 2 * leaves
+            count = struct.unpack_from('<i', data, count_at)[0]
+        except struct.error:
+            names = leaves = count = count_at = -1
+        props_at = count_at + 4 + 4 + 16 * count
+        if names < 0 or leaves < 0 or count < 0 or props_at + entry * count != at + size:
+            raise StageError(f'Static-prop lump version {version} does not have {count} entries of {entry} bytes.')
+        props = b''.join(data[props_at + entry * k: props_at + entry * k + STATIC_PROP_169] for k in range(count))
+        lump = data[at:props_at] + props
+        out = bytearray(data)
+        out[at:at + size] = lump + bytes(size - len(lump))  # in place: no other offset of the file moves
+        struct.pack_into('<iiiii', out, entry_at, ident, flags, STATIC_PROP_VERSION, at, len(lump))
+        return bytes(out)
+    return data
 
 
 ENTITY_FILE = re.compile(rb'"(?:model|filename)"[ \t]+"([^"\r\n]{5,200})"', re.I)
@@ -281,6 +368,8 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
         data = sc.pbs_as_armor(rel, data)
         if rel.endswith('.vtf'):
             data = texture_standard.standardize(data)  # the import standard: DXT1/DXT5 within the side limit
+        if rel.endswith('.bsp'):
+            data = static_props_as_169(data)  # the NA static-prop lump (version 7 or 8) in the 1.69 layout
         if is_event_script(rel) and known:
             data, removed = without_unknown_events(data, known)
             if removed:
@@ -317,11 +406,19 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
         source = na[rel].read_bytes()
         target = out / 'merge' / rel
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(source)
+        target.write_bytes(town_maps_as_169(source, {Path(p).name.lower() for p in records if p.endswith('.bsp')})
+                           if rel in spec.get('town_maps', ()) else source)
         merges.append({'path': rel, 'source': na[rel].relative_to(na_root).as_posix(), 'source_sha256': sc.sha256(source),
                        'needles': list(spec.get('script_needles', {}).get(rel, spec['needles']))})
     text_needles = tuple(spec.get('text', ())) + tuple(f'{c}_{v}' for c, vs in (monsters or {}).items() for v in (vs or ()))
     tokens = content_text(na[TEXT_SOURCE].read_bytes(), text_needles) if TEXT_SOURCE in na and text_needles else {}
+    if spec.get('text_as') and TEXT_SOURCE in na:
+        # NA lines under keys of our own: `text_as` maps the new key to the NA key
+        every = {k.upper(): v for k, v in TOKEN_LINE.findall(na[TEXT_SOURCE].read_bytes().decode('utf-16'))}
+        for key, source_key in spec['text_as'].items():
+            if source_key.upper() not in every:
+                raise StageError(f'The NA text has no {source_key}.')
+            tokens[key] = every[source_key.upper()]
     (out / TEXT_FILE).parent.mkdir(parents=True, exist_ok=True)
     (out / TEXT_FILE).write_text(json.dumps(tokens, indent=0, ensure_ascii=False), encoding='utf-8')
     manifest = {'format_version': 1, 'content': slug, 'text_tokens': len(tokens), 'source_root': str(na_root), 'monsters': {k: sorted(v) if v else None for k, v in (monsters or {}).items()},

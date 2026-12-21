@@ -83,8 +83,8 @@ Inventário completo em [s3-ep6-berbhe-abominacao.md](s3-ep6-berbhe-abominacao.m
 
 | # | Dúvida | Teste | Custo |
 |---|---|---|---|
-| T1 | O motor 1.69 carrega um BSP do NA com `sprp` v7 e as classes `object_clip`/`town_interaction`? | Na cópia de laboratório, apontar o mapa do bloco `morvan` para `t04.bsp` e viajar para Malina. **Zero código.** O primeiro carregamento do `3_23` (N95-3) responde a mesma pergunta | pequeno |
-| T1b | Se o v7 não carregar | conversor de lump v7 → v6 (4 bytes a menos por objeto), no preparador, como o `mdl_v45_to_v44.py` | pequeno/médio |
+| T1 | O motor 1.69 carrega um BSP do NA com `sprp` v7 e as classes `object_clip`/`town_interaction`? | **Respondido em 21/12/2026: não.** O cliente fechou em `maps/t04.bsp` (modelo nulo no carregador de objetos estáticos): o motor lê 60 bytes por entrada e o v7 tem 64 | feito |
+| T1b | Converter o lump | **Feito em 21/12/2026:** `static_props_as_169` no preparador (corta os bytes a mais de cada entrada, versão 6); os mapas do EP5/EP7 foram preparados de novo. Falta o cliente confirmar (BB-2) | feito |
 | T2 | O cliente aceita uma quarta cidade por dados + desvio? Que código de região ele manda? | bloco `berbe` + desvio no estado de transição; entrar, sair, relogar | médio |
 | T3 | A lista de histórias aceita `Stage` = Berbe? Prédio `berbe.*` desconhecido abre conversa? | uma linha de história e um NPC padrão de teste | pequeno |
 | T4 | Mapa do cais novo no `engine.dll` | entrada nova na lista, ou embarque provisório pelo cais de Rocheste | pequeno |
@@ -96,8 +96,8 @@ Cada etapa termina num teste de cliente; a seguinte só começa com a anterior a
 
 | Etapa | Entrega | Tamanho | Depende de |
 |---|---|---|---|
-| BB-1 | T1: `t04` carrega no 1.69 (teste sem código). **Preparado em 21/12/2026**, aguardando o operador: teste de laboratório `lab-berbhe-town-map` (`scripts/client/lab_tests.py`), roteiro em [BB-berbhe.md](../../client-tests/BB-berbhe.md) | pequeno | autorização de cópia da cidade (dada em 21/12 para o teste) |
-| BB-2 | Cidade jogável: arquivos (≈ 278 MiB), blocos de dados, roteamento nos DLLs, partição no servidor; entrar por Colhen e Rocheste, andar, prédios, sair, relogar em Berbhe | médio (comparável ao roteamento de uma classe) | BB-1 |
+| BB-1 | T1: `t04` carrega no 1.69. **Jogado em 21/12/2026: falhou** (lump de objetos estáticos v7); conversor feito | pequeno | — |
+| BB-2 | **Primeiro corte preparado em 21/12/2026**, aguardando o operador ([BB-berbhe.md](../../client-tests/BB-berbhe.md)): teste de laboratório `lab-berbhe-town` (mapa convertido, bloco `berbe`, falas), `patch_town_routing.py` na cópia (comando `cc_enter_berbe_from_colhen` pelo caminho de Malina, região 4) e o barqueiro de Colhen com a escolha Malina/Berbhe (`scripts/content/npc_script_additions.py`). Falta para fechar a etapa: cidade jogável: arquivos (≈ 278 MiB), blocos de dados, roteamento nos DLLs, partição no servidor; entrar por Colhen e Rocheste, andar, prédios, sair, relogar em Berbhe | médio (comparável ao roteamento de uma classe) | BB-1 |
 | BB-3 | NPCs: 22 roteiros padrão, lojas, retratos; camada de adição de roteiros no exportador | médio | BB-2 |
 | BB-4 | Gerador de história + S3E04 e S3E05 (20 linhas, Colhen). **Não depende da cidade: pode começar já** | médio (ferramenta) + ≈ 120 comandos | — |
 | BB-5 | História do EP6 (19 linhas em Berbhe) e as 9 fases do EP6, uma por etapa; Abominação em classe substituta | grande | BB-3, BB-4 |

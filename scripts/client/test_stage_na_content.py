@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import kv_merge
 import stage_na_content as snc
 
 MOTION = (b'"motion"\n{\n'
@@ -54,7 +55,7 @@ def bsp(materials: list[str], props: list[str], entities: bytes = b'') -> bytes:
     names = struct.pack('<i', len(props)) + b''.join(p.encode().ljust(128, b'\0') for p in props)
     game_at = header + len(strings)
     sprp_at = game_at + 4 + 20
-    game = struct.pack('<i', 1) + struct.pack('<iiiii', int.from_bytes(b'sprp', 'big'), 0, 7, sprp_at, len(names))
+    game = struct.pack('<i', 1) + struct.pack('<iiiii', int.from_bytes(b'sprp', 'big'), 0, 6, sprp_at, len(names))
     data = bytearray(b'VBSP' + struct.pack('<i', 20) + bytes(16 * 64) + bytes(4))
     struct.pack_into('<ii', data, 8 + 16 * 43, header, len(strings))
     struct.pack_into('<ii', data, 8 + 16 * 35, game_at, len(game) + len(names))
@@ -93,6 +94,77 @@ class BspTest(unittest.TestCase):
         self.assertEqual(snc.bsp_dependencies(bsp(['Nature/Grass01'], [], entities)),
                          ['models/objects/town/gear_a.mdl', 'materials/sprites/fires/fire08.vmt',
                           'materials/correction/t04_color.raw', 'materials/nature/grass01.vmt'])
+
+
+def prop_bsp(version: int, entry: int, count: int = 3) -> bytes:
+    """A VBSP with a static-prop lump of `count` props of `entry` bytes (the first 60 are the prop number repeated)
+    and a second game lump after it."""
+    names = struct.pack('<i', 1) + b'models/a.mdl'.ljust(128, b'\0')
+    leaves = struct.pack('<i', 2) + bytes(4)
+    head = names + leaves + struct.pack('<i', count) + b'HEAD' + bytes(range(16)) * count
+    props = b''.join(bytes([k + 1]) * 60 + b'\xee' * (entry - 60) for k in range(count))
+    lump = head + props
+    game_at = 8 + 16 * 64 + 4
+    sprp_at = game_at + 4 + 20 * 2
+    other = b'OTHER-LUMP'
+    game = (struct.pack('<i', 2) + struct.pack('<iiiii', int.from_bytes(b'sprp', 'big'), 0, version, sprp_at, len(lump))
+            + struct.pack('<iiiii', int.from_bytes(b'dprp', 'big'), 0, 4, sprp_at + len(lump), len(other)))
+    data = bytearray(b'VBSP' + struct.pack('<i', 20) + bytes(16 * 64) + bytes(4))
+    struct.pack_into('<ii', data, 8 + 16 * 35, game_at, len(game) + len(lump) + len(other))
+    return bytes(data) + game + lump + other
+
+
+class StaticPropTest(unittest.TestCase):
+    def lump(self, data: bytes) -> tuple[int, bytes, bytes]:
+        game_at = struct.unpack_from('<i', data, 8 + 16 * 35)[0]
+        _, _, version, at, size = struct.unpack_from('<iiiii', data, game_at + 4)
+        _, _, _, other_at, other_size = struct.unpack_from('<iiiii', data, game_at + 24)
+        return version, data[at:at + size], data[other_at:other_at + other_size]
+
+    def test_newer_lumps_get_the_169_entries(self):
+        want = self.lump(prop_bsp(6, 60))
+        for version, entry in ((7, 64), (8, 72)):
+            source = prop_bsp(version, entry)
+            out = snc.static_props_as_169(source)
+            self.assertEqual(len(out), len(source))
+            self.assertEqual(self.lump(out), want)  # version 6, the 1.69 bytes, the next lump where it was
+            self.assertNotIn(b'\xee', self.lump(out)[1])
+
+    def test_a_169_lump_and_other_files_stay_as_they_are(self):
+        data = prop_bsp(6, 60)
+        self.assertIs(snc.static_props_as_169(data), data)
+        self.assertEqual(snc.static_props_as_169(b'IDST'), b'IDST')
+
+    def test_an_unknown_layout_is_refused(self):
+        with self.assertRaises(snc.StageError):
+            snc.static_props_as_169(prop_bsp(9, 76))
+        with self.assertRaises(snc.StageError):
+            snc.static_props_as_169(prop_bsp(7, 68))
+        with self.assertRaises(snc.StageError):
+            snc.static_props_as_169(bsp([], ['models/a.mdl']).replace(struct.pack('<ii', 0, 6), struct.pack('<ii', 0, 7), 1))
+
+
+class TownMapTest(unittest.TestCase):
+    NA = (b'"colhen"\r\n{\r\n\t"map"\r\n\t{\r\n\t\t"t01.bsp"\t"MapSelectDefault"\r\n\t}\r\n}\r\n'
+          b'"berbe"\r\n{\r\n\t"map"\r\n\t{\r\n\t\t"MapSelectDefault"\r\n\t\t{\r\n\t\t\t"map"\t"t04.bsp"\r\n\t\t\t"partition"\t"t04.bsp"\r\n\t\t}\r\n'
+          b'\t\t"MapSelectHalloween"\r\n\t\t{\r\n\t\t\t"map"\t"t04_halloween.bsp"\r\n\t\t}\r\n'
+          b'\t\t"MapSelectWinter"\r\n\t\t{\r\n\t\t\t"map"\t"t04_winter.bsp"\r\n\t\t}\r\n'
+          b'\t\t"MapSelectWinterWithoutColhen"\r\n\t\t{\r\n\t\t\t"map"\t"t04_winter.bsp"\r\n\t\t}\r\n\t}\r\n'
+          b'\t"sections"\r\n\t{\r\n\t\t"inn"\r\n\t\t{\r\n\t\t\t"map"\t"x"\r\n\t\t}\r\n\t}\r\n}\r\n')
+
+    def maps(self, data: bytes, town: str) -> list:
+        node = next(c for c in kv_merge.parse(data).children if c.key == town)
+        return [(c.key, c.value) for c in next(c for c in node.children if c.key == 'map').children]
+
+    def test_the_na_map_block_becomes_the_169_pairs(self):
+        out = snc.town_maps_as_169(self.NA, {'t04.bsp', 't04_winter.bsp'})
+        self.assertEqual(self.maps(out, 'berbe'), [('t04.bsp', 'MapSelectDefault'), ('t04.bsp', 'MapSelectSpring'),
+                                                   ('t04.bsp', 'MapSelectHalloween'), ('t04_winter.bsp', 'MapSelectWinter')])
+        self.assertEqual(self.maps(out, 'colhen'), [('t01.bsp', 'MapSelectDefault')])  # already the 1.69 layout
+        berbe = next(c for c in kv_merge.parse(out).children if c.key == 'berbe')
+        self.assertEqual([c.key for c in berbe.children], ['map', 'sections'])
+        self.assertIn(b'"inn"', out)
+        self.assertEqual(snc.town_maps_as_169(out, set()), out)
 
 
 class VariationTest(unittest.TestCase):
