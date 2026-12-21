@@ -4440,3 +4440,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: `docs/client-tests/C4-miri.md` MI46; arquivo do cliente que muda: `bin/server.dll` (camadas 3 e 4).
 - Commits: (este)
 - Pendente / próxima ação: reaplicar o `server.dll` na cópia de laboratório e na próxima versão do cliente; roteiro C4 MI46.
+
+## 2026-12-21 — GG1, N95-2d e MI46 aplicados no laboratório
+- Feito: depois do aviso da sessão das texturas (caminho livre), `bin/server.dll` da cópia gravado pela cadeia da receita (roteamento em memória a partir do backup pre-routing, depois `patch_npc_entities.patch`): `ac80b5eb7c5d8051`, backups `server.dll.3873faf62cfffd16.pre-mi46.bak` e `server.dll.c5b976ab8efa490b.pre-npc.bak`, `class-routing.json` com a entrada nova do `server.dll`; `apply_lab_content_additions.py --apply` (3 arquivos de pacote; `npc_variations.txt` e `_eochaid_attack_motion.txt` conferidos corrigidos nos pacotes do índice; segunda simulação sem mudanças); Docker reconstruído (`COMPOSE_PARALLEL_LIMIT=1 docker compose build`, `up -d --wait`). Roteiros com as pré-condições do estado aplicado.
+- Verificação: `test_build_client_version` (caso da camada 4 sobre os backups da cópia, antes pulado) ok; build 0, up 0, todos os serviços saudáveis, nenhum ERROR no `game`; logs em `.cache/verification/fix-1221/`.
+- Cliente: B3 GG1, N95-2d e C4 MI46 prontos para jogar na cópia de laboratório.
+- Commits: (este)
+- Pendente / próxima ação: roteiros B3 GG1, N95-2d e C4 MI46 no cliente; versão nova do cliente pelo rascunho da sessão das texturas (`bin/server.dll`, pacotes de `scripts/` e do modelo do Eochaid).

@@ -212,7 +212,7 @@ Pré-condições: `game` reconstruído com a porta 27080 publicada; saldo credit
 - Relatar: horário e mensagem de qualquer erro (os logs do `game` registram "laboratory web shop purchase answered" com o código).
 
 ### GG1 — Goddess's Grace morta na fase (relato de 21/12)
-Pré-condições: Docker reconstruído com o handler (`game` registra "direct cash purchase processed"); personagem de nível > 15 (até o 15 o reviver é grátis, `cash_revive_newbiefree`); saldo creditado (`pwsh scripts/dev/lab-give-cash.ps1`); entrar numa fase qualquer e morrer.
+Pré-condições: Docker reconstruído em 21/12 com o handler (`game` registra "direct cash purchase processed"); personagem de nível > 15 (até o 15 o reviver é grátis, `cash_revive_newbiefree`); saldo creditado (`pwsh scripts/dev/lab-give-cash.ps1`); entrar numa fase qualquer e morrer.
 - [ ] Morta, na janela da Goddess's Grace clicar em comprar com cash → a janela fecha, a personagem revive com vida cheia e invencível por alguns segundos; o saldo cai pelo preço do produto; nenhum Goddess's Grace sobra no inventário (comprado e usado).
 - [ ] Morrer de novo e comprar sem saldo suficiente → a compra é recusada na hora (sem ficar carregando) e nada é debitado.
 - [ ] Com um `cash_revive_solo` no inventário (painel → dar item), morrer e usar pela mesma janela → revive e o item some do inventário.
