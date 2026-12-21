@@ -327,7 +327,8 @@ def manifest_files(manifests: list[Path], prefixes: tuple[str, ...], what: str) 
             file = (root / path).resolve()
             if not file.is_relative_to(root) or not file.is_file():
                 raise PreparationError(f'Missing staged {what} asset {path}.')
-            if files.setdefault(path, (file, record['sha256']))[0] != file:
+            # the same file staged by two contents (the Dullahan bow's material is the Abomination's) goes once
+            if files.setdefault(path, (file, record['sha256']))[1] != record['sha256']:
                 raise PreparationError(f'{path} is staged twice.')
     return sorted((path, file, sha) for path, (file, sha) in files.items())
 
@@ -352,7 +353,8 @@ def class_asset_files(assets: Path = ASSETS, classes: tuple[str, ...] | None = N
 CONTENT_MANIFEST = 'content-assets.json'
 # NA stage content (stage_na_content.py): the class folders plus maps/ (one new pack per BSP folder, as the 1.69).
 CONTENT_PREFIXES = CLASS_PREFIXES + ('maps/',)
-CONTENT_NEEDLE = re.compile(r'[a-z][a-z0-9_]{2,40}')
+# a word or a model folder (`models/armor/eochaid/`, N95-6b): text searched in the NA script, never a path opened
+CONTENT_NEEDLE = re.compile(r'(?=.{3,64}$)[a-z][a-z0-9_]*(?:/[a-z0-9_]+)*/?')
 
 
 def content_manifests(assets: Path = ASSETS) -> list[Path]:

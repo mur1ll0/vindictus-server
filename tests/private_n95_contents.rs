@@ -56,3 +56,43 @@ fn private_export_has_the_dullahan_raid_and_hides_the_free_battles() {
     // The free battles of Donegal have no sector yet (S3EP7 off, N95-7).
     assert!(mission.builder("quest_s3_ep7_saw_free_battle").is_none());
 }
+
+#[test]
+#[ignore = "requires the private exports .cache/private-content/item-catalog.json and item-enhance.json"]
+fn private_export_has_the_boss_gear_crafts() {
+    use vindictus_server::infrastructure::{item_catalog, item_enhance};
+    let catalog = item_catalog::read_package(
+        std::fs::File::open(".cache/private-content/item-catalog.json").unwrap(),
+    )
+    .unwrap();
+    let enhance = item_enhance::Profile::read(
+        std::fs::File::open(".cache/private-content/item-enhance.json").unwrap(),
+    )
+    .unwrap()
+    .bind(&catalog)
+    .unwrap();
+    // N95-6b: Combine Craft of the Abomination weapons and of the Dullahan plate armour, five part groups
+    // for a weapon and three for an armour piece (the NA's CombineCraftInfo).
+    let combine = enhance.combine();
+    assert_eq!(
+        combine.craft("greatsword_habitant").unwrap().groups.len(),
+        5
+    );
+    assert_eq!(
+        combine.craft("upper_dullahan_male").unwrap().groups.len(),
+        3
+    );
+    assert!(
+        combine
+            .part_of_class("combine_wpart1_lv95_dullahan_5_1")
+            .is_some()
+    );
+    // The rings Bryn crafts from the Dullahan's Essence, and the 1.69 Eochaid earring.
+    let ring = enhance.recipe("recipe_s3ep7_ring_rare").unwrap();
+    assert!(
+        ring.materials
+            .iter()
+            .any(|(m, _)| m == "sealed_power_dullahan")
+    );
+    assert!(enhance.recipe("recipe_earring_innocent_cry").is_some());
+}

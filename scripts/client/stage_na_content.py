@@ -46,22 +46,34 @@ SHARED_SCRIPTS = ('scripts/npc_variations.txt', 'scripts/action_table_npc.txt', 
                   'scripts/wide_area_attack.txt', 'scripts/projectile.txt', 'scripts/game_sounds_heroes_monster.txt',
                   'scripts/game_sounds_heroes_cutscene.txt', 'scripts/game_sounds_heroes_env.txt',
                   'scripts/weapon_meleebase.txt')
+# Weapon scripts (scripts/weapon_<name>.txt) of the laboratory weapon types whose CostumeType blocks name a boss weapon's model.
+WEAPON_SCRIPTS = ('longsword', 'hammer', 'dualsword', 'dualspear', 'staff', 'scythe', 'pillar', 'blaster', 'bow', 'crossgun',
+                  'dualblade', 'greatsword', 'battleglaive', 'longblade', 'phantomdagger', 'bastardsword')
 CONTENTS = {
     's3-ep5-ben-chenner-eochaid': {'keywords': ('eochaid', 'morbus'), 'maps': ('3_19_ex',),
                                    'needles': ('eochaid', 'morbus'), 'text': ('s3_ep5', 'eochaid', 'morbus')},
-    's3-ep6-berbhe-abominacao': {'keywords': ('habitant',), 'maps': ('3_20?', '3_21'), 'needles': ('habitant',),
-                                 'text': ('s3_ep6', 'habitant', 'quest_set_35', 'quest_set_level_35')},
+    # Abomination gear only (N95-6b, 2026-12-21): its weapons and shields (`*_s3_ep6` models) and its plate, cloth
+    # armour and outfits (models/armor/eochaid, the NA's name for the S3 chapter 2 armour); no monster, map or quest.
+    's3-ep6-berbhe-abominacao': {'keywords': (), 'maps': (), 'needles': ('s3_ep6',), 'shared': False,
+                                 'globs': ('models/weapon/*_s3_ep6*', 'materials/models/weapon/*_s3_ep6*',
+                                           'models/armor/eochaid/*', 'materials/models/armor/eochaid/*'),
+                                 'scripts': tuple(f'scripts/weapon_{w}.txt' for w in WEAPON_SCRIPTS) + ('scripts/shields.txt',
+                                                                                                      'scripts/player_costume.txt'),
+                                 'script_needles': {'scripts/player_costume.txt': ('models/armor/eochaid/',)},
+                                 'text': ('habitant', 's3ep6_mountain')},
     's3-ep7-donegal-dullahan': {'keywords': ('dullahan', 'deathfreeze', 's3_chapter2_ep3', 's3_ch2_ep3'),
                                 'maps': ('3_22?', '3_22?_*', '3_22h_mboss', '3_23', '3_23_ending'),
                                 'needles': ('dullahan', 'deathfreeze', 'ghost', 'priest', 'kobold3', 'ogre3', 'creta_ice',
                                             's3_chapter2_ep3'),
                                 # the weapon scripts whose CostumeType blocks name the level-95 weapon models
-                                'scripts': tuple(f'scripts/weapon_{w}.txt' for w in (
-                                    'longsword', 'hammer', 'dualsword', 'dualspear', 'staff', 'scythe', 'pillar', 'blaster',
-                                    'bow', 'crossgun', 'dualblade', 'greatsword', 'battleglaive', 'longblade', 'phantomdagger',
-                                    'bastardsword', 'draker')) + ('scripts/shields.txt',),
+                                'scripts': tuple(f'scripts/weapon_{w}.txt' for w in WEAPON_SCRIPTS + ('draker',))
+                                + ('scripts/shields.txt', 'scripts/player_costume.txt'),
+                                # the plate armour (models/armor/devilsine) and the cloth armour and outfits (N95-6b)
+                                'globs': ('models/armor/devilsine/*', 'materials/models/armor/devilsine/*'),
+                                'script_needles': {'scripts/player_costume.txt': ('models/armor/devilsine/',
+                                                                                 'models/armor/dullahan/')},
                                 'text': ('s3_ep7', 'dullahan', 'deathfreeze', 'npc_ghost', 'npc_priest', 'quest_set_36',
-                                         'quest_set_level_36', 'lv95'),
+                                         'quest_set_level_36', 'lv95', 's3ep7_ring'),
                                 # 1.69 files the NA copy replaces: the NA board movie has the Donegal area
                                 # (MC_Area36) and calls the client.dll the 1.69 way (N95-4, 2026-12-20)
                                 'replace': ('scaleform/questdistrictselection.gfx', 'scaleform/questdistrictselection_i*.dds')},
@@ -224,7 +236,9 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
         models = variation_models(na[VARIATIONS].read_bytes(), monsters)
     else:
         models = set()
-    selected = {p for p in na if p.startswith(PREFIXES) and not sc.EXCLUDE.search(p) and sc.selected(p, spec['keywords'])}
+    globs = spec.get('globs', ())
+    selected = {p for p in na if p.startswith(PREFIXES) and not sc.EXCLUDE.search(p)
+                and (sc.selected(p, spec['keywords']) or any(fnmatch.fnmatchcase(p, g) for g in globs))}
     # item icons of the content's imported items (stage_imports.py; the class stager's rule)
     icons = sc.imported_icons(slug, na, stage_imports.IMPORTS / f'{slug}.db3')
     queue = sorted(((selected | icons | {m for m in models if m in na}) - lab)
@@ -280,7 +294,7 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
         replaces.append({'path': rel, 'source': na[rel].relative_to(na_root).as_posix(), 'source_sha256': sc.sha256(source),
                          'sha256': sc.sha256(data), 'bytes': len(data), 'in_169': rel in lab})
     merges = []
-    for rel in SHARED_SCRIPTS + tuple(spec.get('scripts', ())):
+    for rel in (SHARED_SCRIPTS if spec.get('shared', True) else ()) + tuple(spec.get('scripts', ())):
         if rel not in na or rel not in lab:
             continue
         source = na[rel].read_bytes()
@@ -288,7 +302,7 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(source)
         merges.append({'path': rel, 'source': na[rel].relative_to(na_root).as_posix(), 'source_sha256': sc.sha256(source),
-                       'needles': list(spec['needles'])})
+                       'needles': list(spec.get('script_needles', {}).get(rel, spec['needles']))})
     text_needles = tuple(spec.get('text', ())) + tuple(f'{c}_{v}' for c, vs in (monsters or {}).items() for v in (vs or ()))
     tokens = content_text(na[TEXT_SOURCE].read_bytes(), text_needles) if TEXT_SOURCE in na and text_needles else {}
     (out / TEXT_FILE).parent.mkdir(parents=True, exist_ok=True)

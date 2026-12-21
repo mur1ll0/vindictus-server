@@ -38,6 +38,44 @@
    "feature": "S3EP5"
   },
   {
+   "slug": "s3-ep6-berbhe-abominacao",
+   "quests": "(?!)",
+   "feature": "S3EP6_X1",
+   "items": "^((dualsword|dualspear|longsword|longhammer|smallshield|largeshield|staff|scythe|pillar|blaster|bow|crossgun|dualblade|greatsword|battleglaive|longblade|phantomdagger|bastardsword)_habitant|(head|upper|lower|hand|foot)_habitant_male|habitant_(head|upper|lower|hand|foot)_(male|female)_craft|avatar_habitant_(head|upper|lower|hand|foot)_(male|female)_craft|combine_\\w+_lv90_habitant(_\\d_\\d)?|sealed_power_habitant|etc_habitant_\\w+|s3ep6_mountain(_int)?_rare_belt)$",
+   "counterpart": [
+    [
+     "_habitant_male",
+     "_regina_male"
+    ],
+    [
+     "_habitant",
+     "_lughlamhfada"
+    ]
+   ],
+   "crafts": true,
+   "category_map": {
+    "BURNITEM": {
+     "Category": "RAREITEM",
+     "TradeCategory": "MATERIAL",
+     "TradeCategorySub": "MATERIAL_ETC"
+    }
+   },
+   "row_counterpart": {
+    "CombineCraftPartsInfo": [
+     [
+      "_lv90_habitant",
+      "_lv90_lughlamhfada"
+     ]
+    ]
+   },
+   "column_values": {
+    "CraftShopInfo": {
+     "AppearQuestID": ""
+    }
+   },
+   "_doc": "Abomination (EP6) gear only, N95-6b (operator request of 2026-12-21: its weapons for every laboratory class, the 1.69 had only the Miri's draker_habitant): weapons and shields of the 18 laboratory weapon types, the plate armour (models/armor/eochaid), cloth armour and outfits, combine parts, materials and the belts crafted at Bryn. No quest (the raid needs CNPC_Habitant and Berbhe stays out, N95-0): the recipes show without a cleared quest and Ferghus sells the weapons, shields and plate armour."
+  },
+  {
    "slug": "s3-ep7-donegal-dullahan",
    "quests": "^quest_s3_ep7_",
    "feature": "S3EP7_X1",
@@ -51,8 +89,12 @@
     "npc_lughlamhfada",
     "general"
    ],
-   "items": "^((dualsword|dualspear|longsword|longhammer|smallshield|largeshield|staff|scythe|pillar|blaster|bow|crossgun|dualblade|greatsword|battleglaive|longblade|phantomdagger|bastardsword)_dullahan|combine_\\w+_lv95(_dullahan)?(_\\d_\\d)?|sealed_power_dullahan|spellbook_material_fomorbook_s3ep7)$",
+   "items": "^((dualsword|dualspear|longsword|longhammer|smallshield|largeshield|staff|scythe|pillar|blaster|bow|crossgun|dualblade|greatsword|battleglaive|longblade|phantomdagger|bastardsword)_dullahan|(head|upper|lower|hand|foot)_dullahan_male|dullahan_(male|female)_(head|upper|lower|hand|foot)_craft|avatar_dullahan_(male|female)_(head|upper|lower|hand|foot)_craft|combine_\\w+_lv95(_dullahan)?(_\\d_\\d)?|sealed_power_dullahan|spellbook_material_fomorbook_s3ep7|s3ep7_ring(_int)?_rare|etc_dullahan_ect_0\\d)$",
    "counterpart": [
+    [
+     "_dullahan_male",
+     "_regina_male"
+    ],
     [
      "_dullahan",
      "_lughlamhfada"
@@ -66,7 +108,27 @@
      }
     }
    },
-   "_doc": "Raid only in the first cut (Berbhe and its story stay out: the raid is revealed on the board, 8 players as the 1.69 Lugh). Monster stats scaled by the 1.69/NA ratio of the Lugh (0.42 of the HP). Weapons of the 18 types the laboratory has (draker_dullahan is already a Miri item), combine parts and materials; armour, avatars and the underseal/truth enchantments wait (models and the NA EnchantInfo layout)."
+   "_doc": "Raid only in the first cut (Berbhe and its story stay out: the raid is revealed on the board, 8 players as the 1.69 Lugh). Monster stats scaled by the 1.69/NA ratio of the Lugh (0.42 of the HP). Weapons of the 18 types the laboratory has (draker_dullahan is already a Miri item), combine parts and materials; armour, avatars and the underseal/truth enchantments wait (models and the NA EnchantInfo layout). N95-6b (2026-12-21): the plate armour (models/armor/devilsine) and the cloth armour and outfits of the Dullahan (models/armor/dullahan), the rings crafted at Bryn, the etc_dullahan_ect_* materials (NA BURNITEM as the 1.69 etc_eochaid_* RAREITEM), and the crafts of the imported items (crafts: Combine Craft rows, recipes, craft shops; the parts take the 1.69 Lugh part values for the columns the NA lacks).",
+   "crafts": true,
+   "category_map": {
+    "BURNITEM": {
+     "Category": "RAREITEM",
+     "TradeCategory": "MATERIAL",
+     "TradeCategorySub": "MATERIAL_ETC"
+    }
+   },
+   "row_counterpart": {
+    "CombineCraftPartsInfo": [
+     [
+      "_lv95_dullahan",
+      "_lv90_lughlamhfada"
+     ],
+     [
+      "_lv95",
+      "_lv90"
+     ]
+    ]
+   }
   }
  ],
  "sectors": [
@@ -266,7 +328,7 @@
  "drops": [
   {
    "monster": 815,
-   "_doc": "Eochaid (EP5): the 1.69 has no combine parts of it; its four materials at the weight of the Regina's.",
+   "_doc": "Eochaid (EP5): the 1.69 has no combine parts of it; its four materials at the weight of the Regina's. Eochaid's Essence (sealed_power_eochaid) as the Dullahan's: the material of the earrings Bryn crafts (recipe_earring_innocent_cry/tear, 1.69 BRYN_Craft), N95-6b.",
    "template": 781,
    "replace": [
     [
@@ -289,6 +351,10 @@
     ],
     [
      "etc_eochaid_tail",
+     800
+    ],
+    [
+     "sealed_power_eochaid",
      800
     ]
    ]
@@ -418,6 +484,11 @@
  ],
  "feature_rows": [
   {
+   "Feature": "S3EP6_X1",
+   "template": "S3EP4_X1",
+   "_doc": "the Abomination gear (N95-6b; EP6 quests stay out)"
+  },
+  {
    "Feature": "S3EP7_X1",
    "template": "S3EP4_X1",
    "_doc": "the Dullahan raid (QuestInfo S3EP7_X1&&!S4EP4 in the NA)"
@@ -429,7 +500,7 @@
    "_doc": "the free battles of Donegal: known and off until their sectors are written (N95-7)"
   }
  ],
- "_doc_shops": "Ferghus sells the 19 level-95 Dullahan weapons and shields at the 1.69 Price of the Lugh weapons (350000 gold) until Combine Craft (B3 item 5) exists (operator decision of 2026-12-19); after the lab rows of lab_content_additions.json.",
+ "_doc_shops": "Ferghus sells the 19 level-95 Dullahan weapons and shields at the 1.69 Price of the Lugh weapons (350000 gold) until Combine Craft (B3 item 5) exists (operator decision of 2026-12-19); after the lab rows of lab_content_additions.json. N95-6b: the Abomination weapons, shields and plate armour at the same price (no raid drops their parts).",
  "shops": [
   {
    "ShopID": "FERGHUS_Shop",
@@ -715,6 +786,351 @@
    "RestrictionPeriodDay": 0,
    "RestrictionCount": 0,
    "Feature": "S3EP7_X1"
+  },
+  {
+   "ShopID": "FERGHUS_Shop",
+   "Order": 144,
+   "ItemClass": "dualsword_habitant",
+   "Count": 1,
+   "PriceItemClass": "gold",
+   "PriceCount": 350000,
+   "AppearQuestID": null,
+   "CharacterBind": "False",
+   "ID": null,
+   "RestrictionResetTime": null,
+   "RestrictionPeriodDay": 0,
+   "RestrictionCount": 0,
+   "Feature": "S3EP6_X1"
+  },
+  {
+   "ShopID": "FERGHUS_Shop",
+   "Order": 145,
+   "ItemClass": "dualspear_habitant",
+   "Count": 1,
+   "PriceItemClass": "gold",
+   "PriceCount": 350000,
+   "AppearQuestID": null,
+   "CharacterBind": "False",
+   "ID": null,
+   "RestrictionResetTime": null,
+   "RestrictionPeriodDay": 0,
+   "RestrictionCount": 0,
+   "Feature": "S3EP6_X1"
+  },
+  {
+   "ShopID": "FERGHUS_Shop",
+   "Order": 146,
+   "ItemClass": "longsword_habitant",
+   "Count": 1,
+   "PriceItemClass": "gold",
+   "PriceCount": 350000,
+   "AppearQuestID": null,
+   "CharacterBind": "False",
+   "ID": null,
+   "RestrictionResetTime": null,
+   "RestrictionPeriodDay": 0,
+   "RestrictionCount": 0,
+   "Feature": "S3EP6_X1"
+  },
+  {
+   "ShopID": "FERGHUS_Shop",
+   "Order": 147,
+   "ItemClass": "longhammer_habitant",
+   "Count": 1,
+   "PriceItemClass": "gold",
+   "PriceCount": 350000,
+   "AppearQuestID": null,
+   "CharacterBind": "False",
+   "ID": null,
+   "RestrictionResetTime": null,
+   "RestrictionPeriodDay": 0,
+   "RestrictionCount": 0,
+   "Feature": "S3EP6_X1"
+  },
+  {
+   "ShopID": "FERGHUS_Shop",
+   "Order": 148,
+   "ItemClass": "smallshield_habitant",
+   "Count": 1,
+   "PriceItemClass": "gold",
+   "PriceCount": 350000,
+   "AppearQuestID": null,
+   "CharacterBind": "False",
+   "ID": null,
+   "RestrictionResetTime": null,
+   "RestrictionPeriodDay": 0,
+   "RestrictionCount": 0,
+   "Feature": "S3EP6_X1"
+  },
+  {
+   "ShopID": "FERGHUS_Shop",
+   "Order": 149,
+   "ItemClass": "largeshield_habitant",
+   "Count": 1,
+   "PriceItemClass": "gold",
+   "PriceCount": 350000,
+   "AppearQuestID": null,
+   "CharacterBind": "False",
+   "ID": null,
+   "RestrictionResetTime": null,
+   "RestrictionPeriodDay": 0,
+   "RestrictionCount": 0,
+   "Feature": "S3EP6_X1"
+  },
+  {
+   "ShopID": "FERGHUS_Shop",
+   "Order": 150,
+   "ItemClass": "staff_habitant",
+   "Count": 1,
+   "PriceItemClass": "gold",
+   "PriceCount": 350000,
+   "AppearQuestID": null,
+   "CharacterBind": "False",
+   "ID": null,
+   "RestrictionResetTime": null,
+   "RestrictionPeriodDay": 0,
+   "RestrictionCount": 0,
+   "Feature": "S3EP6_X1"
+  },
+  {
+   "ShopID": "FERGHUS_Shop",
+   "Order": 151,
+   "ItemClass": "scythe_habitant",
+   "Count": 1,
+   "PriceItemClass": "gold",
+   "PriceCount": 350000,
+   "AppearQuestID": null,
+   "CharacterBind": "False",
+   "ID": null,
+   "RestrictionResetTime": null,
+   "RestrictionPeriodDay": 0,
+   "RestrictionCount": 0,
+   "Feature": "S3EP6_X1"
+  },
+  {
+   "ShopID": "FERGHUS_Shop",
+   "Order": 152,
+   "ItemClass": "pillar_habitant",
+   "Count": 1,
+   "PriceItemClass": "gold",
+   "PriceCount": 350000,
+   "AppearQuestID": null,
+   "CharacterBind": "False",
+   "ID": null,
+   "RestrictionResetTime": null,
+   "RestrictionPeriodDay": 0,
+   "RestrictionCount": 0,
+   "Feature": "S3EP6_X1"
+  },
+  {
+   "ShopID": "FERGHUS_Shop",
+   "Order": 153,
+   "ItemClass": "blaster_habitant",
+   "Count": 1,
+   "PriceItemClass": "gold",
+   "PriceCount": 350000,
+   "AppearQuestID": null,
+   "CharacterBind": "False",
+   "ID": null,
+   "RestrictionResetTime": null,
+   "RestrictionPeriodDay": 0,
+   "RestrictionCount": 0,
+   "Feature": "S3EP6_X1"
+  },
+  {
+   "ShopID": "FERGHUS_Shop",
+   "Order": 154,
+   "ItemClass": "bow_habitant",
+   "Count": 1,
+   "PriceItemClass": "gold",
+   "PriceCount": 350000,
+   "AppearQuestID": null,
+   "CharacterBind": "False",
+   "ID": null,
+   "RestrictionResetTime": null,
+   "RestrictionPeriodDay": 0,
+   "RestrictionCount": 0,
+   "Feature": "S3EP6_X1"
+  },
+  {
+   "ShopID": "FERGHUS_Shop",
+   "Order": 155,
+   "ItemClass": "crossgun_habitant",
+   "Count": 1,
+   "PriceItemClass": "gold",
+   "PriceCount": 350000,
+   "AppearQuestID": null,
+   "CharacterBind": "False",
+   "ID": null,
+   "RestrictionResetTime": null,
+   "RestrictionPeriodDay": 0,
+   "RestrictionCount": 0,
+   "Feature": "S3EP6_X1"
+  },
+  {
+   "ShopID": "FERGHUS_Shop",
+   "Order": 156,
+   "ItemClass": "dualblade_habitant",
+   "Count": 1,
+   "PriceItemClass": "gold",
+   "PriceCount": 350000,
+   "AppearQuestID": null,
+   "CharacterBind": "False",
+   "ID": null,
+   "RestrictionResetTime": null,
+   "RestrictionPeriodDay": 0,
+   "RestrictionCount": 0,
+   "Feature": "S3EP6_X1"
+  },
+  {
+   "ShopID": "FERGHUS_Shop",
+   "Order": 157,
+   "ItemClass": "greatsword_habitant",
+   "Count": 1,
+   "PriceItemClass": "gold",
+   "PriceCount": 350000,
+   "AppearQuestID": null,
+   "CharacterBind": "False",
+   "ID": null,
+   "RestrictionResetTime": null,
+   "RestrictionPeriodDay": 0,
+   "RestrictionCount": 0,
+   "Feature": "S3EP6_X1"
+  },
+  {
+   "ShopID": "FERGHUS_Shop",
+   "Order": 158,
+   "ItemClass": "battleglaive_habitant",
+   "Count": 1,
+   "PriceItemClass": "gold",
+   "PriceCount": 350000,
+   "AppearQuestID": null,
+   "CharacterBind": "False",
+   "ID": null,
+   "RestrictionResetTime": null,
+   "RestrictionPeriodDay": 0,
+   "RestrictionCount": 0,
+   "Feature": "S3EP6_X1"
+  },
+  {
+   "ShopID": "FERGHUS_Shop",
+   "Order": 159,
+   "ItemClass": "longblade_habitant",
+   "Count": 1,
+   "PriceItemClass": "gold",
+   "PriceCount": 350000,
+   "AppearQuestID": null,
+   "CharacterBind": "False",
+   "ID": null,
+   "RestrictionResetTime": null,
+   "RestrictionPeriodDay": 0,
+   "RestrictionCount": 0,
+   "Feature": "S3EP6_X1"
+  },
+  {
+   "ShopID": "FERGHUS_Shop",
+   "Order": 160,
+   "ItemClass": "phantomdagger_habitant",
+   "Count": 1,
+   "PriceItemClass": "gold",
+   "PriceCount": 350000,
+   "AppearQuestID": null,
+   "CharacterBind": "False",
+   "ID": null,
+   "RestrictionResetTime": null,
+   "RestrictionPeriodDay": 0,
+   "RestrictionCount": 0,
+   "Feature": "S3EP6_X1"
+  },
+  {
+   "ShopID": "FERGHUS_Shop",
+   "Order": 161,
+   "ItemClass": "bastardsword_habitant",
+   "Count": 1,
+   "PriceItemClass": "gold",
+   "PriceCount": 350000,
+   "AppearQuestID": null,
+   "CharacterBind": "False",
+   "ID": null,
+   "RestrictionResetTime": null,
+   "RestrictionPeriodDay": 0,
+   "RestrictionCount": 0,
+   "Feature": "S3EP6_X1"
+  },
+  {
+   "ShopID": "FERGHUS_Shop",
+   "Order": 162,
+   "ItemClass": "head_habitant_male",
+   "Count": 1,
+   "PriceItemClass": "gold",
+   "PriceCount": 350000,
+   "AppearQuestID": null,
+   "CharacterBind": "False",
+   "ID": null,
+   "RestrictionResetTime": null,
+   "RestrictionPeriodDay": 0,
+   "RestrictionCount": 0,
+   "Feature": "S3EP6_X1"
+  },
+  {
+   "ShopID": "FERGHUS_Shop",
+   "Order": 163,
+   "ItemClass": "upper_habitant_male",
+   "Count": 1,
+   "PriceItemClass": "gold",
+   "PriceCount": 350000,
+   "AppearQuestID": null,
+   "CharacterBind": "False",
+   "ID": null,
+   "RestrictionResetTime": null,
+   "RestrictionPeriodDay": 0,
+   "RestrictionCount": 0,
+   "Feature": "S3EP6_X1"
+  },
+  {
+   "ShopID": "FERGHUS_Shop",
+   "Order": 164,
+   "ItemClass": "lower_habitant_male",
+   "Count": 1,
+   "PriceItemClass": "gold",
+   "PriceCount": 350000,
+   "AppearQuestID": null,
+   "CharacterBind": "False",
+   "ID": null,
+   "RestrictionResetTime": null,
+   "RestrictionPeriodDay": 0,
+   "RestrictionCount": 0,
+   "Feature": "S3EP6_X1"
+  },
+  {
+   "ShopID": "FERGHUS_Shop",
+   "Order": 165,
+   "ItemClass": "hand_habitant_male",
+   "Count": 1,
+   "PriceItemClass": "gold",
+   "PriceCount": 350000,
+   "AppearQuestID": null,
+   "CharacterBind": "False",
+   "ID": null,
+   "RestrictionResetTime": null,
+   "RestrictionPeriodDay": 0,
+   "RestrictionCount": 0,
+   "Feature": "S3EP6_X1"
+  },
+  {
+   "ShopID": "FERGHUS_Shop",
+   "Order": 166,
+   "ItemClass": "foot_habitant_male",
+   "Count": 1,
+   "PriceItemClass": "gold",
+   "PriceCount": 350000,
+   "AppearQuestID": null,
+   "CharacterBind": "False",
+   "ID": null,
+   "RestrictionResetTime": null,
+   "RestrictionPeriodDay": 0,
+   "RestrictionCount": 0,
+   "Feature": "S3EP6_X1"
   }
  ],
  "_doc_features": "The client enables a feature only below its CurrentVer (EN-EU-X-GM 3.09.00): the board kept Rohorrain Plains closed with the Eochaid raid on S3EP5_X1 = 3.09.00 while the Lugh raid (S3EP4_X1 = 3.04.01) opened (N95-2a, 2026-12-19); the server takes <=. S3EP5_X1 and S3EP7_X1 take the EP4 raid value; S3EP5 (EP5 free battles, no sectors) stays as the 1.69 has it."

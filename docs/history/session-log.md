@@ -4454,3 +4454,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: roteiro LV15; antes dele, B3 GG1, N95-2d, C4 MI46 e MT1 na cópia de laboratório.
 - Commits: (este)
 - Pendente / próxima ação: operador joga os roteiros na cópia de laboratório e publica a versão 8 no painel.
+
+## 2026-12-21 — N95-6b equipamento dos chefes e levantamento da história do Dullahan
+- Feito: `scripts/content/stage_imports.py` importa Combine Craft, receitas, fabricação e lojas de craft dos itens de um conteúdo (`crafts`, `category_map`, `row_counterpart`, `column_values`; numeração das partes e ordem das lojas depois do 1.69 e entre conteúdos); `stage_additions.json`: conteúdo só de itens da Abominação (`s3-ep6-berbhe-abominacao`: armas, escudos, placas, tecido, avatares, partes, materiais, cintos), EP7 com placas `devilsine`, tecido/avatares, anéis, `etc_dullahan_ect_*` e crafts, maestria das placas pela Regina, `sealed_power_eochaid` no drop do Eochaid, 23 linhas na loja do Ferghus; `stage_na_content.py` com `globs`, `script_needles`, `shared` e `player_costume.txt`; `apply_lab_content_additions.py` aceita pasta como termo de mescla e o mesmo arquivo em dois conteúdos com SHA igual. Levantamento da história e fases do Dullahan em `01-nivel-95-dullahan.md` 12a.
+- Verificação: Python stage_imports+class_imports 27 OK, apply/stage_na_content 24 OK, class_layers/build_client_version/apply_lab_hfs 32 OK; cópia aplicada (239 itens, 46 Combine Craft, 50 lojas de craft, 23 linhas de loja, 3 pacotes novos, 4 alterados; segunda passada sem mudança; `player_costume.txt` com 710/753/929/6230/6241); perfis republicados (versão 20, `game` saudável, 0 erros); `cargo test --test private_n95_contents -- --include-ignored` 4 OK. Logs em `.cache/verification/n95-6b/`.
+- Cliente: roteiro `docs/client-tests/N95-nivel-95.md` N95-6b, pendente.
+- Commits: (este)
+- Pendente / próxima ação: rascunho da versão 8 do cliente gerado de novo pela sessão coordenadora; decisão D-N95-H (história do EP6/EP7: NPCs do 1.69, Berbhe ou sem história) antes de N95-7 e N95-9.

@@ -133,6 +133,34 @@ class StageTest(unittest.TestCase):
         self.assertEqual((out / 'maps/3_23/3_23.bsp').read_bytes(), files['maps/3_23.bsp'])
         self.assertEqual(json.loads((out / snc.MANIFEST).read_text())['content'], 's3-ep7-donegal-dullahan')
 
+    def test_item_only_content_by_path_globs_and_script_needles(self):
+        # the Abomination gear (N95-6b): weapon models and the armour folder by glob, no monster, map or shared
+        # script; player_costume.txt merges by the armour's model folder, the weapon scripts by the content's needles
+        root = Path(tempfile.mkdtemp())
+        na, lab, out = root / 'na', root / 'lab', root / 'out'
+        files = {
+            'models/weapon/greatsword/greatsword_s3_ep6.mdl': b'MDL',
+            'models/armor/eochaid/pc_male_eochaid_upper.mdl': b'MDL',
+            'models/monster/eochaid/eochaid.mdl': b'MDL',
+            'effects/s3_ep6_cutscene.efx': b'EFX',
+            'maps/3_21.bsp': bsp([], []),
+            'scripts/npc_variations.txt': VARIATIONS,
+            'scripts/player_costume.txt': b'"x"\n{\n}\n',
+            'scripts/weapon_greatsword.txt': b'"x"\n{\n}\n',
+        }
+        for rel, data in files.items():
+            (na / rel).parent.mkdir(parents=True, exist_ok=True)
+            (na / rel).write_bytes(data)
+        (lab / 'scripts').mkdir(parents=True)
+        for name in ('npc_variations.txt', 'player_costume.txt', 'weapon_greatsword.txt'):
+            (lab / 'scripts' / name).write_bytes(b'"x"\n{\n}\n')
+        manifest = snc.stage('s3-ep6-berbhe-abominacao', na, lab, out, {}, [])
+        self.assertEqual({f['path'] for f in manifest['files']},
+                         {'models/weapon/greatsword/greatsword_s3_ep6.mdl', 'models/armor/eochaid/pc_male_eochaid_upper.mdl'})
+        merges = {m['path']: m['needles'] for m in manifest['merge']}
+        self.assertEqual(merges, {'scripts/weapon_greatsword.txt': ['s3_ep6'],
+                                  'scripts/player_costume.txt': ['models/armor/eochaid/']})
+
     def test_unknown_content_is_refused(self):
         with self.assertRaises(snc.StageError):
             snc.stage('nope', Path('.'), Path('.'), Path('.'))

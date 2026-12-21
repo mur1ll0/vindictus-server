@@ -57,6 +57,25 @@ KEYS = {
     'EquipItemInfo': ('ItemClass',),
 }
 ITEM_TABLES = ('ItemClassInfo', 'EquipItemInfo')
+# Craft rows of a content's items (N95-6b): Combine Craft (the item and its parts), the craft-shop recipes
+# (RecipeMaterialInfo: Type 0 is the product, Type 1 the materials; CraftShopInfo lists them at an NPC) and the
+# manufacture recipes (ManufactureRecipeInfo/ManufactureMaterialInfo, keyed by the product's name).
+CRAFT_KEYS = {
+    'CombineCraftInfo': ('ItemClass',),
+    'CombineCraftPartsInfo': ('ItemClass',),
+    'RecipeInfo': ('RecipeID',),
+    'RecipeMaterialInfo': ('RecipeID', 'ItemClass'),
+    'ManufactureRecipeInfo': ('RecipeID',),
+    'ManufactureMaterialInfo': ('RecipeID', 'ItemClass'),
+    'CraftShopInfo': ('ShopID', 'RecipeID'),
+}
+KEYS.update(CRAFT_KEYS)
+# Tables whose rows a laboratory layer may already have (class imports): presence is read through the views.
+LAYERED_TABLES = ITEM_TABLES + tuple(CRAFT_KEYS)
+# 1.69 column -> NA column, where the two name the same value differently.
+RENAMED = {'CombineCraftInfo': {f'PartsGroupIcon{i}': f'PartsBaseItemClass{i}' for i in range(1, 6)}}
+# Columns numbered by the target at conversion (the NA numbers collide with the 1.69's).
+NUMBERED = {'CombineCraftPartsInfo': 'ID'}
 # NA ClassRestriction words -> laboratory class bits (the 10 classes of the 1.69, Delia 10, Miri 11).
 LAB_CLASSES = ('lethita', 'fiona', 'evy', 'kalok', 'kay', 'vella', 'hurk', 'lynn', 'arisha', 'hagie', 'delia', 'miri')
 CLASS_WORDS = {name: 1 << i for i, name in enumerate(LAB_CLASSES)}
@@ -213,9 +232,10 @@ def select(na: sqlite3.Connection, base: sqlite3.Connection, content: dict, era_
               or (r[cols.index('Class')], None) in monsters]
     out['MonsterInfo'] = (cols, _first_per_key(cols, wanted, KEYS['MonsterInfo'], era))
     if content.get('items'):
-        # Items of the content the laboratory classes can use, in a category the 1.69 knows.
+        # Items of the content the laboratory classes can use, in a category the 1.69 knows (or one the content
+        # maps to a 1.69 category, `category_map`).
         items = re.compile(content['items'])
-        categories = {r[0] for r in base.execute('SELECT DISTINCT Category FROM ItemClassInfo')}
+        categories = {r[0] for r in base.execute('SELECT DISTINCT Category FROM ItemClassInfo')} | set(content.get('category_map', {}))
         cursor = na.execute('SELECT * FROM ItemClassInfo')
         cols = [c[0] for c in cursor.description]
         rows = [r for r in cursor.fetchall() if items.search(r[cols.index('ItemClass')] or '')
@@ -226,6 +246,69 @@ def select(na: sqlite3.Connection, base: sqlite3.Connection, content: dict, era_
         cols = [c[0] for c in cursor.description]
         out['EquipItemInfo'] = (cols, _first_per_key(cols, [r for r in cursor.fetchall() if r[cols.index('ItemClass')] in chosen],
                                                      KEYS['EquipItemInfo'], era))
+        if content.get('crafts'):
+            out.update(craft_rows(na, base, chosen, era))
+    return out
+
+
+def _na_rows(na: sqlite3.Connection, table: str, column: str, keys: set) -> tuple[list[str], list[tuple]]:
+    if not columns(na, table):
+        return [], []
+    cursor = na.execute(f'SELECT * FROM [{table}]')
+    cols = [c[0] for c in cursor.description]
+    at = cols.index(column)
+    return cols, [r for r in cursor.fetchall() if r[at] in keys]
+
+
+def craft_rows(na: sqlite3.Connection, base: sqlite3.Connection, chosen: set[str], era: set[str]) -> dict:
+    """Combine Craft, craft-shop and manufacture rows that make one of the chosen items (or define one of its
+    parts) from items the 1.69 or the content has. A craft shop the 1.69 lacks (BRYN_Craft keeps its name, the
+    NA FERGHUS_Craft is the 1.69 _Craft) maps to the 1.69 shop listing most of the same recipes."""
+    have = {r[0] for r in base.execute('SELECT ItemClass FROM ItemClassInfo')} | chosen
+    out = {}
+    for table in ('CombineCraftInfo', 'CombineCraftPartsInfo'):
+        cols, rows = _na_rows(na, table, 'ItemClass', chosen)
+        if cols:
+            out[table] = (cols, _first_per_key(cols, rows, KEYS[table], era))
+    # a Combine Craft item whose parts the content lacks would show slots nobody can fill
+    if 'CombineCraftInfo' in out:
+        cols, rows = out['CombineCraftInfo']
+        parts = {r[0] for r in na.execute('SELECT PartsGroup FROM CombineCraftPartsInfo')} if columns(na, 'CombineCraftPartsInfo') else set()
+        groups = [c for c in cols if re.fullmatch(r'PartsGroup\d', c)]
+        out['CombineCraftInfo'] = (cols, [r for r in rows if all(r[cols.index(g)] in parts or r[cols.index(g)] is None for g in groups)])
+    feature_ok = lambda expression: holds(expression, era)  # noqa: E731
+    products, materials = {}, collections.defaultdict(list)
+    for recipe, item, kind, feature in na.execute('SELECT RecipeID, ItemClass, Type, Feature FROM RecipeMaterialInfo'):
+        if not feature_ok(feature):
+            continue
+        if kind == 0:
+            products[recipe] = item
+        else:
+            materials[recipe].append(item)
+    recipes = {r for r, product in products.items() if product in chosen and all(m in have for m in materials[r])}
+    for table in ('RecipeMaterialInfo', 'RecipeInfo'):
+        cols, rows = _na_rows(na, table, 'RecipeID', recipes)
+        if cols:
+            out[table] = (cols, _first_per_key(cols, rows, KEYS[table], era))
+    made = collections.defaultdict(list)
+    for recipe, item, kind in na.execute('SELECT RecipeID, ItemClass, Type FROM ManufactureMaterialInfo'):
+        made[recipe].append(item)
+    manufactured = {r for r, items in made.items() if r in chosen and all(i in have for i in items)}
+    for table in ('ManufactureRecipeInfo', 'ManufactureMaterialInfo'):
+        cols, rows = _na_rows(na, table, 'RecipeID', manufactured)
+        out[table] = (cols, _first_per_key(cols, rows, KEYS[table], era))
+    base_shop = {}
+    for shop, recipe in base.execute('SELECT ShopID, RecipeID FROM CraftShopInfo'):
+        base_shop.setdefault(recipe, shop)
+    votes = collections.Counter((shop, base_shop[recipe]) for shop, recipe in na.execute('SELECT ShopID, RecipeID FROM CraftShopInfo')
+                                if recipe in base_shop)
+    shop_map = {}
+    for (na_shop, shop), _ in votes.most_common():
+        shop_map.setdefault(na_shop, shop)
+    cols, rows = _na_rows(na, 'CraftShopInfo', 'RecipeID', recipes)
+    shop_at = cols.index('ShopID')
+    rows = [tuple(shop_map[r[shop_at]] if i == shop_at else v for i, v in enumerate(r)) for r in rows if r[shop_at] in shop_map]
+    out['CraftShopInfo'] = (cols, _first_per_key(cols, rows, KEYS['CraftShopInfo'], era))
     return out
 
 
@@ -303,20 +386,41 @@ def counterpart_requirements(db: sqlite3.Connection, item: str, replace: list) -
 
 def converted(db: sqlite3.Connection, imported: sqlite3.Connection, table: str, feature: str, known: set[str],
               scale: list | None = None, schema: str = 'main', changes: dict | None = None,
-              counterpart: list | None = None) -> tuple[list[str], list[tuple]]:
-    """The imported rows of one table in the target's columns, without the keys the target already has."""
+              counterpart: list | None = None, content: dict | None = None,
+              counters: dict | None = None) -> tuple[list[str], list[tuple]]:
+    """The imported rows of one table in the target's columns, without the keys the target already has.
+
+    content options: `category_map` (NA item category -> 1.69 ItemClassInfo columns), `row_counterpart` (name
+    replacements naming the 1.69 row whose values fill the columns the NA lacks, by table) and `column_values`
+    (table -> column -> value for every imported row). `counters` carries the numbers and shop orders given to
+    the rows of earlier contents (one call per content and table)."""
+    content = content or {}
+    counters = {} if counters is None else counters
     target = columns(db, table, schema)
     if not target or not imported.execute('SELECT 1 FROM sqlite_master WHERE name=?', (table,)).fetchone():
         return target, []
     cursor = imported.execute(f'SELECT * FROM [{table}]')
-    source = [c[0] for c in cursor.description]
+    renamed = RENAMED.get(table, {})
+    source = [next((t for t, s in renamed.items() if s == c[0]), c[0]) for c in cursor.description]
     na_rows = [dict(zip(source, r)) for r in cursor.fetchall()]
     defaults = _defaults(db, table, schema, [c for c in target if c not in source])
     text_bools, int_bools = _bool_forms(db, table, schema, [c for c in target if c in source])
     key = [k for k in KEYS[table] if k in target]
-    # Items: a laboratory layer's view (an imported class already has draker_dullahan) counts as present.
-    source_ref = f'[{table}]' if table in ITEM_TABLES else f'{schema}.[{table}]'
+    # Items and crafts: a laboratory layer's view (an imported class already has draker_dullahan) counts as present.
+    source_ref = f'[{table}]' if table in LAYERED_TABLES else f'{schema}.[{table}]'
     present = {tuple(r) for r in db.execute(f'SELECT {",".join(f"[{k}]" for k in key)} FROM {source_ref}')}
+    number = NUMBERED.get(table)
+    next_number = max(db.execute(f'SELECT max([{number}]) FROM {source_ref}').fetchone()[0] or 0,
+                      counters.get((table, number), 0)) if number else 0
+    shop_orders = (dict(db.execute(f'SELECT ShopID, max([Order]) FROM {source_ref} GROUP BY ShopID'))
+                   if table == 'CraftShopInfo' else {})
+    for (kind, shop), last in counters.items():
+        if kind == 'CraftShopInfo.Order':
+            shop_orders[shop] = max(shop_orders.get(shop) or 0, last)
+    missing = [c for c in target if c not in source]
+    fill_from = content.get('row_counterpart', {}).get(table)
+    category = content.get('category_map', {}) if table == 'ItemClassInfo' else {}
+    forced = content.get('column_values', {}).get(table, {})
     if table in QUEST_TABLES:
         quest_column = QUEST_TABLES[table]
         have_quests = {r[0] for r in db.execute(f'SELECT ID FROM {schema}.[QuestInfo]')}
@@ -356,6 +460,28 @@ def converted(db: sqlite3.Connection, imported: sqlite3.Connection, table: str, 
                 out.update(dict(zip(REQUIREMENT_COLUMNS, found)))
             elif isinstance(out.get('ClassRestriction'), str) or out.get('ClassRestriction') is None:
                 out['ClassRestriction'] = class_mask(values.get('ClassRestriction'))
+            for c, v in category.get(values.get('Category'), {}).items():
+                out[c] = v
+        if fill_from and missing:
+            # columns the NA lacks (CombineCraftPartsInfo EnchantMaxLevel, ExtractPrice...) from the 1.69 row of the
+            # counterpart (combine_wpart1_lv95_dullahan_5_1 -> combine_wpart1_lv90_lughlamhfada_5_1)
+            name = str(out[key[0]])
+            for old, new in fill_from:
+                name = name.replace(old, new)
+            row = db.execute(f'SELECT {",".join(f"[{c}]" for c in missing)} FROM {source_ref} WHERE [{key[0]}]=?',
+                             (name,)).fetchone()
+            if row is not None and name != out[key[0]]:
+                out.update(dict(zip(missing, row)))
+        if number:
+            next_number += 1
+            out[number] = counters[(table, number)] = next_number
+        if table == 'CraftShopInfo':
+            shop_orders[out['ShopID']] = (shop_orders.get(out['ShopID']) or 0) + 1
+            out['Order'] = counters[('CraftShopInfo.Order', out['ShopID'])] = shop_orders[out['ShopID']]
+        for c, v in forced.items():
+            if c not in out:
+                raise StageImportError(f'{table} has no column {c}')
+            out[c] = v
         # Laboratory values of one imported row (content `set`: table -> first key value -> columns).
         for c, v in (changes or {}).get(str(out[key[0]]), {}).items():
             if c not in out:
@@ -461,13 +587,14 @@ def imported_rows(db: sqlite3.Connection, paths: list[Path], spec: dict, schema:
              if columns(db, 'FeatureMatrix', schema) else set())
     known |= {r['Feature'].lower() for r in spec.get('feature_rows', [])}
     out: dict[str, list[tuple]] = collections.defaultdict(list)
+    counters: dict = {}
     for path in paths:
         with closing(sqlite3.connect(f'file:{path}?mode=ro', uri=True)) as imported:
             meta = dict(imported.execute('SELECT key, value FROM _meta'))
             content = next((c for c in spec.get('contents', []) if c['slug'] == meta['slug']), {})
             for table in KEYS:
                 _, rows = converted(db, imported, table, meta['feature'], known, content.get('scale_from'), schema,
-                                    content.get('set', {}).get(table), content.get('counterpart'))
+                                    content.get('set', {}).get(table), content.get('counterpart'), content, counters)
                 out[table] += rows
     return out
 

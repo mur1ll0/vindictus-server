@@ -237,6 +237,136 @@ class OverlayTest(unittest.TestCase):
 
 
 
+def craft_base():
+    db = sqlite3.connect(':memory:')
+    db.executescript("""
+        CREATE TABLE FeatureMatrix (Feature TEXT, [EN-EU] TEXT, [EN-EU-X-GM] TEXT);
+        INSERT INTO FeatureMatrix VALUES ('CurrentVer','3.09.00','3.09.00'), ('S3EP4_X1','3.04.01','3.04.01');
+        CREATE TABLE ItemClassInfo (ItemClass TEXT, Category TEXT, TradeCategory TEXT, ClassRestriction INT, RequiredSkill TEXT,
+                                    RequiredSkillRank INT, Feature TEXT);
+        INSERT INTO ItemClassInfo VALUES ('gold', 'RAREITEM', 'GOODS', 4095, NULL, 0, NULL),
+            ('combine_wpart2_lv90', 'COMBINE_PART', 'MATERIAL', 4095, NULL, 0, NULL),
+            ('combine_wpart1_lv90_lughlamhfada_5_1', 'COMBINE_PART', 'MATERIAL', 4095, NULL, 0, NULL),
+            ('greatsword_lughlamhfada', 'WEAPON', 'WEAPON', 64, 'skill_hurk_greatsword_mastery', 11, NULL),
+            ('ring_old', 'RING', 'ACCESSORY', 4095, NULL, 0, NULL);
+        CREATE TABLE EquipItemInfo (ItemClass TEXT, CostumeType INT);
+        CREATE TABLE CombineCraftInfo (ItemClass TEXT, CombinationPrice INT, PartsGroup1 TEXT, PartsGroupIcon1 TEXT,
+                                       PartsGroup2 TEXT, PartsGroupIcon2 TEXT, AppearQuestID TEXT, Feature TEXT);
+        INSERT INTO CombineCraftInfo VALUES ('greatsword_lughlamhfada', 350000, 'wpart1_lv90_lughlamhfada', 'combine_wpart1_lv90_lughlamhfada',
+                                             'wpart2_lv90', 'combine_wpart2_lv90', 'quest_s3_ep4_lughlamhfada', 'S3EP4_X1');
+        CREATE TABLE CombineCraftPartsInfo (ID INT, PartsGroup TEXT, ItemClass TEXT, ATK INT, EnchantMaxLevel INT, ExtractPrice INT,
+                                            Feature TEXT);
+        INSERT INTO CombineCraftPartsInfo VALUES (205, 'wpart1_lv90_lughlamhfada', 'combine_wpart1_lv90_lughlamhfada_5_1', 6584, 9, 2000, NULL),
+            (40, 'wpart2_lv90', 'combine_wpart2_lv90_5_1', 10, 3, 100, NULL);
+        CREATE TABLE RecipeInfo (RecipeID TEXT, AppearQuestID TEXT, DisappearQuestID TEXT);
+        CREATE TABLE RecipeMaterialInfo (RecipeID TEXT, ItemClass TEXT, Num INT, Type INT, Feature TEXT);
+        INSERT INTO RecipeMaterialInfo VALUES ('recipe_ring_old', 'ring_old', 1, 0, NULL), ('recipe_ring_old', 'gold', 10, 1, NULL),
+            ('recipe_greatsword_lughlamhfada', 'greatsword_lughlamhfada', 1, 0, 'S3EP4_X1');
+        CREATE TABLE ManufactureRecipeInfo (ManufactureID TEXT, RecipeID TEXT, ExperienceRequired INT, Feature TEXT);
+        CREATE TABLE ManufactureMaterialInfo (RecipeID TEXT, ItemClass TEXT, Num INT, Type INT);
+        CREATE TABLE CraftShopInfo (ShopID TEXT, [Order] INT, RecipeID TEXT, AppearQuestID TEXT, AppearQuestDifficulty INT, Feature TEXT);
+        INSERT INTO CraftShopInfo VALUES ('BRYN_Craft', 84, 'recipe_ring_old', '', 0, NULL),
+            ('_Craft', 166, 'recipe_greatsword_lughlamhfada', '', 0, 'S3EP4_X1');
+    """)
+    return db
+
+
+def craft_na(path):
+    db = sqlite3.connect(path)
+    db.executescript("""
+        CREATE TABLE QuestInfo (ID TEXT, Feature TEXT);
+        CREATE TABLE QuestDifficultyInfo (QuestID TEXT, Difficulty INT, Feature TEXT);
+        CREATE TABLE QuestGoalInfo (ID INT, QuestID TEXT, Target TEXT);
+        CREATE TABLE MonsterInfo (Identifier INT, Class TEXT, Variation TEXT, Difficulty INT, Feature TEXT);
+        CREATE TABLE ItemClassInfo (ItemClass TEXT, Category TEXT, TradeCategory TEXT, ClassRestriction TEXT, RequiredSkill TEXT,
+                                    RequiredSkillRank INT, Feature TEXT);
+        INSERT INTO ItemClassInfo VALUES ('greatsword_dullahan', 'WEAPON', 'WEAPON', 'hurk', NULL, 0, 'S3EP7_X1'),
+            ('combine_wpart1_lv95_dullahan_5_1', 'COMBINE_PART', 'MATERIAL', 'all', NULL, 0, NULL),
+            ('s3ep7_ring_rare', 'RING', 'ACCESSORY', 'all', NULL, 0, NULL),
+            ('etc_dullahan_ect_01', 'BURNITEM', 'ETC', 'all', NULL, 0, NULL),
+            ('staff_dullahan', 'WEAPON', 'WEAPON', 'evy', NULL, 0, NULL);
+        CREATE TABLE EquipItemInfo (ItemClass TEXT, CostumeType INT);
+        CREATE TABLE CombineCraftInfo (ItemClass TEXT, CombinationPrice INT, PartsGroup1 TEXT, PartsBaseItemClass1 TEXT,
+                                       PartsGroup2 TEXT, PartsBaseItemClass2 TEXT, AppearQuestID TEXT, Feature TEXT);
+        INSERT INTO CombineCraftInfo VALUES ('greatsword_dullahan', 350000, 'wpart1_lv95_dullahan', 'combine_wpart1_lv95_dullahan',
+                                             'wpart2_lv90', 'combine_wpart2_lv90', 'quest_s3_ep7_dullahan', 'S3EP7_X1'),
+            ('staff_dullahan', 350000, 'wpart1_lv95_dullahan', 'combine_wpart1_lv95_dullahan', 'wpart9_unknown', 'x', NULL, 'S3EP7_X1');
+        CREATE TABLE CombineCraftPartsInfo (ID INT, PartsGroup TEXT, ItemClass TEXT, ATK INT, UseRestriction INT, Feature TEXT);
+        INSERT INTO CombineCraftPartsInfo VALUES (40, 'wpart1_lv95_dullahan', 'combine_wpart1_lv95_dullahan_5_1', 7000, 0, NULL),
+            (41, 'wpart2_lv90', 'combine_wpart2_lv90_5_1', 10, 0, NULL);
+        CREATE TABLE RecipeInfo (RecipeID TEXT, AppearQuestID TEXT, DisappearQuestID TEXT);
+        CREATE TABLE RecipeMaterialInfo (RecipeID TEXT, ItemClass TEXT, Num INT, Type INT, Feature TEXT, InheritMaterialBind TEXT);
+        INSERT INTO RecipeMaterialInfo VALUES
+            ('recipe_greatsword_dullahan', 'greatsword_dullahan', 1, 0, 'S3EP7_X1', 'False'),
+            ('recipe_greatsword_dullahan', 'gold', 350000, 1, 'S3EP7_X1', 'False'),
+            ('recipe_greatsword_dullahan', 'combine_wpart1_lv95_dullahan_5_1', 1, 1, 'S3EP7_X1', 'False'),
+            ('recipe_s3ep7_ring_rare', 's3ep7_ring_rare', 1, 0, 'S3EP7_X1', 'False'),
+            ('recipe_s3ep7_ring_rare', 'sealed_power_unknown', 1, 1, 'S3EP7_X1', 'False'),
+            ('recipe_staff_dullahan_hurk', 'staff_dullahan', 1, 0, 'S3EP7_X1&&Hurk_Teide', 'False'),
+            ('recipe_ring_old', 'ring_old', 1, 0, NULL, 'False');
+        CREATE TABLE ManufactureRecipeInfo (ManufactureID TEXT, RecipeID TEXT, CraftingTime REAL, ExperienceRequired INT, Feature TEXT);
+        INSERT INTO ManufactureRecipeInfo VALUES ('metal_weapon', 'greatsword_dullahan', 15, 390, 'S3EP7_X1'),
+            ('workmanship', 's3ep7_ring_rare', 15, 390, 'S4EP2');
+        CREATE TABLE ManufactureMaterialInfo (RecipeID TEXT, ItemClass TEXT, Num INT, Type INT);
+        INSERT INTO ManufactureMaterialInfo VALUES ('greatsword_dullahan', 'greatsword_dullahan', 1, 0),
+            ('greatsword_dullahan', 'combine_wpart1_lv95_dullahan_5_1', 1, 1), ('s3ep7_ring_rare', 'missing', 1, 1);
+        CREATE TABLE CraftShopInfo (ShopID TEXT, [Order] INT, RecipeID TEXT, AppearQuestID TEXT, AppearQuestDifficulty INT,
+                                    PublicState INT, Feature TEXT);
+        INSERT INTO CraftShopInfo VALUES ('FERGHUS_Craft', 163, 'recipe_greatsword_dullahan', 'quest_s3_ep7_dullahan', 0, 1, 'S3EP7_X1'),
+            ('FERGHUS_Craft', 10, 'recipe_greatsword_lughlamhfada', '', 0, 1, 'S3EP4_X1'),
+            ('NOBODY_Craft', 1, 'recipe_greatsword_dullahan', '', 0, 1, NULL);
+    """)
+    db.commit()
+    return db
+
+
+CRAFT_SPEC = {
+    'era': ['S3EP7', 'S3EP7_X1'],
+    'feature_rows': [{'Feature': 'S3EP7_X1', 'template': 'S3EP4_X1'}],
+    'contents': [{'slug': 'craft-test', 'quests': '(?!)', 'feature': 'S3EP7_X1', 'crafts': True,
+                  'items': '(_dullahan|_lv95|s3ep7_ring)', 'counterpart': [['_dullahan', '_lughlamhfada']],
+                  'category_map': {'BURNITEM': {'Category': 'RAREITEM', 'TradeCategory': 'MATERIAL'}},
+                  'row_counterpart': {'CombineCraftPartsInfo': [['_lv95_dullahan', '_lv90_lughlamhfada']]},
+                  'column_values': {'CraftShopInfo': {'AppearQuestID': ''}}}],
+}
+
+
+class CraftTest(unittest.TestCase):
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        craft_na(self.dir / 'na.db3').close()
+        base = craft_base()
+        base.execute(f"VACUUM INTO '{(self.dir / 'base.db3').as_posix()}'")
+        self.result = si.build('craft-test', CRAFT_SPEC, self.dir / 'na.db3', self.dir / 'base.db3', self.dir / 'out')
+        self.rows = si.imported_rows(craft_base(), [Path(self.result['path'])], CRAFT_SPEC)
+
+    def test_only_crafts_of_imported_items_from_known_materials(self):
+        rows = self.result['rows']
+        # the staff's Combine Craft names a parts group nobody defines; the ring's recipe a material nobody has;
+        # the Hurk_Teide recipe is of another era; the ring's manufacture recipe needs a missing material
+        self.assertEqual((rows['CombineCraftInfo'], rows['RecipeMaterialInfo'], rows['ManufactureRecipeInfo'],
+                          rows['ManufactureMaterialInfo'], rows['CraftShopInfo']), (1, 3, 1, 2, 1))
+
+    def test_converted_crafts_take_the_169_form(self):
+        combine = self.rows['CombineCraftInfo']
+        self.assertEqual(combine, [('greatsword_dullahan', 350000, 'wpart1_lv95_dullahan', 'combine_wpart1_lv95_dullahan',
+                                    'wpart2_lv90', 'combine_wpart2_lv90', 'quest_s3_ep7_dullahan', 'S3EP7_X1')])
+        # numbered after the 1.69's last part; the column the NA lacks from the Lugh part; the 1.69's own part stays
+        self.assertEqual(self.rows['CombineCraftPartsInfo'],
+                         [(206, 'wpart1_lv95_dullahan', 'combine_wpart1_lv95_dullahan_5_1', 7000, 9, 2000, None)])
+        # FERGHUS_Craft is the 1.69 _Craft (they share a recipe); after its last order, the quest cleared by the content
+        self.assertEqual(self.rows['CraftShopInfo'], [('_Craft', 167, 'recipe_greatsword_dullahan', '', 0, 'S3EP7_X1')])
+        self.assertEqual(self.rows['RecipeMaterialInfo'][0], ('recipe_greatsword_dullahan', 'greatsword_dullahan', 1, 0, 'S3EP7_X1'))
+        items = {r[0]: r for r in self.rows['ItemClassInfo']}
+        self.assertEqual(items['etc_dullahan_ect_01'][1:3], ('RAREITEM', 'MATERIAL'))
+        self.assertEqual(items['greatsword_dullahan'][3:6], (64, 'skill_hurk_greatsword_mastery', 11))
+
+    def test_a_second_content_continues_the_numbers(self):
+        twice = si.imported_rows(craft_base(), [Path(self.result['path'])] * 2, CRAFT_SPEC)
+        self.assertEqual([r[0] for r in twice['CombineCraftPartsInfo']], [206, 207])
+        self.assertEqual([r[1] for r in twice['CraftShopInfo']], [167, 168])
+
+
 class ShopTest(unittest.TestCase):
     def test_shop_rows_follow_the_marker_and_are_checked(self):
         rows = [{'ShopID': 'FERGHUS_Shop', 'Order': 125, 'ItemClass': 'longsword_dullahan'}]

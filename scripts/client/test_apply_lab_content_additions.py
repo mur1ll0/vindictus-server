@@ -54,7 +54,25 @@ class StageContentManifestTest(unittest.TestCase):
         with self.assertRaises(PreparationError):
             a.content_merges(self.manifest(needles=('a',)))
         with self.assertRaises(PreparationError):
+            a.content_merges(self.manifest(needles=('models/../bin',)))
+        with self.assertRaises(PreparationError):
             a.content_asset_files(self.manifest(path='bin/server.dll'))
+
+    def test_model_folder_needles_and_a_file_two_contents_stage(self):
+        # player_costume.txt merges by the armour's model folder (N95-6b)
+        assets = self.manifest(needles=('models/armor/eochaid/',))
+        self.assertEqual(a.content_merges(assets)[0][2], ('models/armor/eochaid/',))
+        # a second content staging the same file: once when equal, refused when it differs
+        other = assets / 'content' / 's3-ep6-berbhe-abominacao'
+        (other / 'maps/3_23').mkdir(parents=True)
+        (other / 'maps/3_23/3_23.bsp').write_bytes(b'VBSP')
+        (other / a.CONTENT_MANIFEST).write_text(json.dumps({'files': [{'path': 'maps/3_23/3_23.bsp', 'sha256': '0' * 64}]}),
+                                                encoding='utf-8')
+        self.assertEqual([f[0] for f in a.content_asset_files(assets)], ['maps/3_23/3_23.bsp'])
+        (other / a.CONTENT_MANIFEST).write_text(json.dumps({'files': [{'path': 'maps/3_23/3_23.bsp', 'sha256': '1' * 64}]}),
+                                                encoding='utf-8')
+        with self.assertRaises(PreparationError):
+            a.content_asset_files(assets)
 
 
 class MarketplaceTabsTest(unittest.TestCase):

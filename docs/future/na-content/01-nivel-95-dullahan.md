@@ -11,7 +11,7 @@ Decisões do operador (N95-0) aceitas em 19/12/2026 (seção 11: cópia autoriza
 | N95-1 | feito | `scripts/client/stage_na_content.py`, `scripts/content/stage_imports.py`, `scripts/content/stage_additions.json` |
 | N95-2 | feito; checkpoint N95-2a aprovado no cliente em 20/12 (Eochaid nasce e luta no `3_19`); relato de 21/12 corrigido por dados (N95-2d: infecção sai pela animação, baús de gancho ligados com ela; `scripts/client/eochaid_fixes.py`), cliente pendente | `scripts/client/patch_npc_entities.py`: `npc_eochaid` e mais 5 nomes do NA sobre `CNPC_NormalMonster` (no NA as 6 classes herdam direto da base `CHeroes_AI_BaseActor`, como o NormalMonster; ele sobrescreve 8 métodos da base, o Lugh 29); setor 15100 no `3_19`; drops do Eochaid e do Lugh |
 | N95-3/4/5 | feito no banco e nos arquivos, cliente pendente | raid `quest_s3_ep7_dullahan` revelada no quadro (`QuestSet` 36), setor 17100 no `3_23` do NA, `MonsterInfo` escalado pela proporção do Lugh, teto 95 |
-| N95-6 | parcial | 18 armas e escudos + `draker_dullahan` na loja do Ferghus; peças e materiais; **fora:** armaduras, avatares, `underseal`/`truth` (o `EnchantInfo` do NA tem outro formato) |
+| N95-6 | feito no banco e nos arquivos (N95-6b, 21/12), cliente pendente | 18 armas e escudos + `draker_dullahan` na loja do Ferghus; peças e materiais; N95-6b: armas, escudos e placas da Abominação para as 12 classes (loja), placas do Dullahan (`models/armor/devilsine`), armaduras de tecido e avatares dos dois (`models/armor/dullahan`, `models/armor/eochaid`), anéis do Dullahan e cintos da Abominação na Bryn, Combine Craft e receitas das armas e placas, Essência do Eochaid no drop (brinco da Bryn); **fora:** `underseal`/`truth`, variações "rare"/CN, a raid da Abominação |
 | N95-7 | pendente | batalhas livres importadas e ocultas (`S3EP7` desligada) até os setores serem reconstruídos |
 | N95-8, N95-9 | pendente | mecânicas próprias, Combine Craft, EP6/Berbhe, história `S3E07` |
 
@@ -170,6 +170,27 @@ Cada linha é uma etapa com teste focado; **C** marca checkpoint de cliente.
 5. **Teto 95** para todos ou só no laboratório.
 6. **Como as armas chegam** enquanto o Combine Craft não existir: loja, painel, ou esperar o item 5 do B3.
 7. **Quando:** este trabalho é uma trilha paralela, como as classes novas; não muda a ordem do B5.
+
+## 12a. Levantamento de 21/12/2026: o que falta da história e das fases do Dullahan
+
+Pedido do operador (21/12): "só tem a fase do Dullahan, bem incompleta; falta toda a história e as fases até chegar nele, com textos completos, e a fase e os inimigos funcionais". Medido no NA (`heroes.db3`, `resource/story_replay/english`) e no servidor 1.69 (`Data/XML`, `heroesContents.db3`):
+
+| Peça | No NA | No laboratório | Falta |
+|---|---|---|---|
+| Linhas de história da Temporada 3 depois do EP3 | `StoryLineInfo`: S3E04 8 linhas, S3E05 9, S3E06 21, S3E07 15 | só `S3E04_M01_Intro`, desligada (`Disable`) | 52 linhas, os objetivos de fase (`StoryGoalInfo`, ≈ 600 linhas: `talk_to`, `QuestClear`, `has_item`, `Reveal`/`Proceed`/`Complete`) e a ordem das batalhas (`ChainBattleInfo`, 8 do EP7) |
+| Diálogos | só o texto de releitura (`story_replay/english/MainStream_S3/S3E07_M01_Intro.txt`…), em inglês | os XML do servidor (`Data/XML/Season3_Episode<N>`) vão até `S3E04_M01_Intro.xml` | os XML das 52 linhas, escritos a partir do texto de releitura (o formato é `Phase` → `Goal` + `Talk id=<NPC>` → `Do` → `talk`/`button_set`) |
+| NPCs da história | EP6 e EP7 acontecem em **Berbhe** (`Stage` = `Berbe`): Ceara, Caithleann, Machina, Meer, Ruderek, Gertrud, Reshau, Romu, Remu | Colhen e Rocheste; Berbhe não existe (código de cliente, seção 4) | ou Berbhe (cidade nova no cliente), ou os diálogos com NPCs que o 1.69 tem |
+| Batalhas livres do EP7 | 7 fases (`quest_s3_ep7_*_free_battle`), na ordem da história: Eviscerator → Cardante → Duvanak → Conall Cernach → Erkanbald → Cardante → raid → Johanus | importadas e ocultas (`S3EP7` desligada) | setores e spawns (o cliente NA não tem `Sectors`/`Entity`: reconstrução pelos pontos dos BSPs `3_22a`–`3_22h_mboss`), drops, objetivos de bônus |
+| Inimigos | `CNPC_DeathFreeze` (Duvanak, Erkanbald, Johanus), `CNPC_Priest` (Cardante), `CNPC_Morbus`, Kobold/Creta/Goblin/Ogre com modelos novos | as 3 classes novas já ligadas sobre `CNPC_NormalMonster` (`patch_npc_entities.py`), modelos e roteiros do EP7 na cópia | linhas de `MonsterInfo` dos monstros comuns de cada sala e o teste de cada um em combate; mecânicas próprias na N95-8 |
+| Raid do Dullahan | mecânica da alma separada, selo, escudo, raios | Dullahan sobre a classe substituta, sem as mecânicas | N95-8 (classe nativa) |
+
+**Ordem proposta** (cada linha uma etapa com roteiro de cliente):
+1. **N95-7a–g:** as 7 batalhas livres de Donegal jogáveis pelo quadro, uma por etapa (setores, spawns, drops, `S3EP7` ligada fase a fase), começando pela do Eviscerator (Kobold, classe que o 1.69 tem) para validar os BSPs `3_22*`; depois as de DeathFreeze e Priest.
+2. **N95-9a:** história do EP7 (as 15 linhas, objetivos e diálogos em inglês do NA), com a cadeia de batalhas; depende da decisão sobre Berbhe.
+3. **N95-9b:** histórias do EP4 (resto), EP5 e EP6, na mesma forma.
+4. **N95-8:** mecânicas próprias do Dullahan e do Eochaid.
+
+**Decisão do operador pendente (D-N95-H):** onde a história do EP6/EP7 acontece: (a) recomendado: com NPCs que o 1.69 já tem (Ceara e Marrec existem; as falas de Caithleann, Machina, Meer, Ruderek e Gertrud passam a NPCs de Colhen/Rocheste, texto do NA sem mudança); (b) Berbhe como cidade nova (código de cliente: estados de jogo, viagem, mapa `t04.bsp`; custo alto); (c) sem história (só as fases pelo quadro).
 
 ## 12. Riscos
 
