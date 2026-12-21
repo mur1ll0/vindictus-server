@@ -152,6 +152,7 @@ impl AdminState {
         characters::mine,
         characters::sheet,
         characters::change_item,
+        characters::remove_item,
         characters::move_item,
         characters::sort_inventory,
         characters::adjust_cash,
@@ -393,6 +394,10 @@ pub fn router(state: AdminState, ui_dir: Option<&Path>) -> Router {
             post(characters::remove_pet),
         )
         .route("/api/pets/types", get(characters::pet_types))
+        .route(
+            "/api/characters/{cid}/items/{item}/remove",
+            post(characters::remove_item),
+        )
         .route(
             "/api/characters/{cid}/items/{item}/upgrade",
             get(characters::upgrade_options).post(characters::upgrade_item),
@@ -770,6 +775,7 @@ fn item_refusal(name: &str) -> &'static str {
         "unknown-enchant" => "Encantamento inexistente no conteúdo.",
         "wrong-slot" => "Esse encantamento é do outro lado (prefixo/sufixo).",
         "not-available" => "Esse encantamento não serve para este item (restrição do scroll).",
+        "equipped" => "O item está vestido: desequipe-o antes de removê-lo.",
         "timed-enchant" => "Encantamentos temporários não são editados pelo painel.",
         "enchant-argument" => "Valor do encantamento fora da faixa do scroll.",
         _ => {

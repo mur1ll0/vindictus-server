@@ -123,12 +123,47 @@ pub async fn change_item(
     )
     .await
     .map_err(minimum)?;
+    change_result(outcome)
+}
+
+/// Remove `count` of one item by its ID (DestroyItem by ItemID): items with attributes or
+/// an expiry included; a worn item is refused. The character must be offline.
+pub async fn remove_item(
+    pool: &PgPool,
+    assets: Option<&Assets>,
+    change: &Change<'_>,
+    cid: &str,
+    item: &str,
+    count: i32,
+) -> Result<ChangeResult, AdminError> {
+    let (cid_value, item_id) = ids(cid, item)?;
+    if !(1..=MAX_COUNT).contains(&count) {
+        return Err(AdminError::InvalidInput);
+    }
+    authorize(pool, change.session, cid_value).await?;
+    let assets = assets.ok_or(AdminError::ContentUnavailable)?;
+    let outcome = minimum_give::panel_remove_item(
+        pool,
+        assets,
+        cid_value,
+        item_id,
+        count,
+        audit(change, "character.item_remove", cid),
+    )
+    .await
+    .map_err(minimum)?;
+    change_result(outcome)
+}
+
+fn change_result(outcome: PanelItemOutcome) -> Result<ChangeResult, AdminError> {
     match outcome {
         PanelItemOutcome::Applied { before, after } => Ok(ChangeResult { before, after }),
         PanelItemOutcome::Refused(e) => Err(AdminError::ItemRefused(e.to_string())),
         PanelItemOutcome::Attributes(r) => Err(AdminError::ItemRefused(r.name().to_owned())),
         PanelItemOutcome::Online => Err(AdminError::Online),
         PanelItemOutcome::Repeated => Err(AdminError::RepeatedOperation),
+        PanelItemOutcome::NotFound => Err(AdminError::NotFound),
+        PanelItemOutcome::Equipped => Err(AdminError::ItemRefused("equipped".to_owned())),
     }
 }
 

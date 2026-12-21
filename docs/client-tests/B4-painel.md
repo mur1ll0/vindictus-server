@@ -280,5 +280,13 @@ Pré-condição: S2 feita, com a personagem de teste em exclusão de novo (Delet
 - [ ] Opcional: com uma conta de uma personagem só, excluir até o fim → a lista vem vazia e Create funciona.
 Limites conhecidos: com `DeleteCharacterDelay` 0 a exclusão seria imediata; o laboratório usa 5 minutos, então esse caminho fica só nos testes automáticos.
 
+### IR1 — Remover um item com atributos pelo painel
+Pré-condições: `game` reconstruído com este passo; personagem offline com pulseiras (todas têm `GEMSTONEINFO`) ou outro item com atributos (refino, encantamento) ou que expira.
+- [ ] Painel → personagem → inventário → abrir a pulseira → Remover → quantidade 1 → o item some do inventário e a auditoria registra a remoção com o ID do item.
+- [ ] Num item empilhado (ex.: gemas), remover parte da pilha → sobra o restante na mesma posição.
+- [ ] Item vestido → recusado com "O item está vestido: desequipe-o antes de removê-lo."
+- [ ] Personagem online → recusado (personagem em jogo).
+Limites conhecidos: a remoção por classe (DestroyItem por classe, usada pelo ouro) continua recusando classes com itens de atributos, como o servidor ainda não porta a ordem do `DestroyComparer`.
+
 ## Como relatar
 Para cada linha marcada: ID da entrada e número da linha (ex.: `B4.2-4`), o que foi feito, o que apareceu na tela (texto do diálogo/mensagem; captura se possível) e o horário aproximado (hh:mm), para comparar com `docker compose logs game` e a tela Auditoria do painel. Linhas não testadas ficam desmarcadas com o motivo.

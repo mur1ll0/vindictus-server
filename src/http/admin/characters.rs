@@ -121,6 +121,45 @@ pub(super) async fn change_item(
 }
 
 #[derive(Deserialize, ToSchema)]
+pub(super) struct ItemRemoval {
+    operation_id: Uuid,
+    /// 1 to the item's count.
+    count: i32,
+}
+
+/// Remove an amount of one item by its ID (any attributes or expiry); the character must
+/// be offline and the item not worn.
+#[utoipa::path(post, path = "/api/characters/{cid}/items/{item}/remove",
+    params(("cid" = String, Path), ("item" = String, Path)), request_body = ItemRemoval,
+    responses((status = 200, body = ChangeResult), (status = 400, body = super::ApiError),
+              (status = 403, body = super::ApiError), (status = 404, body = super::ApiError),
+              (status = 409, body = super::ApiError)))]
+pub(super) async fn remove_item(
+    State(state): State<AdminState>,
+    auth: Authenticated,
+    Path((cid, item)): Path<(String, String)>,
+    Json(body): Json<ItemRemoval>,
+) -> Result<Json<ChangeResult>, Refusal> {
+    let change = Change {
+        session: &auth.session,
+        peer: auth.peer,
+        operation_id: body.operation_id,
+    };
+    let assets = state.runtime.as_ref().and_then(|r| r.minimum_assets());
+    Ok(Json(
+        admin_character_edits::remove_item(
+            state.auth.pool(),
+            assets.as_deref(),
+            &change,
+            &cid,
+            &item,
+            body.count,
+        )
+        .await?,
+    ))
+}
+
+#[derive(Deserialize, ToSchema)]
 pub(super) struct CashChange {
     operation_id: Uuid,
     /// Positive credits, negative debits; never below zero.

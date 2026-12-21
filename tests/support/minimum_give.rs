@@ -7751,6 +7751,128 @@ async fn panel_item_and_cash_changes_are_audited_once_and_refuse_online() {
     );
     cleanup_game_pool(a, p, s).await;
 }
+/// The panel removes one item by its ID even when it has attributes (a DestroyItem by class
+/// refuses those), with its audit row, and refuses a missing item, a short count and an
+/// online character.
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL"]
+async fn panel_removes_an_attributed_item_by_id() {
+    use vindictus_server::infrastructure::{
+        admin_store::AuditRecord,
+        minimum_give::{PanelItemChange, PanelItemOutcome},
+    };
+    let (a, p, s) = isolated_game_pool().await;
+    minimum_character::setup(&p).await;
+    minimum_character::initialize(&p).await.unwrap();
+    let assets = assets(0);
+    let record = |operation: u128| AuditRecord {
+        account_id: None,
+        actor_name: None,
+        role: None,
+        operation_id: Some(uuid::Uuid::from_u128(operation)),
+        action: "character.item_remove",
+        target_kind: Some("character"),
+        target_id: Some("1"),
+        before: None,
+        after: None,
+        refused: false,
+        peer: None,
+    };
+    assert!(matches!(
+        minimum_give::panel_change(
+            &p,
+            &assets,
+            1,
+            PanelItemChange::Give("synthetic_gold"),
+            1000,
+            65533,
+            record(1)
+        )
+        .await
+        .unwrap(),
+        PanelItemOutcome::Applied { after: 1000, .. }
+    ));
+    let gold: i64 = sqlx::query_scalar("SELECT id FROM game_items WHERE owner_id=1 AND count=1000")
+        .fetch_one(&p)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO game_item_attributes(id,item_id,attribute_bytes,value_bytes,arg,arg2) VALUES(nextval('game_item_attribute_id'),$1,'VALUE'::bytea,'1'::bytea,0,0)")
+        .bind(gold)
+        .execute(&p)
+        .await
+        .unwrap();
+    // By class: an attributed item is outside the migrated DestroyComparer.
+    assert!(matches!(
+        minimum_give::panel_change(
+            &p,
+            &assets,
+            1,
+            PanelItemChange::Destroy("synthetic_gold"),
+            1,
+            65533,
+            record(2)
+        )
+        .await
+        .unwrap(),
+        PanelItemOutcome::Refused(GiveError::Unsupported)
+    ));
+    let remove = |item: i64, count: i32, operation: u128| {
+        let p = p.clone();
+        let assets = &assets;
+        async move {
+            minimum_give::panel_remove_item(&p, assets, 1, item, count, record(operation))
+                .await
+                .unwrap()
+        }
+    };
+    assert!(matches!(
+        remove(gold, 300, 3).await,
+        PanelItemOutcome::Applied {
+            before: 1000,
+            after: 700
+        }
+    ));
+    assert!(matches!(
+        remove(gold, 300, 3).await,
+        PanelItemOutcome::Repeated
+    ));
+    assert!(matches!(
+        remove(gold, 701, 4).await,
+        PanelItemOutcome::Refused(GiveError::NotEnoughItem)
+    ));
+    assert!(matches!(
+        remove(gold + 1, 1, 5).await,
+        PanelItemOutcome::NotFound
+    ));
+    assert!(matches!(
+        remove(gold, 700, 6).await,
+        PanelItemOutcome::Applied {
+            before: 700,
+            after: 0
+        }
+    ));
+    let left: i64 = sqlx::query_scalar(
+        "SELECT (SELECT count(*) FROM game_items WHERE id=$1)+(SELECT count(*) FROM game_item_attributes WHERE item_id=$1)",
+    )
+    .bind(gold)
+    .fetch_one(&p)
+    .await
+    .unwrap();
+    assert_eq!(left, 0);
+    sqlx::query("UPDATE game_character_info SET is_connected=true WHERE id=1")
+        .execute(&p)
+        .await
+        .unwrap();
+    assert!(matches!(remove(gold, 1, 7).await, PanelItemOutcome::Online));
+    let audited: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM admin_audit_events WHERE after::text LIKE '%item_id%'",
+    )
+    .fetch_one(&p)
+    .await
+    .unwrap();
+    assert_eq!(audited, 2);
+    cleanup_game_pool(a, p, s).await;
+}
 /// Panel Enhance/enchant editor: the values the game could produce for the class (in the
 /// give request too), written offline with one audit row, binding like the game, and refused
 /// online, for another slot, above the type's levels or for an unknown item.

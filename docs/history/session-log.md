@@ -4391,3 +4391,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: `docs/client-tests/B3-equipamento.md` BR1 (passos de cores repetidas e painel acrescentados).
 - Commits: (este)
 - Pendente / próxima ação: operador roda o B3 BR1 no cliente.
+
+## 2026-12-20 — IR1: painel remove item pelo ID
+- Feito: relato do operador — remover pulseiras pelo painel dava "Pedido fora do que o servidor já migrou". Causa: a janela Remover mandava `DestroyItem` por classe, e o planejador (`give_item::plan`) recusa (`Unsupported`) classes com itens de atributos ou que expiram, porque a ordem do `DestroyComparer` (`GetItemValue`) não está portada; desde o BR1 toda pulseira tem `GEMSTONEINFO`. Nova rota `POST /api/characters/{cid}/items/{item}/remove` (`DestroyItem(ItemSelector.ItemID)`): `minimum_give::panel_remove_item` (offline, item do personagem, recusa item vestido, auditoria na mesma transação, ledger de destruição) usando `minimum_mail::destroy_owned_item`; `admin_character_edits::remove_item`; mensagem "equipped"; `RemoveItemForm` do painel chama a rota com o ID; `openapi.json`/`schema.d.ts` regenerados.
+- Verificação: `admin_http` `committed_openapi_matches_the_code`, PostgreSQL `panel_removes_an_attributed_item_by_id` (novo) e `panel_item_and_cash_changes_are_audited_once_and_refuse_online` OK; `tsc --noEmit` OK; `cargo fmt --check` limpo; Docker reconstruído, `game` sem WARN/ERROR. Logs em `.cache/verification/panel-remove-*`.
+- Cliente: `docs/client-tests/B4-painel.md` IR1 (pendente).
+- Commits: (este)
+- Pendente / próxima ação: operador roda o B4 IR1 no painel e o B3 BR1 no cliente.

@@ -17,6 +17,15 @@ async function changeItem(cid: string, body: components['schemas']['ItemChange']
   return data;
 }
 
+async function removeItem(cid: string, item: string, body: components['schemas']['ItemRemoval']): Promise<Result> {
+  const { data, error, response } = await api.POST('/api/characters/{cid}/items/{item}/remove', {
+    params: { path: { cid, item } },
+    body,
+  });
+  if (!data) fail(response, error);
+  return data;
+}
+
 async function changeCash(cid: string, body: components['schemas']['CashChange']): Promise<Result> {
   const { data, error, response } = await api.POST('/api/characters/{cid}/cash', { params: { path: { cid } }, body });
   if (!data) fail(response, error);
@@ -157,11 +166,11 @@ export function RemoveItemForm({ cid, item, onCancel, onDone }: { cid: string; i
       onCancel={onCancel}
       onDone={onDone}
       onSubmit={async (operation_id) => {
-        await changeItem(cid, { operation_id, item: item.class, count: Number(count), action: 'remove' });
+        await removeItem(cid, item.id, { operation_id, count: Number(count) });
       }}
     >
       <p className="text-sm text-muted">
-        Remove essa quantidade da classe <span className="font-mono">{item.class}</span>, na ordem do jogo (DestroyItem). {OFFLINE_NOTE}
+        Remove essa quantidade deste item (<span className="font-mono">{item.class}</span>, ID {item.id}), com os atributos que tiver. Itens vestidos precisam ser desequipados antes. {OFFLINE_NOTE}
       </p>
       <Amount value={count} onChange={setCount} />
     </ActionForm>

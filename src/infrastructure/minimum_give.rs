@@ -1060,6 +1060,10 @@ pub enum PanelItemOutcome {
     Online,
     /// The audit's operation id was already used: nothing applied.
     Repeated,
+    /// `panel_remove_item`: the character has no such item.
+    NotFound,
+    /// `panel_remove_item`: the item is worn (its gear and stats belong to the game).
+    Equipped,
 }
 
 /// The panel's audit row is written in the same transaction, with the held count of the
@@ -1179,4 +1183,96 @@ pub async fn panel_change(
         }
     }
     Ok(PanelItemOutcome::Applied { before, after })
+}
+
+/// DestroyItem(ItemSelector.ItemID(item), num) from the panel: `count` of that one item
+/// (its attributes and expiry do not matter, unlike a DestroyItem by class), with the
+/// audit in the same transaction. Before and after are the item's own count.
+pub async fn panel_remove_item(
+    pool: &sqlx::PgPool,
+    assets: &Assets,
+    cid: i64,
+    item_id: i64,
+    count: i32,
+    mut audit: super::admin_store::AuditRecord<'_>,
+) -> Result<PanelItemOutcome, MinimumError> {
+    if !(1..=i32::MAX).contains(&count) {
+        return Err(MinimumError::Conflict);
+    }
+    let user: Option<(i32, String, i64)> = sqlx::query_as(
+        "SELECT u.id,u.name,u.local_revision FROM game_character_info c JOIN game_users u ON u.id=c.uid WHERE c.id=$1",
+    )
+    .bind(cid)
+    .fetch_optional(pool)
+    .await?;
+    let (uid, name, revision) = user.ok_or(MinimumError::Conflict)?;
+    let owner = UserKey {
+        uid,
+        name: &name,
+        revision,
+    };
+    let flags = super::minimum_item_logs::flags(assets)?;
+    let journal = super::minimum_item_logs::destroy_item_journal(pool, flags).await;
+    let mut tx = super::fiona_character_state::owned_first_fiona(pool, &owner, cid).await?;
+    let connected: bool =
+        sqlx::query_scalar("SELECT is_connected FROM game_character_info WHERE id=$1")
+            .bind(cid)
+            .fetch_one(&mut *tx)
+            .await?;
+    if connected {
+        return Ok(PanelItemOutcome::Online);
+    }
+    sqlx::query("LOCK TABLE game_items,game_equippables IN SHARE ROW EXCLUSIVE MODE")
+        .execute(&mut *tx)
+        .await?;
+    super::minimum_inventory::snapshot_with_equipment(&mut tx, &owner, assets, cid, None).await?;
+    let row: Option<(Vec<u8>, i32)> =
+        sqlx::query_as("SELECT item_class_utf16,count FROM game_items WHERE id=$1 AND owner_id=$2")
+            .bind(item_id)
+            .bind(cid)
+            .fetch_optional(&mut *tx)
+            .await?;
+    let Some((class, before)) = row else {
+        return Ok(PanelItemOutcome::NotFound);
+    };
+    let worn: Option<Option<i16>> =
+        sqlx::query_scalar("SELECT part FROM game_equippables WHERE id=$1")
+            .bind(item_id)
+            .fetch_optional(&mut *tx)
+            .await?;
+    if worn.flatten().is_some() {
+        return Ok(PanelItemOutcome::Equipped);
+    }
+    if count > before {
+        return Ok(PanelItemOutcome::Refused(GiveError::NotEnoughItem));
+    }
+    let mut changed = super::minimum_mail::Changed::default();
+    if !super::minimum_mail::destroy_owned_item(&mut tx, assets, cid, item_id, count, &mut changed)
+        .await?
+    {
+        return Ok(PanelItemOutcome::Refused(GiveError::InvalidRequest));
+    }
+    let after = before - count;
+    let text = String::from_utf16_lossy(&units(&class));
+    audit.before = Some(
+        serde_json::json!({ "item": text, "item_id": item_id.to_string(), "count": before })
+            .to_string(),
+    );
+    audit.after = Some(
+        serde_json::json!({ "item": text, "item_id": item_id.to_string(), "count": after })
+            .to_string(),
+    );
+    match super::admin_store::insert_audit(&mut tx, &audit).await {
+        Ok(()) => {}
+        Err(sqlx::Error::Database(e)) if e.is_unique_violation() => {
+            return Ok(PanelItemOutcome::Repeated);
+        }
+        Err(e) => return Err(e.into()),
+    }
+    tx.commit().await?;
+    super::minimum_item_logs::write_destroy_ledger(pool, cid, journal, &class, count, flags).await;
+    Ok(PanelItemOutcome::Applied {
+        before: i64::from(before),
+        after: i64::from(after),
+    })
 }
