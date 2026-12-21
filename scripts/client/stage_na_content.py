@@ -78,11 +78,15 @@ CONTENTS = {
                                 # (MC_Area36) and calls the client.dll the 1.69 way (N95-4, 2026-12-20)
                                 'replace': ('scaleform/questdistrictselection.gfx', 'scaleform/questdistrictselection_i*.dds')},
 }
+# Laboratory test contents (lab_tests.py): applied only to a client copy that asked for them, never distributed.
+# BB-1: does the 1.69 engine load the NA town map of Berbhe (static-prop lump version 7)?
+CONTENTS['lab-berbhe-town-map'] = {'keywords': (), 'maps': ('t04',), 'needles': (), 'shared': False}
 EVENT_BLOCK = re.compile(rb'^[ \t]*"[^"\r\n]*"[ \t]*\r?\n[ \t]*\{[^{}]*?"event"[ \t]+"(AE_[A-Z0-9_]+)[^{}]*?\}[ \t]*(?:\r?\n|$)', re.M)
 EVENT_COMMENT = re.compile(rb'^[ \t]*//[^\r\n]*__AEE__[^\r\n]*"(AE_[A-Z0-9_]+)[^\r\n]*(?:\r?\n|$)', re.M)
 AE_NAME = re.compile(rb'(AE_[A-Z0-9_]{2,64})\x00')
 LUMP_TEXDATA_STRINGS = 43
 LUMP_GAME = 35
+LUMP_ENTITIES = 0
 STATIC_PROP_NAME = 128
 GAME_LUMP_ENTRY = 20
 
@@ -119,11 +123,24 @@ def is_event_script(rel: str) -> bool:
     return rel.startswith('models/') and rel.endswith('.txt')
 
 
+ENTITY_FILE = re.compile(rb'"(?:model|filename)"[ \t]+"([^"\r\n]{5,200})"', re.I)
+
+
 def bsp_dependencies(data: bytes) -> list[str]:
-    """Materials (TexDataStringData) and static-prop models (game lump `sprp`) a BSP names."""
+    """Materials (TexDataStringData), static-prop models (game lump `sprp`) and the files the entity lump names
+    (models of prop_dynamic and the like, sprites, colour-correction tables) of a BSP."""
     if data[:4] != b'VBSP':
         return []
     out = []
+    offset, length = struct.unpack_from('<ii', data, 8 + 16 * LUMP_ENTITIES)
+    for found in ENTITY_FILE.findall(data[offset:offset + max(0, length)]):
+        name = found.decode('latin-1').replace('\\', '/').lower()
+        if name.endswith('.mdl') and name.startswith('models/'):
+            out.append(name)
+        elif name.endswith('.vmt'):  # a sprite: `sprites/fires/fire08.vmt`
+            out.append(name if name.startswith('materials/') else 'materials/' + name)
+        elif name.endswith('.raw') and name.startswith('materials/'):
+            out.append(name)
     offset, length = struct.unpack_from('<ii', data, 8 + 16 * LUMP_TEXDATA_STRINGS)
     for name in data[offset:offset + length].split(b'\0'):
         if name:

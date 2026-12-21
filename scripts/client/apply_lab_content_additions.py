@@ -32,6 +32,7 @@ import bsp_entities  # noqa: E402
 import gfx_patch  # noqa: E402
 import mdl_anim  # noqa: E402
 import eochaid_fixes  # noqa: E402
+import lab_tests  # noqa: E402
 
 ADDITIONS = Path(__file__).resolve().parents[1] / 'content/lab_content_additions.json'
 SHOP_COLUMNS = ('ShopID', 'Order', 'ItemClass', 'Count', 'PriceItemClass', 'PriceCount', 'AppearQuestID',
@@ -357,23 +358,26 @@ CONTENT_PREFIXES = CLASS_PREFIXES + ('maps/',)
 CONTENT_NEEDLE = re.compile(r'(?=.{3,64}$)[a-z][a-z0-9_]*(?:/[a-z0-9_]+)*/?')
 
 
-def content_manifests(assets: Path = ASSETS) -> list[Path]:
-    return sorted((assets / 'content').glob('*/' + CONTENT_MANIFEST))
+def content_manifests(assets: Path = ASSETS, tests: frozenset[str] = frozenset()) -> list[Path]:
+    """content-assets.json of each staged content; a laboratory test (`lab-<name>`, lab_tests.py) only when the
+    client copy asked for it."""
+    return [m for m in sorted((assets / 'content').glob('*/' + CONTENT_MANIFEST))
+            if not lab_tests.is_test(m.parent.name) or m.parent.name in tests]
 
 
-def content_asset_files(assets: Path = ASSETS) -> list[tuple[str, Path, str]]:
+def content_asset_files(assets: Path = ASSETS, tests: frozenset[str] = frozenset()) -> list[tuple[str, Path, str]]:
     """(game path, staged file, SHA-256) of every NA stage content staged by scripts/client/stage_na_content.py."""
-    return manifest_files(content_manifests(assets), CONTENT_PREFIXES, 'content')
+    return manifest_files(content_manifests(assets, tests), CONTENT_PREFIXES, 'content')
 
 
 CONTENT_REPLACE_PREFIXES = ('scaleform/',)
 
 
-def content_replacements(assets: Path = ASSETS) -> list[tuple[str, Path, str]]:
+def content_replacements(assets: Path = ASSETS, tests: frozenset[str] = frozenset()) -> list[tuple[str, Path, str]]:
     """(game path, NA file, content) of the 1.69 files a staged content replaces (`replace` of content-assets.json,
     the NA board movie of N95-4): rewritten in their own pack, as the item editor's model kits."""
     out = []
-    for manifest in content_manifests(assets):
+    for manifest in content_manifests(assets, tests):
         root = manifest.parent.resolve()
         for record in json.loads(manifest.read_text(encoding='utf-8')).get('replace', []):
             path = str(record.get('path', ''))
@@ -386,10 +390,10 @@ def content_replacements(assets: Path = ASSETS) -> list[tuple[str, Path, str]]:
     return out
 
 
-def content_merges(assets: Path = ASSETS) -> list[tuple[str, Path, tuple[str, ...]]]:
+def content_merges(assets: Path = ASSETS, tests: frozenset[str] = frozenset()) -> list[tuple[str, Path, tuple[str, ...]]]:
     """(game path, NA copy, needles) of each shared 1.69 script a staged content adds blocks to."""
     merges = []
-    for manifest in content_manifests(assets):
+    for manifest in content_manifests(assets, tests):
         root = manifest.parent.resolve()
         for record in json.loads(manifest.read_text(encoding='utf-8')).get('merge', []):
             path = str(record.get('path', ''))
@@ -403,10 +407,10 @@ def content_merges(assets: Path = ASSETS) -> list[tuple[str, Path, tuple[str, ..
     return merges
 
 
-def content_text(assets: Path = ASSETS) -> dict[str, str]:
+def content_text(assets: Path = ASSETS, tests: frozenset[str] = frozenset()) -> dict[str, str]:
     """NA English tokens of the staged stage contents (content-text.json of stage_na_content.py)."""
     tokens: dict[str, str] = {}
-    for manifest in content_manifests(assets):
+    for manifest in content_manifests(assets, tests):
         file = manifest.parent / 'content-text.json'
         if file.is_file():
             data = json.loads(file.read_text(encoding='utf-8'))
@@ -746,25 +750,27 @@ def apply_hfs(client_copy: Path, items: list[dict], keystream: Path, apply_chang
     texts = [(client_copy / 'hfs' / (hfs.pack_name(f) + '.hfs'), f.rsplit('/', 1)[1]) for f in TEXT_FOLDERS]
     scripts = client_copy / 'hfs' / (hfs.pack_name(SCRIPTS_FOLDER) + '.hfs')
     merges = class_merges(assets, classes)
+    # laboratory tests of this copy (lab_tests.py): never the server client tree, which lists none
+    tests = lab_tests.enabled(client_copy) if stage else frozenset()
     if stage:
-        merges += content_merges(assets)  # NA stage content, as its rows (apply)
+        merges += content_merges(assets, tests)  # NA stage content, as its rows (apply)
     original_index = backup_dir / index.name if (backup_dir / index.name).exists() else index
     merged = merge_packs(hfs.decode_index(original_index.read_bytes()), merges, client_copy) if merges else {}
     class_files = class_asset_files(assets, classes)
     if stage:
         # a file a staged class also has (the Miri's draker_dullahan.mdl) keeps the class's copy
         taken = {f[0] for f in class_files}
-        class_files = sorted(class_files + [f for f in content_asset_files(assets) if f[0] not in taken])
+        class_files = sorted(class_files + [f for f in content_asset_files(assets, tests) if f[0] not in taken])
     # Replacement models of base items (item editor): staged class files are swapped, 1.69 files
     # rewritten inside their pack and new files packed after the classes.
     replacements = replacement_files(overrides, assets)
     if stage:
-        replacements += content_replacements(assets)  # the NA board movie (N95-4)
+        replacements += content_replacements(assets, tests)  # the NA board movie (N95-4)
     class_files, replaced, replacement_new = split_replacements(
         hfs.decode_index(original_index.read_bytes()), replacements, class_files, client_copy)
     injected = injected_packs(hfs.decode_index(original_index.read_bytes()), class_files, client_copy)
     injected_paths = {path for pack in injected.values() for path, _, _ in pack}
-    fixes = layer_fixes(classes, class_files, stage)
+    fixes = {**layer_fixes(classes, class_files, stage), **lab_tests.fixes(tests)}
     fixed = fixed_packs(hfs.decode_index(original_index.read_bytes()), client_copy, fixes) if fixes else {}
     for pack, files in replaced.items():
         for name, fix in files.items():
@@ -794,7 +800,7 @@ def apply_hfs(client_copy: Path, items: list[dict], keystream: Path, apply_chang
     imports = layer_imports(classes)
     class_tokens = class_imports.class_text(assets / 'classes', imports)
     if stage:
-        class_tokens = {**content_text(assets), **class_tokens}  # NA stage content texts
+        class_tokens = {**content_text(assets, tests), **class_tokens}  # NA stage content texts
     class_names = [class_imports.read_meta(p)['name'] for p in imports]
     # Collab texts (collabs.py): English where the EU text has no line or a Korean one.
     collab_texts = collab_texts or {}
@@ -926,7 +932,7 @@ def apply_hfs(client_copy: Path, items: list[dict], keystream: Path, apply_chang
             'costumes': len(costumes), 'new_packs': sorted(p.name for p in new_packs), 'class_files': len(class_files),
             'collab_files': len(collab_files), 'collab_injected': len(collab_in_packs),
             'class_packs': len(plan), 'class_injected': len(injected_paths), 'class_packs_built': class_built, 'class_merges': merge_report, 'original_fixes': fix_report,
-            'hfs_files_changed': len(changed), 'stale_packs': len(stale)}
+            'hfs_files_changed': len(changed), 'stale_packs': len(stale), 'lab_tests': sorted(tests)}
 
 
 def apply(client_copy: Path, apply_changes: bool = False, additions: Path = ADDITIONS, edits: dict | None = None,
@@ -1057,8 +1063,17 @@ def main() -> int:
                         help='class layer of a client version (none|delia|delia,miri); default: every staged class')
     parser.add_argument('--exclude-item', action='append', default=[], metavar='ITEMCLASS',
                         help='added item left out of the copy (repeatable)')
+    parser.add_argument('--lab-test', action='append', default=[], metavar='LAB-NAME',
+                        help='turn a laboratory test content on in this copy (lab_tests.py; repeatable; with --apply)')
+    parser.add_argument('--no-lab-tests', action='store_true', help='turn every laboratory test off (with --apply)')
     args = parser.parse_args()
     try:
+        if (args.lab_test or args.no_lab_tests) and not args.apply:
+            raise ValueError('--lab-test and --no-lab-tests change the copy: use them with --apply.')
+        if args.no_lab_tests:
+            lab_tests.set_enabled(args.client_copy, frozenset())
+        if args.lab_test:
+            lab_tests.set_enabled(args.client_copy, lab_tests.enabled(args.client_copy) | set(args.lab_test))
         print(json.dumps(apply(args.client_copy, args.apply, edits=content_edits.load(args.edits),
                                classes=args.classes, exclude_items=tuple(args.exclude_item))))
     except (PreparationError, ValueError) as error:

@@ -96,7 +96,7 @@ Cada etapa termina num teste de cliente; a seguinte só começa com a anterior a
 
 | Etapa | Entrega | Tamanho | Depende de |
 |---|---|---|---|
-| BB-1 | T1: `t04` carrega no 1.69 (teste sem código) | pequeno | autorização de cópia da cidade |
+| BB-1 | T1: `t04` carrega no 1.69 (teste sem código). **Preparado em 21/12/2026**, aguardando o operador: teste de laboratório `lab-berbhe-town-map` (`scripts/client/lab_tests.py`), roteiro em [BB-berbhe.md](../../client-tests/BB-berbhe.md) | pequeno | autorização de cópia da cidade (dada em 21/12 para o teste) |
 | BB-2 | Cidade jogável: arquivos (≈ 278 MiB), blocos de dados, roteamento nos DLLs, partição no servidor; entrar por Colhen e Rocheste, andar, prédios, sair, relogar em Berbhe | médio (comparável ao roteamento de uma classe) | BB-1 |
 | BB-3 | NPCs: 22 roteiros padrão, lojas, retratos; camada de adição de roteiros no exportador | médio | BB-2 |
 | BB-4 | Gerador de história + S3E04 e S3E05 (20 linhas, Colhen). **Não depende da cidade: pode começar já** | médio (ferramenta) + ≈ 120 comandos | — |

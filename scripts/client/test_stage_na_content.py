@@ -47,8 +47,8 @@ VARIATIONS = b'''"npc_variations"
 '''
 
 
-def bsp(materials: list[str], props: list[str]) -> bytes:
-    """A VBSP 20 header with lump 43 (TexDataStringData) and lump 35 (one `sprp` game lump)."""
+def bsp(materials: list[str], props: list[str], entities: bytes = b'') -> bytes:
+    """A VBSP 20 header with lump 43 (TexDataStringData), lump 35 (one `sprp` game lump) and lump 0 (entities)."""
     header = 8 + 16 * 64 + 4
     strings = b''.join(m.encode() + b'\0' for m in materials)
     names = struct.pack('<i', len(props)) + b''.join(p.encode().ljust(128, b'\0') for p in props)
@@ -58,7 +58,8 @@ def bsp(materials: list[str], props: list[str]) -> bytes:
     data = bytearray(b'VBSP' + struct.pack('<i', 20) + bytes(16 * 64) + bytes(4))
     struct.pack_into('<ii', data, 8 + 16 * 43, header, len(strings))
     struct.pack_into('<ii', data, 8 + 16 * 35, game_at, len(game) + len(names))
-    return bytes(data) + strings + game + names
+    struct.pack_into('<ii', data, 8, len(data) + len(strings) + len(game) + len(names), len(entities))
+    return bytes(data) + strings + game + names + entities
 
 
 class EventTest(unittest.TestCase):
@@ -82,6 +83,16 @@ class BspTest(unittest.TestCase):
         self.assertEqual(snc.bsp_dependencies(data), ['materials/nature/grass01.vmt', 'materials/models/props/rock.vmt',
                                                       'models/props/rock_01.mdl', 'models/tree.mdl'])
         self.assertEqual(snc.bsp_dependencies(b'IDST'), [])
+
+    def test_files_the_entity_lump_names(self):
+        entities = (b'{\n"classname" "prop_dynamic"\n"model" "Models\\Objects\\Town\\Gear_A.mdl"\n}\n'
+                    b'{\n"classname" "env_sprite"\n"model" "sprites/fires/fire08.vmt"\n}\n'
+                    b'{\n"classname" "trigger_once"\n"model" "*12"\n}\n'
+                    b'{\n"classname" "color_correction"\n"filename" "materials/correction/t04_color.raw"\n}\n'
+                    b'{\n"classname" "ambient_generic"\n"message" "bgm/bgm_berbe.wav"\n}\n')
+        self.assertEqual(snc.bsp_dependencies(bsp(['Nature/Grass01'], [], entities)),
+                         ['models/objects/town/gear_a.mdl', 'materials/sprites/fires/fire08.vmt',
+                          'materials/correction/t04_color.raw', 'materials/nature/grass01.vmt'])
 
 
 class VariationTest(unittest.TestCase):

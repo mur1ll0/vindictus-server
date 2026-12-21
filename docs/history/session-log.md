@@ -4482,3 +4482,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: não necessário.
 - Commits: (este)
 - Pendente / próxima ação: sem mudança (operador confirma a trilha BB do estudo de Berbhe).
+
+## 2026-12-21 — BB-1 (teste do mapa de Berbhe na cópia de laboratório)
+- Feito: mecanismo de teste de laboratório (`scripts/client/lab_tests.py`: conteúdo `lab-<nome>` aplicado só na cópia que o pediu em `lab-backup/lab-tests.json`; `apply_lab_content_additions.py --lab-test/--no-lab-tests`; a árvore do servidor nunca aplica). Teste `lab-berbhe-town-map`: `t04.bsp` do NA preparado (144 arquivos, 82.467.081 bytes, 3 convertidos) e o bloco `morvan` de `section_data2.txt` apontando para ele com a chegada em `landmark_return_ship_common2`. O preparador (`stage_na_content.bsp_dependencies`) passou a seguir os arquivos citados no lump de entidades (modelos de `prop_dynamic`, sprites, correção de cor). Aplicado só na cópia `.cache/play-client`.
+- Verificação: `test_lab_tests`, `test_stage_na_content`, `test_apply_lab_content_additions`, `test_apply_lab_hfs`, `test_build_client_version` 55 OK sem pulos (`.cache/verification/berbhe/bb1-tests.log`); lido de volta do pacote de scripts da cópia: `morvan.map` = `t04.bsp` nas 4 estações; `t04.bsp` no índice (pacote `maps/t04`, 20,2 MiB); `lab-tests.json` ausente na árvore do servidor. Medido: os 15 mapas do EP7 têm 55 arquivos citados por entidades que não estão no 1.69 nem na preparação.
+- Cliente: `docs/client-tests/BB-berbhe.md` BB-1 (pendente).
+- Commits: (este)
+- Pendente / próxima ação: operador joga o BB-1; depois BB-2. Preparar de novo o EP7 (55 arquivos de cenário) e gerar outro rascunho da versão 8 depende do aval do operador.
