@@ -4405,3 +4405,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: `docs/client-tests/B3-equipamento.md` BR1 (passo de dar 10 pelo painel acrescentado); B4 IR1 aceito.
 - Commits: (este)
 - Pendente / próxima ação: operador roda o B3 BR1 no cliente.
+
+## 2026-12-21 — Análise: queda "Global memory allocation failure" ao carregar o 3_19
+- Feito: só análise, nenhum código mudou. Relatório de queda de 00:28 (`Documents\Vindictus EU GM\Report Error`): falha ao pedir 41.477.904 bytes no início do `Map_LoadModel` do `3_19`; PC com 32,6 GB (11,6 GB livres); processo de 32 bits LAA com 4.095 MB de espaço, 216 MB livres, `PrivateUsage` 3.295 MB. Na sessão da queda a personagem ficou 4 min na cidade com 9 pedidos do mercado, 3 combinações de bracelete, armazém da guilda e 2 trocas de equipamento (log do `game`); no teste seguinte (1 min na cidade, direto à fase) o pico foi 2.294 MB privados e 2.808 MB virtuais, sem queda. Histórico dos relatórios: 1,0–1,15 GB em outubro, 2,0–2,2 GB depois da Miri. Causa de fundo medida nos assets: a importação da Miri (`.cache/private-assets/classes/miri`, 5,1 GB) tem 277 texturas BGRA8888 sem compressão (3,1 GB; 211 acima de 4 MB, quase todas 2048², 21–42 MB cada; 90 são mapas de normal), enquanto as texturas de roupa do 1.69 são DXT1/DXT5 de até 1024² (amostra de 196: 16 de 1024², resto menor). O conteúdo do N95 pesa pouco (28 MB sem compressão). Nenhum arquivo de conteúdo da cópia do cliente mudou entre a carga boa de 20/12 02:14 e a queda.
+- Verificação: curva de memória do processo a cada 5 s em `.cache/verification/client-memory/mem-20261221.csv` (178 amostras). Não medido: quanto cada tela da cidade (mercado, troca de equipamento) acrescenta, nem o ganho real de baixar a qualidade de textura.
+- Cliente: não necessário (análise); a recompressão, se decidida, pede roteiro próprio.
+- Commits: (este)
+- Pendente / próxima ação: decisão do operador sobre recomprimir as texturas do NA para DXT5 (com ou sem redução para 1024²) no `stage_na_class.py` e publicar versão nova do cliente.

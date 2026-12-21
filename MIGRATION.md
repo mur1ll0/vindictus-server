@@ -56,6 +56,7 @@ Testes de cliente adiados do B0: aprender skill nova com ouro (B1.2), empilhar p
 Decisões pendentes:
 - Launcher (`docs/future/game-launcher.md` §5): D-L5 assinatura do exe (D-L2, D-L3, D-L4 e D-L6 decididos em 03/11).
 - Social/PvP (`docs/social-systems.md`, `docs/nexon-services-replacement.md`): D-S1 amigos (Messenger próprio recomendado), D-S2 PvP (host jogador recomendado, ou lançador próprio do DS); I-A4, I-P4 e I-P5 opcionais do operador.
+- Memória do cliente (análise de 21/12, queda "Global memory allocation failure" ao carregar o `3_19`): recomprimir para DXT5 as 211 texturas BGRA8888 de 2048² do NA trazidas com a Miri (21–42 MB cada na memória; o 1.69 usa DXT de até 1024²), com ou sem redução para 1024²; pede versão nova do cliente. Paliativo: qualidade de textura um nível abaixo.
 - Customização: poses animadas e rotação dos atores da grade (opcional, comando `cc_create_character_selection_play_sequence` do NA).
 
 ## Blocos do roteiro
