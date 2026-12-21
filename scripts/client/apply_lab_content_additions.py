@@ -741,6 +741,7 @@ def apply_hfs(client_copy: Path, items: list[dict], keystream: Path, apply_chang
     ks = hfs.load_keystream(keystream)
     backup_dir = client_copy / 'lab-backup'
     added_list = backup_dir / 'added-packs.json'
+    retired_list = backup_dir / 'retired-packs.json'
     index = client_copy / INDEX
     texts = [(client_copy / 'hfs' / (hfs.pack_name(f) + '.hfs'), f.rsplit('/', 1)[1]) for f in TEXT_FOLDERS]
     scripts = client_copy / 'hfs' / (hfs.pack_name(SCRIPTS_FOLDER) + '.hfs')
@@ -786,6 +787,7 @@ def apply_hfs(client_copy: Path, items: list[dict], keystream: Path, apply_chang
     originals = {path: backup_dir / path.name
                  for path in [index, scripts] + [p for p, _ in texts] + sorted(merged) + sorted(injected) + sorted(fixed) + restored}
     previously_added = json.loads(added_list.read_text(encoding='utf-8')) if added_list.exists() else []
+    retired = json.loads(retired_list.read_text(encoding='utf-8')) if retired_list.exists() else []
     entries = content_additions.text_entries(items, overrides)
     costumes = [c for item in items for c in item.get('costumes', [])]
     costumes += class_weapon_costumes(assets, classes=classes)
@@ -798,7 +800,8 @@ def apply_hfs(client_copy: Path, items: list[dict], keystream: Path, apply_chang
     collab_texts = collab_texts or {}
     if (not items and not entries and not collab_texts and not class_files and not collab_files and not merges and not class_tokens and not replacements
             and not fixes
-            and not any(b.exists() for b in originals.values()) and not previously_added):
+            and not any(b.exists() for b in originals.values()) and not previously_added
+            and not any((client_copy / 'hfs' / name).exists() for name in retired)):
         return {'hfs': 'unchanged: no added items'}
     if apply_changes:
         backup_dir.mkdir(exist_ok=True)
@@ -904,13 +907,17 @@ def apply_hfs(client_copy: Path, items: list[dict], keystream: Path, apply_chang
     wanted.update(new_packs)
     changed = [p for p, data in wanted.items() if not p.exists() or p.read_bytes() != data]
     added = sorted([p.name for p in new_packs] + [name + '.hfs' for name, _, _ in plan])
-    stale = [client_copy / 'hfs' / name for name in previously_added if name not in added]
+    # A pack this tool added once and no longer does leaves, also when it came back: the server tree returns
+    # to the published version before each refresh, and this folder's lists do not return with it.
+    retired = sorted((set(previously_added) | set(retired)) - set(added))
+    stale = [path for path in (client_copy / 'hfs' / name for name in retired) if path.exists()]
     if apply_changes:
         for path in changed:
             path.write_bytes(wanted[path])
         for path in stale:
             path.unlink(missing_ok=True)
         added_list.write_text(json.dumps(added), encoding='utf-8')
+        retired_list.write_text(json.dumps(retired), encoding='utf-8')
     return {'hfs': 'applied' if items or entries or class_files or collab_files or merges or class_tokens or replacements or fixes else 'restored',
             'text_tokens': len(entries),
             'model_replacements': {'files': len(replacements), 'new': len(replacement_new),

@@ -4461,3 +4461,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: roteiro `docs/client-tests/N95-nivel-95.md` N95-6b, pendente.
 - Commits: (este)
 - Pendente / próxima ação: rascunho da versão 8 do cliente gerado de novo pela sessão coordenadora; decisão D-N95-H (história do EP6/EP7: NPCs do 1.69, Berbhe ou sem história) antes de N95-7 e N95-9.
+
+## 2026-12-21 — LV15 / rascunho da versão 8 depois do N95-6b
+- Feito: rascunho da versão 8 do cliente gerado de novo com o N95-6b (tarefas de conteúdo 8 e 9, enfileiradas direto no PostgreSQL, sem auditoria do painel). A tarefa 8 deixou 11 pacotes antigos de textura na árvore (voltaram com a sincronização à versão 7; o `added-packs.json` do `lab-backup` não volta junto). Correção em `scripts/client/apply_lab_content_additions.py`: `lab-backup/retired-packs.json` guarda todo pacote que a receita já criou e não cria mais, e o que reaparecer sai. Os 11 nomes foram gravados à mão no `retired-packs.json` da árvore do servidor (histórico perdido na tarefa 7). Imagem `vindictus-client-builder:local` reconstruída duas vezes.
+- Verificação: `test_apply_lab_hfs`, `test_apply_lab_content_additions`, `test_build_client_version` 42 OK sem pulos (`.cache/verification/client-v8b/tests.log`); tarefa 9 concluída em 407 s, rascunho 8 sobre a versão 7 com 74 `put` (924.431.397 bytes) e 11 `remove`; árvore contra a cópia de laboratório: 3.714 arquivos, 3.706 idênticos, 5 diferentes só pelos itens de teste, 2 pacotes de itens de teste só na cópia, 0 sem explicação (`compare2.json`).
+- Cliente: `docs/client-tests/L-launcher.md` LV15 atualizado; nada jogado.
+- Commits: (este)
+- Pendente / próxima ação: operador joga B3 GG1, N95-2d, N95-6b, C4 MI46 e MT1 na cópia de laboratório; depois painel → Versões do cliente → "Publicar a versão 8" e LV15. Decisão D-N95-H aberta.

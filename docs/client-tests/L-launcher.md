@@ -121,9 +121,9 @@ Pré-condição: camada N95 ligada no servidor; árvore do cliente do servidor n
 - [ ] Instalação limpa numa pasta nova → instala direto a versão 7 e joga.
 Relato: o tamanho baixado, a mensagem do launcher em cada passo e, numa queda ao entrar na fase, o relatório de `Documents\Vindictus EU GM\Report Error`.
 
-### LV15 — versão 8: texturas no padrão DXT e correções de 21/12/2026
-Pré-condição: rascunho gerado sobre a versão 7 em 21/12 (31 arquivos, ≈ 711 MB: `bin/server.dll` e 30 pacotes; 11 pacotes removidos; a árvore confere com a cópia de laboratório, fora os itens de teste); os roteiros B3 GG1, N95-2d, C4 MI46 e MT1 jogados antes na cópia de laboratório; conta admin; jogo fechado.
-- [ ] Painel → Versões do cliente → "Próxima versão" mostra o rascunho sobre a versão 7 com 31 arquivos e 11 removidos → "Publicar a versão 8" com título (por exemplo "Texturas otimizadas e correções do Eochaid, da Miri e da Goddess's Grace").
+### LV15 — versão 8: texturas no padrão DXT, correções e equipamento dos chefes de 21/12/2026
+Pré-condição: rascunho gerado de novo sobre a versão 7 em 21/12, depois do N95-6b (74 arquivos, ≈ 924 MB: `bin/server.dll`, `sql/heroes.db3` e 72 pacotes; 11 pacotes removidos; a árvore confere com a cópia de laboratório, fora os itens de teste); os roteiros B3 GG1, N95-2d, N95-6b, C4 MI46 e MT1 jogados antes na cópia de laboratório; conta admin; jogo fechado.
+- [ ] Painel → Versões do cliente → "Próxima versão" mostra o rascunho sobre a versão 7 com 74 arquivos e 11 removidos → "Publicar a versão 8" com título (por exemplo "Texturas otimizadas e correções do Eochaid, da Miri e da Goddess's Grace").
 - [ ] Launcher de uma pasta na versão 7 → "Atualizar" → baixa a diferença e apaga os 11 pacotes que saíram → "Cliente na versão 8" → "Jogar".
-- [ ] No jogo, pelo launcher: a Miri e as roupas dela aparecem normais (MT1) e a segunda transformação na mesma fase não some com o corpo (MI46); na raid do Eochaid a infecção termina e os baús entregam o gancho (N95-2d).
+- [ ] No jogo, pelo launcher: a Miri e as roupas dela aparecem normais (MT1) e a segunda transformação na mesma fase não some com o corpo (MI46); na raid do Eochaid a infecção termina e os baús entregam o gancho (N95-2d); o Ferghus vende as armas e placas da Abominação (N95-6b).
 Relato: o tamanho baixado e a mensagem do launcher; para os defeitos, o roteiro de cada um.

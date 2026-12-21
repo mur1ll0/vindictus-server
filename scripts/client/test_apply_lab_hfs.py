@@ -105,6 +105,22 @@ class ApplyLabHfsTest(unittest.TestCase):
         self.run_apply([])
         self.assertEqual({p.name: p.read_bytes() for p in (self.client / 'hfs').iterdir()}, self.original)
 
+    def test_a_retired_pack_that_came_back_leaves_again(self):
+        # the server tree returns to the published version before a refresh; lab-backup does not
+        self.run_apply(ITEMS)
+        pack = self.client / 'hfs' / (hfs.pack_name('models/player/f') + '.hfs')
+        published = pack.read_bytes()
+        self.assertEqual(self.run_apply([])['stale_packs'], 1)
+        pack.write_bytes(published)
+        self.assertEqual(self.run_apply([], apply_changes=False)['stale_packs'], 1)
+        self.assertEqual(self.run_apply([])['stale_packs'], 1)
+        self.assertFalse(pack.exists())
+        self.assertEqual(self.run_apply([])['stale_packs'], 0)
+        self.run_apply(ITEMS)
+        self.assertTrue(pack.exists())
+        self.assertEqual(self.run_apply(ITEMS)['stale_packs'], 0)
+        self.assertTrue(pack.exists())
+
     def stage_class(self, files: dict[str, bytes]) -> None:
         import hashlib
         import json
