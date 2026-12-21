@@ -37,7 +37,7 @@ Notas:
 - Os perfis `fiona-inventory` (entrega inicial) e `normal-equipment-profile` ainda leem `ExpireIn`/`RequiredLevel` do conteúdo do servidor: as únicas diferenças que veriam são dois `ExpireIn` e o `RequiredLevel` de um item de teste, e esses perfis estão amarrados à criação de personagem.
 
 
-Regra do laboratório (decisão do operador, 20/12/2026): `FeatureMatrix` `BraceletSlotTypeDuplicationCount` 1 → 4 e `BraceletSlotTypeDuplicationProbability` 10 → 100, aplicados por `export_item_enhance.py` (`BRACELET_SLOT_RULES`) em `item-enhance.json` `features` → `bracelet::Contents::gemstone_info`. Cada slot de uma pulseira nova é sorteado sozinho por `BraceletGemstoneTypeProbability` (10;30;30;30: diamante 10 %, safira/rubi/esmeralda 30 %), então uma cor pode se repetir em todos os slots (quatro rubis numa `bracelet_gold` ≈ 0,8 %). Com os valores do conteúdo cada slot tinha uma cor diferente. O cliente não lê essas chaves.
+Regra do laboratório (decisão do operador, 20/12/2026): `FeatureMatrix` `BraceletSlotTypeDuplicationCount` 1 → 4 e `BraceletSlotTypeDuplicationProbability` 10 → 100, aplicados por `export_item_enhance.py` (`BRACELET_SLOT_RULES`) em `item-enhance.json` `features` → `bracelet::Contents::gemstone_info`. Cada slot de uma pulseira nova é sorteado sozinho por `BraceletGemstoneTypeProbability` (10;30;30;30: diamante 10 %, safira/rubi/esmeralda 30 %), então uma cor pode se repetir em todos os slots (quatro rubis numa `bracelet_gold` ≈ 0,8 %). Com os valores do conteúdo cada slot tinha uma cor diferente. Cada pulseira de um mesmo pedido de vários itens (ex.: dar 10 pelo painel) sorteia os seus slots (o original sorteia uma vez por pedido e repete nos itens). O cliente não lê essas chaves.
 
 ## Iguais nas duas bases (já originais)
 

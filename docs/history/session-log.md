@@ -4398,3 +4398,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: `docs/client-tests/B4-painel.md` IR1 (pendente).
 - Commits: (este)
 - Pendente / próxima ação: operador roda o B4 IR1 no painel e o B3 BR1 no cliente.
+
+## 2026-12-21 — BR1c: cada pulseira de um pedido sorteia os seus slots
+- Feito: relato do operador — dar 10 `bracelet_gold` pelo painel gerou as 10 com safira, safira, rubi, esmeralda. Causa: o `GEMSTONEINFO` é sorteado uma vez por pedido (`ItemRequestProperty`, como no original) e copiado para todos os itens criados. `minimum_give::write` agora sorteia de novo (`reroll_gemstone_info`, um `ColorRandom` com semente de ticks por chamada) para cada item depois do primeiro de um pedido de pulseira que veio sem `GEMSTONEINFO`; pedidos com slots informados ficam como vieram. Desvio do original anotado em `docs/content-tuning.md`. IR1 aceito no painel pelo operador. As 10 pulseiras iguais já tinham sido removidas pelo operador (auditoria), então nada foi resorteado no banco.
+- Verificação: `cargo fmt --check` limpo; PostgreSQL filtrado `minimum_give` 61 OK; Docker reconstruído, `game` sem WARN/ERROR. Logs em `.cache/verification/bracelet3-*`.
+- Cliente: `docs/client-tests/B3-equipamento.md` BR1 (passo de dar 10 pelo painel acrescentado); B4 IR1 aceito.
+- Commits: (este)
+- Pendente / próxima ação: operador roda o B3 BR1 no cliente.

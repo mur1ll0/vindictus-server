@@ -304,6 +304,24 @@ async fn apply_with(
             attributes: r.as_ref().unwrap_or(g.attributes),
         })
         .collect();
+    // Laboratory rule (BR1c): a bracelet request without GEMSTONEINFO rolls its slots for
+    // every item it creates (the source builds one ItemRequestProperty per request, so ten
+    // bracelets of one GiveItem share one roll); the requests that came with slots keep them.
+    let fresh_slots: Vec<bool> = gives
+        .iter()
+        .zip(&rolled)
+        .map(|(g, r)| {
+            !g.attributes
+                .as_slice()
+                .iter()
+                .any(|a| a.name.contains(crate::domain::bracelet::GEMSTONE_INFO))
+                && r.as_ref().is_some_and(|r| {
+                    r.as_slice()
+                        .iter()
+                        .any(|a| a.name == crate::domain::bracelet::GEMSTONE_INFO)
+                })
+        })
+        .collect();
     let gives = &rolled_gives[..];
     sqlx::query("LOCK TABLE game_items,game_equippables IN SHARE ROW EXCLUSIVE MODE")
         .execute(&mut **tx)
@@ -442,6 +460,7 @@ async fn apply_with(
         partial.plan,
         &partial.leftover,
         &properties,
+        &fresh_slots,
         maximum_durability,
         ids,
     )
@@ -461,6 +480,7 @@ async fn write(
     plan: Plan,
     leftover: &[Leftover],
     properties: &[(Option<Equipment>, &Attributes, Option<i64>)],
+    fresh_slots: &[bool],
     maximum_durability: i32,
     ids: &mut (dyn FnMut() -> Result<i64, MinimumError> + Send),
 ) -> Result<Applied, MinimumError> {
@@ -552,6 +572,14 @@ async fn write(
         .collect();
     {
         let mut random = assets.random.lock().await;
+        // One time-seeded Random for every bracelet of this call, so items created in the
+        // same tick do not repeat a seed.
+        let mut slot_random = crate::domain::item_colors::ColorRandom::from_seed(
+            super::lab_clock::utc_now()
+                .map_err(|_| MinimumError::Conflict)?
+                .ticks() as i32,
+        );
+        let mut first_of_request: Vec<bool> = vec![true; fresh_slots.len()];
         for (class, count, bound, location, request, holder) in targets {
             let info = infos
                 .iter()
@@ -564,6 +592,17 @@ async fn write(
                 .get(request)
                 .copied()
                 .ok_or(MinimumError::Conflict)?;
+            let rerolled = match (fresh_slots.get(request), first_of_request.get_mut(request)) {
+                (Some(true), Some(first)) if !*first => {
+                    reroll_gemstone_info(assets, class, attributes, &mut slot_random)?
+                }
+                (_, Some(first)) => {
+                    *first = false;
+                    None
+                }
+                _ => None,
+            };
+            let attributes = rerolled.as_ref().unwrap_or(attributes);
             let given_expiry = given_expiry
                 .map(crate::domain::legacy_user_data::SqlDateTime2::from_ticks)
                 .transpose()
@@ -814,6 +853,49 @@ pub(super) fn with_gemstone_info(
         )
         .map_err(|_| MinimumError::Conflict)?,
     );
+    Attributes::new(list)
+        .map(Some)
+        .map_err(|_| MinimumError::Conflict)
+}
+
+/// `attributes` with a new GEMSTONEINFO drawn from `random` (another bracelet of the same
+/// request); `None` when the class draws no slots.
+fn reroll_gemstone_info(
+    assets: &Assets,
+    class: &[u8],
+    attributes: &Attributes,
+    random: &mut crate::domain::item_colors::ColorRandom,
+) -> Result<Option<Attributes>, MinimumError> {
+    use crate::domain::bracelet;
+    let Some(contents) = assets.enhance.as_ref() else {
+        return Ok(None);
+    };
+    let Ok(text) = String::from_utf16(&units(class)) else {
+        return Ok(None);
+    };
+    let Some(value) = contents
+        .bracelet()
+        .gemstone_info(&text, &mut || random.next_double())
+    else {
+        return Ok(None);
+    };
+    let list = attributes
+        .as_slice()
+        .iter()
+        .map(|a| {
+            if a.name == bracelet::GEMSTONE_INFO {
+                item_attribute::Attribute::from_stored(
+                    bracelet::GEMSTONE_INFO.as_bytes(),
+                    value.as_bytes(),
+                    0,
+                    0,
+                )
+                .map_err(|_| MinimumError::Conflict)
+            } else {
+                Ok(a.clone())
+            }
+        })
+        .collect::<Result<Vec<_>, _>>()?;
     Attributes::new(list)
         .map(Some)
         .map_err(|_| MinimumError::Conflict)

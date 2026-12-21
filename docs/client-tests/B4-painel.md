@@ -280,7 +280,7 @@ Pré-condição: S2 feita, com a personagem de teste em exclusão de novo (Delet
 - [ ] Opcional: com uma conta de uma personagem só, excluir até o fim → a lista vem vazia e Create funciona.
 Limites conhecidos: com `DeleteCharacterDelay` 0 a exclusão seria imediata; o laboratório usa 5 minutos, então esse caminho fica só nos testes automáticos.
 
-### IR1 — Remover um item com atributos pelo painel
+### IR1 — Remover um item com atributos pelo painel (aceito em 20/12)
 Pré-condições: `game` reconstruído com este passo; personagem offline com pulseiras (todas têm `GEMSTONEINFO`) ou outro item com atributos (refino, encantamento) ou que expira.
 - [ ] Painel → personagem → inventário → abrir a pulseira → Remover → quantidade 1 → o item some do inventário e a auditoria registra a remoção com o ID do item.
 - [ ] Num item empilhado (ex.: gemas), remover parte da pilha → sobra o restante na mesma posição.
