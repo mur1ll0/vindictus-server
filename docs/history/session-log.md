@@ -4475,3 +4475,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: não necessário (estudo); testes T1–T5 propostos no documento.
 - Commits: (este)
 - Pendente / próxima ação: operador confirma a trilha BB (Berbhe como cidade, cópia da cidade, início por BB-1 e BB-4).
+
+## 2026-12-21 — Fontes do NA depois da remoção do jogo
+- Feito: o operador removeu o cliente NA e manteve `F:\Games\vindictus\hfsExtracted`, `patchdata` e `.cache\bin_x64`. Medido pelo manifesto de atualização o que ficava fora dos pacotes e não está mais no disco (`sound/bgm`, `sound/ambient`, `media`, `bin` de 32 bits); registrado em `docs/client-compatibility.md` e `docs/future/na-content/00-metodo-e-bloqueios.md` (seção 1).
+- Verificação: manifesto com 9.807 entradas; sons soltos do NA 292 (985 MiB), 141 fora do 1.69, 68 em `C:\Windictus 2023\sound` com o mesmo tamanho (os 5 de Berbhe), 73 em lugar nenhum (`.cache/verification/berbhe/na-loose-sound-nowhere.txt`).
+- Cliente: não necessário.
+- Commits: (este)
+- Pendente / próxima ação: sem mudança (operador confirma a trilha BB do estudo de Berbhe).

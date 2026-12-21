@@ -8,10 +8,13 @@ Status: estudo (09/11/2026). Nada implementado, nada copiado. Vale para todos os
 |---|---|---|
 | NA, arquivos | `F:\Games\vindictus\hfsExtracted` (355.640 arquivos, 94,8 GiB) | modelos, mapas, efeitos, sons, scripts, textos; só leitura |
 | NA, banco | `hfsExtracted\sqlite\heroes.db3` (495 tabelas, já em claro) | fases, monstros, itens, receitas |
-| NA, código 32 bits | `F:\Games\vindictus\appdata\en-US\bin\server.dll` e `client.dll` | mesma arquitetura do 1.69; fonte para ler classes nativas |
-| NA, código 64 bits | `.cache/bin_x64` (cópia pedida pelo operador) | os mesmos símbolos; usado só para conferir nomes de classe |
+| NA, código 32 bits | **não está mais no disco** (era `F:\Games\vindictus\appdata\en-US\bin`) | mesma arquitetura do 1.69; melhor fonte para refazer classes nativas; pedir novo download se for preciso |
+| NA, código 64 bits | `.cache/bin_x64` (cópia pedida pelo operador, 48 arquivos) | os mesmos símbolos e a mesma lógica; fonte de leitura enquanto os de 32 bits não voltarem |
+| NA, manifesto | `F:\Games\vindictus\patchdata\<hash>` (JSON em zlib, caminhos em base64 UTF-16) | lista e tamanho de todo arquivo que o cliente tinha, inclusive os que não estão mais no disco |
 | 1.69, cliente | `.cache/play-client` (`hfs_extracted`, `sql/heroes.db3`, `bin/`) | o que o laboratório tem hoje (inclui Delia e Miri) |
 | 1.69, servidor | `..\ServidorVindictus\Server\zh-tw-x-gm\Bin\heroesContents.db3` (251 tabelas) | setores, entidades, drops: o que o cliente não tem |
+
+**Atualização de 21/12/2026:** o operador removeu o jogo NA e manteve só `hfsExtracted`, `patchdata` e `.cache/bin_x64`. O que ficava solto na raiz do cliente, fora dos pacotes, não está nessas pastas: `sound/bgm` (161 arquivos, 766 MiB) e `sound/ambient` (129, 218 MiB) — música e ambiente das fases e cidades —, `media` (vídeos; 13 arquivos, 140 MiB que o 1.69 não tem) e `bin` (DLLs de 32 bits). Dos sons soltos, o 1.69 não tem 141 (505 MiB): 68 (231 MiB) existem em `C:\Windictus 2023\sound` com o mesmo tamanho (os 5 de Berbhe entre eles) e 73 (274 MiB) não existem nesta máquina (quase todos da Temporada 4, mais `amb_3_22e_night_loop.wav` de Donegal). Lista em `.cache/verification/berbhe/na-loose-sound-nowhere.txt`. O operador pode baixar o cliente de novo: pedir pela pasta que falta.
 
 Os DLLs só foram lidos por busca de *strings* (regra de carga da máquina: nenhuma análise de binário inteiro).
 
