@@ -4315,7 +4315,7 @@ fn processor_profile_with(
     let stat = |i: usize, level: i32, v: f32| json!({"source_index":i,"enhance_type":key("BAG"),"level":level,"stat":key("MaxDurability"),"value_type":key("Add"),"value":single(v),"base":key("MaxDurability")});
     let server = |i: usize, level: i32, ratio: f32| json!({"source_index":i,"enhance_type":key(&level.to_string()),"level":level,"success_ratio":single(ratio),"feature":null});
     let feature = |k: &str, v: &str| json!({"key":k,"value":v});
-    let mut profile = json!({"format_version":9,"source":"heroesContents.item-enhance","database_sha256":"a".repeat(64),"config_sha256":"b".repeat(64),
+    let mut profile = json!({"format_version":10,"source":"heroesContents.item-enhance","database_sha256":"a".repeat(64),"config_sha256":"b".repeat(64),
         "equips":rows("equips"),"classes":rows("classes"),
         "enhance":[info(0,1,"NoPenalty",0),info(1,2,"RankDown",0),info(2,3,"Destroy",1)],
         "stats":[stat(0,1,100.0),stat(1,2,200.0),stat(2,3,300.0)],
@@ -4342,7 +4342,7 @@ fn processor_profile_with(
         "manufacture_dependencies":[],
         "quality_dice":[{"source_index":0,"item_type_utf16":key("BAG_Q"),"quality":3,"dice":100}],
         "quality_stats":[{"source_index":0,"item_type_utf16":key("BAG_Q"),"quality":3,"stat":key("ATK"),"value_type":key("Add"),"value":format!("{:08x}",7.0f32.to_bits()),"base":key("ATK")}],
-        "skill_enhance":[],"skill_enhance_materials":[],"skill_enhance_groups":[],"combine_crafts":[],"combine_parts":[],"variable_stats":[],"ability_groups":[],"abilities":[],"changing_material_groups":[],
+        "skill_enhance":[],"skill_enhance_materials":[],"skill_enhance_groups":[],"combine_crafts":[],"combine_parts":[],"variable_stats":[],"ability_groups":[],"abilities":[],"changing_material_groups":[],"bracelet_classes":[],"gemstones":[],
         "features":[feature("CraftPriceRatio","1"),feature("manufacture_event_exp","1"),feature("EnchantSuccessBonus","0"),feature("Enchant_DestructibleItems","1"),feature("EnhanceSuccessBonus","0"),feature("EnhanceSuccessBonus_Limit","10"),feature("Enhance_Ferghus_v2","1"),feature("Event_enhance_a_shot",""),feature("Event_enhance_change_ratio",""),feature("RestoreItem","1"),feature("RestoreItemCount","5"),feature("SkillEnhance","1")]});
     extra(&mut profile);
     vindictus_server::infrastructure::item_enhance::Profile::read(

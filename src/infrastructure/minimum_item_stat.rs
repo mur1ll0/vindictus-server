@@ -4,12 +4,14 @@
 //! ranks and titles); each PS_<k> of a combined item adds its part's stat (COMBINATION has
 //! none, but its main part gives ENHANCE/QUALITY their types and the parts feed their
 //! multiplications, `domain::combine_craft`); ANTIBIND and RESTORED (set by
-//! MoveToBuybackStorage) have none. Other
+//! MoveToBuybackStorage) have none; each GS_<slot> of a bracelet adds its gemstone's stat
+//! (GEMSTONEINFO has none). Other
 //! equipment attributes (ENHANCEOTHER feeds Gear.GetEnhanceOtherValue) are refused, so
 //! the applied EnhanceOther value is always 0.
 use super::{minimum_assets::Assets, minimum_character::MinimumError};
 use crate::{
     domain::{
+        bracelet,
         character_stats::Arithmetic,
         combine_craft,
         enchant::{self, Context},
@@ -155,19 +157,19 @@ pub(super) fn equipment_with(
                 "COSTUMELOC",
                 "VALUE",
                 combine_craft::COMBINATION,
+                bracelet::GEMSTONE_INFO,
             ]
             .contains(&a.name.as_str())
                 && !combine_craft::is_parts_stat(&a.name)
+                && !bracelet::is_gemstone_stat(&a.name)
         })
     {
         return Err(fail());
     }
     // Only stat-free attributes: the enhance contents are not consulted.
-    if attributes
-        .as_slice()
-        .iter()
-        .all(|a| ["LOOK", "COSTUMELOC", "VALUE"].contains(&a.name.as_str()))
-    {
+    if attributes.as_slice().iter().all(|a| {
+        ["LOOK", "COSTUMELOC", "VALUE", bracelet::GEMSTONE_INFO].contains(&a.name.as_str())
+    }) {
         return Ok(out);
     }
     let contents = assets.enhance.as_ref().ok_or_else(fail)?;
@@ -268,6 +270,25 @@ pub(super) fn equipment_with(
         };
         let Some(lines) =
             combine_craft::parts_stat_entity(combine, &a.value, a.arg).map_err(|_| fail())?
+        else {
+            continue;
+        };
+        let mut stat = ItemStat::default();
+        for (name, value) in lines {
+            stat.set(Some(&name.encode_utf16().collect::<Vec<_>>()), value)
+                .map_err(|_| fail())?;
+        }
+        out.stat.add(Some(&stat)).map_err(|_| fail())?;
+    }
+    // GemstoneStat entities (GS_<slot>): the gemstone's stat plus its rolled deltas.
+    for a in attributes.as_slice() {
+        if !bracelet::is_gemstone_stat(&a.name) {
+            continue;
+        }
+        let Some(lines) = contents
+            .bracelet()
+            .gemstone_stat(&a.value, a.arg2)
+            .map_err(|_| fail())?
         else {
             continue;
         };

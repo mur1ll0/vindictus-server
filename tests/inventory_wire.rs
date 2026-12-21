@@ -109,6 +109,9 @@ fn framework_inventory_snapshots_match_all_envelopes_and_roundtrip() {
                 | Kind::RequestItemCombination
                 | Kind::ItemCombinationResult
                 | Kind::RequestPartChanging
+                | Kind::RequestBraceletCombination
+                | Kind::RequestGemstoneRollback
+                | Kind::BraceletCombinationResult
                 | Kind::DecomposeItem
                 | Kind::DecomposeItemResult
                 | Kind::ManufactureLevelUp

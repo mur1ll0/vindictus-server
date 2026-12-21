@@ -21,6 +21,7 @@ pub mod passport;
 pub mod pet;
 pub mod user_login_return;
 
+pub mod bracelet;
 pub mod character_class;
 pub mod character_data;
 pub mod combine_craft;

@@ -4377,3 +4377,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: LV14 (primeiro item feito pelo operador; atualizar pelo launcher e jogar pendentes).
 - Commits: (este)
 - Pendente / próxima ação: operador roda o restante do LV14.
+
+## 2026-12-20 — BR1: Bracelet Crafting (relato MiriLab)
+- Feito: causa do relato — o cliente recusava a `bracelet_gold` na janela do Bracelet Crafting sem enviar mensagem (logs do `game` e `heroes_*.log` sem nada); a pulseira estava sem atributos, e no original `ItemRequestProperty.Build_Common` sempre cria `GEMSTONEINFO` em itens `BRACELET` (`AddGemstoneInfo`, slots por `ExtraData` e FeatureMatrix `BraceletSlot*`/`BraceletGemstoneTypeProbability`). Novo `src/domain/bracelet.rs` (sorteio dos slots, `RequestBraceletCombinationProcessor`, `VariableStatExtraction`, `RequestGemstoneRollbackProcessor`, `GemstoneStat`); `export_item_enhance.py` formato 10 (`bracelet_classes`, `gemstones`, chaves Bracelet*); `item_enhance.rs` carrega; `minimum_give::with_gemstone_info` na criação de itens; `minimum_item_stat` aceita `GEMSTONEINFO` e soma `GS_<slot>`; protocolo 33/34/27 (`inventory.rs`, oráculo `ItemSyncWireOracle.cs`, fixture regenerada); handler `minimum_bracelet.rs` e despacho no `lab_frontend` (estado de rollback por conexão). Pulseira da MiriLab reparada no banco do laboratório (`GEMSTONEINFO` `0;0;1;0;2;0;3;0`, único resultado possível para 4 slots com duplicação 1).
+- Verificação: exportador 4 testes Python OK; `cargo test --lib` (5 testes `domain::bracelet`), `item_sync_wire` 5 e `inventory_wire` 3 (oráculo 2514 casos x86 = x64, sem avisos), `item_enhance` 6, PostgreSQL filtrado 61 (`minimum_give`/enhance) OK; `cargo fmt --check` limpo; `item-enhance.json` reexportado (só versão, `features` e as chaves novas mudaram; backup em `.cache/private-content-items-backup/bracelet-br1`); `docker compose build game` e `up -d --wait` OK, `game` carregou o perfil. Logs em `.cache/verification/bracelet-*`.
+- Cliente: `docs/client-tests/B3-equipamento.md` BR1 (pendente; relogar a MiriLab).
+- Commits: (este)
+- Pendente / próxima ação: operador roda o B3 BR1 no cliente.

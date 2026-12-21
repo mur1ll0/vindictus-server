@@ -359,3 +359,12 @@ Pré-condições: `game` reconstruído com este passo; personagem com a coleta a
 - [ ] Com a peça do bônus (`orb_lvl2`) numa pedra `gathering_s3ep1` → às vezes o aviso "habilidade de item ativada" e um `gathering_orb_lvl2` a mais, além do item normal.
 - [ ] Sem a coleta aprendida → aviso de pontos de coleta insuficientes.
 Limites conhecidos: a coleta em grupo está no roteiro B5 (`B5-multijogador.md`, MP9); a fadiga (`HasRewardPanalty`) não existe na região. O texto exato dos avisos vem do cliente (relatar o que aparece).
+
+### BR1 — Bracelet Crafting (gemas na pulseira)
+Pré-condições: `game` reconstruído com este passo e perfil `item-enhance.json` republicado (formato 10); pulseira (`bracelet_skin`/`copper`/`silver`/`gold`, 1 a 4 slots) obtida depois do passo, ou a `bracelet_gold` da MiriLab já reparada; gemas (`gemstone_<tipo>_rank5` custa 5.000 de ouro; `rank3` 98.500) e ouro suficiente.
+- [ ] General Store → Bracelet Crafting → arrastar a pulseira → a janela aceita e mostra os slots (a `bracelet_gold` tem os quatro tipos: diamante, safira, rubi, esmeralda).
+- [ ] Arrastar uma gema para o slot do mesmo tipo e confirmar → ouro e uma gema consumidos, o slot fica preenchido, os bônus aparecem no tooltip da pulseira e ela fica vinculada (não negociável).
+- [ ] Gema de tipo diferente do slot → recusada; ouro insuficiente → recusada sem consumir nada.
+- [ ] Pulseira equipada com gema → os atributos da personagem sobem (ATK/MATK/DEF/HP da gema).
+- [ ] Trocar a gema de um slot preenchido (se o cliente oferecer) → novo sorteio dos bônus; se oferecer "manter o anterior", os bônus antigos voltam.
+Limites conhecidos: pulseiras criadas antes deste passo não têm slots (o servidor antigo nunca as criava assim); a da MiriLab foi reparada no banco do laboratório.

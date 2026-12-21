@@ -405,6 +405,35 @@ struct ChangingMaterialRow {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct BraceletClassRow {
+    source_index: usize,
+    #[serde(deserialize_with = "nullable")]
+    item_utf16: Option<PrivateText>,
+    #[serde(deserialize_with = "nullable")]
+    category_utf16: Option<PrivateText>,
+    #[serde(deserialize_with = "nullable")]
+    extra_data: Option<PrivateText>,
+    #[serde(deserialize_with = "nullable")]
+    feature: Option<String>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct GemstoneRow {
+    source_index: usize,
+    id: i32,
+    #[serde(rename = "type")]
+    kind: i32,
+    #[serde(deserialize_with = "nullable")]
+    item_utf16: Option<PrivateText>,
+    grade: i32,
+    combination_price: i32,
+    changing_price: i32,
+    stats: [i32; 18],
+    #[serde(deserialize_with = "nullable")]
+    feature: Option<String>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct AbilityRow {
     source_index: usize,
     id: i32,
@@ -455,6 +484,8 @@ pub struct Profile {
     ability_groups: Vec<AbilityGroupRow>,
     abilities: Vec<AbilityRow>,
     changing_material_groups: Vec<ChangingMaterialRow>,
+    bracelet_classes: Vec<BraceletClassRow>,
+    gemstones: Vec<GemstoneRow>,
     features: Vec<Feature>,
 }
 
@@ -516,6 +547,8 @@ pub struct Contents {
     skill_enhance_groups: BTreeMap<String, Vec<i32>>,
     /// Combine Craft crafts, parts, VariableStatInfo and abilities.
     combine: crate::domain::combine_craft::Contents,
+    /// Bracelet/gemstone ItemClassInfo rows, GemstoneInfo and the slot settings.
+    bracelet: crate::domain::bracelet::Contents,
 }
 
 /// RecipeID, Target rows (AddItem sums) and Material rows (priced when used).
@@ -634,8 +667,12 @@ impl Profile {
             + p.variable_stats.len()
             + p.ability_groups.len()
             + p.abilities.len()
-            + p.changing_material_groups.len();
-        if p.format_version != 9
+            + p.changing_material_groups.len()
+            + p.bracelet_classes.len()
+            + p.gemstones.len();
+        if p.format_version != 10
+            || !ordered(&p.bracelet_classes, |r| r.source_index)
+            || !ordered(&p.gemstones, |r| r.source_index)
             || !ordered(&p.changing_material_groups, |r| r.source_index)
             || combine_rows > 65536
             || !ordered(&p.combine_crafts, |r| r.source_index)
@@ -1110,6 +1147,7 @@ impl Profile {
             }
         }
         out.combine = self.combine(&policy)?;
+        out.bracelet = self.bracelet(&policy)?;
         out.policy = Some(policy);
         Ok(out)
     }
@@ -1188,6 +1226,52 @@ impl Profile {
         out.set_changing_materials(changing);
         Ok(out)
     }
+
+    /// The enabled BRACELET/GEMSTONE ItemClassInfo rows, the enabled GemstoneInfo rows and
+    /// the FeatureMatrix values AddGemstoneInfo reads (GetInteger: 0 when unset).
+    fn bracelet(
+        &self,
+        policy: &crate::domain::feature_policy::FeaturePolicy,
+    ) -> Result<crate::domain::bracelet::Contents, MinimumError> {
+        use crate::domain::bracelet as b;
+        let enabled = |f: &Option<String>| policy.is_enabled(f.as_deref()).map_err(|_| fail());
+        let mut classes = Vec::new();
+        for r in &self.bracelet_classes {
+            if enabled(&r.feature)? {
+                classes.push((
+                    key(r.item_utf16.as_ref())?,
+                    key(r.category_utf16.as_ref())?,
+                    text(r.extra_data.as_ref())?,
+                ));
+            }
+        }
+        let mut gemstones = Vec::new();
+        for r in &self.gemstones {
+            if enabled(&r.feature)? {
+                gemstones.push(b::Gemstone {
+                    id: r.id,
+                    kind: r.kind,
+                    item_class: key(r.item_utf16.as_ref())?,
+                    grade: r.grade,
+                    combination_price: r.combination_price,
+                    changing_price: r.changing_price,
+                    stats: r.stats,
+                });
+            }
+        }
+        let settings = b::SlotSettings {
+            duplication_count: policy
+                .get_integer("BraceletSlotTypeDuplicationCount")
+                .unwrap_or(0),
+            duplication_probability: policy
+                .get_integer("BraceletSlotTypeDuplicationProbability")
+                .unwrap_or(0),
+            type_probability: policy
+                .get_string("BraceletGemstoneTypeProbability")
+                .to_owned(),
+        };
+        b::Contents::new(classes, gemstones, settings).map_err(|_| fail())
+    }
 }
 
 impl Contents {
@@ -1259,6 +1343,10 @@ impl Contents {
     /// The Combine Craft contents.
     pub fn combine(&self) -> &crate::domain::combine_craft::Contents {
         &self.combine
+    }
+    /// The bracelet and gemstone contents.
+    pub fn bracelet(&self) -> &crate::domain::bracelet::Contents {
+        &self.bracelet
     }
     /// GetEnhanceInfo by EnhanceType (a combined item's main part type).
     pub fn info_of(&self, kind: &str, level: i32) -> Option<&EnhanceInfo> {

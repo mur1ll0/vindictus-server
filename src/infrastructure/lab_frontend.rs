@@ -636,6 +636,8 @@ struct Connection {
     guild: super::guild::State,
     /// TitleManager.RankTitles of the entered character (B5 RK3).
     rank_titles: Vec<i32>,
+    /// ItemOwner's bracelet rollback state (the last gemstone change).
+    bracelet_rollback: Option<crate::domain::bracelet::Rollback>,
 }
 impl Connection {
     fn new(runtime: &Runtime, peer: std::net::IpAddr) -> Self {
@@ -666,6 +668,7 @@ impl Connection {
             guild: super::guild::State::Initial,
             rank_titles: Vec::new(),
             replaying: false,
+            bracelet_rollback: None,
         }
     }
     /// PlayerConn.Close: the character leaves the channel and its session ends.
@@ -692,6 +695,7 @@ impl Connection {
         self.daily_at = None;
         self.pet_reset_at = None;
         self.mail_at = None;
+        self.bracelet_rollback = None;
         // PeriodicEventScheduler.OnLogOut.
         self.boost_at = None;
         self.story_at = None;
@@ -7971,6 +7975,122 @@ impl Connection {
                         );
                     }
                     Err(_) => tracing::warn!("minimum part changing refused; nothing written"),
+                }
+                return Ok(());
+            }
+            if matches(
+                category,
+                body,
+                Kind::RequestBraceletCombination.category(),
+                Kind::RequestBraceletCombination.type_id(),
+            ) || matches(
+                category,
+                body,
+                Kind::RequestGemstoneRollback.category(),
+                Kind::RequestGemstoneRollback.type_id(),
+            ) {
+                let kind = if matches(
+                    category,
+                    body,
+                    Kind::RequestBraceletCombination.category(),
+                    Kind::RequestBraceletCombination.type_id(),
+                ) {
+                    Kind::RequestBraceletCombination
+                } else {
+                    Kind::RequestGemstoneRollback
+                };
+                let message = wire::decode_ingress(kind, category, body, DEFAULT_MAX_BODY)
+                    .map_err(|_| RuntimeError::Message)?
+                    .ok_or(RuntimeError::Message)?;
+                let (Some(selected), true) = (
+                    self.selected.as_ref(),
+                    self.password
+                        .as_ref()
+                        .is_some_and(|p| p.selection_allowed(&self.frontend)),
+                ) else {
+                    self.log_unhandled(category, body);
+                    return Ok(());
+                };
+                let cid = selected.cid;
+                let id = self
+                    .frontend
+                    .accepted_identity()
+                    .map_err(|_| RuntimeError::Operation)?;
+                let owner = super::character_lobby::UserKey {
+                    uid: id.nexon_sn,
+                    name: &id.nexon_id,
+                    revision: self
+                        .password
+                        .as_ref()
+                        .ok_or(RuntimeError::Operation)?
+                        .revision(),
+                };
+                let minimum = runtime.minimum.as_ref().ok_or(RuntimeError::Profile)?;
+                let assets = &minimum.assets.current();
+                let outcome = match message {
+                    // ItemServiceProxy forwards both without a FeatureMatrix gate; a request
+                    // with a -1 ID fails without a message.
+                    Message::RequestBraceletCombination(request) => {
+                        if request.bracelet_item_id == -1 || request.gemstone_item_id == -1 {
+                            return Ok(());
+                        }
+                        let ids = minimum
+                            .creation
+                            .entity_ids(2)
+                            .await
+                            .map_err(|_| RuntimeError::Operation)?;
+                        super::minimum_bracelet::combine(
+                            pool,
+                            &owner,
+                            assets,
+                            cid,
+                            &request,
+                            ids,
+                            runtime.item_log_context(assets)?,
+                        )
+                        .await
+                        .map(|c| {
+                            if c.rollback.is_some() {
+                                self.bracelet_rollback = c.rollback;
+                            }
+                            c.packets
+                        })
+                    }
+                    Message::RequestGemstoneRollback(bracelet_id) => {
+                        if bracelet_id == -1 {
+                            return Ok(());
+                        }
+                        super::minimum_bracelet::rollback(
+                            pool,
+                            &owner,
+                            assets,
+                            cid,
+                            bracelet_id,
+                            self.bracelet_rollback.as_ref(),
+                        )
+                        .await
+                        .map(|r| {
+                            if r.clear {
+                                self.bracelet_rollback = None;
+                            }
+                            r.packets
+                        })
+                    }
+                    _ => return Err(RuntimeError::Message),
+                };
+                match outcome {
+                    Ok(packets) => {
+                        for packet in &packets {
+                            send(stream, sender, packet.category, &packet.body).await?;
+                        }
+                        tracing::info!(
+                            categories = ?packets.iter().map(|p| p.category).collect::<Vec<_>>(),
+                            "minimum bracelet combination processed; values omitted"
+                        );
+                    }
+                    Err(_) => {
+                        tracing::warn!("minimum bracelet combination refused; nothing written")
+                    }
                 }
                 return Ok(());
             }

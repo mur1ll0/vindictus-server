@@ -283,11 +283,16 @@ async fn apply_with(
     {
         return Err(MinimumError::Conflict);
     }
-    // ItemRequestProperty.AddVariableStat: a part requested without VARIABLESTAT gets one.
+    // ItemRequestProperty.Build_Common: a part requested without VARIABLESTAT gets one, a
+    // bracelet without GEMSTONEINFO its gemstone slots.
     let rolled = gives
         .iter()
-        .map(|g| with_variable_stat(assets, g.class, g.attributes))
-        .collect::<Result<Vec<_>, _>>()?;
+        .map(|g| {
+            let variable = with_variable_stat(assets, g.class, g.attributes)?;
+            let base = variable.as_ref().unwrap_or(g.attributes);
+            Ok(with_gemstone_info(assets, g.class, base)?.or(variable))
+        })
+        .collect::<Result<Vec<_>, MinimumError>>()?;
     let rolled_gives: Vec<Request<'_>> = gives
         .iter()
         .zip(&rolled)
@@ -751,6 +756,63 @@ pub(super) fn with_variable_stat(
     list.push(
         item_attribute::Attribute::from_stored(b"VARIABLESTAT", value.as_bytes(), ability, 0)
             .map_err(|_| MinimumError::Conflict)?,
+    );
+    Attributes::new(list)
+        .map(Some)
+        .map_err(|_| MinimumError::Conflict)
+}
+
+/// ItemRequestProperty.AddGemstoneInfo for a BRACELET requested without GEMSTONEINFO: the
+/// request's attributes plus the drawn slots (Arg and Arg2 0). The draws use a
+/// System.Random seeded with (int)Ticks, as the source's `new Random()` is time-seeded.
+/// `None` keeps the request as it is.
+pub(super) fn with_gemstone_info(
+    assets: &Assets,
+    class: &[u8],
+    attributes: &Attributes,
+) -> Result<Option<Attributes>, MinimumError> {
+    use crate::domain::{bracelet, item_colors::ColorRandom};
+    if attributes
+        .as_slice()
+        .iter()
+        .any(|a| a.name.contains(bracelet::GEMSTONE_INFO))
+    {
+        return Ok(None);
+    }
+    let Some(contents) = assets.enhance.as_ref() else {
+        return Ok(None);
+    };
+    let units: Vec<u16> = class
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|c| u16::from_le_bytes(*c))
+        .collect();
+    let Ok(text) = String::from_utf16(&units) else {
+        return Ok(None);
+    };
+    if !contents.bracelet().is_bracelet(&text) {
+        return Ok(None);
+    }
+    let ticks = super::lab_clock::utc_now()
+        .map_err(|_| MinimumError::Conflict)?
+        .ticks();
+    let mut random = ColorRandom::from_seed(ticks as i32);
+    let Some(value) = contents
+        .bracelet()
+        .gemstone_info(&text, &mut || random.next_double())
+    else {
+        return Ok(None);
+    };
+    let mut list = attributes.as_slice().to_vec();
+    list.push(
+        item_attribute::Attribute::from_stored(
+            bracelet::GEMSTONE_INFO.as_bytes(),
+            value.as_bytes(),
+            0,
+            0,
+        )
+        .map_err(|_| MinimumError::Conflict)?,
     );
     Attributes::new(list)
         .map(Some)

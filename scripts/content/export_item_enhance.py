@@ -6,7 +6,8 @@ AntiBindInfo (CalcRequiredBuybackAP), EnchantInfo/EnchantStatInfo/EnchantDiceInf
 ManufactureInfo/ManufactureRecipeInfo/ManufactureMaterialInfo/ManufactureDependencyInfo
 (ManufactureDataContainer), QualityDiceInfo, QualityStatInfo, SkillEnhanceInfo,
 SkillEnhanceMaterialInfo, the SkillInfo.SkillEnhanceGroup texts, CombineCraftInfo, CombineCraftPartsInfo,
-VariableStatInfo, AbilityClassGroupInfo and AbilityClassInfo in provider order, and the region values
+VariableStatInfo, AbilityClassGroupInfo and AbilityClassInfo, the BRACELET/GEMSTONE ItemClassInfo rows and
+GemstoneInfo in provider order, and the region values
 of their features plus CraftPriceRatio. EnchantInfo.MinSuccessRatio/MaxSuccessRatio and
 ManufactureRecipeInfo.ExperienceRequired/GradeRequired come from the original content.
 SuccessRatio comes from the original content (content_overrides). REAL columns are
@@ -236,9 +237,25 @@ def read_package(database, config):
         changing_material_groups = [dict(source_index=i, id=integer(r['ID']), material_utf16=text(r['Material']),
                                          count=integer(r['Count']))
                                     for i, r in enumerate(db.execute('Select * From [ChangingMaterialGroupInfo]'))]
+        # ItemRequestProperty.AddGemstoneInfo and RequestBraceletCombinationProcessor: every
+        # ItemClassInfo row of a class that has a BRACELET or GEMSTONE row (the effective row
+        # is the last enabled one, ToDictionary_OverwriteDuplicated), with its Category and
+        # ExtraData (a bracelet's slot count), and GemstoneInfo (stats as GetGemstoneStatInfo).
+        def extra(v):
+            return None if v is None else text(v if isinstance(v, str) else str(v), 256)
+        bracelet_classes = [dict(source_index=i, item_utf16=text(r['ItemClass']), category_utf16=text(r['Category']),
+                                 extra_data=extra(r['ExtraData']), feature=r['Feature'])
+                            for i, r in enumerate(db.execute(
+                                'Select * From [ItemClassInfo] Where ItemClass In (Select ItemClass From [ItemClassInfo] '
+                                "Where Category In ('BRACELET','GEMSTONE'))"))]
+        gemstones = [dict(source_index=i, id=integer(r['ID']), type=integer(r['Type']), item_utf16=text(r['ItemClass']),
+                          grade=integer(r['Grade']), combination_price=integer(r['CombinationPrice']),
+                          changing_price=integer(r['ChangingPrice']), stats=[integer(r[k]) for k in PART_STATS],
+                          feature=r['Feature'])
+                     for i, r in enumerate(db.execute('Select * From [GemstoneInfo]'))]
         values = region_features(db, config)
     featured = (enhance + server + runes + recipes + anti_bind + manufacture_recipes + combine_crafts
-                + combine_parts + variable_stats)
+                + combine_parts + variable_stats + bracelet_classes + gemstones)
     if any(r['feature'] is not None and not isinstance(r['feature'], str) for r in featured):
         raise ValueError('Enhance feature type')
     # Values read by EnhanceItemByDataProcessor, ItemServiceProxy (CombineCraft gates the
@@ -246,7 +263,8 @@ def read_package(database, config):
     atoms = {'CraftPriceRatio', 'EnhanceSuccessBonus', 'EnhanceSuccessBonus_Limit', 'Event_enhance_a_shot',
              'Event_enhance_change_ratio', 'Enhance_Ferghus_v2', 'RestoreItem', 'RestoreItemCount',
              'EnchantSuccessBonus', 'Enchant_DestructibleItems', 'manufacture_event_exp', 'SkillEnhance',
-             'CombineCraft', 'SpiritInjection'}
+             'CombineCraft', 'SpiritInjection', 'BraceletSlotTypeDuplicationCount',
+             'BraceletSlotTypeDuplicationProbability', 'BraceletGemstoneTypeProbability', 'BraceletMaxSlotCount'}
     for r in featured:
         atoms |= feature_atoms(r['feature'] or '')
     if len(atoms) > 256 or any(not k.isascii() or not k or len(k) > 256 for k in atoms):
@@ -256,7 +274,7 @@ def read_package(database, config):
         raise ValueError('Enhance feature value bound')
     if digest(database) != manifest['database_sha256'] or digest(config) != manifest['config_sha256']:
         raise ValueError('Enhance source changed during export')
-    return dict(format_version=9, source='heroesContents.item-enhance', database_sha256=manifest['database_sha256'],
+    return dict(format_version=10, source='heroesContents.item-enhance', database_sha256=manifest['database_sha256'],
                 config_sha256=manifest['config_sha256'], equips=equips, classes=classes, enhance=enhance,
                 stats=stats, server=server, bonus=bonus, instead=instead, runes=runes, rune_extra=rune_extra,
                 recipes=recipes, craft_shops=craft_shops, anti_bind=anti_bind, enchant=enchant, enchant_stats=enchant_stats,
@@ -266,7 +284,8 @@ def read_package(database, config):
                 skill_enhance_materials=skill_enhance_materials, skill_enhance_groups=skill_enhance_groups,
                 combine_crafts=combine_crafts, combine_parts=combine_parts, variable_stats=variable_stats,
                 ability_groups=ability_groups, abilities=abilities,
-                changing_material_groups=changing_material_groups, features=features)
+                changing_material_groups=changing_material_groups, bracelet_classes=bracelet_classes,
+                gemstones=gemstones, features=features)
 
 
 def main():

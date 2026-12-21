@@ -609,6 +609,67 @@ fn check_inventory(kind: Kind, case: &Value, n: usize) {
         Some(Message::DecomposeItem(id)) => {
             assert_eq!(id, f["ItemID"].as_i64().unwrap(), "case {n}");
         }
+        Some(Message::RequestBraceletCombination(c)) => {
+            assert_eq!(
+                c.bracelet_item_id,
+                f["BreaceletItemID"].as_i64().unwrap(),
+                "case {n}"
+            );
+            assert_eq!(
+                c.gemstone_item_id,
+                f["GemstoneItemID"].as_i64().unwrap(),
+                "case {n}"
+            );
+            assert_eq!(
+                i64::from(c.gemstone_index),
+                f["GemstoneIndex"].as_i64().unwrap(),
+                "case {n}"
+            );
+            assert_eq!(
+                c.is_changing,
+                f["IsChanging"].as_bool().unwrap(),
+                "case {n}"
+            );
+        }
+        Some(Message::RequestGemstoneRollback(id)) => {
+            assert_eq!(id, f["BraceletItemID"].as_i64().unwrap(), "case {n}");
+        }
+        Some(Message::BraceletCombinationResult(r)) => {
+            let dict = |v: &Value| {
+                v.as_array().map(|o| {
+                    o.iter()
+                        .map(|p| {
+                            (
+                                p["key"].as_str().unwrap().to_owned(),
+                                i32::try_from(p["value"].as_i64().unwrap()).unwrap(),
+                            )
+                        })
+                        .collect::<Vec<_>>()
+                })
+            };
+            assert_eq!(
+                r.bracelet_item_id,
+                f["BraceletItemID"].as_i64().unwrap(),
+                "case {n}"
+            );
+            assert_eq!(
+                r.gemstone_item_id,
+                f["GemstoneItemID"].as_i64().unwrap(),
+                "case {n}"
+            );
+            assert_eq!(
+                i64::from(r.result_code),
+                f["ResultCode"].as_i64().unwrap(),
+                "case {n}"
+            );
+            assert_eq!(
+                r.result_message.as_deref(),
+                f["ResultMessage"].as_str(),
+                "case {n}"
+            );
+            assert_eq!(r.previous_stat.0, dict(&f["PreviousStat"]), "case {n}");
+            assert_eq!(r.new_stat.0, dict(&f["newStat"]), "case {n}");
+        }
         Some(Message::DecomposeItemResult(r)) => {
             let list = f["GiveItemClassList"].as_array().map(|l| {
                 l.iter()
@@ -1509,6 +1570,9 @@ fn framework_item_sync_envelopes_match_x86_x64() {
         Kind::RequestItemCombination,
         Kind::ItemCombinationResult,
         Kind::RequestPartChanging,
+        Kind::RequestBraceletCombination,
+        Kind::RequestGemstoneRollback,
+        Kind::BraceletCombinationResult,
         Kind::DecomposeItem,
         Kind::DecomposeItemResult,
     ] {
@@ -1516,7 +1580,7 @@ fn framework_item_sync_envelopes_match_x86_x64() {
     }
     for profile in profiles {
         let cases = profile["wire_cases"].as_array().unwrap();
-        assert_eq!(cases.len(), 2484);
+        assert_eq!(cases.len(), 2514);
         for (n, case) in cases.iter().enumerate() {
             match case["kind"].as_str().unwrap() {
                 "update_inventory_info" => check_inventory(Kind::UpdateInventoryInfo, case, n),
@@ -1622,6 +1686,15 @@ fn framework_item_sync_envelopes_match_x86_x64() {
                 }
                 "item_combination_result" => check_inventory(Kind::ItemCombinationResult, case, n),
                 "request_part_changing" => check_inventory(Kind::RequestPartChanging, case, n),
+                "request_bracelet_combination" => {
+                    check_inventory(Kind::RequestBraceletCombination, case, n)
+                }
+                "request_gemstone_rollback" => {
+                    check_inventory(Kind::RequestGemstoneRollback, case, n)
+                }
+                "bracelet_combination_result" => {
+                    check_inventory(Kind::BraceletCombinationResult, case, n)
+                }
                 "decompose_item" => check_inventory(Kind::DecomposeItem, case, n),
                 "decompose_item_result" => check_inventory(Kind::DecomposeItemResult, case, n),
                 "manufacture_level_up" => check_inventory(Kind::ManufactureLevelUp, case, n),

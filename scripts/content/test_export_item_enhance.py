@@ -6,7 +6,7 @@ from export_item_enhance import read_package, digest
 SCHEMA = (
     'CREATE TABLE FeatureMatrix(Feature TEXT,"STUDY-A" TEXT);'
     'CREATE TABLE EquipItemInfo(ItemClass TEXT,Feature TEXT,EnhanceType TEXT,Enchantable tinyint,QualityType nvarchar);'
-    'CREATE TABLE ItemClassInfo(ItemClass TEXT,Feature TEXT,MaxStack INTEGER,Storage INTEGER,Bind TEXT,TradeOnBind TEXT,MaxAntiBind INT,RequiredLevel INT,ExpireIn INT,Rarity INT);'
+    'CREATE TABLE ItemClassInfo(ItemClass TEXT,Feature TEXT,MaxStack INTEGER,Storage INTEGER,Bind TEXT,TradeOnBind TEXT,MaxAntiBind INT,RequiredLevel INT,ExpireIn INT,Rarity INT,Category TEXT,ExtraData TEXT);'
     'CREATE TABLE EnhanceRuneInfo(ItemClass nvarchar,ReleationNum INT,MinEnhanceLevel INT,MaxEnhanceLevel INT,Feature nvarchar,ConfirmationDesc nvarchar);'
     'CREATE TABLE EnhanceRuneExtraInfo(ReleationNum INT,SuccessRatio float,IsUseItemSuccessRatio bit,IsDestoryOnSuccess bit,IsResetRankOnFail bit,ForceRankDownOnFail INT);'
     'CREATE TABLE RecipeMaterialInfo(RecipeID nvarchar,ItemClass nvarchar,Num INT,Type tinyint,Feature nvarchar);'
@@ -42,6 +42,9 @@ SCHEMA = (
     'CREATE TABLE AbilityClassInfo(ID INT,AbilityClass varchar,Event INT,Arg1 varchar,Arg2 varchar,Arg3 INT,'
     'TargetQuestGroupID varchar);'
     'CREATE TABLE ChangingMaterialGroupInfo(ID INT,Material varchar,Count INT);'
+    'CREATE TABLE GemstoneInfo(ID INT,Type INT,ItemClass varchar,Grade INT,CombinationPrice INT,ChangingPrice INT,ATK INT,'
+    'ATK_Speed INT,Critical INT,Balance INT,MATK INT,DEF INT,Res_Critical INT,PVP_ATK INT,PVP_MATK INT,PVP_DEF INT,STR INT,'
+    'DEX INT,INT INT,WILL INT,LUCK INT,HP INT,STAMINA INT,TOWN_SPEED INT,Feature varchar);'
 )
 
 
@@ -68,7 +71,8 @@ def fill(db, ratio):
     db.executemany('INSERT INTO EnhanceStatInfo VALUES (?,?,?,?,?,?)', [('SWORD', 1, 'ATK', 'Add', 50.0, 'ATK'), ('SWORD', 1, 'Weight', 'Multiply', -0.1, 'Weight')])
     db.executemany('INSERT INTO EnhanceServerInfo VALUES (?,?,?,?)', [('1', 1, ratio, '!zhCN'), ('9', 9, ratio, '!zhCN')])
     db.execute('INSERT INTO EnhanceBonusServerInfo VALUES (?,?,?,?)', ('gevne', 3.3, 1, 15))
-    db.executemany('INSERT INTO ItemClassInfo VALUES (?,?,?,?,?,?,?,?,?,?)', [('sword', None, 1, 1, None, None, 3, 1, None, 3), ('stone', None, 99, 1, None, None, 0, 1, None, 1)])
+    db.executemany('INSERT INTO ItemClassInfo VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', [('sword', None, 1, 1, None, None, 3, 1, None, 3, 'WEAPON', None), ('stone', None, 99, 1, None, None, 0, 1, None, 1, 'MATERIAL', None), ('bracelet_gold', None, 1, 1, None, None, 0, 1, None, 1, 'BRACELET', 4), ('gemstone_ruby_rank5', 'enEU', 10, 1, None, None, 0, 1, None, 1, 'GEMSTONE', None)])
+    db.execute('INSERT INTO GemstoneInfo VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', (9, 2, 'gemstone_ruby_rank5', 5, 5000, 5001, 5, 0, 0, 0, 5, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 75, 0, 0, None))
     db.executemany('INSERT INTO EnhanceRuneInfo VALUES (?,?,?,?,?,?)', [('rune', 0, 4, 15, 'enEU', None)])
     db.executemany('INSERT INTO EnhanceRuneExtraInfo VALUES (?,?,?,?,?,?)', [(0, '.4', 0, 1, 0, 0)])
     db.executemany('INSERT INTO RecipeMaterialInfo VALUES (?,?,?,?,?)', [('recipe_sword', 'sword', 1, 0, None), ('recipe_sword', 'stone', 4, 1, None)])
@@ -123,8 +127,8 @@ class ItemEnhanceExportTests(unittest.TestCase):
         self.assertEqual(p['stats'][1]['value'], single(-0.1))
         self.assertEqual([e['enhance_type'] for e in p['equips']], ['SWORD'.encode('utf-16-le').hex(), None])
         self.assertEqual(p['bonus'][0]['bonus'], struct.pack('>d', 3.3).hex())
-        self.assertEqual(sorted(f['key'] for f in p['features']), ['CombineCraft', 'CraftPriceRatio', 'Delia', 'Disable', 'EnchantSuccessBonus', 'Enchant_DestructibleItems', 'EnhanceSuccessBonus', 'EnhanceSuccessBonus_Limit', 'Enhance_Ferghus_v2', 'Event_enhance_a_shot', 'Event_enhance_change_ratio', 'RestoreItem', 'RestoreItemCount', 'S3_CraftRenewal', 'SkillEnhance', 'SpiritInjection', 'enEU', 'manufacture_event_exp', 'zhCN'])
-        self.assertEqual([c['max_anti_bind'] for c in p['classes']], [3, 0])
+        self.assertEqual(sorted(f['key'] for f in p['features']), ['BraceletGemstoneTypeProbability', 'BraceletMaxSlotCount', 'BraceletSlotTypeDuplicationCount', 'BraceletSlotTypeDuplicationProbability', 'CombineCraft', 'CraftPriceRatio', 'Delia', 'Disable', 'EnchantSuccessBonus', 'Enchant_DestructibleItems', 'EnhanceSuccessBonus', 'EnhanceSuccessBonus_Limit', 'Enhance_Ferghus_v2', 'Event_enhance_a_shot', 'Event_enhance_change_ratio', 'RestoreItem', 'RestoreItemCount', 'S3_CraftRenewal', 'SkillEnhance', 'SpiritInjection', 'enEU', 'manufacture_event_exp', 'zhCN'])
+        self.assertEqual([c['max_anti_bind'] for c in p['classes']], [3, 0, 0, 0])
         self.assertEqual((p['enchant'][0]['min_ratio'], p['enchant'][0]['max_ratio'], p['enchant'][0]['is_prefix']), (50, 80, True))
         self.assertEqual(p['enchant_stats'][0]['order'], 1)
         self.assertEqual(p['enchant_dice'][0]['max'], 10)
@@ -148,7 +152,7 @@ class ItemEnhanceExportTests(unittest.TestCase):
 
     def test_combine_craft_rows_keep_their_features_and_groups(self):
         p = read_package(self.db, self.config)
-        self.assertEqual(p['format_version'], 9)
+        self.assertEqual(p['format_version'], 10)
         craft = p['combine_crafts'][0]
         self.assertEqual(craft['feature'], 'Disable')
         self.assertEqual(craft['groups'][2], ['apart3'.encode('utf-16-le').hex(), None])
@@ -162,6 +166,17 @@ class ItemEnhanceExportTests(unittest.TestCase):
                          (2000, 'combine_material_sign_lv1'.encode('utf-16-le').hex()))
         self.assertEqual([(g['id'], g['count']) for g in p['changing_material_groups']], [(3, 320000), (3, 15)])
         self.assertIn('Disable', [f['key'] for f in p['features']])
+
+    def test_bracelet_and_gemstone_rows(self):
+        p = read_package(self.db, self.config)
+        rows = [(bytes.fromhex(r['item_utf16']).decode('utf-16-le'), bytes.fromhex(r['category_utf16']).decode('utf-16-le'),
+                 r['extra_data'] and bytes.fromhex(r['extra_data']).decode('utf-16-le'), r['feature']) for r in p['bracelet_classes']]
+        self.assertEqual(rows, [('bracelet_gold', 'BRACELET', '4', None), ('gemstone_ruby_rank5', 'GEMSTONE', None, 'enEU')])
+        gem = p['gemstones'][0]
+        self.assertEqual((gem['id'], gem['type'], gem['grade'], gem['combination_price'], gem['changing_price']), (9, 2, 5, 5000, 5001))
+        # PART_STATS order: STR, DEX, INT, LUCK, WILL, HP, STAMINA, ATK, DEF, MATK, ...
+        self.assertEqual(gem['stats'][5:10], [75, 0, 5, 6, 5])
+        self.assertIn('BraceletGemstoneTypeProbability', [f['key'] for f in p['features']])
 
     def test_a_null_single_is_refused(self):
         with contextlib.closing(sqlite3.connect(self.db)) as db:

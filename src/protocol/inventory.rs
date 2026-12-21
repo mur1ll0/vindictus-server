@@ -69,6 +69,9 @@ pub enum Kind {
     RequestItemCombination,
     ItemCombinationResult,
     RequestPartChanging,
+    RequestBraceletCombination,
+    RequestGemstoneRollback,
+    BraceletCombinationResult,
     DecomposeItem,
     DecomposeItemResult,
     ManufactureLevelUp,
@@ -172,6 +175,9 @@ impl Kind {
             Self::RequestItemCombination => 30,
             Self::ItemCombinationResult => 32,
             Self::RequestPartChanging => 31,
+            Self::RequestBraceletCombination => 33,
+            Self::RequestGemstoneRollback => 34,
+            Self::BraceletCombinationResult => 27,
             Self::DecomposeItem => 64,
             Self::DecomposeItemResult => 65,
             Self::ManufactureLevelUp => 361,
@@ -275,6 +281,9 @@ impl Kind {
             Self::RequestItemCombination => 0x6f5039cc_7b68_3663_a840_7e815d473369,
             Self::ItemCombinationResult => 0xa17b6249_902f_376c_9b9b_8c37a41b6a2d,
             Self::RequestPartChanging => 0xb465a74f_e290_3d36_8e9d_6b5891caa627,
+            Self::RequestBraceletCombination => 0x8a3dc6cb_742b_3512_a78b_125d6f6139c0,
+            Self::RequestGemstoneRollback => 0x4a3c2168_df45_385a_bb70_e87ddd461f38,
+            Self::BraceletCombinationResult => 0xb04ed2b6_4d08_3fbd_9fb7_59ba85f0a481,
             Self::DecomposeItem => 0x29250f9f_cfa7_3c3b_83e8_9d81faa58ede,
             Self::DecomposeItemResult => 0x47016df8_edc2_30cd_8769_78de2991587e,
             Self::ManufactureLevelUp => 0x4b8c26ec_6412_3016_b31e_157b18638117,
@@ -477,6 +486,10 @@ pub enum Message {
     RequestItemCombination(RequestItemCombination),
     ItemCombinationResult(ItemCombinationResult),
     RequestPartChanging(RequestPartChanging),
+    RequestBraceletCombination(RequestBraceletCombination),
+    /// RequestGemstoneRollbackMessage.BraceletItemID.
+    RequestGemstoneRollback(i64),
+    BraceletCombinationResult(BraceletCombinationResult),
     /// DecomposeItemMessage: ItemID.
     DecomposeItem(i64),
     DecomposeItemResult(DecomposeItemResult),
@@ -727,6 +740,27 @@ pub struct RequestPartChanging {
     pub combined_item_id: i64,
     pub target_index: i32,
     pub part_id: i64,
+}
+/// RequestBraceletCombinationMessage (ServiceCore.EndPointNetwork.Item): BreaceletItemID,
+/// GemstoneItemID, GemstoneIndex, IsChanging.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RequestBraceletCombination {
+    pub bracelet_item_id: i64,
+    pub gemstone_item_id: i64,
+    pub gemstone_index: i32,
+    pub is_changing: bool,
+}
+/// BraceletCombinationResultMessage (ServiceCore.EndPointNetwork.Item): BraceletItemID,
+/// GemstoneItemID, ResultCode, ResultMessage (the BraceletCombinationResultCode name),
+/// PreviousStat and newStat.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BraceletCombinationResult {
+    pub bracelet_item_id: i64,
+    pub gemstone_item_id: i64,
+    pub result_code: i32,
+    pub result_message: Option<String>,
+    pub previous_stat: super::mission::StrDict<i32>,
+    pub new_stat: super::mission::StrDict<i32>,
 }
 /// DecomposeItemResultMessage: GiveItemClassList and ResultEXP (DecomposeItemResultEXP as
 /// Int32: fail, increase, not_increase, not_increase_already_max, part_extract).
@@ -1148,6 +1182,9 @@ impl Message {
             Self::RequestItemCombination(_) => Kind::RequestItemCombination,
             Self::ItemCombinationResult(_) => Kind::ItemCombinationResult,
             Self::RequestPartChanging(_) => Kind::RequestPartChanging,
+            Self::RequestBraceletCombination(_) => Kind::RequestBraceletCombination,
+            Self::RequestGemstoneRollback(_) => Kind::RequestGemstoneRollback,
+            Self::BraceletCombinationResult(_) => Kind::BraceletCombinationResult,
             Self::DecomposeItem(_) => Kind::DecomposeItem,
             Self::DecomposeItemResult(_) => Kind::DecomposeItemResult,
             Self::ManufactureLevelUp(_) => Kind::ManufactureLevelUp,
@@ -1462,6 +1499,20 @@ object!(RequestPartChanging {
     combined_item_id,
     target_index,
     part_id
+});
+object!(RequestBraceletCombination {
+    bracelet_item_id,
+    gemstone_item_id,
+    gemstone_index,
+    is_changing
+});
+object!(BraceletCombinationResult {
+    bracelet_item_id,
+    gemstone_item_id,
+    result_code,
+    result_message,
+    previous_stat,
+    new_stat
 });
 object!(DecomposeItemResult {
     give_item_class_list,
@@ -1880,6 +1931,9 @@ pub fn encode(
             Message::RequestItemCombination(v) => v.write(&mut w)?,
             Message::ItemCombinationResult(v) => v.write(&mut w)?,
             Message::RequestPartChanging(v) => v.write(&mut w)?,
+            Message::RequestBraceletCombination(v) => v.write(&mut w)?,
+            Message::RequestGemstoneRollback(v) => v.write(&mut w)?,
+            Message::BraceletCombinationResult(v) => v.write(&mut w)?,
             Message::DecomposeItem(v) => v.write(&mut w)?,
             Message::DecomposeItemResult(v) => v.write(&mut w)?,
             Message::ManufactureLevelUp(v) => v.write(&mut w)?,
@@ -2072,6 +2126,13 @@ fn decode_body(
             }
             Kind::RequestPartChanging => {
                 Message::RequestPartChanging(RequestPartChanging::read(&mut r)?)
+            }
+            Kind::RequestBraceletCombination => {
+                Message::RequestBraceletCombination(RequestBraceletCombination::read(&mut r)?)
+            }
+            Kind::RequestGemstoneRollback => Message::RequestGemstoneRollback(Wire::read(&mut r)?),
+            Kind::BraceletCombinationResult => {
+                Message::BraceletCombinationResult(BraceletCombinationResult::read(&mut r)?)
             }
             Kind::DecomposeItem => Message::DecomposeItem(Wire::read(&mut r)?),
             Kind::DecomposeItemResult => {
