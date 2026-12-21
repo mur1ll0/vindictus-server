@@ -56,7 +56,6 @@ Testes de cliente adiados do B0: aprender skill nova com ouro (B1.2), empilhar p
 Decisões pendentes:
 - Launcher (`docs/future/game-launcher.md` §5): D-L5 assinatura do exe (D-L2, D-L3, D-L4 e D-L6 decididos em 03/11).
 - Social/PvP (`docs/social-systems.md`, `docs/nexon-services-replacement.md`): D-S1 amigos (Messenger próprio recomendado), D-S2 PvP (host jogador recomendado, ou lançador próprio do DS); I-A4, I-P4 e I-P5 opcionais do operador.
-- Memória do cliente (análise de 21/12, queda "Global memory allocation failure" ao carregar o `3_19`): recomprimir para DXT5 as 211 texturas BGRA8888 de 2048² do NA trazidas com a Miri (21–42 MB cada na memória; o 1.69 usa DXT de até 1024²), com ou sem redução para 1024²; pede versão nova do cliente. Paliativo: qualidade de textura um nível abaixo.
 - Customização: poses animadas e rotação dos atores da grade (opcional, comando `cc_create_character_selection_play_sequence` do NA).
 
 ## Blocos do roteiro
@@ -116,6 +115,7 @@ Decisões pendentes:
     - [x] EP7 no laboratório (19/12): arquivos e 15 mapas do NA preparados (1,05 GiB, `.cache/private-assets/content/s3-ep7-donegal-dullahan`) e aplicados na cópia do cliente; raid `quest_s3_ep7_dullahan` (setor 17100 no `3_23`, `QuestSet` 36 revelado, HP escalado pelo Lugh), 18 armas e escudos do Dullahan na loja do Ferghus (350.000), peças e materiais lv95, drops do Dullahan; batalhas livres importadas e ocultas (`S3EP7` desligada). Fora deste corte: armaduras, avatares, `underseal`/`truth`, mecânicas próprias (N95-8), setores das batalhas livres (N95-7), Berbhe, história, Combine Craft.
     - [x] Limite de viagens das raids (20/12): a progressão do painel não conta viagem de fase com `MaxPlayCount`; painel → Ajustes de jogo → Missões (`Event_PlayCount_Unlimited`, `Event_PlayCount_Plus`); cliente N95-2c pendente.
     - Camada N95 ligada pelo marcador `.cache/private-content/stage-imports/enabled` (19/12): o bloqueio dos perfis era um objetivo de fase `_equal` sem `QuestInfo`, corrigido; perfis reexportados e `game` saudável.
+    - [x] Padrão de texturas dos assets importados (21/12, decisão do operador depois da queda por memória no `3_19`): `scripts/client/texture_standard.py` (DXT1/DXT5, lado máximo 2048) no preparador de classe e de fase; Miri 3,24 → 0,70 GB em 276 texturas; cliente C4 MT1 pendente; reduzir para 1024² fica como passo seguinte se a memória voltar a apertar.
     - Ambiente: VS 2026 (18) + Windows SDK 10.0.26100 instalado em 19/12; `cargo` roda dentro do `vcvars64.bat` do VS 18.
     - Decisões do operador (19/12/2026, N95-0): copiar para o laboratório os arquivos do NA do EP5, EP6 e EP7 (fora do Git, `.cache/private-assets`); classe substituta primeiro, mecânicas próprias depois; Berbhe fora do primeiro corte (fases no quadro atual); teto 95; EP5 (Eochaid) como teste do método; armas por loja ou painel até o Combine Craft. Nada acima do nível 95.
 - Recursos futuros do painel (`docs/playable-game-roadmap.md`, seção "Recursos futuros do painel"):

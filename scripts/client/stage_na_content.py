@@ -30,6 +30,7 @@ from pathlib import Path
 import kv_merge
 import mdl_v45_to_v44
 import stage_na_class as sc
+import texture_standard
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'content'))
 import stage_imports  # noqa: E402
@@ -247,6 +248,8 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
         if mdl_v45_to_v44.is_v45(source):
             data = mdl_v45_to_v44.convert(source)
         data = sc.pbs_as_armor(rel, data)
+        if rel.endswith('.vtf'):
+            data = texture_standard.standardize(data)  # the import standard: DXT1/DXT5 within the side limit
         if is_event_script(rel) and known:
             data, removed = without_unknown_events(data, known)
             if removed:
@@ -269,12 +272,13 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
     replaces = []
     for rel in sorted(p for p in na if any(fnmatch.fnmatchcase(p, g) for g in spec.get('replace', ()))):
         source = na[rel].read_bytes()
+        data = texture_standard.standardize(source) if rel.endswith('.vtf') else source
         target = out / 'replace' / rel
         target.parent.mkdir(parents=True, exist_ok=True)
-        if not target.is_file() or sc.sha256(target.read_bytes()) != sc.sha256(source):
-            target.write_bytes(source)
+        if not target.is_file() or sc.sha256(target.read_bytes()) != sc.sha256(data):
+            target.write_bytes(data)
         replaces.append({'path': rel, 'source': na[rel].relative_to(na_root).as_posix(), 'source_sha256': sc.sha256(source),
-                         'sha256': sc.sha256(source), 'bytes': len(source), 'in_169': rel in lab})
+                         'sha256': sc.sha256(data), 'bytes': len(data), 'in_169': rel in lab})
     merges = []
     for rel in SHARED_SCRIPTS + tuple(spec.get('scripts', ())):
         if rel not in na or rel not in lab:

@@ -43,6 +43,23 @@ Objetivo: saber o que já existe, o que vem do NA e o que é código novo, antes
 - `models/`, `materials/` e `scripts/` só são lidos de pacotes listados no índice. Arquivos soltos valem para `scaleform/` e `cfg/`.
 - Volume: a Miri preparou 4.331 arquivos (3,8 GB, 1,27 GiB em pacotes) e levou o jogo a uns 2 GB de memória privada. Com isso
   apareceu um defeito do 1.69 com ponteiros acima de 2 GB (`patch_engine_iocp_sign.py`).
+- **Padrão de texturas** (`scripts/client/texture_standard.py`, 21/12/2026): o cliente 1.69 é um processo de 32 bits (4 GB de
+  endereços) e as texturas dele são DXT1/DXT5 de até 1024². O preparador (`stage_na_class.py`, e `stage_na_content.py` para
+  fases) passa cada `.vtf` por `texture_standard.standardize`:
+  - textura de cor sem compressão (RGBA8888, ABGR8888, RGB888, BGR888, ARGB8888, BGRA8888, BGRX8888; um quadro, uma face,
+    VTF 7.0–7.2) vira **DXT5** se o nível maior tem algum alfa abaixo de 255 e **DXT1** se não tem;
+  - cada nível de *mipmap* do arquivo é comprimido como está (os níveis do NA, não uma cadeia nova); miniatura e cabeçalho
+    ficam; das *flags* só sai a dica `NOCOMPRESS` (`0x40`);
+  - níveis acima do lado máximo (`MAX_SIDE`, 2048; `--max-side` aceita 512 a 4096) são descartados, sem recodificar o que já
+    é DXT;
+  - mapas de cubo, texturas animadas, VTF 7.3+ e outros formatos ficam como estão; a função é idempotente.
+  Uma textura de 2048² cai de 21 MB para 5,3 MB (DXT5) ou 2,7 MB (DXT1). O codificador é próprio (numpy: extremos no eixo
+  principal de cada bloco, para os mapas de normal não perderem detalhe); o `pip install --user numpy` só é preciso na
+  máquina que prepara os arquivos. Árvore preparada antes do padrão: `py -3.13 scripts/client/texture_standard.py --tree
+  .cache/private-assets/classes/<classe> --apply` regrava os arquivos e o `sha256`/`bytes` do manifesto (a chave dos
+  pacotes); depois o aplicador refaz os pacotes. Se a memória voltar a apertar, o passo seguinte é `--max-side 1024`.
+- Como medir a memória do jogo: `PrivateUsage` e `AvailVirtual` do relatório de queda (`Documents\Vindictus EU GM\Report
+  Error`) ou `Get-Process Vindictus` a cada 5 s durante o teste; compare a lista de personagens, a cidade e a fase.
 - Nunca troque um arquivo à mão na cópia: o que precisar mudar entra no preparador ou no aplicador.
 - **Teclas**: a classe nova usa as teclas do EU. O preparador não traz `cfg/` do NA, e o arquivo `cfg/config_<classe>_ex.cfg` é
   gravado pelo jogo a partir do `config_default_ex.cfg` do EU (armadilhas, seção 10).

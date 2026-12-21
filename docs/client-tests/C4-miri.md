@@ -567,3 +567,12 @@ Pré-condições: perfis republicados e cópia do cliente reaplicada (`apply_lab
 - [ ] Treinar → passa ao rank 9 (o AP cai 520); o log do `game` mostra "minimum skill training processed" com `changed=true`.
 - [ ] Relogar → continua no rank 9; não há rank seguinte para treinar.
 Limites conhecidos: ranks 10–12 (níveis 100–120) seguem fora, acima do teto 95.
+
+### MT1 — Texturas do NA no padrão do 1.69 (21/12/2026)
+Causa (relato de 21/12/2026): queda "Global memory allocation failure : 41477904" ao carregar o `3_19`; o processo de 32 bits estava com 3.295 MB privados e 216 MB de endereços livres. As texturas do NA trazidas com a Miri vinham sem compressão (277 BGRA8888, 211 de 2048², 21–42 MB cada); agora são DXT1/DXT5 (`scripts/client/texture_standard.py`).
+Pré-condições: jogo fechado durante a aplicação (feita em 21/12: texturas preparadas de novo e `apply_lab_content_additions.py --apply`); pelo launcher, a versão do cliente que traz os pacotes novos.
+- [ ] Lista de personagens com a `MiriLab` → corpo, cabelo e roupa aparecem como antes (sem peça preta, rosa ou xadrez, sem blocos visíveis de perto).
+- [ ] Cidade: abrir o mercado (aba da Miri), o armazém e trocar peças de equipamento do NA (conjunto da Regina, roupas internas) por uns 4 minutos → as peças aparecem normais nas prévias e no corpo.
+- [ ] Transformação Dragon Knight numa fase → asas, corpo e efeitos como antes.
+- [ ] Entrar na raid do Eochaid (`3_19`) depois dos passos acima → o mapa carrega, sem a mensagem de memória.
+Relato: se alguma peça ficar errada, o nome dela e uma captura; para a memória, o gravador `Get-Process Vindictus` (pedir à sessão) ou, numa queda, o `heroes_*.log` de `Documents\Vindictus EU GM\Report Error`. Esperado: bem abaixo dos 3,3 GB da queda; os números de antes eram ≈ 2,0 GB na lista de personagens e 2,2–2,3 GB na fase.

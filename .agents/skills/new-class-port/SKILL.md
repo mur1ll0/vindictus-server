@@ -10,8 +10,8 @@ description: >
   das 10 classes antigas, nem para trocar a base do projeto pelo cliente NA.
 metadata:
   author: vindictus-server (escrita a partir dos portes da Delia e da Miri)
-  version: "2.1.0"
-  date: 2026-11-02
+  version: "2.2.0"
+  date: 2026-12-21
 ---
 
 # Porte de uma classe nova do cliente NA para o 1.69
@@ -53,6 +53,8 @@ Detalhes, comandos e o que muda da Delia para a Miri: `references/procedimento.m
 0. **Medir** a classe no NA e no 1.69 (conteúdo, arquivos, scripts, chaves e comandos novos); nada é patch.
 1. **Conteúdo** do cliente: `stage_na_class.py` prepara os arquivos e as transformações (manifesto com origem e SHA-256) e
    `apply_lab_content_additions.py`, o único gravador da cópia, monta pacotes e mesclagens. Só com decisão do operador.
+   Toda textura importada sai no **padrão de texturas** (`texture_standard.py`: DXT1/DXT5, lado máximo 2048); ver a
+   armadilha "Texturas sem compressão do NA" abaixo.
 2. **`heroes.db3` e conteúdo do servidor**: `class_imports.py` converte as linhas do NA para o esquema 1.69 (máscara
    `1 << índice`, região, booleanos, máscara 2047, textos, conjuntos) para servidor e cliente.
 3. **Dados de criação** no servidor Rust: `class_additions.json`, exportação, `minimum-creation-assets.json`,
@@ -122,6 +124,11 @@ Evidência e passo de cada uma: `references/armadilhas.md`.
 - **Sem mudança de estado dentro de *callbacks***: não dispare eventos da máquina de UI dentro do *callback*
   de uma fala ou diálogo, nem reconstrua o modelo dentro do despacho de eventos de animação; adie para o
   *think* ou para o caminho original (C3-21, passo 46).
+- **Texturas sem compressão do NA esgotam o processo de 32 bits**: o NA é 64 bits e traz texturas BGRA8888 de 2048²
+  (21–42 MB cada na memória; as do 1.69 são DXT de até 1024²). A Miri levou o jogo de 1,0 para 2,0 GB na lista de
+  personagens e a 3,3 GB depois de janelas da cidade, até "Global memory allocation failure" numa carga de mapa
+  (21/12/2026). O preparador já padroniza cada `.vtf` (`texture_standard.standardize`); uma árvore preparada antes do
+  padrão passa por `texture_standard.py --tree <pasta> --apply`. Nunca traga `.vtf` do NA por outro caminho.
 - **Memória antes de código**: depois de uma correção sem efeito, leia a memória do jogo
   (`lab_memory.py`) em vez de empilhar hipóteses estáticas (D8g, passo 43, C3-21 → C3-22).
 - **Heredocs do Bash quebram escapes de *bytes*** (`\x..`, `\\`): grave *scripts* com a ferramenta de

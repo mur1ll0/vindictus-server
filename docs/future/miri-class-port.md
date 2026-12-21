@@ -258,6 +258,7 @@ Cada mudança de conteúdo da classe passa pelo mesmo ciclo. Os três primeiros 
 - **`CharacterClassInfo`/`CharacterBaseLoadInfo`** copiados da Delia (a carga por nível passou a valer no servidor em 19/12/2026, B3 PW1); dados iniciais (`class_additions.json`) são escolha de laboratório.
 - **Arma**: `weapon_greatsword` com os subtipos `10100 + n` e os rastros da Draker, sem a entidade `weapon_draker` do NA.
 - **Memória**: o conteúdo da Miri leva o jogo a uns 2 GB privados (motivo do patch IOCP).
+- **Texturas no padrão do 1.69** (21/12/2026): 277 `.vtf` do NA vinham em BGRA8888 sem compressão (3,1 GB; 211 de 2048², 21–42 MB cada na memória), e o jogo de 32 bits chegou a 3,3 GB e caiu com "Global memory allocation failure" ao carregar o `3_19`. `scripts/client/texture_standard.py` (chamado pelo preparador) deixa toda textura importada em DXT1/DXT5 com lado máximo 2048: 276 texturas da Miri foram de 3,24 GB para 0,70 GB e 15 do conteúdo N95 de 43 MB para 9 MB. Roteiro C4 MT1.
 - **Tempo do `start-lab.bat`**: qualquer arquivo preparado de novo muda o `classes_sha256` e refaz as 14 exportações (cerca de 12 min).
 - Sem relato isolado no cliente: MI1–MI3 e MI30–MI36.
 

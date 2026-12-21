@@ -128,6 +128,11 @@ Tabela completa de sintoma → causa: `docs/future/miri-class-port.md` 3.4. As q
 - **Escolher efeito pelo nome da sequência** falha quando a mesma sequência serve aos dois estados (fogo vermelho sem
   transformar, M7r/M8e): decida pelo estado, no DLL (`CUSTOM_EFFECT`).
 - **Volume de conteúdo**: uns 2 GB de memória privada expuseram o teste com sinal do IOCP no `engine.dll` (barco travando, B2 RL1).
+- **Texturas do NA sem compressão**: 277 `.vtf` BGRA8888 (3,1 GB; 211 de 2048², 21–42 MB cada) vieram com a Miri; o jogo de
+  32 bits chegou a 3,3 GB e caiu com "Global memory allocation failure" ao carregar um mapa (21/12/2026). **Como evitar:**
+  todo `.vtf` importado passa pelo padrão de texturas (`texture_standard.py`, `procedimento.md`); confira com
+  `texture_standard.py --tree <pasta>` (sem `--apply`) que `changed` é 0 e o que restou em `not_compressed`, e meça a memória
+  na lista de personagens antes do teste de cliente.
 - **Arquivo trocado à mão na cópia** some na próxima reconstrução: tudo passa pelo preparador ou pelo aplicador.
 - **Teclas por classe são do jogo, e do EU**: o cliente grava `cfg/config_<classe>_ex.cfg` (ofuscado) ao sair, depois de carregar o
   `config_default_ex.cfg` do EU. Não traga `cfg/` do NA (presets diferentes). Se uma classe nova ficar sem teclas (a Delia e a Miri

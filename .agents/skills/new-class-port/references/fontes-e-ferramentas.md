@@ -37,6 +37,7 @@ Ferramenta de extração revisada: `NPCodex/hfs-extract` (fonte em `.cache/hfs-e
 | `scripts/dev/lab_watch.py` | ponto de parada de **escrita** (DR0–DR3), `--follow` para seguir a entidade | pontos de **execução** (`--exec`) não são confiáveis e derrubam o jogo; o antitrapaça pode abortar o cliente depois de desanexar: conte com reiniciar |
 | `scripts/dev/lab-set-class.ps1` | troca a classe de uma personagem fora do jogo (habilidades acrescentadas, roupa-base, forma do corpo, figura padrão) | tabelas `$defaults`, `$looks`, `$shapes`, `$figures` e `ValidateRange` precisam da classe nova |
 | `scripts/dev/lab-give-item.ps1` | dar itens da classe | personagem fora do jogo |
+| `scripts/client/texture_standard.py` | padrão de texturas dos assets importados (DXT1/DXT5, lado máximo 2048); `--tree <pasta preparada> [--apply]` para árvores antigas | precisa do numpy na máquina que prepara; depois de `--apply`, rodar o aplicador com o jogo fechado |
 | painel admin, progressão "até o nível N" | nível e AP para testar habilidades de nível alto | aceita 0–27 |
 | `install_lab_launcher.py` | console do motor em `lab_console.log` (`cfg/config_pendingkey_concmd.cfg`) | o `vindictus.exe` não repassa argumentos |
 

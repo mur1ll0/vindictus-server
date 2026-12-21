@@ -30,6 +30,7 @@ import gfx_patch
 import kv_merge
 import mdl_anim
 import mdl_v45_to_v44
+import texture_standard
 from model_kit import TEXTURE_PARAMS, model_materials
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'content'))
@@ -870,6 +871,9 @@ def stage(class_name: str, weapon: str, na_root: Path, lab_root: Path, out: Path
         rear_look = CSF_REAR.get(rel.replace(class_name, '{klass}'), '').format(klass=class_name)
         if rear_look in na:
             data = with_csf_rear(data, na[rear_look].read_bytes())
+        if rel.endswith('.vtf'):
+            # The import standard: DXT1/DXT5 within the side limit (the NA ships 21 MB uncompressed textures).
+            data = texture_standard.standardize(data)
         converted = converted or data != source
         target = out / rel
         if not target.is_file() or sha256(target.read_bytes()) != sha256(data):
