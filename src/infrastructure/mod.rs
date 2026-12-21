@@ -155,6 +155,7 @@ pub mod minimum_ap;
 pub mod minimum_costume;
 pub mod minimum_equip;
 pub mod minimum_give;
+pub mod minimum_goddess;
 pub mod minimum_growth;
 pub mod minimum_item_logs;
 mod minimum_item_stat;

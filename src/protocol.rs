@@ -210,6 +210,7 @@ pub mod title;
 
 pub mod pvp;
 
+pub mod goddess_protection;
 pub mod guild_newbie;
 pub mod guild_storage;
 pub mod nm;

@@ -6384,6 +6384,132 @@ async fn minimum_craft_turns_shop_recipe_materials_into_targets() {
 
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL"]
+async fn minimum_goddess_direct_purchase_debits_gives_and_records_once() {
+    use vindictus_server::{
+        domain::character_stats::Arithmetic,
+        infrastructure::{
+            cash_shop, character_lobby::QueryConfig, minimum_cash_shop, minimum_goddess,
+            minimum_item_logs, minimum_selection,
+        },
+    };
+    let (a, p, s) = isolated_game_pool().await;
+    minimum_character::setup(&p).await;
+    minimum_character::initialize(&p).await.unwrap();
+    // synthetic_cash (ProductNo 2, SalePrice 300) is the fixture catalog's product.
+    let profile = json!({"format_version":7,"source":"heroesContents.cash-shop","daily_items":[],"without_contents":[],"value_products":[],"status_effects":[],"database_sha256":"a".repeat(64),"config_sha256":"b".repeat(64),
+        "localized_sha256":"c".repeat(64),"names":[null,{"name":"Synthetic","description":"Revive."},null,null],
+        "root_category":105,"categories":[null,"CASHITEM",null,null],"default_price":500,"prices":[{"category":"CASHITEM","price":300}],
+        "customize_items":[],"customize_prices":[],"customize_coupons":[],"customize_colors":[],"tir_ignored":[],"class_restrictions":[2047,2047,2047,2047],
+        "features":[{"key":"LanguageTag","value":"en-EU"},{"key":"CashShop","value":null}]});
+    let assets = assets_with(0, 1, 0)
+        .with_equipment(
+            vindictus_server::infrastructure::equipment_profile::Profile::read(
+                serde_json::to_vec(&equipment_fixture::equipment_profile_fixture())
+                    .unwrap()
+                    .as_slice(),
+            )
+            .unwrap(),
+        )
+        .unwrap()
+        .with_cash_shop(
+            cash_shop::Profile::read(serde_json::to_vec(&profile).unwrap().as_slice()).unwrap(),
+        )
+        .unwrap()
+        .with_item_arithmetic(Arithmetic::FrameworkX64);
+    let owner = super::initial_inventory::key();
+    let log = minimum_item_logs::Context {
+        flags: minimum_item_logs::flags(&assets).unwrap(),
+        civil_offset_seconds: 0,
+    };
+    minimum_selection::select(
+        &p,
+        &owner,
+        &assets,
+        0,
+        QueryConfig {
+            max_free: 5,
+            care_clock: None,
+        },
+        Arithmetic::FrameworkX64,
+    )
+    .await
+    .unwrap();
+    let count = || async {
+        sqlx::query_scalar::<_, i64>("SELECT COALESCE(sum(count),0)::BIGINT FROM game_items WHERE owner_id=1 AND item_class_utf16=$1")
+            .bind(utf16("synthetic_cash"))
+            .fetch_one(&p)
+            .await
+            .unwrap()
+    };
+    let cash = || async {
+        sqlx::query_scalar::<_, i32>(
+            "SELECT COALESCE((SELECT balance FROM game_cash_balances WHERE uid=$1),0)",
+        )
+        .bind(owner.uid)
+        .fetch_one(&p)
+        .await
+        .unwrap()
+    };
+    let orders = || async {
+        sqlx::query_as::<_, (i32, i16, i32)>(
+            "SELECT product_no,remain_quantity,price FROM game_cash_orders WHERE cid=1 ORDER BY order_no",
+        )
+        .fetch_all(&p)
+        .await
+        .unwrap()
+    };
+    // Without cash: BeginDirectPurchaseItem fails, nothing is given or ordered.
+    let refused = minimum_goddess::direct_purchase(&p, &owner, &assets, 1, 2, vec![961], log)
+        .await
+        .unwrap();
+    assert!(matches!(refused, minimum_goddess::Paid::NotEnoughCash));
+    let before = count().await;
+    assert_eq!((cash().await, orders().await.len()), (0, 0));
+    minimum_cash_shop::lab_credit(&p, None, 500).await.unwrap();
+    // "No Cash Item": nothing debited.
+    let unknown = minimum_goddess::direct_purchase(&p, &owner, &assets, 1, 99, vec![962], log)
+        .await
+        .unwrap();
+    assert!(matches!(unknown, minimum_goddess::Paid::UnknownProduct));
+    assert_eq!(cash().await, 500);
+    // One product: the SalePrice debited, one item given (ResultingItems counts products) and the
+    // order recorded as already picked up, all at once.
+    let minimum_goddess::Paid::Bought { class, packets } =
+        minimum_goddess::direct_purchase(&p, &owner, &assets, 1, 2, vec![963], log)
+            .await
+            .unwrap()
+    else {
+        panic!("bought")
+    };
+    assert_eq!(class, "synthetic_cash");
+    assert_eq!(packets[0].category, Kind::UpdateInventoryInfo.category());
+    assert_eq!((cash().await, count().await), (200, before + 1));
+    assert_eq!(orders().await, [(2, 0, 300)]);
+    // The order is not in the depot (remain 0).
+    let Message::CashShopInventory(Some(open)) = inventory::decode(
+        Kind::CashShopInventory,
+        &minimum_cash_shop::inventory(&p, &owner, 1)
+            .await
+            .unwrap()
+            .body,
+        minimum_cash_shop::CATALOG_MAX_BODY,
+    )
+    .unwrap()
+    .unwrap() else {
+        panic!("inventory")
+    };
+    assert!(open.is_empty());
+    // 200 < 300: refused again, the balance kept.
+    let refused = minimum_goddess::direct_purchase(&p, &owner, &assets, 1, 2, vec![964], log)
+        .await
+        .unwrap();
+    assert!(matches!(refused, minimum_goddess::Paid::NotEnoughCash));
+    assert_eq!((cash().await, count().await), (200, before + 1));
+    cleanup_game_pool(a, p, s).await;
+}
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL"]
 async fn minimum_cash_shop_sells_cash_tab_items_into_the_depot_and_picks_them_up() {
     use vindictus_server::{
         domain::character_stats::Arithmetic,

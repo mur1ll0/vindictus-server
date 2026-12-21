@@ -2847,6 +2847,158 @@ impl Connection {
             guild_levels,
         })
     }
+    /// BattleServiceProxy RequestGoddessProtection (UseInventoryItemInQuest of an owned revive)
+    /// and CashShopServiceProxy DirectPurchaseCashShopItem (buy, give, use in the quest and the
+    /// result), both through UseSecondPassword, which passes here (minimum_goddess.rs).
+    #[allow(clippy::too_many_arguments)]
+    async fn goddess_message(
+        &mut self,
+        runtime: &Runtime,
+        pool: &PgPool,
+        stream: &mut TcpStream,
+        sender: &mut LegacySender,
+        category: i32,
+        body: &[u8],
+        message: Option<crate::protocol::goddess_protection::Message>,
+    ) -> Result<(), RuntimeError> {
+        use super::minimum_goddess::{self as goddess, Paid};
+        use crate::protocol::goddess_protection::{self as wire, Message, fail_reason};
+        let in_game = self
+            .password
+            .as_ref()
+            .is_some_and(|p| p.selection_allowed(&self.frontend));
+        let (Some(message), Some(cid), true) =
+            (message, self.selected.as_ref().map(|s| s.cid), in_game)
+        else {
+            self.log_unhandled(category, body);
+            return Ok(());
+        };
+        let id = self
+            .frontend
+            .accepted_identity()
+            .map_err(|_| RuntimeError::Operation)?;
+        let owner = super::character_lobby::UserKey {
+            uid: id.nexon_sn,
+            name: &id.nexon_id,
+            revision: self
+                .password
+                .as_ref()
+                .ok_or(RuntimeError::Operation)?
+                .revision(),
+        };
+        let minimum = runtime.minimum.as_ref().ok_or(RuntimeError::Profile)?;
+        let assets = &minimum.assets.current();
+        let contents = assets.mission().ok_or(RuntimeError::Profile)?;
+        let policy = &runtime.content.policy;
+        let rules = goddess::UseRules {
+            free_level_limit: policy
+                .get_integer("GoddessProtectionPersonalFreeLevelLimit")
+                .unwrap_or(0),
+            event: policy.is_enabled(Some("E3_Event_2010")).unwrap_or(false)
+                || policy
+                    .is_enabled(Some("Event_PAX_2011_enUS"))
+                    .unwrap_or(false),
+        };
+        match message {
+            Message::RequestGoddessProtection(request) => {
+                let Some(state) = self.mission.as_mut() else {
+                    tracing::info!("goddess protection outside a battle; ignored");
+                    return Ok(());
+                };
+                let class = request.item_class.unwrap_or_default();
+                match goddess::use_in_quest(
+                    pool, &owner, assets, contents, state, cid, &class, rules,
+                )
+                .await
+                {
+                    Ok(Some(packets)) => {
+                        for p in &packets {
+                            send(stream, sender, p.category, &p.body).await?;
+                        }
+                        tracing::info!("goddess protection used; values omitted");
+                    }
+                    Ok(None) => tracing::info!("goddess protection refused; values omitted"),
+                    Err(_) => tracing::warn!("goddess protection failed; values omitted"),
+                }
+            }
+            Message::DirectPurchaseCashShopItem(request) => {
+                // BattleServiceProxy.IsInGameExceptQuestFinished; else the proxy only logs.
+                if !self
+                    .mission
+                    .as_ref()
+                    .is_some_and(|m| m.in_game && !m.completion.finished)
+                {
+                    tracing::warn!("direct cash purchase outside a battle; ignored");
+                    return Ok(());
+                }
+                let reason = if request.cash_type == 2 {
+                    // BuyItemUseTir (Tir coins) is not migrated: its OnFail answer.
+                    Some(fail_reason::BEGIN_PURCHASE_ITEM_FAIL)
+                } else {
+                    let ids = minimum
+                        .creation
+                        .entity_ids(1)
+                        .await
+                        .map_err(|_| RuntimeError::Operation)?;
+                    match goddess::direct_purchase(
+                        pool,
+                        &owner,
+                        assets,
+                        cid,
+                        request.product_no,
+                        ids,
+                        runtime.item_log_context(assets)?,
+                    )
+                    .await
+                    {
+                        Ok(Paid::Bought { class, packets }) => {
+                            for p in &packets {
+                                send(stream, sender, p.category, &p.body).await?;
+                            }
+                            let state = self.mission.as_mut().ok_or(RuntimeError::Operation)?;
+                            match goddess::use_in_quest(
+                                pool, &owner, assets, contents, state, cid, &class, rules,
+                            )
+                            .await
+                            {
+                                Ok(Some(effects)) => {
+                                    for p in &effects {
+                                        send(stream, sender, p.category, &p.body).await?;
+                                    }
+                                    Some(fail_reason::EMPTY)
+                                }
+                                Ok(None) | Err(_) => {
+                                    Some(fail_reason::USE_INVENTORY_ITEM_IN_QUEST_FAIL)
+                                }
+                            }
+                        }
+                        Ok(Paid::NotEnoughCash) => Some(fail_reason::BEGIN_PURCHASE_ITEM_FAIL),
+                        Ok(Paid::GiveFailed) => Some(fail_reason::GIVE_ITEM_FAIL),
+                        // "No Cash Item": the original answers nothing.
+                        Ok(Paid::UnknownProduct) => None,
+                        // The billing could not end (EndDirectPurchaseItem's answer).
+                        Err(_) => Some(fail_reason::END_PURCHASE_ITEM_FAIL),
+                    }
+                };
+                let Some(reason) = reason else {
+                    tracing::warn!("direct cash purchase of an unknown product; no answer");
+                    return Ok(());
+                };
+                let (cat, out) = wire::packet(
+                    &Message::DirectPurchaseCashShopItemResult(wire::PurchaseResult {
+                        result: reason == fail_reason::EMPTY,
+                        reason,
+                    }),
+                    DEFAULT_MAX_BODY,
+                )
+                .map_err(|_| RuntimeError::Operation)?;
+                send(stream, sender, cat, &out).await?;
+                tracing::info!(reason, "direct cash purchase processed; values omitted");
+            }
+            Message::DirectPurchaseCashShopItemResult(_) => self.log_unhandled(category, body),
+        }
+        Ok(())
+    }
     /// GuildServiceProxy: FindNewbieRecommendGuild and RequestNewbieRecommendGuild (OutGuild),
     /// DirectPurchaseGuildItem (InGuild; IsNotMaster for others; UseSecondPassword passes).
     async fn guild_newbie_message(
@@ -6076,6 +6228,19 @@ impl Connection {
                     .rank_message(runtime, pool, stream, sender, category, body, message)
                     .await;
             }
+        }
+        // Goddess's Grace and the direct cash purchase in a battle (251, 252).
+        if let Some(kind) = crate::protocol::goddess_protection::ingress_kind(category, body) {
+            let message = crate::protocol::goddess_protection::decode_ingress(
+                kind,
+                category,
+                body,
+                DEFAULT_MAX_BODY,
+            )
+            .map_err(|_| RuntimeError::Message)?;
+            return self
+                .goddess_message(runtime, pool, stream, sender, category, body, message)
+                .await;
         }
         // Newbie guild recommendation and direct guild purchase: unregistered (GUID envelope).
         if let Some(kind) = crate::protocol::guild_newbie::ingress_kind(category, body) {
