@@ -32,3 +32,4 @@ scripts/client/.deps
 !web/admin/**
 web/admin/node_modules
 web/admin/dist
+web/admin/*.tsbuildinfo

@@ -115,7 +115,7 @@ Relato: a mensagem do construtor (linha "Construtor do cliente" do painel) e, em
 ### LV14 — versão com o conteúdo do nível 95 (camada 4, 20/12/2026)
 Pedido do operador: levar ao launcher os arquivos do cliente mudados pela trilha N95 (`docs/future/game-launcher.md` 4.7, camada 4).
 Pré-condição: camada N95 ligada no servidor; árvore do cliente do servidor na camada 4 e rascunho gerado sobre a versão 6 em 20/12 (175 arquivos, ≈ 749 MB: `bin/client.dll`, `bin/server.dll`, `sql/heroes.db3`, 13 pacotes alterados e 159 novos; a árvore confere com a cópia de laboratório, fora os itens de teste); conta admin; jogo fechado.
-- [ ] Painel → Versões do cliente → "Próxima versão" mostra o rascunho sobre a versão 6 com 175 arquivos, origem "conteúdo do painel" → "Publicar a versão 7" com título (por exemplo "Nível 95: Rohorran Prairie, Donegal e Dullahan") → a lista mostra a versão 7.
+- [x] (publicada pelo operador em 20/12/2026) Painel → Versões do cliente → "Próxima versão" mostra o rascunho sobre a versão 6 com 175 arquivos, origem "conteúdo do painel" → "Publicar a versão 7" com título (por exemplo "Nível 95: Rohorran Prairie, Donegal e Dullahan") → a lista mostra a versão 7.
 - [ ] Launcher de uma pasta na versão 6 (outro PC ou pasta instalada) → o botão grande diz "Atualizar" → baixa a diferença (centenas de MB) → "Cliente na versão 7" → "Jogar".
 - [ ] No jogo, pelo launcher: quadro do navio → Temporada 3 mostra Rohorran Prairie e Donegal ativas; a raid do Eochaid abre e o chefe nasce (personagem 80+); uma personagem de nível 90 ganha EXP além do 90; o Ferghus vende as armas do Dullahan.
 - [ ] Instalação limpa numa pasta nova → instala direto a versão 7 e joga.

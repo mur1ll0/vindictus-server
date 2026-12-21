@@ -1,2 +1,4 @@
 node_modules/
 dist/
+# TypeScript incremental build cache (tsc -b)
+*.tsbuildinfo

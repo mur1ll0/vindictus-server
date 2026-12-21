@@ -4370,3 +4370,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: roteiro LV14 em `docs/client-tests/L-launcher.md` (publicar a versão 7 no painel, atualizar pelo launcher, quadro/raid/teto/loja).
 - Commits: (este)
 - Pendente / próxima ação: operador publica o rascunho no painel (Versões do cliente → "Publicar a versão 7") e roda o LV14; a publicação não foi feita nesta sessão (exige a conta admin do painel).
+
+## 2026-12-20 — Launcher: versão 7 publicada; cache do TypeScript ignorado
+- Feito: o operador publicou a versão 7 pelo painel (rascunho 7 sobre a versão 6). `web/admin/tsconfig.tsbuildinfo` é o cache incremental do TypeScript (`tsc -b`; o `npm run build` usa `tsc --noEmit` e não o gera): passou a ser ignorado em `web/admin/.gitignore` e fica fora do contexto do Docker (`.dockerignore`); não é versionado.
+- Verificação: `versao.json` com `current` 7 e `manifests/7.json(.sig)` no armazém; `http://127.0.0.1:8090/status.json` → `current` 7, `game` e `server` online; `client_drafts` 7 `published`; `git status` limpo depois do commit.
+- Cliente: LV14 (primeiro item feito pelo operador; atualizar pelo launcher e jogar pendentes).
+- Commits: (este)
+- Pendente / próxima ação: operador roda o restante do LV14.
