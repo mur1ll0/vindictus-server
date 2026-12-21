@@ -4496,3 +4496,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: `docs/client-tests/BB-berbhe.md` BB-2 (pendente).
 - Commits: (este)
 - Pendente / próxima ação: operador joga o BB-2; depois NPC de volta a Colhen e demais NPCs (BB-3) e a entrada do `patch_town_routing.py` na cadeia das versões.
+
+## 2026-12-21 — Rascunho da versão 8 depois da conversão dos mapas
+- Feito: imagem do construtor reconstruída e tarefa de conteúdo 10 (enfileirada direto no PostgreSQL): rascunho 8 sobre a versão 7 com os mapas do EP5/EP7 convertidos e os arquivos de cenário que faltavam.
+- Verificação: tarefa 10 concluída em 691 s; 103 `put` (1.177.016.159 bytes) e 11 `remove`; árvore contra a cópia de laboratório: 3.711 idênticos; diferem só `bin/client.dll` (desvio de cidade, só na cópia), o pacote de scripts, os dois de texto, o índice e os pacotes com arquivos do teste `lab-berbhe-town` (8 só na cópia), além dos itens de teste do editor (`.cache/verification/berbhe/bb2-compare.json`).
+- Cliente: `docs/client-tests/L-launcher.md` LV15 atualizado; nada jogado.
+- Commits: (este)
+- Pendente / próxima ação: operador joga o BB-2 e os roteiros da versão 8 antes de publicar.
