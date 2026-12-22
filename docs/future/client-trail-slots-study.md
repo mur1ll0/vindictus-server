@@ -1,6 +1,6 @@
 # Estudo: aumentar o limite de rastros de arma do `client.dll` 1.69
 
-Data: 22/12/2026. Só análise: nenhuma DLL, *script* ou conteúdo foi alterado, e nada aqui foi testado no jogo.
+Data: 22/12/2026. **Depois do estudo, no mesmo dia, o desenho (a) com 18 posições foi aplicado** (`scripts/client/patch_trail_slots.py`): o operador jogou a raid do Dullahan com a espada original e aprovou. O texto abaixo é o da análise, feita antes, sem alterar arquivos nem testar no jogo.
 
 **Como ler:** **[L]** = lido no código, com o endereço. **[I]** = inferido, sem prova direta. A marca no início de uma seção ou antes de uma tabela vale para tudo ali que não tenha marca própria. **Nenhum byte novo foi executado**: foram montados e desmontados em memória. As tabelas de endereços e bytes foram geradas por programa a partir da DLL, não digitadas.
 

@@ -97,13 +97,8 @@ CONTENTS = {
                                           'models/weapon/_monster/bow/bow_kobold3_bowman*'),
                                 'script_needles': {'scripts/player_costume.txt': ('models/armor/devilsine/',
                                                                                  'models/armor/dullahan/')},
-                                # the Dullahan's sword has 3 trails over 6 attack points (18 slots; the 1.69 keeps 12
-                                # and closed when the weapon was created): the generic red third trail goes and the two
-                                # attacks that turned it on use his second one (N95-3, 2026-12-22)
-                                'trail_limit': {'script': 'scripts/weapon_meleebase.txt',
-                                                'models': ('models/weapon/_monster/sword/sword_dullahan.mdl',
-                                                           'models/weapon/_monster/sword/sword_dullahan_playable.mdl'),
-                                                'events': {'models/monster/dullahan/_dullahan_attack_motion.txt': {2: 1}}},
+                                # the Dullahan's sword has 3 trails over 6 attack points (18 slots): client.dll needs
+                                # patch_trail_slots.py, the 1.69 keeps 12 and closed when the weapon was created
                                 'text': ('s3_ep7', 'dullahan', 'deathfreeze', 'npc_ghost', 'npc_priest', 'quest_set_36',
                                          'quest_set_level_36', 'lv95', 's3ep7_ring'),
                                 # 1.69 files the NA copy replaces: the NA board movie has the Donegal area
@@ -569,9 +564,7 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
     records: dict[str, dict] = {}
     missing: set[str] = set()
     stripped: dict[str, list[str]] = {}
-    # weapons of the content whose trails need more slots than the 1.69 keeps (trail_slots.py)
-    trail_limit = spec.get('trail_limit', {})
-    trails: dict = {'dropped': {}, 'events': {}}
+    trail_overflows: dict[str, list[dict]] = {}  # weapons that would lose trails (trail_slots.py); none so far
     while queue:
         rel = queue.pop()
         if rel in records:
@@ -591,9 +584,6 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
             data, removed = without_unknown_events(data, known)
             if removed:
                 stripped[rel] = sorted(set(removed))
-        if rel in trail_limit.get('events', {}):
-            data, count = trail_slots.remap_trail_events(data, trail_limit['events'][rel])
-            trails['events'][rel] = count
         target = out / rel
         if not target.is_file() or sc.sha256(target.read_bytes()) != sc.sha256(data):
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -652,11 +642,10 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
             target.write_bytes(town_maps_as_169(source, {Path(p).name.lower() for p in records if p.endswith('.bsp')}))
         elif rel in spec.get('lobby_maps', {}):
             target.write_bytes(lobby_maps_as_169(lab_files[rel].read_bytes(), *spec['lobby_maps'][rel]))
-        elif rel == trail_limit.get('script'):
-            limited, trails['dropped'] = trail_slots.limit_trails(source, trail_limit['models'])
-            target.write_bytes(limited)
         else:
             target.write_bytes(source)
+        if Path(rel).name.startswith('weapon_') and Path(rel).name not in trail_slots.OWN_LIST and (over := trail_slots.overflows(source)):
+            trail_overflows[rel] = over
         merges.append({'path': rel, 'source': na[rel].relative_to(na_root).as_posix(), 'source_sha256': sc.sha256(source),
                        'needles': list(spec.get('script_needles', {}).get(rel, spec['needles']))})
     text_needles = tuple(spec.get('text', ())) + tuple(f'{c}_{v}' for c, vs in (monsters or {}).items() for v in (vs or ()))
@@ -673,7 +662,7 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
     (out / TEXT_FILE).write_text(json.dumps(tokens, indent=0, ensure_ascii=False), encoding='utf-8')
     manifest = {'format_version': 1, 'content': slug, 'text_tokens': len(tokens), 'source_root': str(na_root), 'monsters': {k: sorted(v) if v else None for k, v in (monsters or {}).items()},
                 'files': [records[k] for k in sorted(records)], 'replace': replaces, 'merge': merges, 'missing': sorted(missing),
-                'stripped_events': stripped, 'trail_limit': trails}
+                'stripped_events': stripped, 'trail_overflows': trail_overflows}
     out.mkdir(parents=True, exist_ok=True)
     (out / MANIFEST).write_text(json.dumps(manifest, indent=1), encoding='utf-8')
     return manifest

@@ -85,6 +85,12 @@ class RulesTest(unittest.TestCase):
                              [False, False, False])
             again = recipe.refresh_dlls(tree, 4)
             self.assertEqual([again[dll][0]['already_patched'] for dll in ('client.dll', 'server.dll')], [True, True])
+            # A tree of before the trail slots: only the missing step runs.
+            older = next(iter((tree / 'bin').glob(f"client.dll.{recipe.STAGE_INPUTS[0]['client.dll']}.pre-trailslots.bak")))
+            shutil.copyfile(older, tree / 'bin/client.dll')
+            raised = recipe.refresh_dlls(tree, 4)
+            self.assertEqual([s.get('already_patched') for s in raised['client.dll'][:-1]], [True, False])
+            self.assertTrue(raised['client.dll'][-1]['result_sha256'].startswith(recipe.DLL_RESULTS[4]['client.dll']))
             # A DLL from an older class routing (a tree synced back to a version published before the
             # patch changed) is rebuilt from the seed's backups of before the routing.
             routing = {'client.dll': lab / 'client.dll.0a0b866dcc0a1852.pre-routing.bak',
@@ -100,7 +106,8 @@ class RulesTest(unittest.TestCase):
             rebuilt = recipe.refresh_dlls(tree, 4)
             self.assertEqual({dll: steps[-1]['result_sha256'][:16] for dll, steps in rebuilt.items()}, recipe.DLL_RESULTS[4])
             self.assertEqual([s['script'] for s in rebuilt['client.dll'][:-1]],
-                             ['patch_class_routing.py', 'patch_client_launcher_login.py', 'patch_quest_districts.py'])
+                             ['patch_class_routing.py', 'patch_client_launcher_login.py', 'patch_quest_districts.py',
+                              'patch_trail_slots.py'])
             self.assertEqual([s['script'] for s in rebuilt['server.dll'][:-1]], ['patch_class_routing.py', 'patch_npc_entities.py'])
             # The tree back at the class layer: the stage DLLs are not its input, so they are rebuilt too.
             self.assertEqual({dll: steps[-1]['result_sha256'][:16] for dll, steps in recipe.refresh_dlls(tree, 3).items()}, v3)

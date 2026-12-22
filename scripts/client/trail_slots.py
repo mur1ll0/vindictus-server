@@ -1,29 +1,23 @@
-"""Weapon trails of NA content within the 12 slots the 1.69 client keeps per weapon (N95-3, 2026-12-22).
+"""Weapon trails of a weapon script against the 18 slots client.dll keeps per weapon (N95-3, 2026-12-22).
 
-A weapon entity of the 1.69 client.dll holds 12 trail handles (+0xdd4), followed by the lowest attack point
-(+0xe04) and the points per trail (+0xe08). On creation (0x38828180) it reads the weapon script's `TrailData`:
-N trails, each with `attack_points` "0 1 2 3 4 5"; range = highest - lowest + 1, cut to 12 / N when
-N x range > 12; then one handle per trail and attack point the model has is written to slot
-`range * trail - lowest + point` (0x38827f90) without a bound. Three trails over six points write slot 12, the
-lowest attack point itself, and the next slot index is garbage: the client closed with an access violation at
-0x38827fd6 when the Dullahan's sword (3 x 6 = 18) was created after his opening scene. The 1.69's own scripts
-with more than 12 do not reach that list: the phantom daggers (4 x 6) create their trails in a routine of their own
-(0x3882a480, a dynamic vector). The NA client keeps 18 slots with the same unchecked write; what raising the 1.69
-to 18 takes is measured in docs/future/client-trail-slots-study.md (2026-12-22).
-
-`limit_trails` drops the last trails of the named weapon models until the trails fit; the animation events that
-turn a dropped trail on (`AE_WEAPON_ENABLE_TRAIL_POINT <point> <trail>`) are pointed at a kept one by
-`remap_trail_events`. `overflows` lists every weapon of a script over the limit, for the staging report.
+A weapon entity keeps one trail handle per trail and attack point of its script's `TrailData`: N trails, each with
+`attack_points` "0 1 2 3 4 5"; range = highest - lowest + 1, cut to SLOTS / N when N x range > SLOTS; the slot is
+`range * trail - lowest + point`. The 1.69 has 12 slots and writes them without a bound: the Dullahan's sword (3 x 6)
+closed the client. patch_trail_slots.py gives it the NA's 18 and refuses a slot outside the list, so a weapon over
+the limit loses trails instead of closing the client. No weapon script of the NA goes over 18; `overflows` is the
+check of new content. Everything measured: docs/future/client-trail-slots-study.md.
 """
 from __future__ import annotations
 import re
 
-MAX_SLOTS = 12
+from patch_trail_slots import SLOTS
+
 TRAIL_DATA = re.compile(rb'"TrailData"\s*\{')
 TRAIL = re.compile(rb'"(\d+)"\s*\{')
 POINTS = re.compile(rb'"attack_points"\s+"([^"]*)"')
 MODEL = re.compile(rb'"(?:viewmodel|playermodel)"\s+"([^"]+)"')
-EVENT = re.compile(rb'(AE_WEAPON_(?:ENABLE|DISABLE)_TRAIL_POINT[ \t]+\d+[ \t]+)(\d+)')
+# classes that show their trails from a dynamic list of their own (0x3882a480, 0x38816640)
+OWN_LIST = ('weapon_phantomdagger.txt', 'weapon_dualblade.txt', 'weapon_bladebase.txt')
 
 
 class TrailError(ValueError):
@@ -43,65 +37,35 @@ def _close(data: bytes, start: int) -> int:
 
 
 def trail_blocks(data: bytes) -> list[dict]:
-    """Every TrailData block: the weapon model named just before it, its trails (index, start, end offsets of
-    the whole `"n" { ... }` entry) and the range of their attack points."""
+    """Every TrailData block: the weapon model named just before it and the attack points of each trail (a trail
+    without `attack_points` has point 0, as in the client's parser)."""
     out = []
     for found in TRAIL_DATA.finditer(data):
         end = _close(data, found.end())
         models = MODEL.findall(data[max(0, found.start() - 600):found.start()])
         trails, i = [], found.end()
-        while True:
-            entry = TRAIL.search(data, i, end - 1)
-            if not entry:
-                break
-            stop = _close(data, entry.end())
-            trails.append((int(entry.group(1)), entry.start(), stop))
-            i = stop
-        points = [int(p) for text in POINTS.findall(data[found.end():end]) for p in text.split()]
+        while entry := TRAIL.search(data, i, end - 1):
+            i = _close(data, entry.end())
+            points = POINTS.search(data, entry.end(), i)
+            trails.append([int(p) for p in points.group(1).split()] if points else [0])
         out.append({'model': models[-1].decode('latin-1').replace('\\', '/').lower() if models else None,
-                    'trails': trails, 'range': max(points) - min(points) + 1 if points else 0})
+                    'trails': trails})
     return out
 
 
-def overflows(data: bytes) -> list[dict]:
-    return [{'model': b['model'], 'trails': len(b['trails']), 'range': b['range']}
-            for b in trail_blocks(data) if len(b['trails']) * b['range'] > MAX_SLOTS]
+def highest_slot(trails: list[list[int]], slots: int = SLOTS) -> int:
+    """The highest slot the client computes for a weapon whose model has every attack point; -1 without points."""
+    points = [p for trail in trails for p in trail]
+    if not points:
+        return -1
+    lowest = min(points)
+    per_trail = max(points) - lowest + 1
+    if len(trails) * per_trail > slots:
+        per_trail = slots // len(trails)
+    return max(per_trail * index - lowest + p for index, trail in enumerate(trails) for p in trail)
 
 
-def limit_trails(data: bytes, models: tuple[str, ...]) -> tuple[bytes, dict[str, list[int]]]:
-    """The script with the last trails of the named weapons removed until trails x range fits MAX_SLOTS, and the
-    trail indices dropped per model."""
-    wanted = {m.replace('\\', '/').lower() for m in models}
-    cuts, dropped = [], {}
-    for block in trail_blocks(data):
-        if block['model'] not in wanted or not block['range']:
-            continue
-        if block['range'] > MAX_SLOTS:
-            raise TrailError(f'{block["model"]}: one trail alone needs {block["range"]} slots.')
-        keep = MAX_SLOTS // block['range']
-        for index, start, stop in block['trails'][keep:]:
-            line = data.rfind(b'\n', 0, start) + 1  # the whole lines of the entry
-            after = data.find(b'\n', stop)
-            cuts.append((line, len(data) if after < 0 else after + 1))
-            dropped.setdefault(block['model'], []).append(index)
-    missing = wanted - {b['model'] for b in trail_blocks(data)}
-    if missing:
-        raise TrailError(f'No TrailData for {sorted(missing)}.')
-    for start, stop in sorted(cuts, reverse=True):
-        data = data[:start] + data[stop:]
-    return data, dropped
-
-
-def remap_trail_events(data: bytes, trails: dict[int, int]) -> tuple[bytes, int]:
-    """Trail events of an animation script with the trail index replaced (dropped trail -> kept trail)."""
-    count = 0
-
-    def swap(found: re.Match) -> bytes:
-        nonlocal count
-        trail = int(found.group(2))
-        if trail not in trails:
-            return found.group(0)
-        count += 1
-        return found.group(1) + str(trails[trail]).encode()
-
-    return EVENT.sub(swap, data), count
+def overflows(data: bytes, slots: int = SLOTS) -> list[dict]:
+    """The weapons of a script with a slot outside the list: their last trails would not show."""
+    return [{'model': b['model'], 'trails': len(b['trails']), 'highest_slot': highest_slot(b['trails'], slots)}
+            for b in trail_blocks(data) if highest_slot(b['trails'], slots) >= slots]

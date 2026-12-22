@@ -5,7 +5,7 @@ The versions are cumulative: v1 has no new class, v2 adds the Delia (class 10), 
 (default: every class, the output of before the layers); a layer is always a prefix of LAYERS.
 
 v4 has the classes of v3 plus the NA stage content (scripts/content/stage_imports.py: the level-95 layer,
-Rohorran Prairie and Donegal) and its two DLL steps (patch_quest_districts.py, patch_npc_entities.py).
+Rohorran Prairie and Donegal) and its DLL steps (build_client_version.stage_dll_steps).
 """
 from __future__ import annotations
 import argparse

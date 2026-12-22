@@ -76,8 +76,10 @@ DLL_RESULTS = {
     1: {'client.dll': '57ea793688bcf97f', 'server.dll': 'd7727e182f6cdec1', 'engine.dll': '60c3f4aaf3da6b0a'},
     2: {'client.dll': 'bb6852295cff9642', 'server.dll': '651527214e9356a1', 'engine.dll': 'c4e97a77bd8b2c28'},
     3: {'client.dll': '59b60e7a1fd5cc74', 'server.dll': 'c5b976ab8efa490b', 'engine.dll': 'df6c70d2d66f52ed'},
-    4: {'client.dll': '2e524d6df1ae82c4', 'server.dll': 'ac80b5eb7c5d8051', 'engine.dll': '3c230b3151905e4f'},
+    4: {'client.dll': '60147208b92b9753', 'server.dll': 'ac80b5eb7c5d8051', 'engine.dll': '3c230b3151905e4f'},
 }
+# Stage results of before a step was added at the end of a chain: the missing step runs over them.
+STAGE_INPUTS = ({**DLL_RESULTS[4], 'client.dll': '2e524d6df1ae82c4'},)  # before patch_trail_slots.py (22/12/2026)
 
 
 def matches(path: str, globs: tuple[str, ...]) -> bool:
@@ -191,12 +193,14 @@ def patch_dlls(out: Path, version: int, classes: tuple[str, ...]) -> dict:
 
 def stage_dll_steps(out: Path) -> list[tuple[str, str, dict]]:
     """The DLL steps of a stage layer (v4), at the end of the three chains: the Season 3 regions of the board, the
-    NA entities on a substitute class and the engine's map memory (the NA map 3_23 does not fit the 1.69's
-    48 MB). Each leaves a patched DLL as it is."""
+    18 weapon-trail slots of the NA's monster weapons, the NA entities on a substitute class and the engine's map
+    memory (the NA map 3_23 does not fit the 1.69's 48 MB). Each leaves a patched DLL as it is."""
     import patch_engine_hunk_size
     import patch_npc_entities
     import patch_quest_districts
+    import patch_trail_slots
     return [('client.dll', 'patch_quest_districts.py', patch_quest_districts.patch(out, True)),
+            ('client.dll', 'patch_trail_slots.py', patch_trail_slots.patch(out, True)),
             ('server.dll', 'patch_npc_entities.py', patch_npc_entities.patch(out, True)),
             ('engine.dll', 'patch_engine_hunk_size.py', patch_engine_hunk_size.patch(out, True))]
 
@@ -246,6 +250,7 @@ def refresh_dlls(out: Path, version: int) -> dict:
     classes = class_layers.VERSIONS[version]
     accepted = [DLL_RESULTS[version]]
     if version in class_layers.STAGE_VERSIONS:  # the stage steps start from the class layer below
+        accepted += STAGE_INPUTS
         accepted += [DLL_RESULTS[v] for v in DLL_RESULTS
                      if v not in class_layers.STAGE_VERSIONS and class_layers.VERSIONS[v] == classes]
     if classes and any(not any(dll_sha(out, dll).startswith(known[dll]) for known in accepted)

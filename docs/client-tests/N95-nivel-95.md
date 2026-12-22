@@ -81,6 +81,20 @@ Limites conhecidos: as 7 batalhas livres de Donegal têm roteiro próprio (N95-7
 > Relato de 22/12 (raid do Dullahan): o cliente fechou em "Loading map 3_23" (`engine`, `0x4258ae57`). Causa: 55 MB de iluminação do mapa contra 48 MB que o motor reservava; corrigido no `engine.dll` da cópia (`patch_engine_hunk_size.py`, `3c230b31…`). Repetir a entrada N95-3/N95-4/N95-5 acima.
 > Segundo relato de 22/12: o mapa carregou; a câmera da cena de abertura ficou parada, sem a alma nem o gelo, e o cliente fechou quando o chefe nasceu (`client`, `0x38827fd6`). Causas: a câmera não tinha a animação da cena (lista de inclusão do `cutscene_cam.mdl`), os 34 efeitos da cena não tinham sido copiados (citados com barra invertida no script de eventos) e a espada do Dullahan pede 18 posições de rastro contra 12 do cliente. Corrigido nos arquivos da cópia (espada com 2 rastros; os dois golpes que usavam o terceiro usam o segundo). Conferir: a câmera se move durante a cena, a alma azul e o gelo aparecem, o Dullahan nasce e luta, e os rastros da espada aparecem nos golpes.
 
+### N95-3r — Espada original do Dullahan com 18 posições de rastro (22/12, teste a pedido do operador)
+Pré-condição: cópia de laboratório com `client.dll` `3cd9d395…` (`patch_trail_slots.py`) e a espada do Dullahan como no NA (3 rastros × 6 pontos, sem eventos redirecionados). Abrir pelo atalho de costume. Não usar "Verificar arquivos" no launcher durante o teste. Marque [x] e anote o que viu.
+> Resultado (22/12): o operador testou e respondeu "Funcionou", sem detalhar os passos. O ajuste fica. Os passos 4 a 7 continuam úteis como conferência das outras armas ao longo do jogo.
+
+- [x] **1. Dullahan:** entrar na raid → depois da cena ele nasce e o cliente **não fecha** (antes: `client`, `0x38827fd6`).
+- [ ] **2. Rastros dele:** lutar até ver vários golpes → a espada deixa rastro; dois golpes usam o terceiro, **vermelho**. Rastro preso no ar, reto até longe ou que não some: relatar o golpe, se possível com imagem.
+- [ ] **3. Fim e repetição:** matar o Dullahan ou sair, voltar à cidade e entrar de novo, 3 vezes → sem fechar.
+- [ ] **4. Suas armas:** com pelo menos dois personagens de classes diferentes, golpes normais e *smash* → rastros iguais aos de antes.
+- [ ] **5. Classes com código próprio, se tiver:** lâminas duplas, adagas, arco, besta, espada longa de lâmina (rastro que fica parado) e battle glaive → sem fechar, rastros normais.
+- [ ] **6. Objetos:** pegar um objeto do cenário e arremessar → sem fechar.
+- [ ] **7. Troca:** trocar de arma e passar cidade ↔ masmorra 5 vezes → sem fechar. Uma queda em outro endereço também interessa: anotar a hora.
+Critério: passos 1 a 4 e 7 sem queda → o ajuste fica. Se fechar, mandar a hora; o relatório fica em `Documents`.
+Voltar atrás: `client.dll.2bf43576a380745d.pre-trailslots.bak` na pasta `bin` da cópia **e** o corte de rastros no conteúdo (os dois juntos: a espada original sem o ajuste fecha o cliente).
+
 ### N95-7 — Batalhas livres de Donegal (comum às entradas N95-7a a N95-7g)
 Pré-condição: cópia do cliente aplicada com o conteúdo de 22/12 (`apply_lab_content_additions.py --apply`: modelos e armas dos kobolds do exército, dos sacerdotes e da Creta de gelo, arqueiros, golpes do Eviscerator e as cenas `maps/vcd/s3_ch2_ep3_*_start.vcd`); perfis republicados e `game` reiniciado (setores 17011–17071); personagem de nível 95 (painel → progressão).
 - [ ] Quadro do barco → **Donegal** → além de "The Missing Soul" aparecem as sete batalhas: A Long, Dark Path; Frozen Land; Nothing to Lose; You Only Live Once; Impermanence; A Clue; What to Believe In (1 a 4 jogadores, uma dificuldade, nível 95).
