@@ -61,6 +61,10 @@ FEATURE_SKIP = re.compile(r'relationship|startmovie|event_', re.IGNORECASE)
 # the class's own feature: the Miri's Draker Mastery rank 9 (level 90, 520 AP; NA `S3EP10_1&&Miri`).
 # Ranks 10-12 (S4EP4/S4EP9/S4EP12, levels 100-120) stay out: above the laboratory cap of 95.
 FEATURE_OVERRIDES = {'miri': {'SkillRankInfo': {('skill_miri_draker_mastery', 9): 'Miri'}}}
+# Rank rows behind a feature the 1.69 lacks are kept closed instead of dropped (1.69 shape of a rank
+# above the cap: Feature `Disable`, RequiredAP -1), so that a skill's ranks have no hole.
+CLOSED_FEATURE = 'Disable'
+CLOSED_TABLES = {'SkillRankInfo': {'RequiredAP': -1}}
 STAT_TABLES = {'CharacterClassInfo': 'Identifier', 'CharacterBaseLoadInfo': 'Character'}
 # 1.69 classes with a female body (Fiona, Evy, Vella, Lynn, Arisha, Delia).
 FEMALE_169 = (1 << 1) | (1 << 2) | (1 << 5) | (1 << 7) | (1 << 8) | (1 << 10)
@@ -213,8 +217,18 @@ def select(na: sqlite3.Connection, base: sqlite3.Connection, name: str, weapon: 
         if 'Feature' not in cols or table == 'FeatureMatrix':
             continue
         at = cols.index('Feature')
-        kept = [r for r in rows if not r[at] or all(t.lower() in known_features for t in FEATURE_TOKEN.findall(r[at]))]
-        dropped[f'{table} row with unknown feature'] += len(rows) - len(kept)
+        known = [not r[at] or all(t.lower() in known_features for t in FEATURE_TOKEN.findall(r[at])) for r in rows]
+        if table in CLOSED_TABLES:
+            # A hole in a skill's ranks leaves the client without the row after the last trainable rank
+            # (it draws the skill with no icon and no cost): the rank stays, closed as the 1.69 closes
+            # the ranks above its cap.
+            closed = {cols.index(c): v for c, v in CLOSED_TABLES[table].items() if c in cols}
+            closed[at] = CLOSED_FEATURE
+            kept = [r if ok else tuple(closed.get(i, v) for i, v in enumerate(r)) for r, ok in zip(rows, known)]
+            dropped[f'{table} row closed (unknown feature)'] += known.count(False)
+        else:
+            kept = [r for r, ok in zip(rows, known) if ok]
+            dropped[f'{table} row with unknown feature'] += len(rows) - len(kept)
         out[table] = (cols, kept)
     remaining = {r[0] for r in out['ItemClassInfo'][1]}
     for table in ITEM_TABLES[1:]:
@@ -422,7 +436,10 @@ def mastery_requirements(db: sqlite3.Connection, imported: sqlite3.Connection, i
             or not needed <= set(columns(imported, 'ItemClassInfo'))
             or not imported.execute("SELECT 1 FROM sqlite_master WHERE name='SkillRankInfo'").fetchone()):
         return {}
-    ranks = sorted({r[0] for r in imported.execute('SELECT [Rank] FROM SkillRankInfo WHERE SkillID=?', (skill,))})
+    feature = 'Feature' in columns(imported, 'SkillRankInfo')
+    ranks = sorted({r[0] for r in imported.execute(
+        'SELECT [Rank] FROM SkillRankInfo WHERE SkillID=?' + (' AND coalesce(Feature, \'\') <> ?' if feature else ''),
+        (skill, CLOSED_FEATURE) if feature else (skill,))})
     if not ranks:
         return {}
     by_name, by_level = {}, collections.defaultdict(collections.Counter)

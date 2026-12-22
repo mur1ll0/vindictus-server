@@ -1,7 +1,9 @@
+import io
 import json
 import struct
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 import kv_merge
@@ -63,6 +65,20 @@ def bsp(materials: list[str], props: list[str], entities: bytes = b'') -> bytes:
     return bytes(data) + strings + game + names + entities
 
 
+def with_pak(data: bytes, files: dict[str, bytes]) -> bytes:
+    """The BSP with a pak lump (40) holding `files`, as vbsp stores the cubemap-patched materials."""
+    packed = io.BytesIO()
+    with zipfile.ZipFile(packed, 'w', zipfile.ZIP_STORED) as pak:
+        for name, content in files.items():
+            pak.writestr(name, content)
+    out = bytearray(data)
+    struct.pack_into('<ii', out, 8 + 16 * 40, len(out), len(packed.getvalue()))
+    return bytes(out) + packed.getvalue()
+
+
+PATCH = b'"patch"\n{\n\t"include"\t\t"materials/DULLAHAN/WALL.vmt"\n\t"replace"\n\t{\n\t\t"$envmap"\t\t"maps/3_23/c1_2_3"\n\t}\n}\n'
+
+
 class EventTest(unittest.TestCase):
     def test_unknown_event_blocks_and_comments_leave(self):
         data, removed = snc.without_unknown_events(MOTION, {'AE_CL_PLAY_EFFECT'})
@@ -94,6 +110,38 @@ class BspTest(unittest.TestCase):
         self.assertEqual(snc.bsp_dependencies(bsp(['Nature/Grass01'], [], entities)),
                          ['models/objects/town/gear_a.mdl', 'materials/sprites/fires/fire08.vmt',
                           'materials/correction/t04_color.raw', 'materials/nature/grass01.vmt'])
+
+
+class TownStateTest(unittest.TestCase):
+    def test_a_state_the_169_lacks_takes_its_169_name(self):
+        # Berbhe's inn (BB-2): `cc_change_town_state t04_inn` closed the client; the inn state is t01_inn
+        entities = (b'{\n"OnStartTouch" "command,Command,cc_change_town_state t04_inn,1,-1"\n'
+                    b'"OnStartTouch" "command,Command,cc_change_town_state square,1,-1"\n}\n')
+        data = bsp(['a'], [], entities)
+        out = snc.town_states_as_169(data)
+        self.assertEqual(len(out), len(data))
+        self.assertIn(b'cc_change_town_state t01_inn,1,-1', out)
+        self.assertIn(b'cc_change_town_state square,1,-1', out)
+        self.assertEqual(snc.town_states_as_169(out), out)
+        self.assertEqual(out.replace(b't01_inn', b't04_inn'), data)
+
+    def test_an_unknown_state_is_refused(self):
+        with self.assertRaises(snc.StageError):
+            snc.town_states_as_169(bsp([], [], b'{\n"OnTrigger" "command,Command,cc_change_town_state t05_pub,0,-1"\n}\n'))
+
+
+class EmbeddedTest(unittest.TestCase):
+    def test_the_pak_lump_files_by_game_path(self):
+        data = with_pak(bsp(['maps/3_23/dullahan/wall_1_2_3'], []), {'materials/maps/3_23/Dullahan/Wall_1_2_3.vmt': PATCH})
+        self.assertEqual(snc.bsp_embedded(data), {'materials/maps/3_23/dullahan/wall_1_2_3.vmt': PATCH})
+        self.assertEqual(snc.bsp_embedded(bsp([], [])), {})
+        self.assertEqual(snc.bsp_embedded(b'not a map'), {})
+
+    def test_a_broken_pak_lump_is_refused(self):
+        data = bytearray(bsp([], []) + b'x' * 64)
+        struct.pack_into('<ii', data, 8 + 16 * 40, len(data) - 64, 64)
+        with self.assertRaises(snc.StageError):
+            snc.bsp_embedded(bytes(data))
 
 
 def prop_bsp(version: int, entry: int, count: int = 3) -> bytes:
@@ -167,6 +215,29 @@ class TownMapTest(unittest.TestCase):
         self.assertEqual(snc.town_maps_as_169(out, set()), out)
 
 
+class LobbyMapTest(unittest.TestCase):
+    BASE = (b'"combat"\r\n{\r\n\t"colhen"\r\n\t{\r\n\t\t"lobby_multiplayer"\t"MapSelectDefault"\r\n'
+            b'\t\t"lobby_multiplayer_winter"\t"MapSelectWinter"\r\n\t}\r\n\t"morvan"\r\n\t{\r\n'
+            b'\t\t"lobby_multiplayer_morvan"\t"MapSelectDefault"\r\n\t}\r\n}\r\n'
+            b'"expedition"\r\n{\r\n\t"colhen"\r\n\t{\r\n\t\t"s3_lobby_multiplayer"\t"MapSelectDefault"\r\n\t}\r\n}\r\n'
+            b'"other"\r\n{\r\n\t"morvan"\r\n\t{\r\n\t\t"x"\t"y"\r\n\t}\r\n}\r\n')
+
+    def test_a_new_town_takes_the_docks_of_another_under_every_root_that_has_it(self):
+        source = snc.lobby_maps_as_169(self.BASE, 'berbe', 'colhen')
+        merged, report = kv_merge.merge(self.BASE, source, ('berbe',))
+        self.assertEqual((report['blocks'], report['conflicts']), (2, []))
+        root = kv_merge.parse(merged)
+        towns = {top.key: {t.key: [(c.key, c.value) for c in t.children] for t in top.children} for top in root.children}
+        self.assertEqual(towns['combat']['berbe'], towns['combat']['colhen'])
+        self.assertEqual(towns['expedition']['berbe'], [('s3_lobby_multiplayer', 'MapSelectDefault')])
+        self.assertEqual(list(towns['other']), ['morvan'])
+        self.assertEqual(towns['combat']['morvan'], [('lobby_multiplayer_morvan', 'MapSelectDefault')])
+        with self.assertRaises(snc.StageError):  # applied twice, or a town nobody has
+            snc.lobby_maps_as_169(merged, 'berbe', 'colhen')
+        with self.assertRaises(snc.StageError):
+            snc.lobby_maps_as_169(self.BASE, 'berbe', 'rochest')
+
+
 class VariationTest(unittest.TestCase):
     def test_whole_class_or_used_variations_with_their_base(self):
         models = snc.variation_models(VARIATIONS, {'npc_dullahan': None, 'npc_kobold': {'saw'}})
@@ -215,6 +286,27 @@ class StageTest(unittest.TestCase):
         self.assertFalse(any(f['path'].startswith('scaleform/questdistrict') for f in manifest['files']))
         self.assertEqual((out / 'maps/3_23/3_23.bsp').read_bytes(), files['maps/3_23.bsp'])
         self.assertEqual(json.loads((out / snc.MANIFEST).read_text())['content'], 's3-ep7-donegal-dullahan')
+
+    def test_the_base_of_a_material_the_map_patches_comes_along(self):
+        # Berbhe (BB-2): the floor is `maps/t04/.../stone_floor_g_<x>_<y>_<z>`, a patch inside the BSP over a base
+        # material the 1.69 lacks; without the base the engine drew the floor in wireframe
+        root = Path(tempfile.mkdtemp())
+        na, lab, out = root / 'na', root / 'lab', root / 'out'
+        files = {
+            'maps/3_23.bsp': with_pak(bsp(['maps/3_23/dullahan/wall_1_2_3'], []),
+                                      {'materials/maps/3_23/dullahan/wall_1_2_3.vmt': PATCH,
+                                       'materials/maps/3_23/c1_2_3.vtf': b'VTF-CUBEMAP'}),
+            'materials/dullahan/wall.vmt': b'"LightmappedGeneric" { "$basetexture" "dullahan/wall" }',
+            'materials/dullahan/wall.vtf': b'VTF',
+        }
+        for rel, data in files.items():
+            (na / rel).parent.mkdir(parents=True, exist_ok=True)
+            (na / rel).write_bytes(data)
+        lab.mkdir()
+        manifest = snc.stage('s3-ep7-donegal-dullahan', na, lab, out, {}, [])
+        self.assertEqual({f['path'] for f in manifest['files']},
+                         {'maps/3_23/3_23.bsp', 'materials/dullahan/wall.vmt', 'materials/dullahan/wall.vtf'})
+        self.assertEqual(manifest['missing'], [])
 
     def test_item_only_content_by_path_globs_and_script_needles(self):
         # the Abomination gear (N95-6b): weapon models and the armour folder by glob, no monster, map or shared

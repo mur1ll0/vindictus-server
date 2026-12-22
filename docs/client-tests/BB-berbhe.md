@@ -33,7 +33,7 @@ Pré-condição: jogo fechado antes de abrir; servidor no ar (`docker compose ps
 - [ ] O NPC de viagem abre a conversa com texto (não o nome da chave) e os botões "Go to Colhen" e "End Conversation"; "Express" cobra o ouro e leva a **Colhen**. Relatar se o ponto não abrir conversa nenhuma (o prédio não foi reconhecido) ou se nada acontecer depois da contagem.
 - [ ] Viagem a Malina de verdade (opcional): "Board Boat" → "Malina" → "Express" entra em Malina, como antes.
 
-Limites conhecidos (não são defeito deste teste): sem NPCs em Berbhe e sem conversa; minimapa e mapa da cidade vazios; sem música e som ambiente; a estátua de Cichol sem relevo; os demais NPCs de Berbhe são da etapa BB-3; outros jogadores não aparecem em Berbhe. Se o NPC de viagem não funcionar, o comando abaixo põe em Colhen toda personagem que está em Berbhe.
+Limites conhecidos (não são defeito deste teste): minimapa vazio; sem música e som ambiente; outros jogadores não aparecem em Berbhe. Se o NPC de viagem não funcionar, o comando abaixo põe em Colhen toda personagem que está em Berbhe.
 
 Relato: para cada item, "ok" ou o que apareceu, com captura de tela da praça e do cais; a memória do jogo se der (Gerenciador de Tarefas → `Vindictus.exe`).
 
@@ -58,5 +58,43 @@ py -3.13 scripts/content/refresh_item_content.py --force
 ```
 
 O primeiro comando tira a cidade da cópia; os outros dois devolvem ao barqueiro o diálogo antigo. O `client.dll` da cópia volta pelo backup `bin/client.dll.<hash>.pre-towns.bak`.
+
+Resultado (21/12/2026, 23:28): **parcial** — o barqueiro levou a Berbhe e o mapa carregou (os objetos do cenário no lugar). Defeitos relatados, com a causa e a correção de cada um (aplicadas em 22/12; repetir pelo BB-3 abaixo):
+
+| Relato | Causa | Correção |
+|---|---|---|
+| Chão e paredes em *wireframe* | O mapa cita materiais que ficam dentro do próprio BSP (lump de arquivos embutidos): cópias com o reflexo do lugar, que incluem um material-base. 45 materiais-base e texturas só do NA não tinham sido trazidos; material sem base é desenhado em *wireframe* | O preparador abre o lump embutido e segue as dependências (`bsp_embedded`); os mapas do EP5 e do EP7 ganharam o mesmo (62 arquivos no EP7) |
+| Quadro de missões sem região para clicar | O `client.dll` escolhe as listas de regiões do quadro pelo código da cidade e só conhece 0, 2 e 3 (Colhen, Rocheste, Malina); Berbhe é a 4 | `patch_town_routing.py`: no quadro, Berbhe usa as listas de Colhen; `scripts/lobby_data.txt` ganhou o bloco `berbe` com os cais de Colhen |
+| Cliente fechou ao entrar na estalagem (`EXCEPTION_BREAKPOINT`, `client.dll` `0x380f99c0`) | O mapa manda `cc_change_town_state t04_inn`; o 1.69 procura o nome numa tabela fixa de 14 nomes e, sem achar, cai na parada do CRT | O preparador troca o nome pelo estado de estalagem do 1.69 (`t01_inn`) no mapa (`town_states_as_169`) e recusa nome desconhecido |
+| Sem NPCs e sem o barqueiro de volta | Só o NPC de viagem tinha roteiro; o servidor não registrou nenhuma conversa em Berbhe (o ponto de saída fica no cais, a leste) | BB-3: os 11 NPCs que o NA põe nos prédios de Berbhe, com retratos e falas |
+
+## BB-3 — NPCs, prédios, mapa da cidade e quadro de missões (primeiro corte)
+
+**O que mudou (22/12/2026):** na cópia de laboratório, o mapa preparado de novo (materiais do piso, estado da estalagem), os blocos dos NPCs de Berbhe (`scripts/npc_talk_menu.txt`), 28 retratos, o mapa da cidade (`maps/townmap`), os cais (`scripts/lobby_data.txt`) e o `client.dll` com o quadro de missões. **No servidor**, roteiro padrão para 11 NPCs (`scripts/content/npc_script_additions.py`): Jornin e Machina (forja), Caithleann (estalagem), Romu e Remu (loja), a Torre do Sino, e Ruderek, Ceara, Meer, Brynn e Ronaun. As falas são as do NA.
+
+Escolhas nossas (o NA não traz o roteiro de servidor): a forja vende e conserta como a de Malina (`TUREN_SHOP`), a loja vende como a de Rocheste (`ARTHYEN_SHOP`), a "Traveler's Shop" da estalagem é a loja de viagem de Malina (`EMMA_ADV_SHOP`); Ruderek, Ceara, Meer, Brynn e Ronaun ficam em Berbhe desde o começo (no NA aparecem conforme a história); o quadro de missões e os cais são os de Colhen.
+
+Pré-condição: jogo fechado antes de abrir; `game` saudável; a `MiriLab` está em Berbhe (entra direto na cidade).
+
+1. Abrir pelo `start-lab.bat` e entrar. Olhar o chão e as paredes da praça.
+2. Abrir o mapa da cidade (tecla do mapa).
+3. Ir a cada prédio e entrar no gatilho da porta: forja, loja, torre do sino, estalagem (por último).
+4. Na forja: falar com a Jornin → "Trade" (fechar a loja), "Repair" → "Repair All", "Chitchat", "Story", "End Conversation". Falar com outro NPC da forja.
+5. Na estalagem: entrar, falar com o Caithleann → "Traveler's Shop", sair pelo botão de saída.
+6. Quadro de missões da cidade: abrir e olhar as abas das temporadas.
+7. Ponto de saída (cais, a leste): NPC de viagem → "Go to Colhen" → "Express".
+
+- [ ] Chão, paredes e placas com textura (sem *wireframe* branco). Relatar onde sobrar.
+- [ ] O mapa da cidade mostra Berbhe.
+- [ ] Cada prédio mostra a lista dos seus NPCs com nome e retrato: forja (Jornin, Machina, Meer, Brynn), loja (Romu, Remu, Ceara), torre do sino, estalagem (Caithleann, Ruderek, Ronaun).
+- [ ] A conversa abre com texto (não o nome da chave) e os botões respondem: "Chitchat" troca a fala, "Story" abre a lista (vazia é esperado), "End Conversation" fecha.
+- [ ] Jornin: "Trade" abre a loja; "Repair" pergunta o preço e conserta.
+- [ ] Entrar na estalagem **não fecha o cliente**; a câmera e a saída funcionam. Se fechar, parar e relatar a hora.
+- [ ] O quadro de missões tem regiões clicáveis (as mesmas de Colhen). Partir para uma missão por ele é opcional; se partir, relatar se o cais carregou e para onde a personagem voltou depois.
+- [ ] O NPC de viagem leva a Colhen.
+
+Limites conhecidos: os NPCs de história aparecem sempre e sem as conversas de história (BB-4); lojas e quadro são os escolhidos acima; minimapa vazio; sem música; a placa "Redeemers" e o NPC dela não existem no 1.69.
+
+Relato: para cada item, "ok" ou o que apareceu, com captura de tela da praça e de uma lista de prédio.
 
 Resultado: pendente.

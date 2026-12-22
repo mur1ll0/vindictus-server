@@ -21,6 +21,10 @@ The patch reuses the Malina transition for another town name:
     (0x38fbe43c), with colhen 0, field1 1, rochest 2, morvan 3. Its last insert goes through a stub that adds
     the new town to both (berbe 4, the next free code), so the region the client reports and the town it
     enters at login have a name.
+  - the ship board picks its region lists by the current town's code (0x3826e0b0: town code, season, count
+    out): it knows 0 (Colhen), 2 (Rocheste) and 3 (Malina), and any other code falls into a tail that returns
+    Colhen's Season 2 list for every season, so in Berbhe the board had no region to click (operator report,
+    21/12/2026). The function's entry goes through a stub that gives the new town Colhen's lists.
 The return trip is the Malina one (`cc_enter_colhen_from_morvan`): the town state is the same.
 
 Every absolute address written is added to the relocation directory, which moves into the new section
@@ -54,6 +58,10 @@ INSERT_NAME = 0x388A2A40      # name -> code map insert (pair pointer), this in 
 INSERT_CODE = 0x388A2AB0      # code -> name map insert
 NAME_MAP = 0x38FBE420
 CODE_MAP = 0x38FBE43C
+BOARD_LISTS = 0x3826E0B0      # the ship board's region lists: (town code, season, count out)
+BOARD_ENTRY = bytes.fromhex('8b44240485c07542')  # mov eax, [esp+4]; test eax, eax; jne BOARD_OTHER
+BOARD_COLHEN = 0x3826E0B8     # the Colhen branch, right after the entry
+BOARD_OTHER = 0x3826E0FA      # the other towns
 # town name, its travel command from Colhen and its region code
 TOWNS = (('berbe', 'cc_enter_berbe_from_colhen', 4),)
 
@@ -147,12 +155,23 @@ def build(base_va: int, towns: tuple[tuple[str, str, int], ...] = TOWNS) -> tupl
         layout.to(b'\xe8', INSERT_CODE)
     layout.raw(b'\xc2\x04\x00')                    # ret 4
     layout.pad()
+    # the ship board's lists: a new town's code reads as Colhen's (0), then the function's own first test
+    board_stub = layout.raw(b'\x8b\x44\x24\x04')    # mov eax, [esp+4]
+    for _, _, code in towns:
+        if not 0 < code < 0x80:
+            raise PreparationError(f'The region code {code} does not fit the board stub.')
+        layout.raw(b'\x83\xf8' + bytes([code]) + b'\x75\x06\x33\xc0\x89\x44\x24\x04')  # cmp eax, code; jne +6; xor eax, eax; mov [esp+4], eax
+    layout.raw(b'\x85\xc0')                        # test eax, eax
+    layout.to(b'\x0f\x85', BOARD_OTHER)
+    layout.to(b'\xe9', BOARD_COLHEN)
+    layout.pad()
     edits = [(TOWN_CALL, rel(b'\xe8', TOWN_CALL, SET_TOWN), rel(b'\xe8', TOWN_CALL, town_stub)),
              (CALLBACK_FIELD, struct.pack('<I', MORVAN_CALLBACK), struct.pack('<I', morvan_stub)),
              (ATEXIT_CALL, rel(b'\xe8', ATEXIT_CALL, ATEXIT), rel(b'\xe8', ATEXIT_CALL, init_stub)),
-             (REGION_CALL, rel(b'\xe8', REGION_CALL, INSERT_CODE), rel(b'\xe8', REGION_CALL, region_stub))]
+             (REGION_CALL, rel(b'\xe8', REGION_CALL, INSERT_CODE), rel(b'\xe8', REGION_CALL, region_stub)),
+             (BOARD_LISTS, BOARD_ENTRY, rel(b'\xe9', BOARD_LISTS, board_stub) + b'\x90' * 3)]
     report = {'variable': hex(variable), 'town_stub': hex(town_stub), 'morvan_stub': hex(morvan_stub),
-              'init_stub': hex(init_stub), 'region_stub': hex(region_stub),
+              'init_stub': hex(init_stub), 'region_stub': hex(region_stub), 'board_stub': hex(board_stub),
               'commands': {command: hex(cb) for (_, command, _), cb in zip(towns, callbacks)},
               'regions': {town: code for town, _, code in towns}}
     return layout, edits, report

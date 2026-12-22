@@ -568,6 +568,9 @@ Pré-condições: perfis republicados e cópia do cliente reaplicada (`apply_lab
 - [ ] Relogar → continua no rank 9; não há rank seguinte para treinar.
 Limites conhecidos: ranks 10–12 (níveis 100–120) seguem fora, acima do teto 95.
 
+Relato de 21/12/2026: no rank 9 a maestria aparecia com o ícone "?", custo 0 AP em vermelho e 2.000 de ouro, e o clique não fazia nada. Causa: a importação descartava os ranks 10–12 (feature que o 1.69 não tem), e o banco do cliente ficava com os ranks 0–9 e 13–15; sem a linha do rank seguinte, o cliente desenha a habilidade como desconhecida. Correção (22/12): a importação mantém essas linhas fechadas, como o 1.69 faz com os ranks acima do teto (`Feature` `Disable`, AP −1; `class_imports.py`, `CLOSED_TABLES`). Nada foi perdido na personagem: o banco continua com o rank 9.
+- [ ] Com a `MiriLab` (rank 9): a Draker Mastery aparece com o ícone e o rank normais, sem botão de treino, como uma maestria no último rank liberado de outra classe.
+
 ### MT1 — Texturas do NA no padrão do 1.69 (21/12/2026)
 Causa (relato de 21/12/2026): queda "Global memory allocation failure : 41477904" ao carregar o `3_19`; o processo de 32 bits estava com 3.295 MB privados e 216 MB de endereços livres. As texturas do NA trazidas com a Miri vinham sem compressão (277 BGRA8888, 211 de 2048², 21–42 MB cada); agora são DXT1/DXT5 (`scripts/client/texture_standard.py`).
 Pré-condições: jogo fechado durante a aplicação (feita em 21/12: texturas preparadas de novo e `apply_lab_content_additions.py --apply`); pelo launcher, a versão do cliente que traz os pacotes novos.

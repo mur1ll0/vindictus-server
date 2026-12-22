@@ -79,7 +79,9 @@ class FerryTest(unittest.TestCase):
     def test_apply_changes_the_ferryman_only_and_follows_the_marker(self):
         other = n('DefaultPhase', children=[n('Talk', {'id': 'MOIRA', 'location': 'morvan.pub', 'command': 'greeting'})])
         defaults = [{'path': 'Default\\Default_Moira', 'tree': other}, {'path': 'Default\\Default_Ferry_Colhen', 'tree': ferry()}]
-        self.assertEqual(nsa.apply(defaults), ['Default\\Default_Ferry_Colhen', nsa.TELEPORT_PATH])
+        self.assertEqual(nsa.apply(defaults), ['Default\\Default_Ferry_Colhen', nsa.TELEPORT_PATH]
+                         + [nsa.berbhe_path(npc) for npc in nsa.BERBHE_NPCS])
+        self.assertEqual(len(defaults), 3 + len(nsa.BERBHE_NPCS))
         self.assertIs(defaults[0]['tree'], other)
         self.assertIn('geton_ferry_berbe', commands(defaults[1]['tree']))
         self.assertEqual((defaults[2]['feature'], defaults[2]['path']), ('', 'Default\\Default_Teleport_Berbe'))
@@ -124,6 +126,44 @@ class TeleportTest(unittest.TestCase):
         keys |= {v for e in nsa.walk(nsa.teleport_berbe()) for k, v in e[1] if k in ('caption', 'telepathy')}
         self.assertTrue(all(k.startswith(self.T) for k in keys))
         self.assertEqual(len(keys), 17)
+
+
+class BerbheNpcTest(unittest.TestCase):
+    def test_every_npc_has_the_talks_the_server_asks_for_in_its_building(self):
+        ids, sets = set(), set()
+        for npc, spec in nsa.BERBHE_NPCS.items():
+            root = nsa.berbhe_npc(npc)
+            talks = [c for c in root[3] if c[0] == 'Talk']
+            self.assertEqual({(nsa.attr(t, 'id'), nsa.attr(t, 'location')) for t in talks}, {(npc, spec['location'])})
+            named = {nsa.attr(t, 'command') for t in talks}
+            self.assertLessEqual({'greeting', 'regreeting', 'take_item_fail', 'give_item_fail', 'smalltalk'}, named)
+            root_sets = [nsa.attr(c, 'id') for c in root[3] if c[0] == 'ButtonSet']
+            self.assertIn(f'{npc.lower()}_default', root_sets)
+            # every command a button or a line names is a talk of the script, the story list or the end
+            for element in nsa.walk(root):
+                command = nsa.attr(element, 'command') if element[0] == 'Button' else None
+                if command:
+                    self.assertIn(command, named | {'select_story', 'endtalk'})
+                if element[0] == 'button_set':
+                    self.assertIn(element[2], set(root_sets) | {'endtalk'})
+            self.assertTrue(all(k.startswith(f'HEROES_STORYLINE_DEFAULT_{npc}_XML_') for k in nsa.script_keys(root)))
+            # ids are unique across the scripts (the server refuses a repeated root button set or command id)
+            own = set(root_sets) | {nsa.attr(e, 'id') for e in nsa.walk(root) if e[0] in ('ask_repair', 'do_repair')}
+            self.assertFalse(ids & own)
+            ids |= own
+            sets |= set(root_sets)
+        self.assertEqual({spec['location'] for spec in nsa.BERBHE_NPCS.values()},
+                         {'berbe.bs', 'berbe.inn', 'berbe.store', 'berbe.bell'})
+
+    def test_the_forge_sells_and_repairs_and_the_shops_are_the_chosen_ones(self):
+        shops = {npc: [e[2] for e in nsa.walk(nsa.berbhe_npc(npc)) if e[0] == 'open_shop'] for npc in nsa.BERBHE_NPCS}
+        self.assertEqual({k: v for k, v in shops.items() if v},
+                         {'JORNIN': ['TUREN_SHOP'], 'CAITHLEANN': ['EMMA_ADV_SHOP'], 'ROMU': ['ARTHYEN_SHOP']})
+        flat = list(nsa.walk(nsa.berbhe_npc('JORNIN')))
+        self.assertEqual([nsa.attr(e, 'id') for e in flat if e[0] in ('ask_repair', 'do_repair')],
+                         ['ASK_REPAIR_jornin', 'DO_REPAIR_jornin'])
+        self.assertEqual([e[2] for e in flat if e[0] == 'exe_console'], ['max_durability_repair'])
+        self.assertIn('do_repair_fail', [nsa.attr(e, 'command') for e in flat if e[0] == 'Talk'])
 
 
 if __name__ == '__main__':

@@ -21,10 +21,12 @@ content-assets.json records each file's source, both SHA-256 and what stayed unr
 from __future__ import annotations
 import argparse
 import fnmatch
+import io
 import json
 import re
 import struct
 import sys
+import zipfile
 from pathlib import Path
 
 import kv_merge
@@ -83,16 +85,32 @@ CONTENTS = {
 # 1.69 layout, town_maps_as_169) and the ferryman's new lines under keys of our own (the NA renumbered the
 # ferryman's keys, so its own names would replace the 1.69 lines the script still uses).
 FERRY_KEY = 'HEROES_STORYLINE_DEFAULT_FERRY_COLHEN_XML_'
+# Berbhe's NPCs (NA scripts/npc_talk_menu.txt, `default_location berbe.*`) with a default script of ours
+# (scripts/content/npc_script_additions.py); Ruderek, Bryn and Ronaun use the names the 1.69 has.
+BERBHE_NPCS = ('teleport_berbe', 'jornin', 'machina', 'caithleann', 'romu', 'remu', 'berbe_bell', 'ruderek_berbe',
+               'ceara_berbe', 'meer_berbe', 'bryn_berbe', 'ronaun_berbe')
+# portraits (large, list icon, quest client) the NA blocks name and the 1.69 lacks
+BERBHE_PORTRAITS = ('jornin', 'machina', 'machina_gray', 'caithleann', 'romu', 'remu', 'bryn_berbe', 'meer_berbe',
+                    'ronaun_berbe', 'ruderek_berbe', 'ceara_berbe', 'berbe_bell', 'teleport_berbe', 'ruderek_gray',
+                    'ronaun_gray', 'meer_human_gray', 'bryn_gray')
 CONTENTS['lab-berbhe-town'] = {
     'keywords': (), 'maps': ('t04',), 'needles': ('berbe',), 'shared': False,
-    # the town's block; its building signs and page menus; the travel NPC that goes back to Colhen (BB-3 has the rest)
+    # the town's block; its building signs, page menus and town map; the NPC blocks of the town
     'scripts': ('scripts/section_data2.txt', 'scripts/building_signboards.txt', 'scripts/page_menu.txt',
-                'scripts/npc_talk_menu.txt'),
-    'script_needles': {'scripts/npc_talk_menu.txt': ('teleport_berbe',)},
+                'scripts/npc_talk_menu.txt', 'maps/townmap/town_map.txt', 'scripts/lobby_data.txt'),
     'town_maps': ('scripts/section_data2.txt',),
-    'globs': ('materials/sprites/town_icon/*berbe*',),
-    'text': ('heroes_storyline_default_teleport_berbe_xml_', 'heroes_npc_teleport_berbe', 'map_message_title_berbe',
-             'map_message_sub_title_berbe'),
+    # the docks a battle leaves from: Berbhe takes Colhen's, as the ship board there shows Colhen's regions
+    # (patch_town_routing.py); the NA's own docks (lobby_multiplayer_berbe) are maps the 1.69 engine does not list
+    'lobby_maps': {'scripts/lobby_data.txt': ('berbe', 'colhen')},
+    'files': ('maps/townmap/t04.tga',),
+    'globs': ('materials/sprites/town_icon/*berbe*',)
+             + tuple(f'scaleform/{folder}/{prefix}{name}.{ext}' for name in BERBHE_PORTRAITS
+                     for folder, prefix, ext in (('npc_portrait', '', 'dds'), ('npc_small_portrait', '', 'tga'),
+                                                 ('client_portrait', 'quest_client_', 'tga'))),
+    'text': tuple(f'heroes_storyline_default_{npc}_xml_' for npc in BERBHE_NPCS)
+            + tuple(f'heroes_npc_{npc}' for npc in BERBHE_NPCS)
+            + ('map_message_title_berbe', 'map_message_sub_title_berbe', 'map_message_title_battleship_s3',
+               'map_message_title_minishop_ship', 'map_message_title_trademinipoppup_ship'),
     'text_as': {FERRY_KEY + 'BERBE_1': FERRY_KEY + 'TALK_FERRY_COLHEN_15',
                 FERRY_KEY + 'BERBE_MALINA_BTN': FERRY_KEY + 'TALK_FERRY_COLHEN_16_BTN',
                 FERRY_KEY + 'BERBE_BERBHE_BTN': FERRY_KEY + 'TALK_FERRY_COLHEN_18_BTN',
@@ -102,6 +120,25 @@ CONTENTS['lab-berbhe-town'] = {
                 FERRY_KEY + 'BERBE_4': FERRY_KEY + 'TALK_FERRY_COLHEN_23'}}
 # seasonal map entries the 1.69 reads in a town's `map` block
 TOWN_SEASONS = ('MapSelectDefault', 'MapSelectSpring', 'MapSelectHalloween', 'MapSelectWinter')
+
+
+def lobby_maps_as_169(base: bytes, town: str, like: str) -> bytes:
+    """A merge source for the 1.69 scripts/lobby_data.txt: under each root that has the town `like`, a block
+    `town` with the same lobby maps. The NA file has other roots (`season3`...) and maps the 1.69 lacks."""
+    root = kv_merge.parse(base)
+    out = bytearray()
+    for top in root.children:
+        source = next((c for c in top.children if c.block and c.key.lower() == like), None) if top.block else None
+        if source is None:
+            continue
+        if any(c.block and c.key.lower() == town for c in top.children):
+            raise StageError(f'scripts/lobby_data.txt already has {town} under {top.key}.')
+        lines = b''.join(b'\t\t"%s"\t"%s"\r\n' % (c.key.encode('latin-1'), c.value.encode('latin-1'))
+                         for c in source.children if not c.block)
+        out += b'"%s"\r\n{\r\n\t"%s"\r\n\t{\r\n%s\t}\r\n}\r\n' % (top.key.encode('latin-1'), town.encode('latin-1'), lines)
+    if not out:
+        raise StageError(f'scripts/lobby_data.txt has no town {like}.')
+    return bytes(out)
 
 
 def town_maps_as_169(data: bytes, staged: set[str]) -> bytes:
@@ -134,6 +171,7 @@ AE_NAME = re.compile(rb'(AE_[A-Z0-9_]{2,64})\x00')
 LUMP_TEXDATA_STRINGS = 43
 LUMP_GAME = 35
 LUMP_ENTITIES = 0
+LUMP_PAKFILE = 40
 STATIC_PROP_NAME = 128
 GAME_LUMP_ENTRY = 20
 
@@ -179,6 +217,35 @@ SPRP = int.from_bytes(b'sprp', 'big')
 STATIC_PROP_ENTRY = {7: 64, 8: 72}
 STATIC_PROP_169 = 60
 STATIC_PROP_VERSION = 6
+
+
+# Names `cc_change_town_state` knows in the 1.69 client.dll (table at 0x38c9d640, read until a null pointer:
+# a name that is not there ends in the CRT's invalid-parameter break, the crash on entering Berbhe's inn) and
+# the 1.69 name of the same state for the names the NA added. The names keep their length: the entity lump
+# is rewritten in place.
+TOWN_STATES_169 = ('t01', 't01_dock', 't01_store', 't01_bs', 't01_adv_guild', 't01_inn', 't01_magic', 't01_adv_store',
+                   'lobby_multiplayer', 't01_dock_v3', 'square', 'dormitory', 'wharf', 'morvan_inn')
+TOWN_STATE_AS_169 = {'t04_inn': 't01_inn'}
+TOWN_STATE = re.compile(rb'(cc_change_town_state[ \t]+)([A-Za-z0-9_]+)')
+
+
+def town_states_as_169(data: bytes) -> bytes:
+    """The BSP with the town states of its entity lump under names the 1.69 knows."""
+    if data[:4] != b'VBSP':
+        return data
+    offset, length = struct.unpack_from('<ii', data, 8 + 16 * LUMP_ENTITIES)
+
+    def known(match: re.Match) -> bytes:
+        name = match.group(2).decode('latin-1')
+        if name.lower() in TOWN_STATES_169:
+            return match.group(0)
+        other = TOWN_STATE_AS_169.get(name.lower())
+        if other is None or len(other) != len(name):
+            raise StageError(f'The map sets the town state {name}, which the 1.69 does not know.')
+        return match.group(1) + other.encode('latin-1')
+
+    entities = TOWN_STATE.sub(known, data[offset:offset + max(0, length)])
+    return data[:offset] + entities + data[offset + len(entities):]
 
 
 def static_props_as_169(data: bytes) -> bytes:
@@ -253,6 +320,22 @@ def bsp_dependencies(data: bytes) -> list[str]:
                     if name:
                         out.append(name)
     return out
+
+
+def bsp_embedded(data: bytes) -> dict[str, bytes]:
+    """Files a BSP carries in its pak lump: the materials vbsp patches with the map's cubemaps
+    (`maps/<map>/<material>_<x>_<y>_<z>.vmt`, a `patch` that includes the base material) and the cubemaps.
+    The map names the patched material; the base it includes is a file the client must have."""
+    if data[:4] != b'VBSP':
+        return {}
+    offset, length = struct.unpack_from('<ii', data, 8 + 16 * LUMP_PAKFILE)
+    if length < 22:
+        return {}
+    try:
+        with zipfile.ZipFile(io.BytesIO(data[offset:offset + length])) as pak:
+            return {i.filename.replace('\\', '/').lower(): pak.read(i) for i in pak.infolist() if not i.is_dir()}
+    except (zipfile.BadZipFile, NotImplementedError, OSError) as error:
+        raise StageError(f'The map\'s pak lump cannot be read: {error}') from error
 
 
 def variation_models(script: bytes, wanted: dict[str, set | None]) -> set[str]:
@@ -340,7 +423,8 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
         raise StageError(f'Unknown content {slug}; known: {sorted(CONTENTS)}')
     spec = CONTENTS[slug]
     na = sc.game_files(na_root)
-    lab = set(sc.game_files(lab_root))
+    lab_files = sc.game_files(lab_root)
+    lab = set(lab_files)
     known = known_events(bins if bins is not None else [LAB_BIN / 'client.dll', LAB_BIN / 'server.dll'])
     if VARIATIONS in na and monsters:
         models = variation_models(na[VARIATIONS].read_bytes(), monsters)
@@ -354,6 +438,11 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
     queue = sorted(((selected | icons | {m for m in models if m in na}) - lab)
                    | {m[:-4] + '.txt' for m in models if m[:-4] + '.txt' in na} - lab)
     sources = {p: p for p in queue}
+    for rel in spec.get('files', ()):  # files by their NA path, outside the game folders the keywords search
+        if rel not in na:
+            raise StageError(f'The NA tree has no {rel}.')
+        if rel not in lab:
+            queue.append(rel)
     if maps:
         for staged, source in map_files(na, spec['maps']).items():
             if staged not in lab:
@@ -376,6 +465,7 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
             data = texture_standard.standardize(data)  # the import standard: DXT1/DXT5 within the side limit
         if rel.endswith('.bsp'):
             data = static_props_as_169(data)  # the NA static-prop lump (version 7 or 8) in the 1.69 layout
+            data = town_states_as_169(data)
         if is_event_script(rel) and known:
             data, removed = without_unknown_events(data, known)
             if removed:
@@ -386,7 +476,14 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
             target.write_bytes(data)
         records[rel] = {'path': rel, 'source': na[source_rel].relative_to(na_root).as_posix(), 'source_sha256': sc.sha256(source),
                         'sha256': sc.sha256(data), 'converted': data != source, 'bytes': len(data)}
-        needs = bsp_dependencies(data) if rel.endswith('.bsp') else sc.dependencies(rel, data, lambda p: p in lab or p in na)
+        exists = lambda p: p in lab or p in na  # noqa: E731
+        if rel.endswith('.bsp'):
+            embedded = bsp_embedded(data)
+            needs = bsp_dependencies(data) + [n for name, inner in sorted(embedded.items())
+                                             for n in sc.dependencies(name, inner, lambda p: p in embedded or exists(p))]
+            needs = [n for n in needs if n not in embedded]
+        else:
+            needs = sc.dependencies(rel, data, exists)
         for need in needs:
             if need in records or need in lab:
                 continue
@@ -412,8 +509,12 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
         source = na[rel].read_bytes()
         target = out / 'merge' / rel
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(town_maps_as_169(source, {Path(p).name.lower() for p in records if p.endswith('.bsp')})
-                           if rel in spec.get('town_maps', ()) else source)
+        if rel in spec.get('town_maps', ()):
+            target.write_bytes(town_maps_as_169(source, {Path(p).name.lower() for p in records if p.endswith('.bsp')}))
+        elif rel in spec.get('lobby_maps', {}):
+            target.write_bytes(lobby_maps_as_169(lab_files[rel].read_bytes(), *spec['lobby_maps'][rel]))
+        else:
+            target.write_bytes(source)
         merges.append({'path': rel, 'source': na[rel].relative_to(na_root).as_posix(), 'source_sha256': sc.sha256(source),
                        'needles': list(spec.get('script_needles', {}).get(rel, spec['needles']))})
     text_needles = tuple(spec.get('text', ())) + tuple(f'{c}_{v}' for c, vs in (monsters or {}).items() for v in (vs or ()))

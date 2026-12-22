@@ -350,6 +350,11 @@ class StageTest(unittest.TestCase):
         self.assertEqual(stage.costume_prefix_models(models, files),
                          {'models/player/fiona/pc_fiona_hair_laura_01.mdl', 'models/player/fiona/pc_fiona_hair_laura_10.mdl'})
 
+    def test_a_material_texture_named_with_extension_or_doubled_slashes(self):
+        vmt = b'"UnlitGeneric"\n{\n"$basetexture" "sprites/town_icon/berbe_bell.vtf"\n"$bumpmap" "models//npc/cichol/statue_normal"\n}\n'
+        self.assertEqual(stage.dependencies('materials/sprites/town_icon/berbe_bell.vmt', vmt),
+                         ['materials/sprites/town_icon/berbe_bell.vtf', 'materials/models/npc/cichol/statue_normal.vtf'])
+
     def test_body_shapes_and_attached_models_are_dependencies(self):
         bsh = (b'"BodyShapeElem_2"\r\n{\r\n\t"filenameLeftSide"\t\t"csf\\bodyshape_spine2_thin.fig"\r\n'
                b'\t"filenameRightSide"\t\t"csf\\bodyshape_null.fig"\r\n}\r\n')

@@ -13,6 +13,16 @@ The way back is Berbhe's own travel NPC, TELEPORT_BERBE in the building `berbe.t
 `trig_totown` opens it; the NA's scripts/npc_talk_menu.txt places the NPC there). The 1.69 has no script for it:
 the one here is written from the NA's lines (`HEROES_STORYLINE_DEFAULT_TELEPORT_BERBE_XML_*`, keys as in the NA)
 after the ferryman's shape, and ends in `cc_enter_colhen_from_morvan`, the return trip of the shared town state.
+
+BB-3, first cut: the other NPCs the NA places in Berbhe's buildings (scripts/npc_talk_menu.txt, `default_location
+berbe.*`) get a default script written from their NA lines (`HEROES_STORYLINE_DEFAULT_<NPC>_XML_*`) after the
+shape of the 1.69's Malina NPCs: greeting, second greeting, chitchat, the two item failures, Story and End.
+Which line is which is not in the client: it is read from the lines (BERBHE_NPCS). The shops are a choice of
+ours, since the NA's shop scripts were server data: the forge sells and repairs as Malina's (TUREN_SHOP), the
+general store sells as Rocheste's (ARTHYEN_SHOP) and the inn's Traveler's Shop is Malina's adventure shop
+(EMMA_ADV_SHOP). The NA shows Ruderek, Ceara, Meer, Brynn and Ronaun in Berbhe by story progress; here they
+are there from the start, until the Berbhe story exists (BB-4). The Redeemers NPC (BERBHE_SQUAD) stays out:
+the 1.69 has no Redeemers.
 """
 from __future__ import annotations
 import copy
@@ -164,8 +174,116 @@ def teleport_berbe() -> list:
     ])
 
 
+# NPC -> building, lines by role (numbers of TALK_<NPC>_<n>) and buttons in the NA's order: (caption key,
+# action). Actions: story, chat, end, ('shop', shop id, lines said on opening) and repair.
+BERBHE_NPCS = {
+    'JORNIN': {'location': 'berbe.bs', 'greeting': (1, 16), 'regreeting': (14, 17), 'take_fail': (5,), 'give_fail': (4,),
+               'chat': (6, 7, 8, 9, 10, 11, 12, 13, 15, 18, 19),
+               'buttons': (('4_BTN', ('shop', 'TUREN_SHOP', (21,))), ('5_BTN', 'repair'), ('6_BTN', 'story'),
+                           ('7_BTN', 'chat'), ('TALK_JORNIN_26_BTN', 'end')),
+               'repair': {'fail': 3, 'ask': 'TALK_JORNIN_ASK_REPAIR_1', 'all': 'TALK_JORNIN_22_BTN', 'done': 23,
+                          'restore': 'TALK_JORNIN_24_BTN', 'restore_ask': 25, 'restore_do': '1_BTN',
+                          'restore_talk': '2', 'restore_done': '3', 'end': 'TALK_JORNIN_26_BTN'}},
+    'MACHINA': {'location': 'berbe.bs', 'greeting': (1, 2), 'regreeting': (3,), 'take_fail': (5,), 'give_fail': (4,),
+                'chat': (6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16),
+                'buttons': (('1_BTN', 'story'), ('2_BTN', 'chat'), ('3_BTN', 'end'))},
+    'CAITHLEANN': {'location': 'berbe.inn', 'greeting': (1, 3, 4), 'regreeting': (2, 18), 'take_fail': (8,), 'give_fail': (5,),
+                   'chat': (9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 20, 22, 23),
+                   'buttons': (('1_BTN', 'story'), ('2_BTN', ('shop', 'EMMA_ADV_SHOP', (6, 7))), ('3_BTN', 'chat'),
+                               ('4_BTN', 'end'))},
+    'ROMU': {'location': 'berbe.store', 'greeting': (1, 2), 'regreeting': (1,), 'take_fail': (5,), 'give_fail': (3,),
+             'chat': (6, 7, 8, 9, 10, 11, 12, 13, 14),
+             'buttons': (('1_BTN', 'story'), ('2_BTN', ('shop', 'ARTHYEN_SHOP', (4,))), ('3_BTN', 'chat'), ('4_BTN', 'end'))},
+    'REMU': {'location': 'berbe.store', 'greeting': (1, 3), 'regreeting': (2,), 'take_fail': (5,), 'give_fail': (4,),
+             'chat': (6, 7, 8, 9, 10, 11, 12, 13),
+             'buttons': (('1_BTN', 'story'), ('2_BTN', 'chat'), ('3_BTN', 'end'))},
+    'BERBE_BELL': {'location': 'berbe.bell', 'greeting': (1, 2), 'regreeting': (3,), 'take_fail': (5,), 'give_fail': (4,),
+                   'chat': (6,), 'buttons': (('1_BTN', 'story'), ('2_BTN', 'chat'), ('3_BTN', 'end'))},
+    'RUDEREK_BERBE': {'location': 'berbe.inn', 'greeting': (1, 2), 'regreeting': (8, 9), 'take_fail': (11,), 'give_fail': (13,),
+                      'chat': (6, 7, 15, 16, 17, 18, 19),
+                      'buttons': (('1_BTN', 'story'), ('2_BTN', 'chat'), ('3_BTN', 'end'))},
+    'CEARA_BERBE': {'location': 'berbe.store', 'greeting': (1, 2), 'regreeting': (5,), 'take_fail': (3,), 'give_fail': (4,),
+                    'chat': (6, 7), 'buttons': (('1_BTN', 'story'), ('2_BTN', 'chat'), ('3_BTN', 'end'))},
+    'MEER_BERBE': {'location': 'berbe.bs', 'greeting': (1, 2), 'regreeting': (2,), 'take_fail': (4,), 'give_fail': (5,),
+                   'chat': (3,), 'buttons': (('1_BTN', 'story'), ('2_BTN', 'chat'), ('3_BTN', 'end'))},
+    'BRYN_BERBE': {'location': 'berbe.bs', 'greeting': (1,), 'regreeting': (2,), 'take_fail': (3,), 'give_fail': (4,),
+                   'chat': (5, 6, 7), 'buttons': (('1_BTN', 'story'), ('2_BTN', 'chat'), ('3_BTN', 'end'))},
+    'RONAUN_BERBE': {'location': 'berbe.inn', 'greeting': (1, 2), 'regreeting': (2,), 'take_fail': (3,), 'give_fail': (4,),
+                     'chat': (6,), 'buttons': (('1_BTN', 'story'), ('2_BTN', 'chat'), ('3_BTN', 'end'))},
+}
+
+
+def berbhe_path(npc: str) -> str:
+    return 'Default\\Default_' + npc.title()
+
+
+def berbhe_npc(npc: str, spec: dict | None = None) -> list:
+    """The default script of one of Berbhe's NPCs (BERBHE_NPCS), in the shape of the 1.69's Malina NPCs."""
+    spec = BERBHE_NPCS[npc] if spec is None else spec
+    low = npc.lower()
+    key = lambda name: f'HEROES_STORYLINE_DEFAULT_{npc}_XML_{name}'
+    line = lambda number: node('talk', text=key(f'TALK_{npc}_{number}'))
+    lines = lambda numbers: node('DoRandom', children=[line(n) for n in numbers])
+    default = lambda: node('button_set', text=f'{low}_default')
+    end = lambda: node('button_set', text='endtalk')
+    talk = lambda command, do: node('Talk', {'id': npc, 'location': spec['location'], 'command': command},
+                                    children=[node('Do', children=do)])
+    talks = [talk('greeting', [lines(spec['greeting']), default()]),
+             talk('regreeting', [lines(spec['regreeting']), default()]),
+             talk('take_item_fail', [lines(spec['take_fail']), end()]),
+             talk('give_item_fail', [lines(spec['give_fail']), end()]),
+             talk('smalltalk', [lines(spec['chat']), default()])]
+    sets, buttons = [], []
+    for caption, action in spec['buttons']:
+        if action == 'story':
+            buttons.append(node('Button', {'caption': key(caption), 'command': 'select_story'}))
+        elif action == 'chat':
+            buttons.append(node('Button', {'caption': key(caption), 'command': 'smalltalk'}))
+        elif action == 'end':
+            buttons.append(node('Button', {'caption': key(caption), 'command': 'endtalk'}))
+        elif action == 'repair':
+            repair = spec['repair']
+            talks.append(talk('do_repair_fail', [lines((repair['fail'],)), end()]))
+            buttons.append(node('Button', {'caption': key(caption)}, children=[node('Do', children=[
+                node('open', text='inventory'),
+                node('ask_repair', {'id': f'ASK_REPAIR_{low}', 'arg1': key(repair['ask'])}),
+                node('set_repair_mode'),
+                node('ButtonSet', children=[
+                    node('Button', {'caption': key(repair['all'])}, children=[node('Do', children=[
+                        node('do_repair', {'id': f'DO_REPAIR_{low}'}), line(repair['done']), default()])]),
+                    node('Button', {'caption': key(repair['restore'])}, children=[
+                        node('Condition', children=[node('feature', text='MaxDurabilityRepair')]),
+                        node('Do', children=[line(repair['restore_ask']), node('button_set', text=f'{low}_durepair')])]),
+                    node('Button', {'caption': key(repair['end']), 'command': 'endtalk'})])])]))
+            sets.append(node('ButtonSet', {'id': f'{low}_durepair'}, children=[
+                node('Button', {'caption': key(repair['restore_do'])}, children=[
+                    node('Do', children=[node('talk', text=key(repair['restore_talk'])),
+                                         node('exe_console', text='max_durability_repair')]),
+                    node('DoRandom', children=[node('talk', text=key(repair['restore_done']))]),
+                    default()]),
+                node('Button', {'caption': key(repair['end']), 'command': 'endtalk'})]))
+        else:
+            _, shop, said = action
+            command = f'trade_{low}'
+            talks.append(talk(command, [lines(said), node('open_shop', text=shop), default()]))
+            buttons.append(node('Button', {'caption': key(caption), 'command': command}))
+    return node('DefaultPhase', children=talks + [node('ButtonSet', {'id': f'{low}_default'}, children=buttons)] + sets)
+
+
+def script_keys(tree: list) -> set[str]:
+    """Text keys a script names (lines, captions, the repair question, timers)."""
+    out = set()
+    for element in walk(tree):
+        if element[0] == 'talk' and element[2]:
+            out.add(element[2])
+        for name, value in element[1]:
+            if name in ('caption', 'telepathy', 'arg1') and value.startswith('HEROES_'):
+                out.add(value)
+    return out
+
+
 def apply(defaults: list[dict]) -> list[str]:
-    """Changes the default scripts in place (the ferryman) and adds Berbhe's travel NPC; returns their paths.
+    """Changes the default scripts in place (the ferryman) and adds Berbhe's NPCs; returns their paths.
     A content without the ferryman (a test package) is left as it is."""
     found = [entry for entry in defaults if is_ferry(entry['tree'])]
     if len(found) > 1:
@@ -173,7 +291,14 @@ def apply(defaults: list[dict]) -> list[str]:
     if not found:
         return []
     found[0]['tree'] = ferry_colhen(found[0]['tree'])
-    if any(attr(c, 'id') == TELEPORT_NPC for entry in defaults for c in entry['tree'][3] if c[0] == 'Talk'):
-        raise AdditionError('The content already has a script for TELEPORT_BERBE.')
-    defaults.append({'feature': '', 'path': TELEPORT_PATH, 'tree': teleport_berbe()})
-    return [found[0]['path'], TELEPORT_PATH]
+    present = {attr(c, 'id') for entry in defaults for c in entry['tree'][3] if c[0] == 'Talk'}
+    sets = {attr(c, 'id') for entry in defaults for c in entry['tree'][3] if c[0] == 'ButtonSet'}
+    added = [(TELEPORT_NPC, TELEPORT_PATH, teleport_berbe())] + [(npc, berbhe_path(npc), berbhe_npc(npc)) for npc in BERBHE_NPCS]
+    for npc, path, tree in added:
+        if npc in present:
+            raise AdditionError(f'The content already has a script for {npc}.')
+        clash = sets & {attr(c, 'id') for c in tree[3] if c[0] == 'ButtonSet'}
+        if clash:
+            raise AdditionError(f'The content already has the button sets {sorted(clash)}.')
+        defaults.append({'feature': '', 'path': path, 'tree': tree})
+    return [found[0]['path']] + [path for _, path, _ in added]

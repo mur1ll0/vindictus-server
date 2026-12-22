@@ -27,7 +27,8 @@ class LayoutTest(unittest.TestCase):
         self.assertTrue(set(inside) <= set(layout.pointers))  # no address of the section outside the list
         self.assertEqual(len(layout.pointers), 13)
         self.assertEqual(body[:6 + 27], b'berbe\0cc_enter_berbe_from_colhen\0')
-        self.assertEqual([va for va, _, _ in edits], [tr.TOWN_CALL, tr.CALLBACK_FIELD, tr.ATEXIT_CALL, tr.REGION_CALL])
+        self.assertEqual([va for va, _, _ in edits], [tr.TOWN_CALL, tr.CALLBACK_FIELD, tr.ATEXIT_CALL, tr.REGION_CALL,
+                                                      tr.BOARD_LISTS])
         self.assertEqual(report['regions'], {'berbe': 4})
         self.assertEqual(sorted(report['commands']), ['cc_enter_berbe_from_colhen'])
 
@@ -55,6 +56,19 @@ class LabCopyTest(unittest.TestCase):
             'push 0', 'push 0', f'push {tr.HELP:#x}', f'push {tr.MORVAN_CALLBACK:#x}', 'push 0x38b7dac4', 'mov ecx, 0x38e5e3a0',
             f'call {tr.CONSTRUCTOR:#x}', 'push 0x38ace7a0', f'call {tr.ATEXIT:#x}', 'pop ecx', 'ret'])
         self.assertIn(tr.CALLBACK_FIELD, relocations(Image(self.data)))  # the callback address moves with the image
+
+    def test_the_ship_board_reads_the_new_town_as_colhen(self):
+        # the 1.69 knows the town codes 0, 2 and 3 there; code 4 took Colhen's Season 2 list for every season
+        self.assertEqual(self.code(self.data, tr.BOARD_LISTS, 8), ['mov eax, dword ptr [esp + 4]', 'test eax, eax',
+                                                                  f'jne {tr.BOARD_OTHER:#x}'])
+        self.assertEqual(self.code(self.data, tr.BOARD_COLHEN, 4), ['mov eax, dword ptr [esp + 8]'])
+        self.assertEqual(self.code(self.data, tr.BOARD_OTHER, 3), ['cmp eax, 2'])
+        stub = int(self.report['board_stub'], 16)
+        self.assertEqual(self.code(self.patched, tr.BOARD_LISTS, 8), [f'jmp {stub:#x}', 'nop', 'nop', 'nop'])
+        self.assertEqual(self.code(self.patched, stub, 0x1c), [
+            'mov eax, dword ptr [esp + 4]', 'cmp eax, 4', f'jne {stub + 0xf:#x}', 'xor eax, eax', 'mov dword ptr [esp + 4], eax',
+            'test eax, eax', f'jne {tr.BOARD_OTHER:#x}', f'jmp {tr.BOARD_COLHEN:#x}'])
+        self.assertFalse(set(range(tr.BOARD_LISTS, tr.BOARD_LISTS + 8)) & set(relocations(Image(self.data))))
 
     def test_the_new_command_reuses_the_malina_transition(self):
         variable, town_stub = int(self.report['variable'], 16), int(self.report['town_stub'], 16)

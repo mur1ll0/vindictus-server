@@ -816,7 +816,9 @@ def dependencies(path: str, data: bytes, known=lambda p: False) -> list[str]:
         return wanted
     if path.endswith('.vmt'):
         text = data.decode('latin-1')
-        wanted = ['materials/' + name.replace('\\', '/').lower().strip('/') + '.vtf'
+        # a texture named with doubled slashes (`models//npc/cichol/...`) or with its extension
+        # (`sprites/town_icon/berbe_bell.vtf`) is the same file to the engine
+        wanted = ['materials/' + re.sub(r'/+', '/', name.replace('\\', '/').lower()).strip('/').removesuffix('.vtf') + '.vtf'
                   for _, name in TEXTURE_PARAMS.findall(text) if name]
         return wanted + [name.replace('\\', '/').lower() for name in INCLUDE_VMT.findall(text)]
     return []
