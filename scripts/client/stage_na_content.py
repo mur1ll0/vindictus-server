@@ -416,17 +416,54 @@ def content_monsters(slug: str, na_db: Path, base_db: Path) -> dict[str, set | N
     return out
 
 
+TEXT_KEY = re.compile(r'(?i)(?:heroes|gameui)_[a-z0-9_]+')
+
+
+def content_rows(slug: str, na_db: Path, base_db: Path) -> tuple[set[str], set[str]]:
+    """What the content's imported rows name besides the keyword searches: (text keys in lower case, NA files).
+    Text keys: a quest's title, description and stage name, each goal's description (HEROES_QUEST_GOAL_<id>, which
+    no needle of the content finds). Files: the battle's banner and the portrait of who asks for it."""
+    import sqlite3  # noqa: PLC0415
+    from contextlib import closing  # noqa: PLC0415
+    spec = stage_imports.load_spec()
+    content = next((c for c in spec.get('contents', []) if c['slug'] == slug), None)
+    if content is None or not na_db.is_file() or not base_db.is_file():
+        return set(), set()
+    with closing(sqlite3.connect(f'file:{na_db}?mode=ro', uri=True)) as na, \
+            closing(sqlite3.connect(f'file:{base_db}?mode=ro', uri=True)) as base:
+        tables = stage_imports.select(na, base, content, spec.get('era', []))
+    cols, rows = tables.get('QuestInfo', ((), ()))
+    quests = [(row[cols.index('ID')], row[cols.index('Client')]) for row in rows] if 'Client' in cols else []
+    return row_keys(rows for _, rows in tables.values()), quest_files(quests)
+
+
+def quest_files(quests) -> set[str]:
+    """NA files of (quest id, client) pairs: the Battle Info banner of the quest's target and the client's portrait."""
+    out = set()
+    for quest, client in quests:
+        out.add(f'scaleform/target_monster/{quest}_target.tga'.lower())
+        if client:
+            out.add(f'scaleform/client_portrait/quest_client_{client}.tga'.lower())
+    return out
+
+
+def row_keys(tables) -> set[str]:
+    return {value.lower() for rows in tables for row in rows for value in row
+            if isinstance(value, str) and TEXT_KEY.fullmatch(value)}
+
+
 TEXT_SOURCE = 'resource/localized_text/english/heroes_text_english.txt'
 TEXT_FILE = 'content-text.json'
 TOKEN_LINE = re.compile(r'^[ \t]*"([^"\r\n]+)"[ \t]+"((?:[^"\\\r\n]|\\.)*)"', re.M)
 
 
-def content_text(text: bytes, needles: tuple[str, ...]) -> dict[str, str]:
-    """NA English tokens whose key names the content (UTF-16 resource file); the client copy adds the missing ones."""
+def content_text(text: bytes, needles: tuple[str, ...], keys: frozenset[str] | set[str] = frozenset()) -> dict[str, str]:
+    """NA English tokens whose key names the content (a needle) or is one of `keys` (lower case), from the UTF-16
+    resource file; the client copy adds the missing ones."""
     decoded = text.decode('utf-16') if text[:2] in (b'\xff\xfe', b'\xfe\xff') else text.decode('utf-8', 'replace')
     out = {}
     for key, value in TOKEN_LINE.findall(decoded):
-        if any(n in key.lower() for n in needles):
+        if key.lower() in keys or any(n in key.lower() for n in needles):
             out.setdefault(key, value)
     return out
 
@@ -443,7 +480,8 @@ def map_files(na: dict[str, Path], patterns: tuple[str, ...]) -> dict[str, str]:
 
 
 def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | None = None, bins: list[Path] | None = None,
-          maps: bool = True) -> dict:
+          maps: bool = True, text_keys: set[str] | None = None,
+          quest_files: set[str] | None = None) -> dict:
     if slug not in CONTENTS:
         raise StageError(f'Unknown content {slug}; known: {sorted(CONTENTS)}')
     spec = CONTENTS[slug]
@@ -468,6 +506,7 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
             raise StageError(f'The NA tree has no {rel}.')
         if rel not in lab:
             queue.append(rel)
+    queue += sorted(rel for rel in quest_files or () if rel in na and rel not in lab and rel not in queue)
     if maps:
         for staged, source in map_files(na, spec['maps']).items():
             if staged not in lab:
@@ -543,7 +582,8 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
         merges.append({'path': rel, 'source': na[rel].relative_to(na_root).as_posix(), 'source_sha256': sc.sha256(source),
                        'needles': list(spec.get('script_needles', {}).get(rel, spec['needles']))})
     text_needles = tuple(spec.get('text', ())) + tuple(f'{c}_{v}' for c, vs in (monsters or {}).items() for v in (vs or ()))
-    tokens = content_text(na[TEXT_SOURCE].read_bytes(), text_needles) if TEXT_SOURCE in na and text_needles else {}
+    tokens = (content_text(na[TEXT_SOURCE].read_bytes(), text_needles, text_keys or frozenset())
+              if TEXT_SOURCE in na and (text_needles or text_keys) else {})
     if spec.get('text_as') and TEXT_SOURCE in na:
         # NA lines under keys of our own: `text_as` maps the new key to the NA key
         every = {k.upper(): v for k, v in TOKEN_LINE.findall(na[TEXT_SOURCE].read_bytes().decode('utf-16'))}
@@ -611,8 +651,9 @@ def main() -> int:
                               'skipped_placeholders': len(manifest['skipped_placeholders'])}))
             return 0
         monsters = content_monsters(args.content, stage_imports.NA_DATABASE, content_additions.SERVER_DATABASE)
+        text_keys, files = content_rows(args.content, stage_imports.NA_DATABASE, content_additions.SERVER_DATABASE)
         manifest = stage(args.content, args.na_root, args.lab_root, args.out or STAGING / args.content, monsters,
-                         maps=not args.no_maps)
+                         maps=not args.no_maps, text_keys=text_keys, quest_files=files)
     except (StageError, OSError, kv_merge.MergeError) as error:
         print(json.dumps({'staged': False, 'error': str(error)}))
         return 2

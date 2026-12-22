@@ -356,6 +356,20 @@ class TextTest(unittest.TestCase):
         self.assertEqual(snc.content_text(raw, ('quest_set_36', 'npc_dullahan')),
                          {'GameUI_Heroes_Quest_Set_36': 'Donegal', 'heroes_monster_npc_dullahan_general': 'Dullahan'})
 
+    def test_keys_the_imported_rows_name_come_without_a_needle(self):
+        raw = ('"lang"\r\n{\r\n"Tokens"\r\n{\r\n"HEROES_QUEST_GOAL_648300"\t"Defeat Eviscerator"\r\n'
+               '"HEROES_QUEST_GOAL_1"\t"x"\r\n}\r\n}\r\n').encode('utf-16')
+        rows = [[(648300, 'quest_s3_ep7_saw_free_battle', 'HEROES_QUEST_GOAL_648300', 'kill npc_kobold saw', None)]]
+        keys = snc.row_keys(rows)
+        self.assertEqual(keys, {'heroes_quest_goal_648300'})  # a quest id or a target is not a text key
+        self.assertEqual(snc.content_text(raw, (), keys), {'HEROES_QUEST_GOAL_648300': 'Defeat Eviscerator'})
+
+    def test_a_quest_brings_its_banner_and_the_portrait_of_its_client(self):
+        self.assertEqual(snc.quest_files([('quest_s3_ep7_saw_free_battle', 'MACHINA'), ('quest_x', None)]),
+                         {'scaleform/target_monster/quest_s3_ep7_saw_free_battle_target.tga',
+                          'scaleform/client_portrait/quest_client_machina.tga',
+                          'scaleform/target_monster/quest_x_target.tga'})
+
     def test_text_repair_takes_the_na_english_of_the_korean_lines(self):
         def text(**lines):
             return '"lang"\r\n{\r\n"Tokens"\r\n{\r\n' + ''.join(f'"{k}"\t"{v}"\r\n' for k, v in lines.items()) + '}\r\n}\r\n'
