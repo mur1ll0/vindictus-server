@@ -182,6 +182,43 @@ class WrittenTest(unittest.TestCase):
                                  (99, 'sealed_power_dullahan', 800), (1, 'sealed_power_dullahan', 800)])
         self.assertTrue(all(r[0] == 976 for r in rows['MonsterDropItemInfo']))
 
+    def test_rooms_become_triggers_spawners_and_counters(self):
+        room = {'trigger': 'trig_room_lock_1', 'outputs': ['command_lock_1,command,force_start_touch trig_lock_1,0,-1'],
+                'spawns': ['spawn_point_1_1_1 npc_morbus normal_ice 4/2'], 'clear': 'lock_1',
+                'boss': {'spawn': 'spawn_point_boss npc_kobold saw 1', 'drop_item': 3, 'outputs': ['bgm_boss,StopSound,1,0,1']}}
+        sector = {**SPEC['sectors'][0], 'entities': [], 'prop_items': [6, 18], 'rooms': [room, {'trigger': 'trig_door2'}],
+                  'clear': {'lock_1': ['command_lock_break_1,command,force_start_touch trig_lock_break_1,0,-1']}}
+        trigger, maker, boss, door, counter = si.sector_entities(sector)
+        self.assertEqual(trigger, [['classname', 'trigger_once'], ['targetname', 'trig_room_lock_1'], ['StartDisabled', '0'],
+                                   ['OnStartTouch', 'npc_maker_1_1,Enable,0,0,-1'], ['OnStartTouch', 'npc_boss_1,Enable,0,0,-1'],
+                                   ['OnStartTouch', 'command_lock_1,command,force_start_touch trig_lock_1,0,-1']])
+        values = dict(maker)
+        self.assertEqual((values['TemplateName'], values['DestinationGroup'], values['MaxNPCCount'], values['MaxLiveChildren']),
+                         ('npc_morbus normal_ice', 'spawn_point_1_1_1', '4', '2'))
+        self.assertEqual(maker[-1], ['OnAllSpawnedDead', 'counter_lock_1,Add,1,0,1'])
+        self.assertEqual(boss[-3:], [['DropItem', '3'], ['OnAllSpawnedDead', 'bgm_boss,StopSound,1,0,1'],
+                                     ['OnAllSpawnedDead', 'counter_lock_1,Add,1,0,1']])
+        self.assertEqual(door, [['classname', 'trigger_once'], ['targetname', 'trig_door2'], ['StartDisabled', '0']])
+        self.assertEqual((dict(counter)['max'], counter[-1][0]), ('2', 'OnHitMax'))
+        rows = si.written_rows(base_db(), {**SPEC, 'sectors': [sector]})
+        self.assertEqual((len(rows['Entity']), rows['Sectors'][0][6:8]), (5, (6, 18)))
+
+    def test_rooms_refuse_unreadable_spawns_and_unknown_groups(self):
+        for bad in ({'rooms': [{'trigger': 't', 'spawns': ['spawn_point_1 npc_morbus 2']}]},
+                    {'rooms': [{'trigger': 't', 'spawns': ['spawn_point_1 npc_morbus normal 1/2']}]},
+                    {'rooms': [{'trigger': 't', 'spawns': ['spawn_point_1 npc_morbus normal 1'], 'clear': 'x'}]},
+                    {'rooms': [{'trigger': 't'}], 'clear': {'x': ['door,Open,,0,-1']}}):
+            with self.assertRaises(si.StageImportError):
+                si.sector_entities(bad)
+
+    def test_drops_shared_by_monsters_and_kept_items(self):
+        rows = si.written_rows(base_db(), {**SPEC, 'drops': [
+            {'monsters': [981, 982], 'template': 781, 'replace': [['lv90_regina', 'lv95_dullahan']], 'keep': '^etc_'}]})
+        found = [(r[0], r[2], r[3]) for r in rows['MonsterDropItemInfo']]
+        self.assertEqual(found[:3], [(981, 99, 'combine_wpart1_lv95_dullahan_5_1'), (981, 99, 'etc_regina_head_acc'),
+                                     (981, 1, 'combine_wpart1_lv95_dullahan_5_1')])
+        self.assertEqual([r[1:] for r in found[3:]], [r[1:] for r in found[:3]])
+
     def test_refusals(self):
         db = base_db()
         with self.assertRaises(si.StageImportError):

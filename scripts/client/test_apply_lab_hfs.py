@@ -235,6 +235,56 @@ class ApplyLabHfsTest(unittest.TestCase):
         self.run_apply([])
         self.assertEqual({p.name: p.read_bytes() for p in (self.client / 'hfs').iterdir()}, self.original)
 
+    def test_content_text_replaces_untranslated_lines_in_a_stable_way_and_undoes(self):
+        import json
+        from unittest import mock
+        korean = TEXT.decode('utf-16').replace('"OLD"', '"Heroes_Npc_Romu"\t"\ub85c\ubb34"\r\n\t\t"KEPT"\t"\ub808\ubb34"\r\n'
+                                                       '\t\t"EDITED"\t"\uc5ec\uad00"\r\n\t\t"OLD"').encode('utf-16')
+        for folder in TEXT_FOLDERS:
+            path = self.client / 'hfs' / (hfs.pack_name(folder) + '.hfs')
+            entry = hfs.read_pack(path.read_bytes(), KS)[0]
+            path.write_bytes(hfs.build_pack([hfs.Entry(entry.name, korean, entry.attr)], KS))
+        original = {p.name: p.read_bytes() for p in (self.client / 'hfs').iterdir()}
+        root = self.assets / 'content/na-text-repair'
+        root.mkdir(parents=True)
+        (root / 'content-assets.json').write_text(json.dumps({'files': []}), encoding='utf-8')
+        (root / 'content-text.json').write_text(json.dumps({'HEROES_NPC_ROMU': 'Roma', 'OLD': 'na old', 'NEW': 'new', 'EDITED': 'Inn',
+                                                            'KEPT': '\ub808'}), encoding='utf-8')
+        items = [{'ItemClass': 'x', 'template': 'y', 'text': {'name': 'n'}, 'costumes': []}]
+
+        # the 1.69 scripts a stage layer fixes are not in the synthetic client
+        fixes = mock.patch('apply_lab_content_additions.layer_fixes', return_value={})
+        fixes.start()
+        self.addCleanup(fixes.stop)
+
+        def run(stage, some=()):
+            return apply_hfs(self.client, list(some), Path(self.temp.name) / 'ks.bin', True, self.assets, stage=stage)
+
+        run(True)
+        for folder in TEXT_FOLDERS:
+            pack = self.client / 'hfs' / (hfs.pack_name(folder) + '.hfs')
+            text = hfs.read_pack(pack.read_bytes(), KS)[0].data.decode('utf-16')
+            self.assertIn('"HEROES_NPC_ROMU"\t"Roma"', text)
+            self.assertEqual(text.lower().count('"heroes_npc_romu"'), 1)
+            self.assertIn('"KEPT"\t"\ub808\ubb34"', text)  # the NA line is Korean too
+            self.assertIn('"OLD"\t"old"', text)  # a translated 1.69 line wins
+            self.assertIn('"NEW"\t"new"', text)
+        once = {p.name: p.read_bytes() for p in (self.client / 'hfs').iterdir()}
+        self.assertEqual(run(True)['hfs_files_changed'], 0)
+        run(True, items)
+        run(True)
+        self.assertEqual({p.name: p.read_bytes() for p in (self.client / 'hfs').iterdir()}, once)
+        run(False)  # a layer without the stage content
+        self.assertEqual({p.name: p.read_bytes() for p in (self.client / 'hfs').iterdir()}, original)
+
+    def test_the_item_editor_text_wins_over_content_text(self):
+        from apply_lab_content_additions import english_text
+        korean = TEXT.decode('utf-16').replace('"old"', '"\uc5ec\uad00"').encode('utf-16')
+        text = english_text(korean, [], {'OLD': 'na'}, {'old': 'collab'}, {}).decode('utf-16')
+        self.assertEqual((text.lower().count('"old"'), '"collab"' in text), (1, True))
+        text = english_text(korean, [], {'OLD': 'na'}, {}, {'old': 'panel'}).decode('utf-16')
+        self.assertEqual((text.lower().count('"old"'), '"panel"' in text), (1, True))
+
     def test_collab_texts_replace_only_untranslated_lines_and_undo(self):
         texts = {'OLD': 'english old', 'HEROES_NPC_FAIRYTAIL_NATSU': 'Natsu', 'KOREAN': 'Translated'}
         korean = TEXT.decode('utf-16').replace('"OLD"', '"KOREAN"\t"\ub098\uce20"\r\n\t\t"OLD"').encode('utf-16')

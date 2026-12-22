@@ -14,6 +14,8 @@ staged file needs), another selection:
 Model event scripts (`models/**/_*_motion.txt` and the model's own .txt) lose the frame blocks whose event the
 1.69 DLLs do not know (`AE_*` strings of client.dll and server.dll): the substitute class runs the rest.
 content-assets.json records each file's source, both SHA-256 and what stayed unresolved.
+The content `na-text-repair` has no files: its content-text.json is the NA English of every line the original
+1.69 text files keep in Korean (na_text.py), read from the original client's packs, never from a patched copy.
 
   stage_na_content.py --content s3-ep7-donegal-dullahan [--na-root F:/Games/vindictus/hfsExtracted]
                       [--lab-root .cache/play-client/hfs_extracted] [--out .cache/private-assets/content/<slug>]
@@ -31,11 +33,15 @@ from pathlib import Path
 
 import kv_merge
 import mdl_v45_to_v44
+import na_text
 import stage_na_class as sc
 import texture_standard
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'content'))
 import stage_imports  # noqa: E402
+import hfs  # noqa: E402
+from apply_lab_content_additions import TEXT_FOLDERS  # noqa: E402
+from build_client_version import KEYSTREAM, ORIGINAL  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 STAGING = ROOT / '.cache/private-assets/content'
@@ -65,13 +71,29 @@ CONTENTS = {
                                  'text': ('habitant', 's3ep6_mountain')},
     's3-ep7-donegal-dullahan': {'keywords': ('dullahan', 'deathfreeze', 's3_chapter2_ep3', 's3_ch2_ep3'),
                                 'maps': ('3_22?', '3_22?_*', '3_22h_mboss', '3_23', '3_23_ending'),
+                                # icepillar: the pillars Duvanak summons (N95-7)
                                 'needles': ('dullahan', 'deathfreeze', 'ghost', 'priest', 'kobold3', 'ogre3', 'creta_ice',
-                                            's3_chapter2_ep3'),
+                                            's3_chapter2_ep3', 'icepillar', 'johanus',
+                                            'kobold_attack_saw', 'kobold_saw', 'lughlamhfada2_attack_saint'),
+                                # the opening scenes of the 3_22h_mboss and the 3_23: their end is what touches
+                                # `trig_boss`, so without the scene file the boss only comes when the scene is skipped
+                                'files': ('maps/vcd/s3_ch2_ep3_johanus_start.vcd', 'maps/vcd/s3_ch2_ep3_dullahan_start.vcd',
+                                          # clients of the free battles (QuestInfo.Client) the 1.69 has no portrait of
+                                          'scaleform/client_portrait/quest_client_machina.tga',
+                                          'scaleform/client_portrait/quest_client_remu.tga',
+                                          'scaleform/client_portrait/quest_client_romu.tga'),
                                 # the weapon scripts whose CostumeType blocks name the level-95 weapon models
                                 'scripts': tuple(f'scripts/weapon_{w}.txt' for w in WEAPON_SCRIPTS + ('draker',))
-                                + ('scripts/shields.txt', 'scripts/player_costume.txt'),
-                                # the plate armour (models/armor/devilsine) and the cloth armour and outfits (N95-6b)
-                                'globs': ('models/armor/devilsine/*', 'materials/models/armor/devilsine/*'),
+                                + ('scripts/shields.txt', 'scripts/player_costume.txt', 'scripts/weapon_bow_npc.txt'),
+                                # the plate armour (models/armor/devilsine) and the cloth armour and outfits (N95-6b);
+                                # the weapons of the priests and army kobolds of the free battles, named only by a
+                                # number in npc_variations.txt (weapon_sub_type, N95-7)
+                                'globs': ('models/armor/devilsine/*', 'materials/models/armor/devilsine/*',
+                                          'models/weapon/_monster/mace/mace_priest_*',
+                                          'models/weapon/_monster/staff/staff_priest_encanto*',
+                                          'models/weapon/_monster/etc/book_ice_spell*',
+                                          'models/weapon/_monster/hammer/hammer_kobold3_footman*',
+                                          'models/weapon/_monster/bow/bow_kobold3_bowman*'),
                                 'script_needles': {'scripts/player_costume.txt': ('models/armor/devilsine/',
                                                                                  'models/armor/dullahan/')},
                                 'text': ('s3_ep7', 'dullahan', 'deathfreeze', 'npc_ghost', 'npc_priest', 'quest_set_36',
@@ -109,7 +131,7 @@ CONTENTS['lab-berbhe-town'] = {
                                                  ('client_portrait', 'quest_client_', 'tga'))),
     'text': tuple(f'heroes_storyline_default_{npc}_xml_' for npc in BERBHE_NPCS)
             + tuple(f'heroes_npc_{npc}' for npc in BERBHE_NPCS)
-            + ('map_message_title_berbe', 'map_message_sub_title_berbe', 'map_message_title_battleship_s3',
+            + ('heroes_npc_berbhe_squad', 'map_message_title_berbe', 'map_message_sub_title_berbe', 'map_message_title_battleship_s3',
                'map_message_title_minishop_ship', 'map_message_title_trademinipoppup_ship'),
     'text_as': {FERRY_KEY + 'BERBE_1': FERRY_KEY + 'TALK_FERRY_COLHEN_15',
                 FERRY_KEY + 'BERBE_MALINA_BTN': FERRY_KEY + 'TALK_FERRY_COLHEN_16_BTN',
@@ -118,6 +140,9 @@ CONTENTS['lab-berbhe-town'] = {
                 FERRY_KEY + 'BERBE_2': FERRY_KEY + 'TALK_FERRY_COLHEN_10',
                 FERRY_KEY + 'BERBE_3': FERRY_KEY + 'TALK_FERRY_COLHEN_22',
                 FERRY_KEY + 'BERBE_4': FERRY_KEY + 'TALK_FERRY_COLHEN_23'}}
+# Regular content without files: the 1.69 lines left in Korean, in the NA English (stage_text_repair).
+TEXT_REPAIR = 'na-text-repair'
+CONTENTS[TEXT_REPAIR] = {'keywords': (), 'maps': (), 'needles': ()}
 # seasonal map entries the 1.69 reads in a town's `map` block
 TOWN_SEASONS = ('MapSelectDefault', 'MapSelectSpring', 'MapSelectHalloween', 'MapSelectWinter')
 
@@ -536,6 +561,37 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
     return manifest
 
 
+def original_texts(original: Path, keystream: Path) -> list[str]:
+    """The English text files of the original 1.69 client (read only)."""
+    ks = hfs.load_keystream(keystream)
+    out = []
+    for folder in TEXT_FOLDERS:
+        name = f"heroes_text_{folder.rsplit('/', 1)[1]}.txt"
+        pack = original / 'hfs' / (hfs.pack_name(folder) + '.hfs')
+        found = [e.data for e in hfs.read_pack(pack.read_bytes(), ks) if e.name == name]
+        if len(found) != 1:
+            raise StageError(f'{pack} has no {name}.')
+        out.append(found[0].decode('utf-16'))
+    return out
+
+
+def stage_text_repair(na_root: Path, originals: list[str], out: Path) -> dict:
+    """content-text.json and the manifest of `na-text-repair`; the manifest counts what was left out and why."""
+    source = (na_root / TEXT_SOURCE).read_bytes()
+    tokens, skipped = na_text.repairs(source.decode('utf-16'), originals)
+    reasons: dict[str, int] = {}
+    for reason in skipped.values():
+        reasons[reason] = reasons.get(reason, 0) + 1
+    out.mkdir(parents=True, exist_ok=True)
+    (out / TEXT_FILE).write_bytes(json.dumps(tokens, indent=0, ensure_ascii=False).encode('utf-8'))
+    manifest = {'format_version': 1, 'content': TEXT_REPAIR, 'text_tokens': len(tokens), 'source_root': str(na_root),
+                'text_source_sha256': sc.sha256(source), 'files': [], 'replace': [], 'merge': [], 'missing': [],
+                'skipped': dict(sorted(reasons.items())),
+                'skipped_placeholders': sorted(k for k, reason in skipped.items() if reason == 'other placeholders')}
+    (out / MANIFEST).write_bytes(json.dumps(manifest, indent=1).encode('utf-8'))
+    return manifest
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--content', required=True, choices=sorted(CONTENTS))
@@ -543,9 +599,17 @@ def main() -> int:
     parser.add_argument('--lab-root', type=Path, default=sc.LAB_ROOT)
     parser.add_argument('--out', type=Path)
     parser.add_argument('--no-maps', action='store_true', help='leave the BSPs out (a test of the monster files alone)')
+    parser.add_argument('--original', type=Path, default=ORIGINAL, help=f'original 1.69 client ({TEXT_REPAIR} only)')
+    parser.add_argument('--keystream', type=Path, default=KEYSTREAM, help=f'pack keystream ({TEXT_REPAIR} only)')
     args = parser.parse_args()
     import content_additions  # noqa: PLC0415
     try:
+        if args.content == TEXT_REPAIR:
+            manifest = stage_text_repair(args.na_root, original_texts(args.original, args.keystream),
+                                         args.out or STAGING / TEXT_REPAIR)
+            print(json.dumps({'staged': True, 'tokens': manifest['text_tokens'], 'skipped': manifest['skipped'],
+                              'skipped_placeholders': len(manifest['skipped_placeholders'])}))
+            return 0
         monsters = content_monsters(args.content, stage_imports.NA_DATABASE, content_additions.SERVER_DATABASE)
         manifest = stage(args.content, args.na_root, args.lab_root, args.out or STAGING / args.content, monsters,
                          maps=not args.no_maps)

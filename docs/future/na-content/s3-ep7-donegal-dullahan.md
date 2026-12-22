@@ -149,6 +149,31 @@ Símbolos achados no `server.dll`/`client.dll` de 32 bits do NA (`appdata/en-US/
 
 - O formato é o mesmo do 1.69 (VBSP 20, mesmas versões de lump). Os BSPs do NA **não** trazem os spawners das fases: eles vêm das tabelas `Entity`/`EntityAttribute` do servidor, que o cliente NA não tem. Os nomes acima (pontos de spawn e gatilhos) são as âncoras para escrever essas linhas (seção 8).
 
+## 5a. Fase → mapa das batalhas livres (N95-7, 22/12/2026) — RECONSTRUÇÃO
+
+O NA não diz em nenhum arquivo do cliente que mapa cada fase usa nem o que nasce em cada ponto. A tabela é dedução a partir das entidades dos BSPs; o roteiro de cliente é o N95-7a–g.
+
+| Fase | Chefe | Setores | Comuns |
+|---|---|---|---|
+| saw | `npc_kobold saw` em `spawn_point_boss` | 17011 `3_22a` → 17012 `3_22b` | Morbus de gelo, kobolds do exército |
+| dubanak | `npc_deathfreeze dubanak` em `spawn_point_boss` | 17021 `3_22d` → 17022 `3_22c` | Death Freeze, Creta de gelo, Morbus |
+| creta_ice | `npc_creta ice_boss` em `spawn_point_3_3_6` | 17031 `3_22e` → 17032 `3_22f` | Morbus, Death Freeze, Creta de gelo |
+| cannon | `npc_kobold cannon` em `spawn_point_3_1` | 17041 `3_22g` | kobolds do exército, Morbus; reforço em `spawn_point_0_1` |
+| arcbard | `npc_deathfreeze arcbard` em `spawn_point_3_1` | 17051 `3_22d_night` → 17052 `3_22e_night` → 17053 `3_22g_night` | Death Freeze, Creta de gelo, Morbus |
+| ice_spell | `npc_priest ice_spell` em `spawn_point_boss` | 17061 `3_22c_return` → 17062 `3_22h` | Morbus, sacerdotes |
+| johanus | `npc_deathfreeze johanus` em `spawn_point_4_1` | 17071 `3_22h_mboss` (subchefe `npc_priest manes_named_ep7`) | Death Freeze, sacerdotes |
+
+**Evidência lida (não é dedução):**
+- `trigger_changelevel` existe em `3_22a`, `b`, `c`, `c_return`, `d`, `d_night`, `e`, `e_night` e `f`; falta em `g`, `g_night`, `h` e `h_mboss`, que só podem ser o último mapa. No 1.69 todo mapa do meio de uma fase tem um (389 de 389 setores conferidos nas cópias dos BSPs que o NA traz) e 119 fases terminam num mapa que tem: `b`, `c` e `f` podem fechar uma fase. Dá sete mapas finais para sete fases.
+- As fases com variante `_equal` (saw, dubanak, cannon, arcbard, johanus) precisam de um mapa com `trig_equalquest*`: `b`, `c`, `g`, `g_night`, `h_mboss`. As outras duas ficam com `f` e `h`.
+- O ator da cena do `3_22h_mboss` é o Johanus. O objetivo de bônus da cannon (`kill npc_kobold.* javelin`, 3) pede kobolds comuns nessa fase.
+- Os próprios BSPs trazem `trig_room_lock_N`, `trig_lock_N`, `trig_lock_break_N` e os `point_servercommand` `command_lock_N`/`command_lock_break_N`: a mecânica das travas é a deles. `trig_room1_door1`, `trig_door_room1` e semelhantes nascem desligados, à espera do contador da sala.
+- Os monstros são o bloco contíguo do EP7 no `MonsterInfo` do NA (977–1010).
+
+**Dedução:** qual das fases fica com cada mapa final, quais mapas vêm antes, quais monstros e quantos em cada ponto. A escolha entre `g` (cannon) e `g_night` (arcbard) é a mais fraca.
+
+**Desvios de segurança:** pontos com `info_npc_spawn_jump_destination` (nenhum spawner do 1.69 os usa nos mapas conferidos) não contam para abrir nada; no `3_22b` a porta 2 abre ao toque por isso. O alcance dos pontos antes de cada trava foi conferido pelos nós de navegação do BSP.
+
 ## 6. Arquivos a trazer do NA
 
 | Pasta | Arquivos no NA | Faltam no laboratório | MiB que faltam | `.mdl` v45 (converter para v44) | VMT `heroes_pbs` (trocar shader) |

@@ -18,6 +18,7 @@ Trilha paralela `docs/future/na-content/01-nivel-95-dullahan.md` (etapas N95-1 a
 3. **N95-5a:** personagem de nível 90 → missão qualquer → nível 91.
 4. **N95-3/4/5:** personagem de nível 95 → Donegal → raid do Dullahan (checkpoint do mapa `3_23` do NA: se não carregar, pare e relate).
 5. **N95-6:** loja do Ferghus, armas do Dullahan por classe.
+6. **N95-7a a N95-7g:** as sete batalhas livres de Donegal, na ordem das entradas (a do Eviscerator primeiro).
 
 ## Como relatar
 Para cada linha: ID da entrada e número da linha (ex.: `N95-2a-3`), o que apareceu na tela (captura se possível), se o cliente fechou ou travou, o horário aproximado e o nome do relatório de queda. Num checkpoint que falhar, pare e relate.
@@ -75,7 +76,69 @@ Pré-condição: N95-2a passou (a classe substituta funciona); cópia do cliente
 - [ ] Ele anda, ataca e morre (HP 4.387.500, escalado pela proporção do Lugh 1.69/NA). Sem separação da alma, selo, escudo e raio (N95-8).
 - [ ] Recompensa: 2.400.000 de EXP no objetivo principal; caem peças `combine_*_lv95_dullahan_*`, `combine_*_lv95_5_1`, `sealed_power_dullahan`, pergaminhos de encantamento.
 - [ ] Relogar → itens e nível preservados.
-Limites conhecidos: as 7 batalhas livres de Donegal existem mas ficam ocultas (`S3EP7` desligada) até terem setores (N95-7); os objetivos `weakpoint_break` e `spirit_separation` não disparam; pergaminhos `underseal` e `truth` fora (o `EnchantInfo` do NA tem outro formato); raid para grupo depende do B5 (solo pelo caminho do B2).
+Limites conhecidos: as 7 batalhas livres de Donegal têm roteiro próprio (N95-7a a N95-7g, desde 22/12); os objetivos `weakpoint_break` e `spirit_separation` não disparam; pergaminhos `underseal` e `truth` fora (o `EnchantInfo` do NA tem outro formato); raid para grupo depende do B5 (solo pelo caminho do B2).
+
+### N95-7 — Batalhas livres de Donegal (comum às entradas N95-7a a N95-7g)
+Pré-condição: cópia do cliente aplicada com o conteúdo de 22/12 (`apply_lab_content_additions.py --apply`: modelos e armas dos kobolds do exército, dos sacerdotes e da Creta de gelo, arqueiros, golpes do Eviscerator e as cenas `maps/vcd/s3_ch2_ep3_*_start.vcd`); perfis republicados e `game` reiniciado (setores 17011–17071); personagem de nível 95 (painel → progressão).
+- [ ] Quadro do barco → **Donegal** → além de "The Missing Soul" aparecem as sete batalhas: A Long, Dark Path; Frozen Land; Nothing to Lose; You Only Live Once; Impermanence; A Clue; What to Believe In (1 a 4 jogadores, uma dificuldade, nível 95).
+- **O que é reconstrução (comparar com o que o operador lembra do NA):** qual mapa cada fase usa, a ordem dos mapas, quais monstros nascem em cada ponto e quantos, o prêmio dos monstros. **O que é dado do NA:** nome, nível, objetivos e EXP da fase, chefe, atributos dos monstros (HP escalado pela proporção do Lugh, 0,42), pontos de nascimento, portas e travas dos mapas.
+- Regra das salas: a trava ou a porta abre quando morrem os monstros **contados** da sala. Os de emboscada (que pulam de cima) e os de cantos fora do caminho não contam. Metade dos pontos traz um segundo monstro depois que o primeiro morre.
+- Em cada mapa, anotar: monstro sem modelo, em pose T ou sem arma na mão; monstro parado em cima de uma pedra; porta ou trava que não abre com a sala vazia (dizer a sala); lugar sem saída; textura roxa.
+- **Pare e relate** se o cliente fechar: a classe substituta só foi testada em combate com o Eochaid; Morbus, Death Freeze e sacerdotes nunca lutaram no 1.69.
+- Drops: chefes com a lista do Akadus (chefe da batalha livre de nível 80 do 1.69) com as peças de combinação de nível 95 (`combine_*_lv95_5_1`, `_4_1`, `_3_1`); comuns com a lista do guerreiro elfo do EP1 (pedra de melhoria, couro e tecido de nível 5).
+Limites conhecidos: sem mecânicas próprias dos chefes (N95-8) e sem história; objetivos de bônus `armorbroken` e os de golpe normal podem não disparar. O portal do último mapa de cada fase fica fechado de propósito: a fase acaba com o chefe.
+
+### N95-7a — A Long, Dark Path (`quest_s3_ep7_saw_free_battle`): `3_22a` → `3_22b`
+Pré-condição: a comum acima. Primeira a testar: o chefe usa a classe Kobold do próprio 1.69.
+- [ ] Entrar → noite de tempestade; quebrar a porta de madeira do começo → infectados de gelo (Morbus) na sala 1.
+- [ ] Sala 1 vazia → a porta seguinte passa a quebrar com golpes; o mesmo depois da sala 2 (infectados e kobolds do exército) e da sala 3.
+- [ ] Portal no fim do `3_22a` → contagem e troca para o `3_22b` (neblina).
+- [ ] `3_22b`: kobolds pulam das bordas na primeira sala; a porta do fundo quebra sem esperar a sala limpar. Sala 3 vazia (depois da segunda porta) → a grade de ferro sobe.
+- [ ] Ao entrar na arena de baixo a trava fecha atrás, a música toca e o **Eviscerator** luta (HP 500.000), com kobolds arqueiros pulando da borda.
+- [ ] Ele morre → fase completa, 1.900.000 de EXP no objetivo principal, drops; relogar → itens preservados.
+
+### N95-7b — Frozen Land (`quest_s3_ep7_dubanak_free_battle`): `3_22d` → `3_22c`
+Pré-condição: a comum. Primeiro combate contra a classe nova `npc_deathfreeze`.
+- [ ] `3_22d` (pôr do sol): guerreiros, assassinos, xamãs e arqueiros (Valiant) do Death Freeze; três travas, cada uma abre com a sala vazia; na terceira há uma Creta de gelo e quatro assassinos pulam do paredão.
+- [ ] Trava 3 aberta → portal → `3_22c` (ruínas geladas).
+- [ ] Sala 2 vazia → a porta de pedra sobe; sala 3 vazia → a trava da escada abre.
+- [ ] No alto da escada, **Duvanak** (HP 250.000) com quatro soldados. Ele pode erguer pilares de gelo (`npc_sandpillar icepillar`): relatar se aparecem e se o cliente aguenta.
+- [ ] Chefe morto → recompensa e drops; relogar.
+
+### N95-7c — Nothing to Lose (`quest_s3_ep7_creta_ice_free_battle`): `3_22e` → `3_22f`
+Pré-condição: a comum.
+- [ ] `3_22e` (o mapa mais longo): quatro salas com trava; infectados e Death Freeze, uma Creta de gelo por sala a partir da segunda.
+- [ ] Trava 4 aberta → portal → `3_22f`.
+- [ ] `3_22f`: duas salas com trava; na última arena, **Conall Cernach** (Creta, HP 250.000) no centro. Sem música de chefe (o mapa não tem).
+- [ ] Chefe morto → recompensa e drops; relogar.
+
+### N95-7d — You Only Live Once (`quest_s3_ep7_cannon_free_battle`): `3_22g`
+Pré-condição: a comum.
+- [ ] Kobolds do exército e infectados; a primeira trava abre com a sala do começo e a do alto da escada vazias.
+- [ ] Atravessar a **ponte de madeira**. Se os quatro pilares dela forem quebrados a ponte cai: ver se dá para subir de volta do fosso (o NA dava uma corda de gancho, `linkrope`, que o 1.69 não tem). Se não der, relatar: é o ponto mais provável de fase sem saída.
+- [ ] Segunda trava aberta → arena de **Abadok** (HP 250.000): a trava fecha atrás, a música toca e até 4 kobolds por vez (12 no total) entram pelas bordas.
+- [ ] Bônus: matar 3 kobolds com lança de arremesso (`kill npc_kobold.* javelin`) → conta no placar.
+- [ ] Chefe morto → recompensa e drops; relogar.
+
+### N95-7e — Impermanence (`quest_s3_ep7_arcbard_free_battle`): `3_22d_night` → `3_22e_night` → `3_22g_night`
+Pré-condição: N95-7b e N95-7c passaram (os mesmos mapas, de dia).
+- [ ] Os três mapas carregam em sequência, de noite, com os soldados do Death Freeze.
+- [ ] Arena do `3_22g_night`: **Erkanbald** (HP 250.000) com dois guerreiros e dois arqueiros.
+- [ ] Chefe morto → recompensa e drops; relogar.
+
+### N95-7f — A Clue (`quest_s3_ep7_ice_spell_free_battle`): `3_22c_return` → `3_22h`
+Pré-condição: a comum. Primeiro combate contra a classe nova `npc_priest`.
+- [ ] `3_22c_return`: o caminho do `3_22c` ao contrário, do alto para baixo; infectados com sacerdotes (Premo e Encanto). Sala 1 vazia → trava da escada abre; sala 2 vazia → porta de pedra sobe.
+- [ ] Portal no fim → `3_22h` (caverna de gelo, noite): duas salas com trava.
+- [ ] Arena: a trava fecha atrás e **Cardante** (HP 500.000) luta com o livro na mão, com dois sacerdotes.
+- [ ] Chefe morto → recompensa e drops; relogar.
+
+### N95-7g — What to Believe In (`quest_s3_ep7_johanus_free_battle`): `3_22h_mboss`
+Pré-condição: N95-7f passou (o mesmo começo de mapa).
+- [ ] Duas salas com trava, agora com Death Freeze e sacerdotes; na primeira arena, o sacerdote nomeado (Manes, HP 88.000) com quatro soldados.
+- [ ] Arena vazia → a trava some e o **portão de ferro** abre (leva uns 7 s); sala seguinte com trava.
+- [ ] Mais adiante toca a cena de abertura do Johanus (27 s; dá para pular) e ele nasce (HP 250.000). Anotar se a cena tocou, se foi pulada, e quanto tempo o chefe levou para nascer (se a cena falhar, ele nasce 45 s depois).
+- [ ] Chefe morto → recompensa e drops; relogar.
 
 ### N95-6 — Armas de nível 95 do Dullahan
 Pré-condição: a mesma do N95-4; ouro suficiente (350.000 por arma; painel → Dar ouro); personagens das classes a conferir.

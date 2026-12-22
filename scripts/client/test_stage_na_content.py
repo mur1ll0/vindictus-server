@@ -3,6 +3,7 @@ import json
 import struct
 import tempfile
 import unittest
+import unittest.mock
 import zipfile
 from pathlib import Path
 
@@ -246,6 +247,12 @@ class VariationTest(unittest.TestCase):
 
 
 class StageTest(unittest.TestCase):
+    def setUp(self):
+        # the scene files the real content names (N95-7) are not in these small NA trees
+        without = unittest.mock.patch.dict(snc.CONTENTS['s3-ep7-donegal-dullahan'], {'files': ()})
+        without.start()
+        self.addCleanup(without.stop)
+
     def test_stage_copies_what_the_169_lacks_in_its_layout(self):
         root = Path(tempfile.mkdtemp())
         na, lab, out = root / 'na', root / 'lab', root / 'out'
@@ -348,6 +355,28 @@ class TextTest(unittest.TestCase):
                '"heroes_monster_npc_dullahan_general"\t"Dullahan"\r\n"Other"\t"x"\r\n}\r\n}\r\n').encode('utf-16')
         self.assertEqual(snc.content_text(raw, ('quest_set_36', 'npc_dullahan')),
                          {'GameUI_Heroes_Quest_Set_36': 'Donegal', 'heroes_monster_npc_dullahan_general': 'Dullahan'})
+
+    def test_text_repair_takes_the_na_english_of_the_korean_lines(self):
+        def text(**lines):
+            return '"lang"\r\n{\r\n"Tokens"\r\n{\r\n' + ''.join(f'"{k}"\t"{v}"\r\n' for k, v in lines.items()) + '}\r\n}\r\n'
+
+        korean = '\uc5ec\uad00'
+        english = text(INN=korean, DONE='Forge', SAME=korean, GONE=korean, BLANK=korean, ITEM=korean + ' {0:item}',
+                       WHO='{CAT:npc:\uc640} %d', SALE=korean + ' 10%', ONLY=korean)
+        european = text(INN='Tavern', DONE='Forge', ONLY='Only', EU=korean)
+        na = text(Inn='Inn', DONE='Smithy', SAME=korean, BLANK=' ', ITEM='Got {0:rarityitem}', WHO='%d with {CAT:npc}',
+                  SALE='10% Discount', ONLY='Lone', EU='Europe')
+        with tempfile.TemporaryDirectory() as temp:
+            root, out = Path(temp) / 'na', Path(temp) / 'out'
+            (root / snc.TEXT_SOURCE).parent.mkdir(parents=True)
+            (root / snc.TEXT_SOURCE).write_bytes(na.encode('utf-16'))
+            manifest = snc.stage_text_repair(root, [english, european], out)
+            self.assertEqual(json.loads((out / snc.TEXT_FILE).read_text(encoding='utf-8')),
+                             {'Inn': 'Inn', 'WHO': '%d with {CAT:npc}', 'SALE': '10% Discount', 'ONLY': 'Lone', 'EU': 'Europe'})
+            self.assertEqual(json.loads((out / snc.MANIFEST).read_text(encoding='utf-8')), manifest)
+        self.assertEqual(manifest['skipped'], {'blank in the NA': 1, 'no NA line': 1, 'other placeholders': 1,
+                                               'untranslated in the NA': 1})
+        self.assertEqual(manifest['skipped_placeholders'], ['item'])
 
 if __name__ == '__main__':
     unittest.main()

@@ -1,0 +1,62 @@
+# Meta do operador: tudo até o nível 95 (e o registro do nível 100 em diante)
+
+Decisão do operador em 22/12/2026: **importar agora todas as batalhas do NA até o nível 95**; o nível 100 e o 105, até a Temporada 4, e a Unjust Cathedral (nível 120) ficam registrados para depois (seção 4). As listas de conferência indicadas por ele são as da wiki oficial:
+
+- Temporada 3: <https://vindictus.fandom.com/wiki/List:Battles_S3>
+- Temporada 4: <https://vindictus.fandom.com/wiki/List:Battles_S4>
+
+A wiki dá só o nome, a região, o nível e a recompensa de cada batalha (as páginas das batalhas de Donegal não trazem mapas nem monstros comuns). A fonte dos dados continua sendo o cliente NA (`00-metodo-e-bloqueios.md`); a wiki serve para conferir se nada ficou de fora.
+
+## 1. O que a lista da wiki tem e o 1.69 não joga (nível ≤ 95)
+
+Medido em 22/12/2026 no `QuestInfo` do NA contra o `heroesContents.db3` do 1.69. "Sem setor" = o 1.69 tem a linha da batalha, mas não tem `Sectors` (não dá para partir).
+
+| Região (`QuestSet`) | Batalhas que faltam | Nível | Situação | Documento |
+|---|---|---|---|---|
+| Ben Chenner Summit (33) | Ben Chenner Summit (batalha livre), En Route, A Place of Loss, Statue at the Summit, Shining Lugh | 90 | linhas no 1.69, sem setor | (EP4; a raid Radiance já existe) |
+| Lochlann Plains (34) | Lochlann Plains (batalha livre), Lochlann Plains Entrance, Abandoned Ruins, Facing the Inevitable, Under the Surface | 90 | linhas no 1.69, sem setor; a raid Agony and Despair (Eochaid) está no laboratório | [s3-ep5-ben-chenner-eochaid.md](s3-ep5-ben-chenner-eochaid.md) |
+| Downtown Berbhe (35) | World of Pain, Burning Vice, The Operating Room, Rescue Mission, The Devil's Cook, Deep Corruption, A Moment's Notice, Shattered Will, Denizen of the Deep (raid da Abominação), Peer into the Rift | 80–90 | falta tudo (só os itens da Abominação estão no laboratório); a região não aparece no quadro | [s3-ep6-berbhe-abominacao.md](s3-ep6-berbhe-abominacao.md) |
+| Donegal (36) | A Long, Dark Path, Frozen Land, Nothing to Lose, You Only Live Once, Impermanence, A Clue, What to Believe In | 95 | **em andamento** (N95-7a–g, 22/12); a raid The Missing Soul está no laboratório | [s3-ep7-donegal-dullahan.md](s3-ep7-donegal-dullahan.md) |
+| Donegal (36) | The Price of Failure (raid do Aes Sidhe), Hidden Path | 90–95 | falta | [s3-ep8-aes-sidhe.md](s3-ep8-aes-sidhe.md) |
+| Jardin (37) | Iron Fist (raid da Arcana) | 95 | falta; região nova no quadro | [s3-ep8-arcana.md](s3-ep8-arcana.md) |
+| Aidan (38) | Distorted Truth (raid do Rupacitus), Fort of Oblivion, Supply Lines, Light's Warning, Repeated Alert, Cold Comfort, Broken Interdiction, Greed's End, The Birch Forest, Forest Edge, Back to the Forest | 95 | falta; região nova no quadro | [s3-ep9-rupacitus.md](s3-ep9-rupacitus.md) |
+| Entrance, Trailhead, Summit, Lochlann (30, 31, 33, 34) | Over the Edge, Far Off Still, Refuge, The Trial, Drifting | 80 | falta (história extra) | [s3-ex-historia-extra.md](s3-ex-historia-extra.md) |
+
+Total: 46 batalhas até o nível 95 (7 em andamento). A lista da wiki da Temporada 3 termina em Jardin; Aidan vem do `QuestInfo` do NA.
+
+## 2. Ordem de trabalho
+
+Cada linha é um grupo de etapas com roteiro de cliente próprio. A primeira valida o método (setores reconstruídos sobre mapas do NA); as outras só começam depois dela jogada no cliente.
+
+1. **Donegal, batalhas livres (N95-7a–g)** — em andamento.
+2. **Lochlann Plains (EP5):** batalha livre e as quatro de história, nos mapas do EP5 já preparados.
+3. **Ben Chenner Summit (EP4):** batalha livre e as quatro de história.
+4. **Downtown Berbhe (EP6):** as oito batalhas livres, a raid da Abominação (`npc_habitant`) e Peer into the Rift; a região 35 entra no quadro (`patch_quest_districts.py`), e é ela que faz o quadro de Berbhe ter conteúdo próprio.
+5. **EP8:** raid do Aes Sidhe, Hidden Path e a raid da Arcana (região Jardin).
+6. **Aidan (EP9):** as 11 batalhas e a raid do Rupacitus (região nova).
+7. **História extra (S3EX1):** as cinco batalhas de nível 80.
+8. **História** S3E04–S3E09 com Berbhe (trilha BB-4 em diante, `02-berbhe-cidade-e-historia.md`) e as mecânicas próprias dos chefes (N95-8).
+
+A ordem segue o custo: primeiro o que já tem mapas e classes no laboratório, depois o que pede classe nativa nova (`npc_habitant`, `npc_aessidhe`, `npc_arcana`, `npc_rupacitus`).
+
+## 3. O que vale para todas
+
+- Qual mapa cada batalha usa, a ordem das salas e os monstros comuns ficavam no servidor da Nexon: o cliente NA não tem `Sectors` nem `Entity`. Tudo isso é **reconstrução** pelas pistas dos mapas, marcada como tal no documento de cada conteúdo e no roteiro de cliente.
+- Regiões novas no quadro (35, 37, 38) dependem do filme do quadro ter a área (`MC_Area<N>`) e da lista do `client.dll` (`patch_quest_districts.py`); conferir antes de prometer.
+- Textos: as linhas que o 1.69 traz em coreano recebem o inglês do NA pelo conteúdo `na-text-repair` (22/12).
+
+## 4. Registrado para depois: nível 100, nível 105 e Unjust Cathedral (até a Temporada 4)
+
+Não começar antes de a meta do nível 95 estar jogada no cliente. O teto de nível (`MaxLevel`, `LevelUpExpInfo`) sobe junto.
+
+| Nível | Região | Batalhas | Documentos |
+|---|---|---|---|
+| 100 | Astera (39) | Surprise Attack (Claire), Devil's Tower (Elchulus), Red Stigma (Macha), Grave of Madness (Agares), Brilliant Lugh | `s3-ep10-claire.md`, `s3-ep10-elchulus.md`, `s3-ep10-macha.md`, `s3-ep11-agares.md`, `s3-ep12-lugh-lamhfada-2.md` |
+| 100 | Rocheste Outskirts (40) | Eweca's Nightmare (Selren), Dungeon Laboratory (Marject), Remembrance (Aodhan) | `s3-ep13-selren.md`, `s3-ep14-marject.md`, `s4-ep0-aodhan.md` |
+| 105 | Fort Cessair | Battle of Rocheste | `s4-ep1-vanguarda.md` e os `s4-ep*` |
+| 105 | Mount Celsina | Clan of Darkness, Spearhead of the Paradise Lost, Under the Pale Moon | `s4-ep*` |
+| 105 | Taratha Royal Castle | Ladaton Bridge, Undying Knight, Paradise Crossed, Royal Castle Dungeon, Royal Castle Topaz Hall | `s4-ep*` |
+| 105 | Dimensional Fissure | Forgotten Altar | `s4-ep*` |
+| 120 | Taratha Royal Castle | Unjust Cathedral | `s4-ep*` |
+
+Unjust Cathedral (nível 120) entra neste plano futuro a pedido do operador (22/12/2026), junto com o que vem a partir do nível 100; é a única batalha acima do nível 105 da lista da Temporada 4 da wiki. A correspondência entre os nomes da wiki da Temporada 4 e os documentos `s4-ep*` fica para o levantamento dessa etapa (os conjuntos 41–47 do `QuestInfo` do NA).

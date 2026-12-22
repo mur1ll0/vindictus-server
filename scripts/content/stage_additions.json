@@ -83,6 +83,70 @@
     [
      "npc_ghost",
      null
+    ],
+    [
+     "npc_deathfreeze",
+     "warrior"
+    ],
+    [
+     "npc_deathfreeze",
+     "valiant"
+    ],
+    [
+     "npc_deathfreeze",
+     "shaman"
+    ],
+    [
+     "npc_deathfreeze",
+     "assassin"
+    ],
+    [
+     "npc_priest",
+     "premo_ep7"
+    ],
+    [
+     "npc_priest",
+     "encanto_ep7"
+    ],
+    [
+     "npc_priest",
+     "manes_named_ep7"
+    ],
+    [
+     "npc_kobold",
+     "army_footman_ep7"
+    ],
+    [
+     "npc_kobold",
+     "army_bowman_ep7"
+    ],
+    [
+     "npc_kobold",
+     "army_bursterman_ep7"
+    ],
+    [
+     "npc_creta",
+     "ice"
+    ],
+    [
+     "npc_morbus",
+     "normal_ice"
+    ],
+    [
+     "npc_morbus",
+     "agile_ice"
+    ],
+    [
+     "npc_morbus",
+     "unstable_ice"
+    ],
+    [
+     "npc_morbus",
+     "strong_ice"
+    ],
+    [
+     "npc_sandpillar",
+     "icepillar"
     ]
    ],
    "scale_from": [
@@ -105,10 +169,31 @@
      "quest_s3_ep7_dullahan": {
       "AutoReveal": "True",
       "MaxMemberCount": 8
+     },
+     "quest_s3_ep7_saw_free_battle": {
+      "AutoReveal": "True"
+     },
+     "quest_s3_ep7_dubanak_free_battle": {
+      "AutoReveal": "True"
+     },
+     "quest_s3_ep7_creta_ice_free_battle": {
+      "AutoReveal": "True"
+     },
+     "quest_s3_ep7_cannon_free_battle": {
+      "AutoReveal": "True"
+     },
+     "quest_s3_ep7_arcbard_free_battle": {
+      "AutoReveal": "True"
+     },
+     "quest_s3_ep7_ice_spell_free_battle": {
+      "AutoReveal": "True"
+     },
+     "quest_s3_ep7_johanus_free_battle": {
+      "AutoReveal": "True"
      }
     }
    },
-   "_doc": "Raid only in the first cut (Berbhe and its story stay out: the raid is revealed on the board, 8 players as the 1.69 Lugh). Monster stats scaled by the 1.69/NA ratio of the Lugh (0.42 of the HP). Weapons of the 18 types the laboratory has (draker_dullahan is already a Miri item), combine parts and materials; armour, avatars and the underseal/truth enchantments wait (models and the NA EnchantInfo layout). N95-6b (2026-12-21): the plate armour (models/armor/devilsine) and the cloth armour and outfits of the Dullahan (models/armor/dullahan), the rings crafted at Bryn, the etc_dullahan_ect_* materials (NA BURNITEM as the 1.69 etc_eochaid_* RAREITEM), and the crafts of the imported items (crafts: Combine Craft rows, recipes, craft shops; the parts take the 1.69 Lugh part values for the columns the NA lacks).",
+   "_doc": "The raid came first (Berbhe and its story stay out: the raid is revealed on the board, 8 players as the 1.69 Lugh). Monster stats scaled by the 1.69/NA ratio of the Lugh (0.42 of the HP). Weapons of the 18 types the laboratory has (draker_dullahan is already a Miri item), combine parts and materials; armour, avatars and the underseal/truth enchantments wait (models and the NA EnchantInfo layout). N95-6b (2026-12-21): the plate armour (models/armor/devilsine) and the cloth armour and outfits of the Dullahan (models/armor/dullahan), the rings crafted at Bryn, the etc_dullahan_ect_* materials (NA BURNITEM as the 1.69 etc_eochaid_* RAREITEM), and the crafts of the imported items (crafts: Combine Craft rows, recipes, craft shops; the parts take the 1.69 Lugh part values for the columns the NA lacks). N95-7 (2026-12-22): the seven free battles, revealed on the board, with the common monsters of the EP7 (NA MonsterInfo 977-1010) their rooms use and the pillars Duvanak summons.",
    "crafts": true,
    "category_map": {
     "BURNITEM": {
@@ -323,6 +408,1178 @@
      ]
     ]
    ]
+  },
+  {
+   "quest": "quest_s3_ep7_saw_free_battle",
+   "sequence": 1,
+   "sector": 17011,
+   "bsp": "3_22a",
+   "weight": 100,
+   "prop_items": [
+    6,
+    18
+   ],
+   "gold_total": 300,
+   "gold_per_prop": 11,
+   "_doc": "N95-7a, reconstruction. Doors 3, 5 and 4 break only after their trig_roomN_door1 (disabled in the BSP) is enabled: each room's clear does it. Points with a jump destination (room2 m3, m4, m8) are not counted.",
+   "rooms": [
+    {
+     "trigger": "trig_room_1",
+     "spawns": [
+      "spawn_point_room1_m1 npc_morbus normal_ice 2/1",
+      "spawn_point_room1_m2 npc_morbus agile_ice 2/1",
+      "spawn_point_room1_m3 npc_morbus normal_ice 2/1",
+      "spawn_point_room1_m4 npc_morbus strong_ice 1",
+      "spawn_point_room1_m5 npc_morbus normal_ice 2/1",
+      "spawn_point_room1_m6 npc_morbus unstable_ice 1"
+     ],
+     "clear": "room_1"
+    },
+    {
+     "trigger": "trig_room_2",
+     "spawns": [
+      "spawn_point_room2_m1 npc_morbus normal_ice 2/1",
+      "spawn_point_room2_m2 npc_morbus agile_ice 2/1",
+      "spawn_point_room2_m5 npc_kobold army_footman_ep7 2/1",
+      "spawn_point_room2_m6 npc_kobold army_footman_ep7 2/1",
+      "spawn_point_room2_m7 npc_kobold army_bursterman_ep7 2/1"
+     ],
+     "clear": "room_2"
+    },
+    {
+     "trigger": "trig_room_2_2",
+     "spawns": [
+      "spawn_point_room2_m3 npc_kobold army_bowman_ep7 1",
+      "spawn_point_room2_m4 npc_kobold army_bowman_ep7 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_3",
+     "spawns": [
+      "spawn_point_room3_m1 npc_kobold army_footman_ep7 2/1",
+      "spawn_point_room3_m2 npc_kobold army_footman_ep7 2/1",
+      "spawn_point_room3_m3 npc_kobold army_bursterman_ep7 2/1",
+      "spawn_point_room3_m4 npc_morbus strong_ice 1",
+      "spawn_point_room3_m5 npc_kobold army_footman_ep7 2/1",
+      "spawn_point_room3_m6 npc_morbus agile_ice 2/1"
+     ],
+     "clear": "room_3"
+    },
+    {
+     "trigger": "trig_room_3_1",
+     "spawns": [
+      "spawn_point_room3_m7 npc_morbus unstable_ice 2/1",
+      "spawn_point_room3_m8 npc_kobold army_bowman_ep7 1"
+     ]
+    }
+   ],
+   "clear": {
+    "room_1": [
+     "trig_room1_door1,Enable,0,0,-1"
+    ],
+    "room_2": [
+     "trig_room2_door1,Enable,0,0,-1"
+    ],
+    "room_3": [
+     "trig_room3_door1,Enable,0,0,-1"
+    ]
+   }
+  },
+  {
+   "quest": "quest_s3_ep7_saw_free_battle",
+   "sequence": 2,
+   "sector": 17012,
+   "bsp": "3_22b",
+   "weight": 100,
+   "prop_items": [
+    6,
+    18
+   ],
+   "gold_total": 300,
+   "gold_per_prop": 11,
+   "_doc": "N95-7a, reconstruction. The four points of room 1 drop from a ledge (jump destinations), so they do not hold door 2: its trigger opens on touch, as the BSP has door 1. The gate past the boss (trig_door_close1) stays shut: last sector.",
+   "rooms": [
+    {
+     "trigger": "trig_room_1",
+     "spawns": [
+      "spawn_point_room1_m1 npc_kobold army_footman_ep7 2/1",
+      "spawn_point_room1_m2 npc_kobold army_footman_ep7 2/1",
+      "spawn_point_room1_m3 npc_kobold army_bowman_ep7 1",
+      "spawn_point_room1_m4 npc_kobold army_footman_ep7 2/1"
+     ]
+    },
+    {
+     "trigger": "trig_door2"
+    },
+    {
+     "trigger": "trig_room_2",
+     "spawns": [
+      "spawn_point_room2_m1 npc_morbus strong_ice 2/1"
+     ]
+    },
+    {
+     "trigger": "trig_room_2_1",
+     "spawns": [
+      "spawn_point_room2_m2 npc_kobold army_bursterman_ep7 2/1"
+     ]
+    },
+    {
+     "trigger": "trig_room_3",
+     "spawns": [
+      "spawn_point_room3_m1 npc_kobold army_footman_ep7 2/1",
+      "spawn_point_room3_m2 npc_kobold army_footman_ep7 2/1",
+      "spawn_point_room3_m3 npc_morbus normal_ice 2/1",
+      "spawn_point_room3_m4 npc_morbus agile_ice 2/1",
+      "spawn_point_room3_m5 npc_kobold army_footman_ep7 2/1",
+      "spawn_point_room3_m6 npc_kobold army_bursterman_ep7 2/1",
+      "spawn_point_room3_m7 npc_kobold army_footman_ep7 2/1",
+      "spawn_point_room3_m8 npc_morbus normal_ice 2/1"
+     ],
+     "clear": "room_3"
+    },
+    {
+     "trigger": "trig_room_3_2",
+     "spawns": [
+      "spawn_point_room3_m9 npc_kobold army_bowman_ep7 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_4",
+     "spawns": [
+      "spawn_point_room4_m1 npc_kobold army_footman_ep7 1",
+      "spawn_point_room4_m3 npc_kobold army_footman_ep7 1",
+      "spawn_point_room4_m4 npc_kobold army_footman_ep7 1",
+      "spawn_point_room4_m5 npc_morbus strong_ice 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_4_1",
+     "outputs": [
+      "command1,command,force_start_touch trig_lock_1,0,-1",
+      "teleport1,Enable,0,0,-1",
+      "bgm_s3ep5_morbus,PlaySound,,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_room4_m2 npc_kobold army_bowman_ep7 1",
+      "spawn_point_room4_m2_1 npc_kobold army_bowman_ep7 1"
+     ],
+     "boss": {
+      "spawn": "spawn_point_boss npc_kobold saw 1",
+      "drop_item": 3,
+      "outputs": [
+       "bgm_s3ep5_morbus,StopSound,1,0,1"
+      ]
+     }
+    }
+   ],
+   "clear": {
+    "room_3": [
+     "trig_door_room1,Enable,0,0,-1"
+    ]
+   }
+  },
+  {
+   "quest": "quest_s3_ep7_dubanak_free_battle",
+   "sequence": 1,
+   "sector": 17021,
+   "bsp": "3_22d",
+   "weight": 100,
+   "prop_items": [
+    6,
+    18
+   ],
+   "gold_total": 300,
+   "gold_per_prop": 11,
+   "_doc": "N95-7b, reconstruction. command_lock_N/command_lock_break_N and trig_room_lock_N are the BSP's own names; the four ambushers of room 3 (jump destinations) are not counted; the BSP turns the portal on when lock 3 breaks.",
+   "rooms": [
+    {
+     "trigger": "trig_room_lock_1",
+     "outputs": [
+      "command_lock_1,command,force_start_touch trig_lock_1,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_1_1_1 npc_deathfreeze warrior 2/1",
+      "spawn_point_1_1_2 npc_deathfreeze warrior 2/1",
+      "spawn_point_1_1_3 npc_deathfreeze assassin 2/1",
+      "spawn_point_1_1_4 npc_deathfreeze shaman 1"
+     ],
+     "clear": "lock_1"
+    },
+    {
+     "trigger": "trig_room_lock_2",
+     "outputs": [
+      "command_lock_2,command,force_start_touch trig_lock_2,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_2_1_1 npc_deathfreeze warrior 2",
+      "spawn_point_2_1_2 npc_deathfreeze assassin 2",
+      "spawn_point_2_2_1 npc_deathfreeze valiant 1",
+      "spawn_point_2_2_2 npc_deathfreeze shaman 1",
+      "spawn_point_2_2_3 npc_deathfreeze warrior 2",
+      "spawn_point_2_2_4 npc_deathfreeze warrior 2"
+     ],
+     "clear": "lock_2"
+    },
+    {
+     "trigger": "trig_room_lock_3",
+     "outputs": [
+      "command_lock_3,command,force_start_touch trig_lock_3,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_3_1_1 npc_deathfreeze warrior 2/1",
+      "spawn_point_3_1_2 npc_deathfreeze warrior 2",
+      "spawn_point_3_1_3 npc_deathfreeze assassin 1",
+      "spawn_point_3_1_4 npc_deathfreeze assassin 1",
+      "spawn_point_3_1_5 npc_creta ice 1",
+      "spawn_point_3_2_1 npc_deathfreeze valiant 2"
+     ],
+     "clear": "lock_3"
+    },
+    {
+     "trigger": "trig_room_3_1_1",
+     "spawns": [
+      "spawn_point_3_2_2 npc_deathfreeze assassin 1",
+      "spawn_point_3_2_3 npc_deathfreeze assassin 1",
+      "spawn_point_3_2_4 npc_deathfreeze assassin 1",
+      "spawn_point_3_2_5 npc_deathfreeze assassin 1"
+     ]
+    }
+   ],
+   "clear": {
+    "lock_1": [
+     "command_lock_break_1,command,force_start_touch trig_lock_break_1,0,-1"
+    ],
+    "lock_2": [
+     "command_lock_break_2,command,force_start_touch trig_lock_break_2,0,-1"
+    ],
+    "lock_3": [
+     "command_lock_break_3,command,force_start_touch trig_lock_break_3,0,-1"
+    ]
+   }
+  },
+  {
+   "quest": "quest_s3_ep7_dubanak_free_battle",
+   "sequence": 2,
+   "sector": 17022,
+   "bsp": "3_22c",
+   "weight": 100,
+   "prop_items": [
+    6,
+    18
+   ],
+   "gold_total": 300,
+   "gold_per_prop": 11,
+   "_doc": "N95-7b, reconstruction. The stone door (trig_door_room1, disabled in the BSP) opens when room 2 is clear, lock 1 when room 3 is; the exit (round_countdown_trigger, disabled in the BSP) stays shut: last sector.",
+   "rooms": [
+    {
+     "trigger": "trig_room_1",
+     "spawns": [
+      "spawn_point_room1_m1 npc_morbus normal_ice 2/1",
+      "spawn_point_room1_m2 npc_morbus agile_ice 2/1",
+      "spawn_point_room1_m3 npc_morbus strong_ice 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_2",
+     "spawns": [
+      "spawn_point_room2_m1 npc_morbus normal_ice 2/1",
+      "spawn_point_room2_m2 npc_deathfreeze warrior 2/1",
+      "spawn_point_room2_m3 npc_deathfreeze warrior 2/1",
+      "spawn_point_room2_m4 npc_morbus normal_ice 2/1",
+      "spawn_point_room2_m5 npc_morbus unstable_ice 1",
+      "spawn_point_room2_m6 npc_deathfreeze shaman 1"
+     ],
+     "clear": "room_2"
+    },
+    {
+     "trigger": "trig_room_3",
+     "outputs": [
+      "command1,command,force_start_touch trig_lock_1,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_room3_m5 npc_deathfreeze warrior 2/1",
+      "spawn_point_room3_m6 npc_deathfreeze warrior 2/1",
+      "spawn_point_room3_m7 npc_morbus strong_ice 1",
+      "spawn_point_room3_m7_1 npc_morbus agile_ice 2/1",
+      "spawn_point_room3_m8 npc_deathfreeze assassin 2/1",
+      "spawn_point_room3_m9 npc_deathfreeze valiant 1"
+     ],
+     "clear": "lock_1"
+    },
+    {
+     "trigger": "trig_room_3_1",
+     "spawns": [
+      "spawn_point_room3_m1 npc_deathfreeze assassin 1",
+      "spawn_point_room3_m2 npc_deathfreeze assassin 1",
+      "spawn_point_room3_m3 npc_deathfreeze assassin 1",
+      "spawn_point_room3_m4 npc_deathfreeze assassin 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_4",
+     "outputs": [
+      "bgm_s3ep5_morbus,PlaySound,,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_room4_m5 npc_deathfreeze warrior 1",
+      "spawn_point_room4_m6 npc_deathfreeze warrior 1",
+      "spawn_point_room4_m7 npc_deathfreeze assassin 1",
+      "spawn_point_room4_m8 npc_deathfreeze assassin 1"
+     ],
+     "boss": {
+      "spawn": "spawn_point_boss npc_deathfreeze dubanak 1",
+      "drop_item": 3,
+      "outputs": [
+       "bgm_s3ep5_morbus,StopSound,1,0,1"
+      ]
+     }
+    }
+   ],
+   "clear": {
+    "room_2": [
+     "trig_door_room1,Enable,0,0,-1"
+    ],
+    "lock_1": [
+     "command2,command,force_start_touch trig_lock_break_1,0,-1"
+    ]
+   }
+  },
+  {
+   "quest": "quest_s3_ep7_creta_ice_free_battle",
+   "sequence": 1,
+   "sector": 17031,
+   "bsp": "3_22e",
+   "weight": 100,
+   "prop_items": [
+    6,
+    18
+   ],
+   "gold_total": 300,
+   "gold_per_prop": 11,
+   "_doc": "N95-7c, reconstruction. command_lock_N/command_lock_break_N and trig_room_lock_N are the BSP's own names; the three creta_wake triggers only send a console command the 1.69 lacks; the BSP turns the portal on when lock 4 breaks.",
+   "rooms": [
+    {
+     "trigger": "trig_room_lock_1",
+     "outputs": [
+      "command_lock_1,command,force_start_touch trig_lock_1,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_1_1_0_1 npc_morbus normal_ice 2/1",
+      "spawn_point_1_1_0_2 npc_morbus agile_ice 2",
+      "spawn_point_1_1_1 npc_deathfreeze warrior 3",
+      "spawn_point_1_1_2 npc_deathfreeze warrior 2"
+     ],
+     "clear": "lock_1"
+    },
+    {
+     "trigger": "trig_room_lock_2",
+     "outputs": [
+      "command_lock_2,command,force_start_touch trig_lock_2,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_2_1_1 npc_deathfreeze warrior 2",
+      "spawn_point_2_1_2_1 npc_morbus normal_ice 2/1",
+      "spawn_point_2_1_2_2 npc_morbus agile_ice 2/1",
+      "spawn_point_2_1_2_3 npc_morbus normal_ice 2/1",
+      "spawn_point_2_1_3 npc_deathfreeze warrior 2",
+      "spawn_point_2_2_3 npc_morbus strong_ice 1",
+      "spawn_point_2_2_4 npc_morbus unstable_ice 2",
+      "spawn_point_0_2_9 npc_creta ice 1"
+     ],
+     "clear": "lock_2"
+    },
+    {
+     "trigger": "trig_room_lock_3",
+     "outputs": [
+      "command_lock_3,command,force_start_touch trig_lock_3,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_3_1_0_1 npc_morbus agile_ice 2",
+      "spawn_point_3_1_0_2 npc_morbus normal_ice 2",
+      "spawn_point_3_1_1 npc_deathfreeze warrior 1",
+      "spawn_point_3_1_2 npc_deathfreeze warrior 1",
+      "spawn_point_3_1_3 npc_deathfreeze shaman 1",
+      "spawn_point_3_1_5 npc_creta ice 1",
+      "spawn_point_3_2_1 npc_deathfreeze warrior 2",
+      "spawn_point_3_2_2 npc_deathfreeze warrior 2"
+     ],
+     "clear": "lock_3"
+    },
+    {
+     "trigger": "trig_room_lock_4",
+     "outputs": [
+      "command_lock_4,command,force_start_touch trig_lock_4,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_4_1_1 npc_deathfreeze warrior 2/1",
+      "spawn_point_4_1_2 npc_deathfreeze assassin 2/1",
+      "spawn_point_4_1_3 npc_deathfreeze warrior 2/1",
+      "spawn_point_4_1_4 npc_deathfreeze assassin 1",
+      "spawn_point_4_1_5 npc_deathfreeze shaman 1",
+      "spawn_point_4_1_6 npc_deathfreeze valiant 1",
+      "spawn_point_4_1_7 npc_creta ice 1"
+     ],
+     "clear": "lock_4"
+    }
+   ],
+   "clear": {
+    "lock_1": [
+     "command_lock_break_1,command,force_start_touch trig_lock_break_1,0,-1"
+    ],
+    "lock_2": [
+     "command_lock_break_2,command,force_start_touch trig_lock_break_2,0,-1"
+    ],
+    "lock_3": [
+     "command_lock_break_3,command,force_start_touch trig_lock_break_3,0,-1"
+    ],
+    "lock_4": [
+     "command_lock_break_4,command,force_start_touch trig_lock_break_4,0,-1"
+    ]
+   }
+  },
+  {
+   "quest": "quest_s3_ep7_creta_ice_free_battle",
+   "sequence": 2,
+   "sector": 17032,
+   "bsp": "3_22f",
+   "weight": 100,
+   "prop_items": [
+    6,
+    18
+   ],
+   "gold_total": 300,
+   "gold_per_prop": 11,
+   "_doc": "N95-7c, reconstruction. The BSP has no boss point or music: the boss takes the middle point of the last group (3_3_6). Lock 3 (the exit) closes with the boss and stays shut: last sector.",
+   "rooms": [
+    {
+     "trigger": "trig_room_lock_1",
+     "outputs": [
+      "command_lock_1,command,force_start_touch trig_lock_1,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_1_1 npc_morbus normal_ice 2/1",
+      "spawn_point_1_2 npc_morbus agile_ice 2/1",
+      "spawn_point_1_3 npc_deathfreeze warrior 2/1",
+      "spawn_point_1_4 npc_deathfreeze warrior 2/1",
+      "spawn_point_1_5 npc_deathfreeze assassin 2",
+      "spawn_point_1_6_1 npc_deathfreeze warrior 1",
+      "spawn_point_1_6_2 npc_deathfreeze shaman 1",
+      "spawn_point_1_6_3 npc_deathfreeze warrior 1"
+     ],
+     "clear": "lock_1"
+    },
+    {
+     "trigger": "trig_room_lock_2",
+     "outputs": [
+      "command_lock_2,command,force_start_touch trig_lock_2,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_2_2_1 npc_deathfreeze warrior 2/1",
+      "spawn_point_2_2_2 npc_deathfreeze warrior 2/1",
+      "spawn_point_2_2_3 npc_deathfreeze assassin 2/1",
+      "spawn_point_2_2_4 npc_morbus normal_ice 2/1",
+      "spawn_point_2_2_5 npc_morbus strong_ice 1"
+     ],
+     "clear": "lock_2"
+    },
+    {
+     "trigger": "trig_room_2_2",
+     "spawns": [
+      "spawn_point_2_1_1 npc_deathfreeze valiant 1",
+      "spawn_point_2_1_2 npc_deathfreeze valiant 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_3_2",
+     "spawns": [
+      "spawn_point_3_1_2 npc_creta ice 1",
+      "spawn_point_3_2_1 npc_deathfreeze assassin 1",
+      "spawn_point_3_2_3 npc_deathfreeze assassin 1",
+      "spawn_point_3_2_4 npc_deathfreeze assassin 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_lock_3",
+     "outputs": [
+      "command_lock_3,command,force_start_touch trig_lock_3,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_3_3_2 npc_deathfreeze warrior 1",
+      "spawn_point_3_3_4 npc_deathfreeze warrior 1"
+     ],
+     "boss": {
+      "spawn": "spawn_point_3_3_6 npc_creta ice_boss 1",
+      "drop_item": 3
+     }
+    }
+   ],
+   "clear": {
+    "lock_1": [
+     "command_lock_break_1,command,force_start_touch trig_lock_break_1,0,-1"
+    ],
+    "lock_2": [
+     "command_lock_break_2,command,force_start_touch trig_lock_break_2,0,-1"
+    ]
+   }
+  },
+  {
+   "quest": "quest_s3_ep7_cannon_free_battle",
+   "sequence": 1,
+   "sector": 17041,
+   "bsp": "3_22g",
+   "weight": 100,
+   "prop_items": [
+    6,
+    18
+   ],
+   "gold_total": 300,
+   "gold_per_prop": 11,
+   "_doc": "N95-7d, reconstruction. The 24 points of group 0_1 ring the arena: the reinforcements (4 alive at a time). The points under the wooden bridge (2_2) and the ones that jump (1_1_1-3, 1_2_1-3) are not counted. Lock 3 closes the arena and stays shut.",
+   "rooms": [
+    {
+     "trigger": "trig_room_1_1",
+     "spawns": [
+      "spawn_point_1_1_1 npc_kobold army_bowman_ep7 1",
+      "spawn_point_1_1_2 npc_kobold army_footman_ep7 1",
+      "spawn_point_1_1_3 npc_kobold army_footman_ep7 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_lock_1",
+     "outputs": [
+      "command_lock_1,command,force_start_touch trig_lock_1,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_1_1_4 npc_kobold army_footman_ep7 2",
+      "spawn_point_1_1_5 npc_kobold army_bursterman_ep7 1",
+      "spawn_point_1_2_4 npc_kobold army_footman_ep7 2"
+     ],
+     "clear": "lock_1"
+    },
+    {
+     "trigger": "trig_room_2_3",
+     "spawns": [
+      "spawn_point_1_2_1 npc_kobold army_bursterman_ep7 1",
+      "spawn_point_1_2_2 npc_kobold army_bowman_ep7 1",
+      "spawn_point_1_2_3 npc_kobold army_bowman_ep7 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_lock_2",
+     "outputs": [
+      "command_lock_2,command,force_start_touch trig_lock_2,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_2_1_2 npc_morbus normal_ice 2/1",
+      "spawn_point_2_1_4 npc_morbus normal_ice 2/1",
+      "spawn_point_2_1_5 npc_morbus strong_ice 1",
+      "spawn_point_2_1_7 npc_morbus agile_ice 2/1",
+      "spawn_point_2_1_8 npc_kobold army_bursterman_ep7 2/1",
+      "spawn_point_2_1_9 npc_kobold army_footman_ep7 2/1",
+      "spawn_point_2_3_1 npc_kobold army_footman_ep7 2/1",
+      "spawn_point_2_3_2 npc_kobold army_footman_ep7 2/1",
+      "spawn_point_2_3_3 npc_kobold army_bowman_ep7 1",
+      "spawn_point_2_3_4 npc_kobold army_bowman_ep7 1"
+     ],
+     "clear": "lock_2"
+    },
+    {
+     "trigger": "trig_room_2_2",
+     "spawns": [
+      "spawn_point_2_2_1 npc_morbus normal_ice 2/1",
+      "spawn_point_2_2_3 npc_morbus normal_ice 1",
+      "spawn_point_2_2_5 npc_morbus agile_ice 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_3_2",
+     "outputs": [
+      "command_lock_3,command,force_start_touch trig_lock_3,0,-1",
+      "trig_teleport_1,Enable,0,0,-1",
+      "trig_teleport_bgm_1,Enable,0,0,-1",
+      "bgm_boss,PlaySound,,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_0_1 npc_kobold army_footman_ep7 12/4"
+     ],
+     "boss": {
+      "spawn": "spawn_point_3_1 npc_kobold cannon 1",
+      "drop_item": 3,
+      "outputs": [
+       "bgm_boss,StopSound,1,0,1"
+      ]
+     }
+    }
+   ],
+   "clear": {
+    "lock_1": [
+     "command_lock_break_1,command,force_start_touch trig_lock_break_1,0,-1"
+    ],
+    "lock_2": [
+     "command_lock_break_2,command,force_start_touch trig_lock_break_2,0,-1"
+    ]
+   }
+  },
+  {
+   "quest": "quest_s3_ep7_arcbard_free_battle",
+   "sequence": 1,
+   "sector": 17051,
+   "bsp": "3_22d_night",
+   "weight": 100,
+   "prop_items": [
+    6,
+    18
+   ],
+   "gold_total": 300,
+   "gold_per_prop": 11,
+   "_doc": "N95-7e, reconstruction: the 3_22d by night, with Valiants and Shamans in place of part of the Warriors.",
+   "rooms": [
+    {
+     "trigger": "trig_room_lock_1",
+     "outputs": [
+      "command_lock_1,command,force_start_touch trig_lock_1,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_1_1_1 npc_deathfreeze warrior 2/1",
+      "spawn_point_1_1_2 npc_deathfreeze valiant 1",
+      "spawn_point_1_1_3 npc_deathfreeze assassin 2/1",
+      "spawn_point_1_1_4 npc_deathfreeze shaman 1"
+     ],
+     "clear": "lock_1"
+    },
+    {
+     "trigger": "trig_room_lock_2",
+     "outputs": [
+      "command_lock_2,command,force_start_touch trig_lock_2,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_2_1_1 npc_deathfreeze warrior 2",
+      "spawn_point_2_1_2 npc_deathfreeze warrior 2",
+      "spawn_point_2_2_1 npc_deathfreeze valiant 1",
+      "spawn_point_2_2_2 npc_deathfreeze shaman 1",
+      "spawn_point_2_2_3 npc_deathfreeze assassin 2",
+      "spawn_point_2_2_4 npc_deathfreeze valiant 2"
+     ],
+     "clear": "lock_2"
+    },
+    {
+     "trigger": "trig_room_lock_3",
+     "outputs": [
+      "command_lock_3,command,force_start_touch trig_lock_3,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_3_1_1 npc_deathfreeze warrior 2/1",
+      "spawn_point_3_1_2 npc_deathfreeze valiant 2",
+      "spawn_point_3_1_3 npc_deathfreeze shaman 1",
+      "spawn_point_3_1_4 npc_deathfreeze assassin 1",
+      "spawn_point_3_1_5 npc_creta ice 1",
+      "spawn_point_3_2_1 npc_deathfreeze valiant 2"
+     ],
+     "clear": "lock_3"
+    },
+    {
+     "trigger": "trig_room_3_1_1",
+     "spawns": [
+      "spawn_point_3_2_2 npc_deathfreeze assassin 1",
+      "spawn_point_3_2_3 npc_deathfreeze assassin 1",
+      "spawn_point_3_2_4 npc_deathfreeze assassin 1",
+      "spawn_point_3_2_5 npc_deathfreeze assassin 1"
+     ]
+    }
+   ],
+   "clear": {
+    "lock_1": [
+     "command_lock_break_1,command,force_start_touch trig_lock_break_1,0,-1"
+    ],
+    "lock_2": [
+     "command_lock_break_2,command,force_start_touch trig_lock_break_2,0,-1"
+    ],
+    "lock_3": [
+     "command_lock_break_3,command,force_start_touch trig_lock_break_3,0,-1"
+    ]
+   }
+  },
+  {
+   "quest": "quest_s3_ep7_arcbard_free_battle",
+   "sequence": 2,
+   "sector": 17052,
+   "bsp": "3_22e_night",
+   "weight": 100,
+   "prop_items": [
+    6,
+    18
+   ],
+   "gold_total": 300,
+   "gold_per_prop": 11,
+   "_doc": "N95-7e, reconstruction: the 3_22e by night, with the Death Freeze soldiers in place of part of the Morbus.",
+   "rooms": [
+    {
+     "trigger": "trig_room_lock_1",
+     "outputs": [
+      "command_lock_1,command,force_start_touch trig_lock_1,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_1_1_0_1 npc_deathfreeze warrior 2/1",
+      "spawn_point_1_1_0_2 npc_deathfreeze assassin 2",
+      "spawn_point_1_1_1 npc_deathfreeze warrior 3",
+      "spawn_point_1_1_2 npc_deathfreeze warrior 2"
+     ],
+     "clear": "lock_1"
+    },
+    {
+     "trigger": "trig_room_lock_2",
+     "outputs": [
+      "command_lock_2,command,force_start_touch trig_lock_2,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_2_1_1 npc_deathfreeze warrior 2",
+      "spawn_point_2_1_2_1 npc_morbus normal_ice 2/1",
+      "spawn_point_2_1_2_2 npc_morbus agile_ice 2/1",
+      "spawn_point_2_1_2_3 npc_morbus normal_ice 2/1",
+      "spawn_point_2_1_3 npc_deathfreeze valiant 2",
+      "spawn_point_2_2_3 npc_deathfreeze shaman 1",
+      "spawn_point_2_2_4 npc_morbus unstable_ice 2",
+      "spawn_point_0_2_9 npc_creta ice 1"
+     ],
+     "clear": "lock_2"
+    },
+    {
+     "trigger": "trig_room_lock_3",
+     "outputs": [
+      "command_lock_3,command,force_start_touch trig_lock_3,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_3_1_0_1 npc_morbus agile_ice 2",
+      "spawn_point_3_1_0_2 npc_morbus normal_ice 2",
+      "spawn_point_3_1_1 npc_deathfreeze warrior 1",
+      "spawn_point_3_1_2 npc_deathfreeze warrior 1",
+      "spawn_point_3_1_3 npc_deathfreeze shaman 1",
+      "spawn_point_3_1_5 npc_creta ice 1",
+      "spawn_point_3_2_1 npc_deathfreeze warrior 2",
+      "spawn_point_3_2_2 npc_deathfreeze assassin 2"
+     ],
+     "clear": "lock_3"
+    },
+    {
+     "trigger": "trig_room_lock_4",
+     "outputs": [
+      "command_lock_4,command,force_start_touch trig_lock_4,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_4_1_1 npc_deathfreeze warrior 2/1",
+      "spawn_point_4_1_2 npc_deathfreeze assassin 2/1",
+      "spawn_point_4_1_3 npc_deathfreeze warrior 2/1",
+      "spawn_point_4_1_4 npc_deathfreeze assassin 1",
+      "spawn_point_4_1_5 npc_deathfreeze shaman 1",
+      "spawn_point_4_1_6 npc_deathfreeze valiant 1",
+      "spawn_point_4_1_7 npc_creta ice 1"
+     ],
+     "clear": "lock_4"
+    }
+   ],
+   "clear": {
+    "lock_1": [
+     "command_lock_break_1,command,force_start_touch trig_lock_break_1,0,-1"
+    ],
+    "lock_2": [
+     "command_lock_break_2,command,force_start_touch trig_lock_break_2,0,-1"
+    ],
+    "lock_3": [
+     "command_lock_break_3,command,force_start_touch trig_lock_break_3,0,-1"
+    ],
+    "lock_4": [
+     "command_lock_break_4,command,force_start_touch trig_lock_break_4,0,-1"
+    ]
+   }
+  },
+  {
+   "quest": "quest_s3_ep7_arcbard_free_battle",
+   "sequence": 3,
+   "sector": 17053,
+   "bsp": "3_22g_night",
+   "weight": 100,
+   "prop_items": [
+    6,
+    18
+   ],
+   "gold_total": 300,
+   "gold_per_prop": 11,
+   "_doc": "N95-7e, reconstruction: the 3_22g by night (no 0_1 group), with the Death Freeze soldiers; Valiants and Warriors stand around the boss.",
+   "rooms": [
+    {
+     "trigger": "trig_room_1_1",
+     "spawns": [
+      "spawn_point_1_1_1 npc_deathfreeze valiant 1",
+      "spawn_point_1_1_2 npc_deathfreeze warrior 1",
+      "spawn_point_1_1_3 npc_deathfreeze warrior 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_lock_1",
+     "outputs": [
+      "command_lock_1,command,force_start_touch trig_lock_1,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_1_1_4 npc_deathfreeze warrior 2",
+      "spawn_point_1_1_5 npc_deathfreeze assassin 1",
+      "spawn_point_1_2_4 npc_deathfreeze warrior 2"
+     ],
+     "clear": "lock_1"
+    },
+    {
+     "trigger": "trig_room_2_3",
+     "spawns": [
+      "spawn_point_1_2_1 npc_deathfreeze assassin 1",
+      "spawn_point_1_2_2 npc_deathfreeze valiant 1",
+      "spawn_point_1_2_3 npc_deathfreeze valiant 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_lock_2",
+     "outputs": [
+      "command_lock_2,command,force_start_touch trig_lock_2,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_2_1_2 npc_morbus normal_ice 2/1",
+      "spawn_point_2_1_4 npc_morbus normal_ice 2/1",
+      "spawn_point_2_1_5 npc_deathfreeze shaman 1",
+      "spawn_point_2_1_7 npc_morbus agile_ice 2/1",
+      "spawn_point_2_1_8 npc_deathfreeze assassin 2/1",
+      "spawn_point_2_1_9 npc_deathfreeze warrior 2/1",
+      "spawn_point_2_3_1 npc_deathfreeze warrior 2/1",
+      "spawn_point_2_3_2 npc_deathfreeze warrior 2/1",
+      "spawn_point_2_3_3 npc_deathfreeze valiant 1",
+      "spawn_point_2_3_4 npc_deathfreeze valiant 1"
+     ],
+     "clear": "lock_2"
+    },
+    {
+     "trigger": "trig_room_2_2",
+     "spawns": [
+      "spawn_point_2_2_1 npc_morbus normal_ice 2/1",
+      "spawn_point_2_2_3 npc_morbus normal_ice 1",
+      "spawn_point_2_2_5 npc_morbus agile_ice 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_3_2",
+     "outputs": [
+      "command_lock_3,command,force_start_touch trig_lock_3,0,-1",
+      "trig_teleport_1,Enable,0,0,-1",
+      "trig_teleport_bgm_1,Enable,0,0,-1",
+      "bgm_boss,PlaySound,,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_3_2 npc_deathfreeze warrior 1",
+      "spawn_point_3_3 npc_deathfreeze valiant 1",
+      "spawn_point_3_5 npc_deathfreeze valiant 1",
+      "spawn_point_3_6 npc_deathfreeze warrior 1"
+     ],
+     "boss": {
+      "spawn": "spawn_point_3_1 npc_deathfreeze arcbard 1",
+      "drop_item": 3,
+      "outputs": [
+       "bgm_boss,StopSound,1,0,1"
+      ]
+     }
+    }
+   ],
+   "clear": {
+    "lock_1": [
+     "command_lock_break_1,command,force_start_touch trig_lock_break_1,0,-1"
+    ],
+    "lock_2": [
+     "command_lock_break_2,command,force_start_touch trig_lock_break_2,0,-1"
+    ]
+   }
+  },
+  {
+   "quest": "quest_s3_ep7_ice_spell_free_battle",
+   "sequence": 1,
+   "sector": 17061,
+   "bsp": "3_22c_return",
+   "weight": 100,
+   "prop_items": [
+    6,
+    18
+   ],
+   "gold_total": 300,
+   "gold_per_prop": 11,
+   "_doc": "N95-7f, reconstruction. The way of the 3_22c backwards: lock 1 opens when room 1 is clear, the stone door (trig_door_1, disabled in the BSP) when room 2 is. Lock 2 closes a side hall, not the way: not used.",
+   "rooms": [
+    {
+     "trigger": "trig_room_1",
+     "outputs": [
+      "command1,command,force_start_touch trig_lock_1,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_room1_m1 npc_morbus normal_ice 2/1",
+      "spawn_point_room1_m2 npc_morbus normal_ice 2/1",
+      "spawn_point_room1_m3 npc_morbus agile_ice 2/1",
+      "spawn_point_room1_m4 npc_morbus strong_ice 1",
+      "spawn_point_room1_m5 npc_priest premo_ep7 1",
+      "spawn_point_room1_m6 npc_morbus agile_ice 2/1",
+      "spawn_point_room1_m7 npc_priest encanto_ep7 1"
+     ],
+     "clear": "lock_1"
+    },
+    {
+     "trigger": "trig_room_2",
+     "spawns": [
+      "spawn_point_room2_m1 npc_morbus normal_ice 2/1",
+      "spawn_point_room2_m1_1 npc_morbus unstable_ice 2/1",
+      "spawn_point_room2_m2 npc_priest premo_ep7 1",
+      "spawn_point_room2_m3 npc_morbus normal_ice 2/1",
+      "spawn_point_room2_m4 npc_morbus strong_ice 1",
+      "spawn_point_room2_m5 npc_priest encanto_ep7 1",
+      "spawn_point_room2_m6 npc_morbus agile_ice 2/1"
+     ],
+     "clear": "room_2"
+    },
+    {
+     "trigger": "trig_room_3",
+     "spawns": [
+      "spawn_point_room3_m1 npc_morbus normal_ice 2/1",
+      "spawn_point_room3_m2 npc_morbus agile_ice 2/1",
+      "spawn_point_room3_m3 npc_morbus normal_ice 2/1",
+      "spawn_point_room3_m4 npc_morbus strong_ice 1",
+      "spawn_point_room3_m5 npc_morbus normal_ice 2/1"
+     ]
+    },
+    {
+     "trigger": "trig_room_3_1",
+     "spawns": [
+      "spawn_point_room3_m8 npc_morbus unstable_ice 1",
+      "spawn_point_room3_m9 npc_morbus normal_ice 2/1",
+      "spawn_point_room3_m10 npc_priest premo_ep7 1",
+      "spawn_point_room3_m11 npc_morbus normal_ice 2/1"
+     ]
+    }
+   ],
+   "clear": {
+    "lock_1": [
+     "command2,command,force_start_touch trig_lock_break_1,0,-1"
+    ],
+    "room_2": [
+     "trig_door_1,Enable,0,0,-1"
+    ]
+   }
+  },
+  {
+   "quest": "quest_s3_ep7_ice_spell_free_battle",
+   "sequence": 2,
+   "sector": 17062,
+   "bsp": "3_22h",
+   "weight": 100,
+   "prop_items": [
+    6,
+    18
+   ],
+   "gold_total": 300,
+   "gold_per_prop": 11,
+   "_doc": "N95-7f, reconstruction. The ledge points (1_1_6) and the one past lock 2 (2_1_4) are left out. Lock 3 closes the arena and stays shut: last sector.",
+   "rooms": [
+    {
+     "trigger": "trig_room_lock_1",
+     "outputs": [
+      "command_lock_1,command,force_start_touch trig_lock_1,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_1_1_1 npc_morbus normal_ice 2/1",
+      "spawn_point_1_1_2 npc_morbus agile_ice 2/1",
+      "spawn_point_1_1_3 npc_morbus normal_ice 2/1",
+      "spawn_point_1_1_4 npc_morbus strong_ice 1",
+      "spawn_point_1_1_5 npc_priest premo_ep7 1",
+      "spawn_point_1_1_7 npc_morbus normal_ice 2/1"
+     ],
+     "clear": "lock_1"
+    },
+    {
+     "trigger": "trig_room_lock_2",
+     "outputs": [
+      "command_lock_2,command,force_start_touch trig_lock_2,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_2_1_1 npc_morbus normal_ice 2/1",
+      "spawn_point_2_1_2 npc_morbus agile_ice 2/1",
+      "spawn_point_2_1_3 npc_priest encanto_ep7 1",
+      "spawn_point_2_1_5 npc_morbus normal_ice 2/1",
+      "spawn_point_2_2_1 npc_morbus unstable_ice 2/1",
+      "spawn_point_2_2_2 npc_priest premo_ep7 1",
+      "spawn_point_2_2_3 npc_morbus agile_ice 2/1"
+     ],
+     "clear": "lock_2"
+    },
+    {
+     "trigger": "trig_room_3_2",
+     "spawns": [
+      "spawn_point_3_1_2 npc_morbus normal_ice 2",
+      "spawn_point_3_1_3 npc_morbus agile_ice 3"
+     ]
+    },
+    {
+     "trigger": "trig_room_lock_3",
+     "outputs": [
+      "command_lock_3,command,force_start_touch trig_lock_3,0,-1",
+      "trig_teleport_1,Enable,0,0,-1",
+      "trig_teleport_bgm_1,Enable,0,0,-1",
+      "bgm_boss,PlaySound,,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_3_2_2 npc_priest encanto_ep7 1",
+      "spawn_point_3_2_6 npc_priest premo_ep7 1"
+     ],
+     "boss": {
+      "spawn": "spawn_point_boss npc_priest ice_spell 1",
+      "drop_item": 3,
+      "outputs": [
+       "bgm_boss,StopSound,1,0,1"
+      ]
+     }
+    }
+   ],
+   "clear": {
+    "lock_1": [
+     "command_lock_break_1,command,force_start_touch trig_lock_break_1,0,-1"
+    ],
+    "lock_2": [
+     "command_lock_break_2,command,force_start_touch trig_lock_break_2,0,-1"
+    ]
+   }
+  },
+  {
+   "quest": "quest_s3_ep7_johanus_free_battle",
+   "sequence": 1,
+   "sector": 17071,
+   "bsp": "3_22h_mboss",
+   "weight": 100,
+   "prop_items": [
+    6,
+    18
+   ],
+   "gold_total": 300,
+   "gold_per_prop": 11,
+   "_doc": "N95-7g, reconstruction. The first arena (bgm_mboss in the BSP) holds a named priest; clearing it breaks lock 3 and opens the iron gate. trig_johanus_start plays the BSP's own scene, whose end (27 s) touches trig_boss; the touch 45 s later is a second chance if the scene does not run.",
+   "rooms": [
+    {
+     "trigger": "trig_room_lock_1",
+     "outputs": [
+      "command_lock_1,command,force_start_touch trig_lock_1,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_1_1_1 npc_deathfreeze warrior 2/1",
+      "spawn_point_1_1_2 npc_deathfreeze assassin 2/1",
+      "spawn_point_1_1_3 npc_deathfreeze warrior 2/1",
+      "spawn_point_1_1_4 npc_deathfreeze shaman 1",
+      "spawn_point_1_1_5 npc_priest premo_ep7 1",
+      "spawn_point_1_1_7 npc_deathfreeze warrior 2/1"
+     ],
+     "clear": "lock_1"
+    },
+    {
+     "trigger": "trig_room_lock_2",
+     "outputs": [
+      "command_lock_2,command,force_start_touch trig_lock_2,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_2_1_1 npc_deathfreeze warrior 2/1",
+      "spawn_point_2_1_2 npc_deathfreeze assassin 2/1",
+      "spawn_point_2_1_3 npc_priest encanto_ep7 1",
+      "spawn_point_2_1_5 npc_deathfreeze warrior 2/1",
+      "spawn_point_2_2_1 npc_deathfreeze valiant 2/1",
+      "spawn_point_2_2_2 npc_priest premo_ep7 1",
+      "spawn_point_2_2_3 npc_deathfreeze assassin 2/1"
+     ],
+     "clear": "lock_2"
+    },
+    {
+     "trigger": "trig_room_3_2",
+     "spawns": [
+      "spawn_point_3_1_2 npc_deathfreeze warrior 2",
+      "spawn_point_3_1_3 npc_deathfreeze assassin 3"
+     ]
+    },
+    {
+     "trigger": "trig_room_lock_3",
+     "outputs": [
+      "command_lock_3,command,force_start_touch trig_lock_3,0,-1",
+      "trig_teleport_1,Enable,0,0,-1",
+      "trig_teleport_bgm_1,Enable,0,0,-1",
+      "bgm_mboss,PlaySound,,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_3_2_2 npc_deathfreeze warrior 1",
+      "spawn_point_3_2_4 npc_deathfreeze warrior 1",
+      "spawn_point_3_2_5 npc_deathfreeze assassin 1",
+      "spawn_point_3_2_6 npc_deathfreeze assassin 1"
+     ],
+     "boss": {
+      "spawn": "spawn_point_3_2_1 npc_priest manes_named_ep7 1",
+      "drop_item": 1,
+      "outputs": [
+       "bgm_mboss,StopSound,1,0,1"
+      ]
+     },
+     "clear": "lock_3"
+    },
+    {
+     "trigger": "trig_room_lock_4",
+     "outputs": [
+      "command_lock_4,command,force_start_touch trig_lock_4,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_4_2_1 npc_deathfreeze valiant 1",
+      "spawn_point_4_2_2 npc_deathfreeze warrior 2",
+      "spawn_point_4_2_3 npc_deathfreeze assassin 2/1",
+      "spawn_point_4_2_4 npc_deathfreeze shaman 1",
+      "spawn_point_4_2_5 npc_deathfreeze warrior 2/1"
+     ],
+     "clear": "lock_4"
+    },
+    {
+     "trigger": "trig_room_lock_5",
+     "outputs": [
+      "command_lock_5,command,force_start_touch trig_lock_5,0,-1",
+      "trig_teleport_2,Enable,0,0,-1",
+      "trig_teleport_bgm_2,Enable,0,0,-1"
+     ]
+    },
+    {
+     "trigger": "trig_johanus_start",
+     "outputs": [
+      "command_lock_break_5,command,force_start_touch trig_boss,45,-1"
+     ]
+    },
+    {
+     "trigger": "trig_boss",
+     "outputs": [
+      "bgm_boss,PlaySound,,0,-1"
+     ],
+     "boss": {
+      "spawn": "spawn_point_4_1 npc_deathfreeze johanus 1",
+      "drop_item": 3,
+      "outputs": [
+       "bgm_boss,StopSound,1,0,1"
+      ]
+     }
+    }
+   ],
+   "clear": {
+    "lock_1": [
+     "command_lock_break_1,command,force_start_touch trig_lock_break_1,0,-1"
+    ],
+    "lock_2": [
+     "command_lock_break_2,command,force_start_touch trig_lock_break_2,0,-1"
+    ],
+    "lock_3": [
+     "command_lock_break_3,command,force_start_touch trig_lock_break_3,0,-1",
+     "trig_teleport_1,Disable,0,0,-1",
+     "command_lock_break_3,command,force_start_touch trig_door_open,0,-1"
+    ],
+    "lock_4": [
+     "command_lock_break_4,command,force_start_touch trig_lock_break_4,0,-1"
+    ]
+   }
   }
  ],
  "drops": [
@@ -480,6 +1737,48 @@
      110
     ]
    ]
+  },
+  {
+   "monsters": [
+    981,
+    982,
+    983,
+    984,
+    985,
+    986,
+    987
+   ],
+   "_doc": "The seven bosses of the Donegal free battles (N95-7): the list of Akadus (790), the 1.69 boss of the level-80 free battle, with its level-90 combine parts as level 95; the NA has no drop weights.",
+   "template": 790,
+   "replace": [
+    [
+     "_lv90_",
+     "_lv95_"
+    ]
+   ],
+   "keep": "^(skillenhance_|enhance_stone_|skin_|cloth_)"
+  },
+  {
+   "monsters": [
+    977,
+    978,
+    979,
+    980,
+    991,
+    992,
+    993,
+    996,
+    997,
+    998,
+    999,
+    1000,
+    1001,
+    1002,
+    1003
+   ],
+   "_doc": "The common monsters of the same battles: the list of the 1.69 Season 3 warrior (768, npc_woodenelf warrior) as it is.",
+   "template": 768,
+   "keep": "^(skillenhance_|enhance_stone_|skin_|cloth_)"
   }
  ],
  "feature_rows": [
@@ -495,9 +1794,8 @@
   },
   {
    "Feature": "S3EP7",
-   "template": "S3EP5",
-   "enabled": false,
-   "_doc": "the free battles of Donegal: known and off until their sectors are written (N95-7)"
+   "template": "S3EP4_X1",
+   "_doc": "the free battles of Donegal (N95-7), on since their sectors exist; the value of the EP4 raid, as S3EP7_X1"
   }
  ],
  "_doc_shops": "Ferghus sells the 19 level-95 Dullahan weapons and shields at the 1.69 Price of the Lugh weapons (350000 gold) until Combine Craft (B3 item 5) exists (operator decision of 2026-12-19); after the lab rows of lab_content_additions.json. N95-6b: the Abomination weapons, shields and plate armour at the same price (no raid drops their parts).",

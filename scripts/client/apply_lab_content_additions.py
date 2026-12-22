@@ -28,6 +28,7 @@ import content_edits  # noqa: E402
 import stage_imports  # noqa: E402
 import hfs  # noqa: E402
 import kv_merge  # noqa: E402
+import na_text  # noqa: E402
 import bsp_entities  # noqa: E402
 import gfx_patch  # noqa: E402
 import mdl_anim  # noqa: E402
@@ -113,12 +114,25 @@ def with_tokens(text: bytes, entries: dict[str, str]) -> bytes:
     existing line of the same key (a base item the panel renamed) is dropped."""
     decoded = text.decode('utf-16')
     if entries:
-        existing = re.compile(r'^[ \t]*"(?:%s)"[ \t]+"[^\r\n]*"\r?\n' % '|'.join(map(re.escape, entries)), re.M | re.I)
-        decoded = existing.sub('', decoded)
+        # one lookup per line: the general text repair (na-text-repair) hands thousands of keys
+        keys = {key.lower() for key in entries}
+        existing = re.compile(r'^[ \t]*"([^"\r\n]+)"[ \t]+"[^\r\n]*"\r?\n', re.M)
+        decoded = existing.sub(lambda m: '' if m.group(1).lower() in keys else m.group(), decoded)
     tokens = decoded.index('"Tokens"')
     opening = decoded.index('{\r\n', tokens) + 3
     lines = ''.join('\t\t"%s"\t"%s"\r\n' % (key, value) for key, value in sorted(entries.items()))
     return (decoded[:opening] + lines + decoded[opening:]).encode('utf-16')
+
+
+def english_text(data: bytes, class_names: list[str], tokens: dict[str, str], collab_texts: dict[str, str],
+                 entries: dict[str, str]) -> bytes:
+    """An ORIGINAL 1.69 text file with the copy's texts (always from the original, so no run changes the next):
+    class and content tokens where the 1.69 has no line or an untranslated one (na_text.py), collab texts the
+    same way, and the item editor's entries over any line."""
+    text = data.decode('utf-16')
+    added, repaired = na_text.split(na_text.lines(text), {**class_imports.donor_xe_tokens(text, class_names), **tokens})
+    collab = collabs.missing_in(dict(class_imports.TOKEN_LINE.findall(text)), collab_texts)
+    return with_tokens(data, na_text.overlay(repaired, collab, added, entries))
 
 
 def kv_blocks(text: bytes) -> dict[tuple[str, ...], tuple[int, int, set[str]]]:
@@ -822,13 +836,7 @@ def apply_hfs(client_copy: Path, items: list[dict], keystream: Path, apply_chang
             pack = []
             for e in hfs.read_pack(source[path], ks):
                 if e.name == f'heroes_text_{language}.txt':
-                    # Class tokens only where the 1.69 has no line; the item editor's replace theirs.
-                    text = e.data.decode('utf-16')
-                    present = {k.lower() for k, _ in class_imports.TOKEN_LINE.findall(text)}
-                    tokens = {**class_imports.donor_xe_tokens(text, class_names), **class_tokens}
-                    added = {k: v for k, v in tokens.items() if k.lower() not in present}
-                    collab = collabs.missing_in(dict(class_imports.TOKEN_LINE.findall(text)), collab_texts)
-                    e = hfs.Entry(e.name, with_tokens(e.data, {**collab, **added, **entries}), e.attr)
+                    e = hfs.Entry(e.name, english_text(e.data, class_names, class_tokens, collab_texts, entries), e.attr)
                 pack.append(e)
             wanted[path] = hfs.build_pack(pack, ks)
             rebuilt.append((path.name, wanted[path]))

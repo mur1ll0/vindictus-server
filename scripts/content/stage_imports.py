@@ -10,7 +10,17 @@ Two sources, one overlay:
   - stage_additions.json (versioned) holds what the NA client lacks and the laboratory writes by hand:
     FeatureMatrix rows and value changes (MaxLevel), LevelUpExpInfo rows switched on, Sectors,
     SectorGroupInfo, Entity/EntityAttribute (spawners and triggers named after the BSP's entity lump) and
-    MonsterDropItemInfo rows copied from a 1.69 template monster with item names replaced.
+    MonsterDropItemInfo rows copied from a 1.69 template monster with item names replaced (`replace`) or as
+    they are (`keep`, a regex of item names).
+
+A sector lists its entities as [name, value] pairs (`entities`) and/or as `rooms`, the shape of the 1.69 Season 3
+free battles (sectors 11001-11004): each room is a BSP trigger that enables its spawners.
+  trigger   the BSP trigger; `start_disabled` "1" keeps it off (default "0", as the 1.69 writes it)
+  outputs   OnStartTouch values besides the spawners' Enable
+  spawns    "<spawn destination> <class> <variation> <count>[/<alive at once>]", one npc_template_maker each
+  boss      {"spawn": the same, "drop_item": DropItem, "outputs": OnAllSpawnedDead values}
+  clear     the sector's `clear` group whose counter gets one Add per spawner of the room, boss included
+and `clear` maps each group to the outputs of its math_counter (doors and locks that open).
 
 Conversion (docs/future/na-content/00-metodo-e-bloqueios.md, section 7): target columns only (the NA
 value where the NA has the column, else the column's most common value); text/int booleans in the
@@ -102,6 +112,8 @@ TABLES = tuple(KEYS) + WRITTEN
 # Entity IDs of written sectors: ENTITY_BASE + SectorID * 1000 + position (the 1.69 tops at 25,598,990).
 ENTITY_BASE = 900_000_000
 MAX_ENTITIES = 999
+# "<spawn destination> <class> <variation> <count>[/<alive at once>]" of a sector's rooms
+SPAWN = re.compile(r'^([a-z0-9_]{1,64}) (npc_[a-z0-9_]+ [a-z0-9_]+) ([1-9]\d?)(?:/([1-9]\d?))?$')
 TARGET = re.compile(r'^(?:kill|weakpoint_break)\s+(npc_\w+)\s+(\w+)')
 
 
@@ -160,6 +172,54 @@ def shop_rows(spec: dict | None = None) -> list[dict]:
     return rows
 
 
+def drop_monsters(drop: dict) -> list:
+    """The monsters of a drop entry: `monster`, or `monsters` when several share it."""
+    return drop['monsters'] if isinstance(drop.get('monsters'), list) else [drop.get('monster')]
+
+
+def _maker(name: str, text: str, extra: list[list[str]]) -> list[list[str]]:
+    found = SPAWN.match(text) if isinstance(text, str) else None
+    if not found:
+        raise StageImportError(f'Unreadable spawn {text!r}')
+    group, template, count, alive = found.groups()
+    if not 0 < int(alive or count) <= int(count):
+        raise StageImportError(f'Bad count in spawn {text!r}')
+    return [['classname', 'npc_template_maker'], ['targetname', name], ['StartDisabled', '1'], ['TemplateName', template],
+            ['DestinationGroup', group], ['MaxNPCCount', count], ['MaxLiveChildren', alive or count],
+            ['SpawnFrequency', '0.8'], ['SpawnElite', '0'], ['GroupNumber', '0'], ['RespawnTime', '300'],
+            ['WakeUpDistance', '1000'], ['WakeUpHeight', '-1'], *extra]
+
+
+def sector_entities(sector: dict) -> list[list[list[str]]]:
+    """The entities of a sector: the ones written out, then the ones its `rooms` stand for (module docstring)."""
+    out = list(sector.get('entities', []))
+    counted: dict[str, int] = {}
+    groups = sector.get('clear', {})
+    for i, room in enumerate(sector.get('rooms', []), 1):
+        group = room.get('clear')
+        if group is not None and group not in groups:
+            raise StageImportError(f'Sector {sector.get("sector")} has no clear group {group}')
+        add = [['OnAllSpawnedDead', f'counter_{group},Add,1,0,1']] if group else []
+        makers = [_maker(f'npc_maker_{i}_{n}', text, add) for n, text in enumerate(room.get('spawns', []), 1)]
+        boss = room.get('boss')
+        if boss:
+            makers.append(_maker(f'npc_boss_{i}', boss['spawn'], [['DropItem', str(boss.get('drop_item', 1))]]
+                                 + [['OnAllSpawnedDead', o] for o in boss.get('outputs', [])] + add))
+        if group:
+            counted[group] = counted.get(group, 0) + len(makers)
+        out.append([['classname', 'trigger_once'], ['targetname', room['trigger']],
+                    ['StartDisabled', room.get('start_disabled', '0')]]
+                   + [['OnStartTouch', f'{maker[1][1]},Enable,0,0,-1'] for maker in makers]
+                   + [['OnStartTouch', o] for o in room.get('outputs', [])])
+        out += makers
+    for group, outputs in groups.items():
+        if not counted.get(group):
+            raise StageImportError(f'Sector {sector.get("sector")}: nothing counts for the clear group {group}')
+        out.append([['classname', 'math_counter'], ['targetname', f'counter_{group}'], ['startvalue', '0'], ['min', '0'],
+                    ['max', str(counted[group])], ['InitAtSave', '0']] + [['OnHitMax', o] for o in outputs])
+    return out
+
+
 def load_spec(path: Path = SPEC) -> dict:
     spec = json.loads(path.read_text(encoding='utf-8')) if path.is_file() else {}
     for content in spec.get('contents', []):
@@ -171,15 +231,18 @@ def load_spec(path: Path = SPEC) -> dict:
             raise StageImportError('A FeatureMatrix row needs Feature and template')
     for sector in spec.get('sectors', []):
         if not (IDENT.match(str(sector.get('quest'))) and type(sector.get('sector')) is int and 0 < sector['sector'] < 1_000_000
-                and re.fullmatch(r'[a-z0-9_]{1,32}', str(sector.get('bsp'))) and len(sector.get('entities', [])) <= MAX_ENTITIES):
+                and re.fullmatch(r'[a-z0-9_]{1,32}', str(sector.get('bsp')))
+                and len(entities := sector_entities(sector)) <= MAX_ENTITIES):
             raise StageImportError('A sector needs quest, sector id, bsp and at most 999 entities')
-        for entity in sector.get('entities', []):
+        for entity in entities:
             if not isinstance(entity, list) or not all(isinstance(p, list) and len(p) == 2 and all(isinstance(v, str) for v in p)
                                                        for p in entity):
                 raise StageImportError('An entity is a list of [name, value] pairs')
     for drop in spec.get('drops', []):
-        if type(drop.get('monster')) is not int or type(drop.get('template')) is not int:
+        monsters = drop_monsters(drop)
+        if not monsters or not all(type(m) is int for m in monsters) or type(drop.get('template')) is not int:
             raise StageImportError('A drop needs monster and template ids')
+        re.compile(drop.get('keep', ''))
     return spec
 
 
@@ -516,7 +579,8 @@ def written_rows(db: sqlite3.Connection, spec: dict, schema: str = 'main', added
             cols = columns(db, 'Sectors', schema)
             values = {'QuestID': sector['quest'], 'Sequence': sector.get('sequence', 1), 'SectorID': sector['sector'],
                       'BSPName': sector['bsp'], 'SubSector': None, 'Weight': sector.get('weight', 100),
-                      'MinPropItemNum': 0, 'MaxPropItemNum': 0, 'GoldDropTotal': sector.get('gold_total', 0),
+                      'MinPropItemNum': sector.get('prop_items', [0, 0])[0],
+                      'MaxPropItemNum': sector.get('prop_items', [0, 0])[1], 'GoldDropTotal': sector.get('gold_total', 0),
                       'GoldDropPerProp': sector.get('gold_per_prop', 0)}
             if db.execute(f'SELECT 1 FROM {schema}.[Sectors] WHERE SectorID=?', (sector['sector'],)).fetchone():
                 raise StageImportError(f'Sector {sector["sector"]} already exists')
@@ -527,14 +591,14 @@ def written_rows(db: sqlite3.Connection, spec: dict, schema: str = 'main', added
                 values = {'QuestID': sector['quest'], 'Feature': None, **group}
                 out['SectorGroupInfo'].append(tuple(values.get(c) for c in cols))
         if 'Entity' in have:
-            for i, entity in enumerate(sector.get('entities', [])):
+            for i, entity in enumerate(sector_entities(sector)):
                 identifier = ENTITY_BASE + sector['sector'] * 1000 + i
                 out['Entity'].append((identifier, sector['sector']))
                 out['EntityAttribute'] += [(identifier, name, value) for name, value in entity]
     if 'MonsterDropItemInfo' in have:
         cols = columns(db, 'MonsterDropItemInfo', schema)
         items = {r[0] for r in db.execute('SELECT ItemClass FROM ItemClassInfo')} | set(added_items)  # with this layer's items
-        for drop in spec.get('drops', []):
+        for drop in ({**d, 'monster': m} for d in spec.get('drops', []) for m in drop_monsters(d)):
             if db.execute(f'SELECT 1 FROM {schema}.[MonsterDropItemInfo] WHERE MonsterID=?', (drop['monster'],)).fetchone():
                 raise StageImportError(f'Monster {drop["monster"]} already has drops')
             template = db.execute(f'SELECT * FROM {schema}.[MonsterDropItemInfo] WHERE MonsterID=? ORDER BY rowid',
@@ -546,8 +610,9 @@ def written_rows(db: sqlite3.Connection, spec: dict, schema: str = 'main', added
                 item = str(values['ItemClassEX'])
                 for old, new in drop.get('replace', []):
                     item = item.replace(old, new)
-                if item == values['ItemClassEX'] or item.split('[')[0] not in items:
-                    continue  # the template's own item, or a counterpart the content lacks (a grade)
+                own = item == values['ItemClassEX']
+                if (own and not (drop.get('keep') and re.search(drop['keep'], item))) or item.split('[')[0] not in items:
+                    continue  # the template's own item (`keep` names the shared ones), or a grade the content lacks
                 values.update({'MonsterID': drop['monster'], 'QuestID': drop.get('quest', values['QuestID']), 'ItemClassEX': item})
                 out['MonsterDropItemInfo'].append(tuple(values[c] for c in cols))
             # Items the template has no counterpart for, in each of the template's difficulties.

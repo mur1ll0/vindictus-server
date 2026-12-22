@@ -98,3 +98,25 @@ Limites conhecidos: os NPCs de história aparecem sempre e sem as conversas de h
 Relato: para cada item, "ok" ou o que apareceu, com captura de tela da praça e de uma lista de prédio.
 
 Resultado: pendente.
+
+## BB-3b — Textos em coreano ou em quadradinhos
+
+**O que mudou (22/12/2026):** os arquivos de texto do cliente 1.69 já tinham várias linhas em coreano (conteúdo que a versão europeia de 2016 não traduziu), e o preparador só acrescentava o texto do NA onde não havia linha. Agora o inglês do NA também substitui a linha que ainda está em coreano: em Berbhe (nomes dos NPCs e placas dos prédios) e no resto do jogo (7.049 textos: itens, títulos, missões, avisos). Linhas já traduzidas no 1.69 não mudam.
+
+Pré-condição: jogo fechado durante a aplicação; conteúdos `na-text-repair` e `lab-berbhe-town` preparados e aplicados na cópia de laboratório; `MiriLab` em Berbhe.
+
+1. Entrar em Berbhe e olhar as placas dos prédios na praça e o mapa da cidade.
+2. Entrar na forja, na loja, na torre do sino e na estalagem; em cada uma, ler a lista de NPCs e abrir uma conversa.
+3. Abrir a janela de títulos da personagem e percorrer a lista.
+4. Voltar a Colhen e abrir a loja de um NPC e o inventário, passando o cursor em alguns itens.
+
+- [ ] As placas mostram "Inn" (estalagem) e "Forge" (forja), sem quadradinhos.
+- [ ] Os nomes nas listas e acima dos retratos estão em inglês: Jornin, Macklin, Culann, Roma, Rema, Bell Tower, Riordan, Ceara e os demais.
+- [ ] As falas e os botões dos NPCs de Berbhe estão em inglês.
+- [ ] Títulos e itens que já estavam em inglês continuam iguais.
+
+Limites conhecidos: cerca de 34 mil linhas estão em coreano também no NA (conteúdo que nunca saiu no ocidente) e continuam assim; 33 linhas ficaram de fora porque o NA mudou os campos que o jogo preenche; parte das descrições de itens antigos é só "0", como está no texto oficial do NA; alguns números das descrições são os do NA e podem diferir do efeito no 1.69.
+
+Relato: para cada item, "ok" ou captura de tela do texto errado, dizendo em que janela apareceu.
+
+Resultado: pendente.
