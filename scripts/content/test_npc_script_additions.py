@@ -79,14 +79,51 @@ class FerryTest(unittest.TestCase):
     def test_apply_changes_the_ferryman_only_and_follows_the_marker(self):
         other = n('DefaultPhase', children=[n('Talk', {'id': 'MOIRA', 'location': 'morvan.pub', 'command': 'greeting'})])
         defaults = [{'path': 'Default\\Default_Moira', 'tree': other}, {'path': 'Default\\Default_Ferry_Colhen', 'tree': ferry()}]
-        self.assertEqual(nsa.apply(defaults), ['Default\\Default_Ferry_Colhen'])
+        self.assertEqual(nsa.apply(defaults), ['Default\\Default_Ferry_Colhen', nsa.TELEPORT_PATH])
         self.assertIs(defaults[0]['tree'], other)
         self.assertIn('geton_ferry_berbe', commands(defaults[1]['tree']))
-        self.assertEqual(nsa.apply([{'path': 'x', 'tree': other}]), [])
+        self.assertEqual((defaults[2]['feature'], defaults[2]['path']), ('', 'Default\\Default_Teleport_Berbe'))
+        untouched = [{'path': 'x', 'tree': other}]
+        self.assertEqual(nsa.apply(untouched), [])
+        self.assertEqual(len(untouched), 1)
+        with self.assertRaises(nsa.AdditionError):  # the travel NPC is added once
+            nsa.apply([{'path': 'f', 'tree': ferry()}, {'path': 't', 'tree': nsa.teleport_berbe()}])
         marker = Path(tempfile.mkdtemp()) / 'berbhe-town'
         self.assertFalse(nsa.active(marker))
         marker.write_bytes(b'')
         self.assertTrue(nsa.active(marker))
+
+
+class TeleportTest(unittest.TestCase):
+    T = nsa.TELEPORT_KEY
+
+    def test_the_travel_npc_of_berbhe_goes_back_to_colhen(self):
+        root = nsa.teleport_berbe()
+        talks = [c for c in root[3] if c[0] == 'Talk']
+        self.assertEqual({(nsa.attr(t, 'id'), nsa.attr(t, 'location')) for t in talks}, {('TELEPORT_BERBE', 'berbe.totown')})
+        self.assertEqual([nsa.attr(t, 'command') for t in talks], ['greeting', 'regreeting', 'take_item_fail', 'smalltalk', 'goto_colhen',
+                                                                  'teleport_wait', 'teleport_move'])
+        buttons = {nsa.attr(c, 'id'): [(nsa.attr(b, 'caption')[len(self.T):], nsa.attr(b, 'command')) for b in c[3]]
+                   for c in root[3] if c[0] == 'ButtonSet'}
+        self.assertEqual(buttons, {'teleport_berbe_default': [('1_BTN', 'goto_colhen'), ('2_BTN', 'endtalk')],
+                                   'teleport_berbe_select': [('3_BTN', 'teleport_wait'), ('4_BTN', 'teleport_move'), ('5_BTN', 'endtalk')]})
+        named = {nsa.attr(t, 'command') for t in talks} | {'endtalk'}
+        self.assertTrue(all(command in named for rows in buttons.values() for _, command in rows))
+        for command, frequency, gold in (('teleport_wait', '300', []), ('teleport_move', '3', ['2000'])):
+            flat = list(nsa.walk(next(t for t in talks if nsa.attr(t, 'command') == command)))
+            self.assertEqual([e[2] for e in flat if e[0] == 'exe_console'], ['cc_enter_colhen_from_morvan'])
+            timer = next(e for e in flat if e[0] == 'Timer')
+            self.assertEqual((nsa.attr(timer, 'telepathy'), nsa.attr(timer, 'frequency')), (self.T + 'TALK_TELEPORT_BERBE_11', frequency))
+            self.assertEqual([nsa.attr(e, 'arg2') for e in flat if e[0] == 'take_item'], gold)
+            # the gold is taken before the trip, as the ferryman does
+            order = [e[0] for e in next(e for e in nsa.walk(timer) if e[0] == 'Do')[3]]
+            self.assertEqual(order, (['take_item'] if gold else []) + ['exe_console', 'button_set'])
+
+    def test_every_line_is_a_key_of_the_na(self):
+        keys = {e[2] for e in nsa.walk(nsa.teleport_berbe()) if e[0] == 'talk'}
+        keys |= {v for e in nsa.walk(nsa.teleport_berbe()) for k, v in e[1] if k in ('caption', 'telepathy')}
+        self.assertTrue(all(k.startswith(self.T) for k in keys))
+        self.assertEqual(len(keys), 17)
 
 
 if __name__ == '__main__':

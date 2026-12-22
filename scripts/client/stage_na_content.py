@@ -85,8 +85,14 @@ CONTENTS = {
 FERRY_KEY = 'HEROES_STORYLINE_DEFAULT_FERRY_COLHEN_XML_'
 CONTENTS['lab-berbhe-town'] = {
     'keywords': (), 'maps': ('t04',), 'needles': ('berbe',), 'shared': False,
-    'scripts': ('scripts/section_data2.txt',), 'town_maps': ('scripts/section_data2.txt',),
+    # the town's block; its building signs and page menus; the travel NPC that goes back to Colhen (BB-3 has the rest)
+    'scripts': ('scripts/section_data2.txt', 'scripts/building_signboards.txt', 'scripts/page_menu.txt',
+                'scripts/npc_talk_menu.txt'),
+    'script_needles': {'scripts/npc_talk_menu.txt': ('teleport_berbe',)},
+    'town_maps': ('scripts/section_data2.txt',),
     'globs': ('materials/sprites/town_icon/*berbe*',),
+    'text': ('heroes_storyline_default_teleport_berbe_xml_', 'heroes_npc_teleport_berbe', 'map_message_title_berbe',
+             'map_message_sub_title_berbe'),
     'text_as': {FERRY_KEY + 'BERBE_1': FERRY_KEY + 'TALK_FERRY_COLHEN_15',
                 FERRY_KEY + 'BERBE_MALINA_BTN': FERRY_KEY + 'TALK_FERRY_COLHEN_16_BTN',
                 FERRY_KEY + 'BERBE_BERBHE_BTN': FERRY_KEY + 'TALK_FERRY_COLHEN_18_BTN',

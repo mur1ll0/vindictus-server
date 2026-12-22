@@ -4503,3 +4503,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: `docs/client-tests/L-launcher.md` LV15 atualizado; nada jogado.
 - Commits: (este)
 - Pendente / próxima ação: operador joga o BB-2 e os roteiros da versão 8 antes de publicar.
+
+## 2026-12-21 — BB-2: NPC de viagem de Berbhe (volta a Colhen)
+- Feito: `scripts/content/npc_script_additions.py` ganha o roteiro padrão de `TELEPORT_BERBE` no prédio `berbe.totown` (escrito a partir das falas do NA `HEROES_STORYLINE_DEFAULT_TELEPORT_BERBE_XML_*`, no molde do barqueiro: ida gratuita depois da espera ou 2.000 de ouro, comando `cc_enter_colhen_from_morvan`). No cliente de laboratório, o teste `lab-berbhe-town` passa a mesclar os blocos de Berbhe de `building_signboards.txt` e `page_menu.txt`, o bloco `TELEPORT_BERBE` de `npc_talk_menu.txt` e 36 textos (falas do NPC, nome e títulos do mapa). Aplicado na cópia; `npc-scripts.json` reexportado só por `export_npc_scripts.py` (a exportação sozinha passa de 10 minutos) e `game` reiniciado.
+- Verificação: `test_npc_script_additions` 6 OK, `test_stage_na_content` e `test_lab_tests` 15 OK; as 17 chaves que o roteiro usa existem nos textos preparados; mesclas sem conflito (1, 1, 8 e 1 blocos); lidos de volta do pacote de scripts da cópia os quatro arquivos com os blocos de Berbhe; `npc-scripts.json` com 126 roteiros padrão, `Default_Teleport_Berbe` com 7 conversas; `game` saudável, sem erro no log.
+- Cliente: `docs/client-tests/BB-berbhe.md` BB-2, passo 6 (pendente).
+- Commits: (este)
+- Pendente / próxima ação: operador joga o BB-2 (ida pelo barqueiro, volta pelo NPC de viagem).

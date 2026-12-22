@@ -8,6 +8,11 @@ Berbhe has the same two ways of leaving (the free boat after the wait, or 2000 g
 client command `cc_enter_berbe_from_colhen` (scripts/client/patch_town_routing.py). The lines are the NA's,
 under keys of our own (scripts/client/stage_na_content.py, `lab-berbhe-town`), because the NA renumbered the
 ferryman's keys.
+
+The way back is Berbhe's own travel NPC, TELEPORT_BERBE in the building `berbe.totown` (the map's trigger
+`trig_totown` opens it; the NA's scripts/npc_talk_menu.txt places the NPC there). The 1.69 has no script for it:
+the one here is written from the NA's lines (`HEROES_STORYLINE_DEFAULT_TELEPORT_BERBE_XML_*`, keys as in the NA)
+after the ferryman's shape, and ends in `cc_enter_colhen_from_morvan`, the return trip of the shared town state.
 """
 from __future__ import annotations
 import copy
@@ -119,11 +124,56 @@ def ferry_colhen(root: list) -> list:
     return out
 
 
+TELEPORT_KEY = 'HEROES_STORYLINE_DEFAULT_TELEPORT_BERBE_XML_'
+TELEPORT_NPC, TELEPORT_LOCATION = 'TELEPORT_BERBE', 'berbe.totown'
+TELEPORT_PATH = 'Default\\Default_Teleport_Berbe'
+COLHEN_COMMAND = 'cc_enter_colhen_from_morvan'
+
+
+def teleport_berbe() -> list:
+    """The default script of Berbhe's travel NPC: to Colhen by the free trip after the wait or for 2000 gold now."""
+    key = lambda name: TELEPORT_KEY + name
+    line = lambda number: node('talk', text=key(f'TALK_{TELEPORT_NPC}_{number}'))
+    talk = lambda command, do: node('Talk', {'id': TELEPORT_NPC, 'location': TELEPORT_LOCATION, 'command': command},
+                                    children=[node('Do', children=do)])
+    default = node('button_set', text='teleport_berbe_default')
+
+    def departure(number: int, frequency: str, first: list) -> list:
+        return node('ButtonSet', {'id': f'teleport_berbe_wait0{number}'}, children=[
+            node('Button', {'caption': key(f'TALK_{TELEPORT_NPC}_9_BTN')}, children=[node('Do', children=[
+                line(10), node('button_set', text='endtalk')])]),
+            node('Timer', {'telepathy': key(f'TALK_{TELEPORT_NPC}_11'), 'frequency': frequency}, children=[node('Do', children=first + [
+                node('exe_console', text=COLHEN_COMMAND), node('button_set', text='endtalk')])])])
+
+    return node('DefaultPhase', children=[
+        talk('greeting', [line(1), default]),
+        talk('regreeting', [line(3), default]),
+        talk('take_item_fail', [line(2), node('button_set', text='endtalk')]),
+        talk('smalltalk', [node('DoRandom', children=[line(5), line(6), line(7)]), default]),
+        talk('goto_colhen', [line(4), node('button_set', text='teleport_berbe_select')]),
+        talk('teleport_wait', [line(8), departure(1, '300', [])]),
+        talk('teleport_move', [line(12), departure(2, '3', [
+            node('take_item', {'id': 'teleport_berbe_gold01', 'arg1': 'gold', 'arg2': '2000'})])]),
+        node('ButtonSet', {'id': 'teleport_berbe_default'}, children=[
+            node('Button', {'caption': key('1_BTN'), 'command': 'goto_colhen'}),
+            node('Button', {'caption': key('2_BTN'), 'command': 'endtalk'})]),
+        node('ButtonSet', {'id': 'teleport_berbe_select'}, children=[
+            node('Button', {'caption': key('3_BTN'), 'command': 'teleport_wait'}),
+            node('Button', {'caption': key('4_BTN'), 'command': 'teleport_move'}),
+            node('Button', {'caption': key('5_BTN'), 'command': 'endtalk'})]),
+    ])
+
+
 def apply(defaults: list[dict]) -> list[str]:
-    """Changes the default scripts in place; returns the paths changed."""
+    """Changes the default scripts in place (the ferryman) and adds Berbhe's travel NPC; returns their paths.
+    A content without the ferryman (a test package) is left as it is."""
     found = [entry for entry in defaults if is_ferry(entry['tree'])]
     if len(found) > 1:
         raise AdditionError(f'{len(found)} default scripts are the Colhen ferryman.')
-    for entry in found:  # none in a content without the ferryman (a test package)
-        entry['tree'] = ferry_colhen(entry['tree'])
-    return [entry['path'] for entry in found]
+    if not found:
+        return []
+    found[0]['tree'] = ferry_colhen(found[0]['tree'])
+    if any(attr(c, 'id') == TELEPORT_NPC for entry in defaults for c in entry['tree'][3] if c[0] == 'Talk'):
+        raise AdditionError('The content already has a script for TELEPORT_BERBE.')
+    defaults.append({'feature': '', 'path': TELEPORT_PATH, 'tree': teleport_berbe()})
+    return [found[0]['path'], TELEPORT_PATH]

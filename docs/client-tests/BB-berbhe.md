@@ -21,6 +21,7 @@ Pré-condição: jogo fechado antes de abrir; servidor no ar (`docker compose ps
 3. Escolher "Malina" → "End" (não viajar): só para ver que o ramo antigo continua igual.
 4. Falar de novo → "Board Boat" → "Berbhe" → "Express" (2.000 de ouro) e aguardar os 3 segundos.
 5. Em Berbhe, andar 2 ou 3 minutos (praça, cais, porta da estalagem). Fechar o jogo, abrir de novo e entrar com a mesma personagem.
+6. Voltar a Colhen pelo NPC de viagem de Berbhe (no NA ele se chama "Shop"; fica no ponto de saída da cidade, a leste da torre do sino pela posição no mapa): entrar no ponto, "Go to Colhen" → "Express" (2.000 de ouro) e aguardar os 3 segundos.
 
 - [ ] O barqueiro mostra a pergunta de destino com os botões "Malina", "Berbhe" e "Cancel", com texto (não o nome da chave).
 - [ ] "Malina" leva às opções de sempre (barco gratuito, expresso, fim).
@@ -29,13 +30,14 @@ Pré-condição: jogo fechado antes de abrir; servidor no ar (`docker compose ps
 - [ ] Texturas: relatar áreas roxas/xadrez ou pretas e onde ficam. Iluminação, céu, água e efeitos (tochas, velas, cordas) normais.
 - [ ] Andar não trava nem atravessa o chão. Portas e prédios podem não fazer nada (esperado).
 - [ ] Depois de fechar e abrir: a personagem entra em Berbhe (esperado), em Colhen ou em outro lugar; relatar qual.
+- [ ] O NPC de viagem abre a conversa com texto (não o nome da chave) e os botões "Go to Colhen" e "End Conversation"; "Express" cobra o ouro e leva a **Colhen**. Relatar se o ponto não abrir conversa nenhuma (o prédio não foi reconhecido) ou se nada acontecer depois da contagem.
 - [ ] Viagem a Malina de verdade (opcional): "Board Boat" → "Malina" → "Express" entra em Malina, como antes.
 
-Limites conhecidos (não são defeito deste teste): sem NPCs em Berbhe e sem conversa; minimapa e mapa da cidade vazios; sem música e som ambiente; a estátua de Cichol sem relevo; **não há como voltar a Colhen por dentro de Berbhe** (o NPC de viagem de Berbhe é da etapa BB-3): para voltar, feche o jogo e rode o comando abaixo (põe em Colhen toda personagem que está em Berbhe); outros jogadores não aparecem em Berbhe.
+Limites conhecidos (não são defeito deste teste): sem NPCs em Berbhe e sem conversa; minimapa e mapa da cidade vazios; sem música e som ambiente; a estátua de Cichol sem relevo; os demais NPCs de Berbhe são da etapa BB-3; outros jogadores não aparecem em Berbhe. Se o NPC de viagem não funcionar, o comando abaixo põe em Colhen toda personagem que está em Berbhe.
 
 Relato: para cada item, "ok" ou o que apareceu, com captura de tela da praça e do cais; a memória do jogo se der (Gerenciador de Tarefas → `Vindictus.exe`).
 
-**Voltar a Colhen (jogo fechado):**
+**Voltar a Colhen sem o NPC (jogo fechado):**
 
 ```powershell
 docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "UPDATE game_character_info SET region_code=0 WHERE region_code=4"'
