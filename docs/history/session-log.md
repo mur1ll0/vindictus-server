@@ -4517,3 +4517,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: `docs/client-tests/BB-berbhe.md` BB-3; `C4-miri.md` MP1 (item novo).
 - Commits: (este)
 - Pendente / próxima ação: operador joga o BB-3 e confere a Draker Mastery; rascunho da versão 8 gerado de novo depois deste commit.
+
+## 2026-12-22 — Rascunho da versão 8 gerado de novo (LV15)
+- Feito: job de conteúdo 11 com a imagem antiga do `client-builder` deixou 15 armas da Miri com `RequiredSkillRank` 10/11 na árvore do servidor (a `mastery_requirements` da imagem contava os ranks fechados novos; a cópia de laboratório, feita no host, tinha 9). Imagem `vindictus-client-builder:local` reconstruída (`COMPOSE_PARALLEL_LIMIT=1`), serviço recriado e job 12: rascunho 8 com 106 arquivos (1.201.909.812 bytes; 104 pacotes, `bin/server.dll`, `sql/heroes.db3`) e 11 removidos.
+- Verificação: árvore do servidor contra a cópia de laboratório (`compare_work.py`): 3.707 iguais, nenhum arquivo só na árvore, banco sem diferença fora os itens de teste; diferenças restantes só do teste de laboratório de Berbhe (textos, blocos de roteiros, retratos, materiais, mapa da cidade) e do `client.dll` da cópia. `ItemClassInfo` da árvore: 15 armas no rank 9, como na cópia. Logs em `.cache/verification/berbhe/compare-work2.*`.
+- Cliente: `docs/client-tests/L-launcher.md` LV15 (números atualizados).
+- Commits: (este)
+- Pendente / próxima ação: operador joga BB-3, confere a Draker Mastery, e publica a versão 8 depois dos roteiros pendentes.
