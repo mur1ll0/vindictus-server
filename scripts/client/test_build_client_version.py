@@ -41,9 +41,9 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(set(recipe.DLL_RESULTS), set(class_layers.VERSIONS))
         self.assertTrue(all(set(v) == {'client.dll', 'server.dll', 'engine.dll'} for v in recipe.DLL_RESULTS.values()))
         self.assertTrue(all(len(h) == 16 for v in recipe.DLL_RESULTS.values() for h in v.values()))
-        # The stage layer adds a step to the client.dll and server.dll chains of v3 and none to engine.dll.
+        # The stage layer adds a step to each chain of v3 (engine.dll since the hunk size, 22/12/2026).
         changed = {dll for dll, sha in recipe.DLL_RESULTS[4].items() if sha != recipe.DLL_RESULTS[3][dll]}
-        self.assertEqual(changed, {'client.dll', 'server.dll'})
+        self.assertEqual(changed, {'client.dll', 'server.dll', 'engine.dll'})
 
     def test_a_tree_is_raised_only_to_a_later_layer_of_the_same_classes(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -69,7 +69,8 @@ class RulesTest(unittest.TestCase):
         lab = recipe.ROOT / '.cache/play-client/bin'
         v3 = recipe.DLL_RESULTS[3]
         sources = {'client.dll': lab / f"client.dll.{v3['client.dll']}.pre-districts.bak",
-                   'server.dll': lab / f"server.dll.{v3['server.dll']}.pre-npc.bak", 'engine.dll': lab / 'engine.dll'}
+                   'server.dll': lab / f"server.dll.{v3['server.dll']}.pre-npc.bak",
+                   'engine.dll': lab / f"engine.dll.{v3['engine.dll']}.pre-hunksize.bak"}
         if not all(p.is_file() for p in sources.values()):
             self.skipTest('no laboratory copy with the v3 DLL backups')
         with tempfile.TemporaryDirectory(dir=recipe.ROOT / '.cache') as tmp:
@@ -80,7 +81,8 @@ class RulesTest(unittest.TestCase):
             self.assertEqual({dll: steps[-1]['result_sha256'][:16] for dll, steps in recipe.refresh_dlls(tree, 3).items()}, v3)
             first = recipe.refresh_dlls(tree, 4)
             self.assertEqual({dll: steps[-1]['result_sha256'][:16] for dll, steps in first.items()}, recipe.DLL_RESULTS[4])
-            self.assertEqual([first[dll][0]['already_patched'] for dll in ('client.dll', 'server.dll')], [False, False])
+            self.assertEqual([first[dll][0]['already_patched'] for dll in ('client.dll', 'server.dll', 'engine.dll')],
+                             [False, False, False])
             again = recipe.refresh_dlls(tree, 4)
             self.assertEqual([again[dll][0]['already_patched'] for dll in ('client.dll', 'server.dll')], [True, True])
             # A DLL from an older class routing (a tree synced back to a version published before the

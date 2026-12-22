@@ -4566,3 +4566,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: item novo na entrada N95-6b; painel e cliente não testados por mim.
 - Commits: ver o commit desta entrada.
 - Pendente / próxima ação: operador monta o conjunto do Dullahan na MiriLab (partes, refino, pergaminhos) e joga N95-7a–g e a raid.
+
+## 2026-12-22 — N95-3: cliente fechava ao carregar o 3_23 (memória de mapa do motor)
+- Feito: relato do operador (ao entrar na raid do Dullahan, EXCEPTION_ACCESS_VIOLATION `0x4258ae57`, módulo `engine`). Relatório `heroes_[2016-01-14][17_02]_[2026-12-22][18_33_13].mdmp` e log do cliente: "Loading map 3_23" e a exceção no mesmo segundo; `engine.dll+58ae57` é a cópia em blocos do CRT com destino 0 e ≈ 55 MB por copiar, chamada do carregador de 'lighting data' (`0x4211159d`) depois de `Hunk_AllocName` (`0x421ebe40`) devolver nulo. `Memory_Init` (`0x421ebf10`) reserva 48 MB (`push 0x3000000`) para a pilha de dados do mapa; o lump 8 do `3_23` tem 54.981.044 bytes (os outros mapas do EP7: 10–29 MB). Correção: `scripts/client/patch_engine_hunk_size.py` (48 → 128 MB, 1 byte), passo do `engine.dll` na camada do nível 95 da receita (`stage_dll_steps`, `DLL_RESULTS[4]` `3c230b3151905e4f`; a volta a uma camada de classe restaura o `engine.dll` pelo backup do passo); aplicado na cópia de laboratório.
+- Verificação: `test_patch_engine_hunk_size` 4 OK (o local é a inicialização do hunk, só o tamanho muda, bytes desconhecidos recusados); `test_build_client_version` com ele 16 OK; `engine.dll` da cópia `3c230b31…`. Não verificado no cliente.
+- Cliente: nota na entrada N95-3/4/5 de `docs/client-tests/N95-nivel-95.md`; guia `04-guia-de-migracao-de-nivel.md` com a linha nova e a medição do tamanho do mapa.
+- Commits: ver o commit desta entrada.
+- Pendente / próxima ação: operador repete a entrada na raid do Dullahan; rascunho da versão 8 precisa da imagem `client-builder` reconstruída (o `engine.dll` passa a fazer parte dela).

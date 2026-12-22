@@ -78,6 +78,8 @@ Pré-condição: N95-2a passou (a classe substituta funciona); cópia do cliente
 - [ ] Relogar → itens e nível preservados.
 Limites conhecidos: as 7 batalhas livres de Donegal têm roteiro próprio (N95-7a a N95-7g, desde 22/12); os objetivos `weakpoint_break` e `spirit_separation` não disparam; pergaminhos `underseal` e `truth` fora (o `EnchantInfo` do NA tem outro formato); raid para grupo depende do B5 (solo pelo caminho do B2).
 
+> Relato de 22/12 (raid do Dullahan): o cliente fechou em "Loading map 3_23" (`engine`, `0x4258ae57`). Causa: 55 MB de iluminação do mapa contra 48 MB que o motor reservava; corrigido no `engine.dll` da cópia (`patch_engine_hunk_size.py`, `3c230b31…`). Repetir a entrada N95-3/N95-4/N95-5 acima.
+
 ### N95-7 — Batalhas livres de Donegal (comum às entradas N95-7a a N95-7g)
 Pré-condição: cópia do cliente aplicada com o conteúdo de 22/12 (`apply_lab_content_additions.py --apply`: modelos e armas dos kobolds do exército, dos sacerdotes e da Creta de gelo, arqueiros, golpes do Eviscerator e as cenas `maps/vcd/s3_ch2_ep3_*_start.vcd`); perfis republicados e `game` reiniciado (setores 17011–17071); personagem de nível 95 (painel → progressão).
 - [ ] Quadro do barco → **Donegal** → além de "The Missing Soul" aparecem as sete batalhas: A Long, Dark Path; Frozen Land; Nothing to Lose; You Only Live Once; Impermanence; A Clue; What to Believe In (1 a 4 jogadores, uma dificuldade, nível 95).

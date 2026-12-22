@@ -59,6 +59,7 @@ Cada peça diz o que é dado do NA, o que é escrito à mão e onde fica.
   - mapas: lump de objetos estáticos no formato do 1.69 (60 bytes por entrada), arquivos citados no lump de entidades, arquivos embutidos no BSP (lump 40) e as bases dos materiais embutidos, estados de cidade desconhecidos (`cc_change_town_state`);
   - eventos de animação que o 1.69 não conhece são retirados (`stripped_events` no manifesto);
   - **das linhas importadas do conteúdo:** as chaves de texto que elas citam (`HEROES_QUEST_GOAL_<id>`), o banner do chefe (`scaleform/target_monster/<fase>_target.tga`) e o retrato de quem pede a missão (`scaleform/client_portrait/quest_client_<npc>.tga`).
+- **Tamanho do mapa:** medir o lump de iluminação (8) e o arquivo de cada BSP novo. Com o ajuste do motor (`patch_engine_hunk_size.py`) o limite dos dados do mapa é 128 MB; antes era 48 MB. Um mapa acima disso precisa de novo ajuste antes do teste.
 - O que ainda se declara à mão: cenas `maps/vcd/*.vcd` que o mapa dispara (sem a cena, o chefe só nasce se ela for pulada), armas de monstro (`models/weapon/_monster/...`), projéteis e objetos invocados, entradas de som.
 - Rodar o preparador de novo sempre que a entrada ou as linhas do banco mudarem; ele não remove nem altera o que já estava certo.
 
@@ -178,6 +179,7 @@ py -3.13 scripts/client/apply_lab_content_additions.py --client-copy .cache/play
 | Armadura e arma importadas sem peso | o NA zerou o peso de todos os itens | peso do item equivalente do 1.69 (`counterpart`) | `stage_imports.converted` |
 | Painel não lista nenhuma parte na peça importada; a peça fica sem stats | o 1.69 exige em cada parte a faixa de bônus sorteado (`VariableStatInfo`) e partes que não empilham; o NA removeu o sistema (sem tabela, partes com pilha 9999) | gerar a faixa pelo molde da parte da Regina do mesmo tipo e tier, na proporção do stat, e `MaxStack` do molde (`part_mold` no conteúdo) | `stage_imports.variable_stat_rows` |
 | Tooltip do painel com um "0" solto | "0" é o "sem descrição" do texto do jogo | não exportar como descrição | `export_item_names.py` |
+| Cliente fecha em "Loading map <mapa>" com acesso inválido no `engine` (`0x4258ae57`, cópia de dezenas de MB para destino nulo) | o motor do 1.69 reserva 48 MB para os dados do mapa (*hunk*) e o lump de iluminação (8) do mapa sozinho passa disso (`3_23`: 55 MB) | reserva de 128 MB no `engine.dll` | `patch_engine_hunk_size.py` |
 | NPC da cidade nova não aparece | prédio só existe se um roteiro padrão põe NPC nele | roteiro padrão por NPC | `npc_script_additions.py` |
 
 ## 8. O que muda na faixa do nível 100

@@ -76,7 +76,7 @@ DLL_RESULTS = {
     1: {'client.dll': '57ea793688bcf97f', 'server.dll': 'd7727e182f6cdec1', 'engine.dll': '60c3f4aaf3da6b0a'},
     2: {'client.dll': 'bb6852295cff9642', 'server.dll': '651527214e9356a1', 'engine.dll': 'c4e97a77bd8b2c28'},
     3: {'client.dll': '59b60e7a1fd5cc74', 'server.dll': 'c5b976ab8efa490b', 'engine.dll': 'df6c70d2d66f52ed'},
-    4: {'client.dll': '2e524d6df1ae82c4', 'server.dll': 'ac80b5eb7c5d8051', 'engine.dll': 'df6c70d2d66f52ed'},
+    4: {'client.dll': '2e524d6df1ae82c4', 'server.dll': 'ac80b5eb7c5d8051', 'engine.dll': '3c230b3151905e4f'},
 }
 
 
@@ -190,12 +190,15 @@ def patch_dlls(out: Path, version: int, classes: tuple[str, ...]) -> dict:
 
 
 def stage_dll_steps(out: Path) -> list[tuple[str, str, dict]]:
-    """The DLL steps of a stage layer (v4), at the end of the client.dll and server.dll chains: the Season 3
-    regions of the board and the NA entities on a substitute class. Both leave a patched DLL as it is."""
+    """The DLL steps of a stage layer (v4), at the end of the three chains: the Season 3 regions of the board, the
+    NA entities on a substitute class and the engine's map memory (the NA map 3_23 does not fit the 1.69's
+    48 MB). Each leaves a patched DLL as it is."""
+    import patch_engine_hunk_size
     import patch_npc_entities
     import patch_quest_districts
     return [('client.dll', 'patch_quest_districts.py', patch_quest_districts.patch(out, True)),
-            ('server.dll', 'patch_npc_entities.py', patch_npc_entities.patch(out, True))]
+            ('server.dll', 'patch_npc_entities.py', patch_npc_entities.patch(out, True)),
+            ('engine.dll', 'patch_engine_hunk_size.py', patch_engine_hunk_size.patch(out, True))]
 
 
 def check_dlls(out: Path, version: int, steps: dict) -> None:
@@ -252,6 +255,16 @@ def refresh_dlls(out: Path, version: int) -> dict:
         for dll, name, result in stage_dll_steps(out):
             steps.setdefault(dll, []).append({'script': name, **{k: v for k, v in result.items()
                                                                 if k in ('before_sha256', 'after_sha256', 'already_patched')}})
+    else:
+        # The tree back at a class layer: engine.dll of before the stage step, from the step's own backup.
+        expected = DLL_RESULTS[version]['engine.dll']
+        engine = out / 'bin' / 'engine.dll'
+        backup = engine.with_name(f'engine.dll.{expected}.pre-hunksize.bak')
+        if not dll_sha(out, 'engine.dll').startswith(expected) and backup.is_file() and sha256_file(backup).startswith(expected):
+            partial = engine.with_name('engine.dll.partial')
+            shutil.copyfile(backup, partial)
+            os.replace(partial, engine)
+            steps.setdefault('engine.dll', []).append({'script': 'patch_engine_hunk_size.py (undone)'})
     check_dlls(out, version, steps)
     return steps
 
