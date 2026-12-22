@@ -384,7 +384,8 @@ def content_asset_files(assets: Path = ASSETS, tests: frozenset[str] = frozenset
     return manifest_files(content_manifests(assets, tests), CONTENT_PREFIXES, 'content')
 
 
-CONTENT_REPLACE_PREFIXES = ('scaleform/',)
+# the board movie of a content, and the cutscene camera with its scenes' animations (stage_na_content.py)
+CONTENT_REPLACE_PREFIXES = ('scaleform/', 'models/editor/cutscene_cam.mdl')
 
 
 def content_replacements(assets: Path = ASSETS, tests: frozenset[str] = frozenset()) -> list[tuple[str, Path, str]]:

@@ -36,6 +36,7 @@ import mdl_v45_to_v44
 import na_text
 import stage_na_class as sc
 import texture_standard
+import trail_slots
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'content'))
 import stage_imports  # noqa: E402
@@ -96,6 +97,13 @@ CONTENTS = {
                                           'models/weapon/_monster/bow/bow_kobold3_bowman*'),
                                 'script_needles': {'scripts/player_costume.txt': ('models/armor/devilsine/',
                                                                                  'models/armor/dullahan/')},
+                                # the Dullahan's sword has 3 trails over 6 attack points (18 slots; the 1.69 keeps 12
+                                # and closed when the weapon was created): the generic red third trail goes and the two
+                                # attacks that turned it on use his second one (N95-3, 2026-12-22)
+                                'trail_limit': {'script': 'scripts/weapon_meleebase.txt',
+                                                'models': ('models/weapon/_monster/sword/sword_dullahan.mdl',
+                                                           'models/weapon/_monster/sword/sword_dullahan_playable.mdl'),
+                                                'events': {'models/monster/dullahan/_dullahan_attack_motion.txt': {2: 1}}},
                                 'text': ('s3_ep7', 'dullahan', 'deathfreeze', 'npc_ghost', 'npc_priest', 'quest_set_36',
                                          'quest_set_level_36', 'lv95', 's3ep7_ring'),
                                 # 1.69 files the NA copy replaces: the NA board movie has the Donegal area
@@ -231,6 +239,52 @@ def without_unknown_events(data: bytes, known: set[str]) -> tuple[bytes, list[st
 
 def is_event_script(rel: str) -> bool:
     return rel.startswith('models/') and rel.endswith('.txt')
+
+
+EVENT_EFFECT = re.compile(rb'effects[\\/][A-Za-z0-9_\\/.\-]+?\.efx', re.IGNORECASE)
+
+
+def event_effects(data: bytes) -> list[str]:
+    """Effect files an animation event script plays (`AE_CL_PLAY_EFFECT effects\\cutscene\\S3_dullahan\\wind_start.efx`):
+    the Dullahan's opening scene named 37 effects no keyword of the content found and played none (N95-3)."""
+    return sorted({name.decode('latin-1').replace(chr(92), '/').lower() for name in EVENT_EFFECT.findall(data)})
+
+
+CUTSCENE_CAMERA = 'models/editor/cutscene_cam.mdl'
+CUTSCENE_ANIMATIONS = 'models/editor/_anim/'
+INCLUDE_COUNT, INCLUDE_INDEX, MDL_LENGTH = 0x150, 0x154, 0x4C
+
+
+def camera_with_cutscenes(camera: bytes, models: list[str]) -> bytes:
+    """The 1.69 cutscene camera model with more animation models in its include list. The camera of every scene
+    (npc_camera, models/Editor/cutscene_cam.mdl) takes its sequences from the included
+    models/editor/_anim/<scene>.mdl; the 1.69 lists the 104 scenes it shipped, so the camera of an NA scene
+    (CS_dullahan_begin of s3_ch2_ep3_dullahan.mdl) stood still (N95-3, 2026-12-22). The table (8 bytes per entry:
+    label and name offsets from the entry) is written again at the end of the file with the new names."""
+    if camera[:4] != b'IDST' or struct.unpack_from('<i', camera, 4)[0] != 44:
+        raise StageError('The cutscene camera is not a version 44 model.')
+    count, index = struct.unpack_from('<ii', camera, INCLUDE_COUNT)
+    names = []
+    for i in range(count):
+        at = index + 8 * i
+        start = at + struct.unpack_from('<i', camera, at + 4)[0]
+        names.append(camera[start:camera.index(b'\0', start)].decode('latin-1'))
+    have = {n.replace(chr(92), '/').lower() for n in names}
+    added = [m for m in sorted(set(models)) if m.lower() not in have]
+    if not added:
+        return camera
+    names += added
+    out = bytearray(camera)
+    out += b'\0' * (-len(out) % 4)
+    table = len(out)
+    out += bytes(8 * len(names))
+    for i, name in enumerate(names):
+        struct.pack_into('<ii', out, table + 8 * i, 0, len(out) - (table + 8 * i))
+        out += name.encode('latin-1') + b'\0'
+    out += b'\0' * (-len(out) % 4)
+    struct.pack_into('<ii', out, INCLUDE_COUNT, len(names), table)
+    struct.pack_into('<i', out, MDL_LENGTH, len(out))
+    return bytes(out)
 
 
 SPRP = int.from_bytes(b'sprp', 'big')
@@ -515,6 +569,9 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
     records: dict[str, dict] = {}
     missing: set[str] = set()
     stripped: dict[str, list[str]] = {}
+    # weapons of the content whose trails need more slots than the 1.69 keeps (trail_slots.py)
+    trail_limit = spec.get('trail_limit', {})
+    trails: dict = {'dropped': {}, 'events': {}}
     while queue:
         rel = queue.pop()
         if rel in records:
@@ -534,6 +591,9 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
             data, removed = without_unknown_events(data, known)
             if removed:
                 stripped[rel] = sorted(set(removed))
+        if rel in trail_limit.get('events', {}):
+            data, count = trail_slots.remap_trail_events(data, trail_limit['events'][rel])
+            trails['events'][rel] = count
         target = out / rel
         if not target.is_file() or sc.sha256(target.read_bytes()) != sc.sha256(data):
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -548,6 +608,8 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
             needs = [n for n in needs if n not in embedded]
         else:
             needs = sc.dependencies(rel, data, exists)
+            if is_event_script(rel):
+                needs += [n for n in event_effects(data) if n not in needs]
         for need in needs:
             if need in records or need in lab:
                 continue
@@ -566,6 +628,19 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
             target.write_bytes(data)
         replaces.append({'path': rel, 'source': na[rel].relative_to(na_root).as_posix(), 'source_sha256': sc.sha256(source),
                          'sha256': sc.sha256(data), 'bytes': len(data), 'in_169': rel in lab})
+    # the camera of the content's scenes: the 1.69 camera model with the staged scene animations (this content's
+    # and the other staged contents', so one content does not undo another's)
+    scenes = sorted({p for p in records if p.startswith(CUTSCENE_ANIMATIONS) and p.endswith('.mdl')}
+                    | {p.relative_to(c).as_posix() for c in out.parent.glob('*') if c.is_dir() and not c.name.startswith('lab-')
+                       for p in (c / CUTSCENE_ANIMATIONS).glob('*.mdl')})
+    if any(p in records for p in scenes) and CUTSCENE_CAMERA in lab_files:
+        source = lab_files[CUTSCENE_CAMERA].read_bytes()
+        data = camera_with_cutscenes(source, scenes)
+        target = out / 'replace' / CUTSCENE_CAMERA
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+        replaces.append({'path': CUTSCENE_CAMERA, 'source': f'1.69 {CUTSCENE_CAMERA} + {len(scenes)} scene animation(s)',
+                         'source_sha256': sc.sha256(source), 'sha256': sc.sha256(data), 'bytes': len(data), 'in_169': True})
     merges = []
     for rel in (SHARED_SCRIPTS if spec.get('shared', True) else ()) + tuple(spec.get('scripts', ())):
         if rel not in na or rel not in lab:
@@ -577,6 +652,9 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
             target.write_bytes(town_maps_as_169(source, {Path(p).name.lower() for p in records if p.endswith('.bsp')}))
         elif rel in spec.get('lobby_maps', {}):
             target.write_bytes(lobby_maps_as_169(lab_files[rel].read_bytes(), *spec['lobby_maps'][rel]))
+        elif rel == trail_limit.get('script'):
+            limited, trails['dropped'] = trail_slots.limit_trails(source, trail_limit['models'])
+            target.write_bytes(limited)
         else:
             target.write_bytes(source)
         merges.append({'path': rel, 'source': na[rel].relative_to(na_root).as_posix(), 'source_sha256': sc.sha256(source),
@@ -595,7 +673,7 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
     (out / TEXT_FILE).write_text(json.dumps(tokens, indent=0, ensure_ascii=False), encoding='utf-8')
     manifest = {'format_version': 1, 'content': slug, 'text_tokens': len(tokens), 'source_root': str(na_root), 'monsters': {k: sorted(v) if v else None for k, v in (monsters or {}).items()},
                 'files': [records[k] for k in sorted(records)], 'replace': replaces, 'merge': merges, 'missing': sorted(missing),
-                'stripped_events': stripped}
+                'stripped_events': stripped, 'trail_limit': trails}
     out.mkdir(parents=True, exist_ok=True)
     (out / MANIFEST).write_text(json.dumps(manifest, indent=1), encoding='utf-8')
     return manifest

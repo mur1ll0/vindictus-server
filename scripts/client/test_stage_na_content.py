@@ -356,6 +356,30 @@ class TextTest(unittest.TestCase):
         self.assertEqual(snc.content_text(raw, ('quest_set_36', 'npc_dullahan')),
                          {'GameUI_Heroes_Quest_Set_36': 'Donegal', 'heroes_monster_npc_dullahan_general': 'Dullahan'})
 
+    def test_effects_of_an_event_script_are_followed_with_either_slash(self):
+        script = (b'"CS_x"\n{\n\t"0"\t"AE_CL_PLAY_EFFECT\teffects\\cutscene\\S3_dullahan\\wind_start.efx"\n'
+                  b'\t"5"\t"AE_CL_BEGIN_EFFECT\teffects/monster/a.efx bone_1 x"\n}\n')
+        self.assertEqual(snc.event_effects(script), ['effects/cutscene/s3_dullahan/wind_start.efx', 'effects/monster/a.efx'])
+
+    def test_the_cutscene_camera_gets_the_scene_animations_once(self):
+        names = [b'models/editor/_anim/TU_S5-1.mdl', b'models/editor/_anim/old.mdl']
+        table = 0x160
+        body = bytearray(table + 8 * len(names))
+        body[:4] = b'IDST'
+        struct.pack_into('<i', body, 4, 44)
+        for i, name in enumerate(names):
+            struct.pack_into('<ii', body, table + 8 * i, 0, len(body) - (table + 8 * i))
+            body += name + b'\0'
+        struct.pack_into('<ii', body, snc.INCLUDE_COUNT, len(names), table)
+        struct.pack_into('<i', body, snc.MDL_LENGTH, len(body))
+        out = snc.camera_with_cutscenes(bytes(body), ['models/editor/_anim/s3_ch2_ep3_dullahan.mdl', 'models/editor/_anim/tu_s5-1.mdl'])
+        count, index = struct.unpack_from('<ii', out, snc.INCLUDE_COUNT)
+        read = [out[index + 8 * i + struct.unpack_from('<i', out, index + 8 * i + 4)[0]:].split(b'\0')[0] for i in range(count)]
+        self.assertEqual(read, names + [b'models/editor/_anim/s3_ch2_ep3_dullahan.mdl'])  # the one it had is not repeated
+        self.assertEqual(struct.unpack_from('<i', out, snc.MDL_LENGTH)[0], len(out))
+        self.assertEqual(out[:len(body)][8:snc.MDL_LENGTH], bytes(body)[8:snc.MDL_LENGTH])
+        self.assertEqual(snc.camera_with_cutscenes(out, ['models/editor/_anim/s3_ch2_ep3_dullahan.mdl']), out)
+
     def test_keys_the_imported_rows_name_come_without_a_needle(self):
         raw = ('"lang"\r\n{\r\n"Tokens"\r\n{\r\n"HEROES_QUEST_GOAL_648300"\t"Defeat Eviscerator"\r\n'
                '"HEROES_QUEST_GOAL_1"\t"x"\r\n}\r\n}\r\n').encode('utf-16')
