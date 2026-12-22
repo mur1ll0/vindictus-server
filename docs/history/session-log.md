@@ -4580,3 +4580,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: nota na entrada N95-3/4/5 de `docs/client-tests/N95-nivel-95.md`; três linhas novas no guia.
 - Commits: ver o commit desta entrada.
 - Pendente / próxima ação: operador repete a raid do Dullahan (cena, nascimento, luta).
+
+## 2026-12-22 — Estudo: aumentar o limite de rastros de arma do client.dll (sessão Opus)
+- Feito: a pedido do operador, sessão separada com Opus só de análise (`estudo-rastros`), sem alterar DLL, script ou a cópia de laboratório. Entrega: `docs/future/client-trail-slots-study.md` (805 linhas): mapa dos campos de rastro no objeto de arma, todos os pontos que os leem ou gravam, tamanho e alocação por classe, o limite do NA, três desenhos com os bytes, riscos, plano de verificação e esforço. Conclusões: o NA usa lista fixa de **18** (não 24), com a mesma gravação sem limite; o desenho (a) (as duas listas no fim do objeto, 18 posições, com trava) pede 138 alterações (92 obrigatórias, entre elas 47 tamanhos de alocação, e 46 de coerência), sem seção nova e sem tocar em relocações; (c) (só a trava, 12) é um trecho de 54 bytes numa função; (b) (ponteiro) descartado. Correções ao que a sessão principal tinha suposto: as adagas fantasmas não usam a lista de 12 (rotina própria `0x3882a480`); a virtual `0x408` é `0x388288a0`, que salta para `0x38828180`. Risco aberto apontado: `hammer_ogre3_deathfreeze_guardian` (3 × 6) está na cópia; nenhuma missão atual o usa.
+- Verificação: conferido pela sessão principal o corte do NA em `0x1802eee6e` (`cmp ecx, 0x12` … `mov eax, 0x12; idiv edi`); o restante é o relato do estudo, marcado nele como lido ou inferido. Nada aplicado nem jogado.
+- Cliente: não necessário (estudo).
+- Commits: ver o commit desta entrada.
+- Pendente / próxima ação: decisão do operador entre aplicar o desenho (a) na cópia de laboratório, só a trava (c), ou seguir só com o ajuste por dado.

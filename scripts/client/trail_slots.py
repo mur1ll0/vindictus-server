@@ -7,7 +7,9 @@ N x range > 12; then one handle per trail and attack point the model has is writ
 `range * trail - lowest + point` (0x38827f90) without a bound. Three trails over six points write slot 12, the
 lowest attack point itself, and the next slot index is garbage: the client closed with an access violation at
 0x38827fd6 when the Dullahan's sword (3 x 6 = 18) was created after his opening scene. The 1.69's own scripts
-with more than 12 (phantom daggers, 4 x 6) pass because their models have few attack points.
+with more than 12 do not reach that list: the phantom daggers (4 x 6) create their trails in a routine of their own
+(0x3882a480, a dynamic vector). The NA client keeps 18 slots with the same unchecked write; what raising the 1.69
+to 18 takes is measured in docs/future/client-trail-slots-study.md (2026-12-22).
 
 `limit_trails` drops the last trails of the named weapon models until the trails fit; the animation events that
 turn a dropped trail on (`AE_WEAPON_ENABLE_TRAIL_POINT <point> <trail>`) are pointed at a kept one by
