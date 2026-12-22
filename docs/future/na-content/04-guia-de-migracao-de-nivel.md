@@ -96,6 +96,8 @@ Cada peça diz o que é dado do NA, o que é escrito à mão e onde fica.
 - Classes importadas (Miri): `class_imports.py`. Linha de tabela com `Feature` que o 1.69 não conhece **não pode sumir** quando o cliente espera a sequência completa (ranks de habilidade): fica como `Disable` (seção 7, "ícone ?").
 - Armas da faixa podem exigir rank de maestria acima do teto do laboratório: conferir `RequiredSkillRank` depois de importar.
 - Conjuntos: as linhas de `SetItemInfo` dos itens vêm junto (armas e as cinco peças de armadura do chefe no mesmo conjunto); um conjunto que o laboratório já tem mantém os seus efeitos. Conferir pelas vistas do servidor que o conjunto tem todas as bases (`weapon_<chefe>`, `head_…`, `upper_…`, `lower_…`, `hand_…`, `foot_…`).
+- Modelo do 1.69 para equipamento de chefe: a peça tem linha em `CombineCraftInfo`, **stats 0 e sem `EnhanceType`/`QualityType`**; o tier (azul, roxo, laranja), os stats, o tipo de refino e o rank máximo de pergaminho vêm das partes (`CombineCraftPartsInfo`). No painel, dar a peça e escolher as partes em "Aplicar partes, refino e scrolls". As armas da classe importada (Miri) continuam no modelo do NA, com stats fixos e sem Combine Craft.
+- Conferir depois de importar itens: par de categoria de troca existente no 1.69, peso, ícone com arquivo, e partes dos três tiers em cada grupo da peça.
 - Painel: depois de importar itens, conferir que todos têm nome em `item-names.json` (a busca do painel é pelo nome); as peças de placa do NA têm `_male` no nome da classe mas servem para todas as classes (`ClassRestriction` 4095).
 
 ### 3.8 Textos
@@ -168,6 +170,11 @@ py -3.13 scripts/client/apply_lab_content_additions.py --client-copy .cache/play
 | Árvore do servidor diferente da cópia de laboratório | imagem `client-builder` antiga rodou a receita velha | reconstruir a imagem antes do trabalho `content` | `compose.yaml` |
 | Painel só acha a arma do chefe; armaduras importadas sem nome | a lista de nomes do painel lia só o texto do 1.69 e das classes importadas | incluir os textos dos conteúdos preparados | `export_item_names.staged_entries` |
 | Conjunto do chefe sem bônus (só a arma da classe importada estava no conjunto) | `SetItemInfo`/`SetInfo`/`SetEffectInfo` dos itens do conteúdo não eram importados | linhas de conjunto junto com os itens | `stage_imports.set_rows` |
+| Peças importadas fora das categorias do painel e do mercado | o NA guarda a categoria de troca por parte (`TUNIC`/`PLATEARMOR`) e os visuais em `DRESSUP`; o 1.69 por tipo (`PLATEARMOR`/`PLATEARMOR_TUNIC`) e em `AVATAR` | converter o par na importação | `stage_imports.trade_pair` |
+| Itens importados sem ícone no painel | a conversão de ícones do painel lia só o 1.69 e as classes importadas | incluir os ícones dos conteúdos preparados | `export_panel_catalog.icon_sources` |
+| Busca do painel lista itens do NA que não existem no servidor | as palavras-chave de texto do conteúdo também casam com itens não importados, e o painel lista todo item com nome | nome de item só entra se o item existe nas vistas do servidor | `export_item_names.known_items` |
+| Peça de Combine Craft com stats em dobro (stats fixos do NA + partes) e refino pelo tipo errado | o NA mais novo tem stats fixos na linha do item; no 1.69 a peça de Combine Craft tem stats 0 e o tipo de refino vem da primeira parte | zerar stats e tipos das peças que têm linha de Combine Craft | `stage_imports.COMBINE_STATS` |
+| Armadura e arma importadas sem peso | o NA zerou o peso de todos os itens | peso do item equivalente do 1.69 (`counterpart`) | `stage_imports.converted` |
 | NPC da cidade nova não aparece | prédio só existe se um roteiro padrão põe NPC nele | roteiro padrão por NPC | `npc_script_additions.py` |
 
 ## 8. O que muda na faixa do nível 100

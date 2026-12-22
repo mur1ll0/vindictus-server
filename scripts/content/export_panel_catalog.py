@@ -286,8 +286,11 @@ def name_aliases(icons, item_text):
 
 
 def icon_sources():
-    """The 1.69 icons, then the staged NA classes' (scripts/client/stage_na_class.py)."""
-    return [CLIENT / 'scaleform/item_icon'] + sorted(content_additions.CLASS_ASSETS.glob('*/scaleform/item_icon'))
+    """The 1.69 icons, then the staged NA classes' (scripts/client/stage_na_class.py) and the staged NA stage
+    contents' (scripts/client/stage_na_content.py; laboratory tests left out)."""
+    staged = [folder for folder in sorted((ROOT / '.cache/private-assets/content').glob('*/scaleform/item_icon'))
+              if not folder.parent.parent.name.startswith('lab-')]
+    return [CLIENT / 'scaleform/item_icon'] + sorted(content_additions.CLASS_ASSETS.glob('*/scaleform/item_icon')) + staged
 
 
 def convert_icons(icons, source=None, target=OUTPUT_ROOT / 'icons/item'):

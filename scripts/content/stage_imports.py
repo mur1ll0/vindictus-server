@@ -101,6 +101,12 @@ CLASS_WORDS.update({'all': (1 << len(LAB_CLASSES)) - 1, 'dualsword': 1 << 0 | 1 
                     'female': sum(1 << i for i in (1, 2, 5, 7, 8, 10, 11)), 'man': sum(1 << i for i in (0, 3, 4, 6, 9)),
                     'male': sum(1 << i for i in (0, 3, 4, 6, 9))})
 REQUIREMENT_COLUMNS = ('ClassRestriction', 'RequiredSkill', 'RequiredSkillRank')
+# EquipItemInfo columns a Combine Craft item leaves to its parts in the 1.69 (upper_regina_male: every stat 0, no
+# EnhanceType/QualityType; the first part gives the refining type). The NA rows carry the fixed stats of its later
+# versions, which would add to the parts' (operator report of 2026-12-22).
+COMBINE_STATS = ('ATK', 'ATK_Speed', 'Critical', 'Balance', 'MATK', 'DEF', 'Res_Critical', 'PVP_ATK', 'PVP_MATK', 'PVP_DEF',
+                 'STR', 'DEX', 'INT', 'WILL', 'LUCK', 'HP', 'STAMINA', 'TOWN_SPEED')
+COMBINE_TYPES = ('EnhanceType', 'QualityType')
 
 
 def class_mask(expression: str | None) -> int:
@@ -459,16 +465,34 @@ def stat_scale(db: sqlite3.Connection, na_rows: list[dict], reference: list, sch
     return {c: mine[i] / theirs[c] for i, c in enumerate(STAT_COLUMNS) if theirs.get(c)}
 
 
-def counterpart_requirements(db: sqlite3.Connection, item: str, replace: list) -> tuple | None:
-    """ClassRestriction, RequiredSkill and RequiredSkillRank of the item the 1.69 (or a laboratory layer) has under
-    the replaced name (`greatsword_dullahan` -> `greatsword_lughlamhfada`)."""
+def counterpart_name(item: str, replace: list) -> str | None:
+    """The 1.69 item an imported one is modelled on (`greatsword_dullahan` -> `greatsword_lughlamhfada`)."""
     name = item
     for old, new in replace or []:
         name = name.replace(old, new)
-    if name == item:
+    return None if name == item else name
+
+
+def counterpart_requirements(db: sqlite3.Connection, item: str, replace: list) -> tuple | None:
+    """ClassRestriction, RequiredSkill and RequiredSkillRank of the item the 1.69 (or a laboratory layer) has under
+    the replaced name."""
+    name = counterpart_name(item, replace)
+    if name is None:
         return None
     return db.execute(f'SELECT {",".join(f"[{c}]" for c in REQUIREMENT_COLUMNS)} FROM ItemClassInfo WHERE ItemClass=?',
                       (name,)).fetchone()
+
+
+def trade_pair(category: str | None, main: str | None, sub: str | None, known: set[tuple]) -> tuple:
+    """An item's marketplace category in the 1.69 form. The NA files armour by slot (TUNIC / PLATEARMOR) and outfits
+    under DRESSUP; the 1.69 by kind (PLATEARMOR / PLATEARMOR_TUNIC) and under AVATAR. A pair the 1.69 has stays;
+    without it the panel's categories and the marketplace do not list the item (operator report of 2026-12-22)."""
+    if not known or (main, sub) in known:
+        return main, sub
+    for candidate in ((sub, f'{sub}_{main}'), ('AVATAR', category)):
+        if candidate in known:
+            return candidate
+    return main, sub
 
 
 def converted(db: sqlite3.Connection, imported: sqlite3.Connection, table: str, feature: str, known: set[str],
@@ -517,6 +541,11 @@ def converted(db: sqlite3.Connection, imported: sqlite3.Connection, table: str, 
         have_monsters = {tuple(r) for r in db.execute(f'SELECT Class, Variation FROM {schema}.[MonsterInfo]')}
         owners = {r[0]: (r[1], r[2]) for r in db.execute(f'SELECT Identifier, Class, Variation FROM {schema}.[MonsterInfo]')}
     ratios = stat_scale(db, na_rows, scale, schema) if table == 'MonsterInfo' and scale else {}
+    combined = ({r[0] for r in imported.execute('SELECT ItemClass FROM CombineCraftInfo')}
+                if table == 'EquipItemInfo' and imported.execute("SELECT 1 FROM sqlite_master WHERE name='CombineCraftInfo'").fetchone()
+                else set())
+    trade_pairs = ({tuple(r) for r in db.execute(f'SELECT DISTINCT TradeCategory, TradeCategorySub FROM {schema}.[ItemClassInfo]')}
+                   if table == 'ItemClassInfo' and {'TradeCategory', 'TradeCategorySub'} <= set(target) else set())
     rows = []
     for values in na_rows:
         if table in QUEST_TABLES and values.get(quest_column) in have_quests:
@@ -549,6 +578,18 @@ def converted(db: sqlite3.Connection, imported: sqlite3.Connection, table: str, 
                 out['ClassRestriction'] = class_mask(values.get('ClassRestriction'))
             for c, v in category.get(values.get('Category'), {}).items():
                 out[c] = v
+            if trade_pairs:
+                out['TradeCategory'], out['TradeCategorySub'] = trade_pair(
+                    out.get('Category'), out.get('TradeCategory'), out.get('TradeCategorySub'), trade_pairs)
+        if table == 'EquipItemInfo' and out.get('ItemClass') in combined:
+            out.update({c: 0 for c in COMBINE_STATS if c in out})
+            out.update({c: None for c in COMBINE_TYPES if c in out})
+        if table == 'EquipItemInfo' and 'Weight' in out and not out['Weight']:
+            # The NA dropped the weight of every item (0.0): the weight of the 1.69 counterpart, when it has one.
+            name = counterpart_name(str(out['ItemClass']), counterpart)
+            row = db.execute('SELECT Weight FROM [EquipItemInfo] WHERE ItemClass=?', (name,)).fetchone() if name else None
+            if row and row[0]:
+                out['Weight'] = row[0]
         if fill_from and missing:
             # columns the NA lacks (CombineCraftPartsInfo EnchantMaxLevel, ExtractPrice...) from the 1.69 row of the
             # counterpart (combine_wpart1_lv95_dullahan_5_1 -> combine_wpart1_lv90_lughlamhfada_5_1)

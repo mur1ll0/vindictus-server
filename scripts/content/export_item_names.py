@@ -29,9 +29,21 @@ def localized_entries(path):
     return dict(ENTRY.findall(data.decode('utf-16')))
 
 
-def staged_entries(assets=STAGED):
+def known_items():
+    """Item classes of the server content with its laboratory layers, in upper case."""
+    db = content_additions.connect(content_additions.SERVER_DATABASE)
+    try:
+        return {row[0].upper() for row in db.execute('SELECT ItemClass FROM ItemClassInfo') if row[0]}
+    finally:
+        db.close()
+
+
+def staged_entries(assets=STAGED, items=None):
     """NA English of the staged stage contents (content-text.json of scripts/client/stage_na_content.py), keys in
-    upper case; laboratory tests (lab-<name>) are left out, as the server's client tree leaves them."""
+    upper case; laboratory tests (lab-<name>) are left out, as the server's client tree leaves them. With `items`
+    (upper case), an item's name and description come only when the server has the item: the keywords of a content
+    also match NA items nobody imported, and the panel lists every named item."""
+    item_keys = ('HEROES_ITEM_NAME_', 'HEROES_ITEM_DESC_')
     out = {}
     for file in sorted(assets.glob('*/content-text.json')):
         if file.parent.name.startswith('lab-'):
@@ -40,8 +52,13 @@ def staged_entries(assets=STAGED):
         if not isinstance(data, dict):
             raise ValueError(f'Bad content text in {file.parent.name}')
         for key, value in data.items():
-            if isinstance(key, str) and isinstance(value, str) and ENTRY.match(f'"{key.upper()}" "x"'):
-                out.setdefault(key.upper(), value)
+            if not (isinstance(key, str) and isinstance(value, str) and ENTRY.match(f'"{key.upper()}" "x"')):
+                continue
+            upper = key.upper()
+            prefix = next((p for p in item_keys if upper.startswith(p)), None)
+            if items is not None and prefix and upper[len(prefix):] not in items:
+                continue
+            out.setdefault(upper, value)
     return out
 
 
@@ -59,7 +76,7 @@ def read_package(localized_path=LOCALIZED, additions=None, overrides=None, stage
     # Stage contents imported from the NA (stage_imports.py): their names where the 1.69 localization has no
     # line or an untranslated one, as the client copy gets them (scripts/client/na_text.py).
     if staged is None:
-        staged = staged_entries() if localized_path == LOCALIZED and stage_imports.active() else {}
+        staged = staged_entries(items=known_items()) if localized_path == LOCALIZED and stage_imports.active() else {}
     entries.update({k: v for k, v in staged.items() if k not in entries or UNTRANSLATED.search(entries[k])})
     if localized_path == LOCALIZED:
         # Collab texts (collabs.py) where the EU text has no English line.

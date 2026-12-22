@@ -286,7 +286,8 @@ def craft_base():
             ('combine_wpart1_lv90_lughlamhfada_5_1', 'COMBINE_PART', 'MATERIAL', 4095, NULL, 0, NULL),
             ('greatsword_lughlamhfada', 'WEAPON', 'WEAPON', 64, 'skill_hurk_greatsword_mastery', 11, NULL),
             ('ring_old', 'RING', 'ACCESSORY', 4095, NULL, 0, NULL);
-        CREATE TABLE EquipItemInfo (ItemClass TEXT, CostumeType INT);
+        CREATE TABLE EquipItemInfo (ItemClass TEXT, CostumeType INT, DEF INT, EnhanceType TEXT, Weight REAL);
+        INSERT INTO EquipItemInfo VALUES ('greatsword_lughlamhfada', 10010, 0, NULL, 85.5);
         CREATE TABLE CombineCraftInfo (ItemClass TEXT, CombinationPrice INT, PartsGroup1 TEXT, PartsGroupIcon1 TEXT,
                                        PartsGroup2 TEXT, PartsGroupIcon2 TEXT, AppearQuestID TEXT, Feature TEXT);
         INSERT INTO CombineCraftInfo VALUES ('greatsword_lughlamhfada', 350000, 'wpart1_lv90_lughlamhfada', 'combine_wpart1_lv90_lughlamhfada',
@@ -328,7 +329,8 @@ def craft_na(path):
             ('s3ep7_ring_rare', 'RING', 'ACCESSORY', 'all', NULL, 0, NULL),
             ('etc_dullahan_ect_01', 'BURNITEM', 'ETC', 'all', NULL, 0, NULL),
             ('staff_dullahan', 'WEAPON', 'WEAPON', 'evy', NULL, 0, NULL);
-        CREATE TABLE EquipItemInfo (ItemClass TEXT, CostumeType INT);
+        CREATE TABLE EquipItemInfo (ItemClass TEXT, CostumeType INT, DEF INT, EnhanceType TEXT, Weight REAL);
+        INSERT INTO EquipItemInfo VALUES ('greatsword_dullahan', 10011, 5, 'WEAPON_LVL5_15', 0.0), ('staff_dullahan', 10012, 7, 'WEAPON_LVL5_15', 0.0);
         CREATE TABLE CombineCraftInfo (ItemClass TEXT, CombinationPrice INT, PartsGroup1 TEXT, PartsBaseItemClass1 TEXT,
                                        PartsGroup2 TEXT, PartsBaseItemClass2 TEXT, AppearQuestID TEXT, Feature TEXT);
         INSERT INTO CombineCraftInfo VALUES ('greatsword_dullahan', 350000, 'wpart1_lv95_dullahan', 'combine_wpart1_lv95_dullahan',
@@ -396,6 +398,23 @@ class CraftTest(unittest.TestCase):
         # the Hurk_Teide recipe is of another era; the ring's manufacture recipe needs a missing material
         self.assertEqual((rows['CombineCraftInfo'], rows['RecipeMaterialInfo'], rows['ManufactureRecipeInfo'],
                           rows['ManufactureMaterialInfo'], rows['CraftShopInfo']), (1, 3, 1, 2, 1))
+
+    def test_a_combine_craft_item_leaves_its_stats_to_the_parts_and_takes_the_counterpart_weight(self):
+        rows = {r[0]: r for r in self.rows['EquipItemInfo']}
+        # the greatsword has a Combine Craft row: no stats nor refining type of its own, the Lugh greatsword's weight
+        self.assertEqual(rows['greatsword_dullahan'], ('greatsword_dullahan', 10011, 0, None, 85.5))
+        # the staff's Combine Craft row was refused (a parts group nobody defines): it keeps the NA values
+        self.assertEqual(rows['staff_dullahan'], ('staff_dullahan', 10012, 7, 'WEAPON_LVL5_15', 0.0))
+
+    def test_na_trade_categories_take_the_169_form(self):
+        known = {('PLATEARMOR', 'PLATEARMOR_TUNIC'), ('CLOTH', 'CLOTH_HELM'), ('AVATAR', 'AVATAR_HELM'), ('WEAPON', 'STAFF')}
+        self.assertEqual(si.trade_pair('TUNIC', 'TUNIC', 'PLATEARMOR', known), ('PLATEARMOR', 'PLATEARMOR_TUNIC'))
+        self.assertEqual(si.trade_pair('HELM', 'HELM', 'CLOTH', known), ('CLOTH', 'CLOTH_HELM'))
+        self.assertEqual(si.trade_pair('AVATAR_HELM', 'DRESSUP', 'AVATAR_HELM', known), ('AVATAR', 'AVATAR_HELM'))
+        self.assertEqual(si.trade_pair('WEAPON', 'WEAPON', 'STAFF', known), ('WEAPON', 'STAFF'))
+        self.assertEqual(si.trade_pair('X', 'NEW', 'THING', known), ('NEW', 'THING'))  # unknown stays as the NA has it
+        self.assertEqual(si.counterpart_name('upper_dullahan_male', [['_dullahan_male', '_regina_male']]), 'upper_regina_male')
+        self.assertIsNone(si.counterpart_name('ring_x', [['_dullahan', '_lughlamhfada']]))
 
     def test_set_rows_come_with_the_items_and_the_target_keeps_its_own(self):
         rows = self.result['rows']
