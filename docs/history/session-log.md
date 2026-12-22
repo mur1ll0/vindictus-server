@@ -4524,3 +4524,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: `docs/client-tests/L-launcher.md` LV15 (números atualizados).
 - Commits: (este)
 - Pendente / próxima ação: operador joga BB-3, confere a Draker Mastery, e publica a versão 8 depois dos roteiros pendentes.
+
+## 2026-12-22 — Servidor depois de religar o computador
+- Feito: operador relatou "servidor fora do ar" ao ligar o computador. O motor do Docker ainda iniciava (≈ 3 min sem responder); os serviços subiram sozinhos. O `game` falhou três vezes ("database operation failed", 12:09–12:10 UTC, PostgreSQL ainda não aceitava conexão) e ficou no ar na quarta tentativa (12:12 UTC). Nada foi alterado.
+- Verificação: `docker compose ps` — `game`, `server`, `postgres`, `updates`, `bootstrap` saudáveis; portas 27015, 27003, 27090 e 8090 respondem em 192.168.1.13.
+- Cliente: não necessário.
+- Commits: (este)
+- Pendente / próxima ação: operador joga o BB-3 (`docs/client-tests/BB-berbhe.md`) e confere a Draker Mastery.
