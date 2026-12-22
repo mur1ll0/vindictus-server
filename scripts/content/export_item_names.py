@@ -9,10 +9,12 @@ from export_item_catalog import digest
 import class_imports
 import collabs
 import content_additions
+import stage_imports
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 KEY = re.compile(r'^[A-Z0-9_]{1,96}$')
 ENTRY = re.compile(r'^\s*"(HEROES_(?:ITEM_NAME|ITEM_DESC|SKILL_NAME|STATUS_NAME)_[^"]+)"\s+"(.*)"\s*$', re.M)
+STAGED = ROOT / '.cache/private-assets/content'
 PREFIXES = {'items': 'HEROES_ITEM_NAME_', 'skills': 'HEROES_SKILL_NAME_', 'status_effects': 'HEROES_STATUS_NAME_'}
 
 
@@ -27,7 +29,23 @@ def localized_entries(path):
     return dict(ENTRY.findall(data.decode('utf-16')))
 
 
-def read_package(localized_path=LOCALIZED, additions=None, overrides=None):
+def staged_entries(assets=STAGED):
+    """NA English of the staged stage contents (content-text.json of scripts/client/stage_na_content.py), keys in
+    upper case; laboratory tests (lab-<name>) are left out, as the server's client tree leaves them."""
+    out = {}
+    for file in sorted(assets.glob('*/content-text.json')):
+        if file.parent.name.startswith('lab-'):
+            continue
+        data = json.loads(file.read_text(encoding='utf-8'))
+        if not isinstance(data, dict):
+            raise ValueError(f'Bad content text in {file.parent.name}')
+        for key, value in data.items():
+            if isinstance(key, str) and isinstance(value, str) and ENTRY.match(f'"{key.upper()}" "x"'):
+                out.setdefault(key.upper(), value)
+    return out
+
+
+def read_package(localized_path=LOCALIZED, additions=None, overrides=None, staged=None):
     # The laboratory and panel items' text (item_additions.json, the item editor's overlay) is what
     # the client copy gets too; it goes with the client's own localization only.
     if additions is None:
@@ -38,6 +56,11 @@ def read_package(localized_path=LOCALIZED, additions=None, overrides=None):
     imported = (class_imports.class_text(imports=class_imports.load_imports(content_additions.CLASS_IMPORTS))
                 if localized_path == LOCALIZED else {})
     entries = {**imported, **localized_entries(localized_path)}
+    # Stage contents imported from the NA (stage_imports.py): their names where the 1.69 localization has no
+    # line or an untranslated one, as the client copy gets them (scripts/client/na_text.py).
+    if staged is None:
+        staged = staged_entries() if localized_path == LOCALIZED and stage_imports.active() else {}
+    entries.update({k: v for k, v in staged.items() if k not in entries or UNTRANSLATED.search(entries[k])})
     if localized_path == LOCALIZED:
         # Collab texts (collabs.py) where the EU text has no English line.
         entries.update(collabs.missing_in(entries))

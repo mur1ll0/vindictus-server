@@ -304,6 +304,12 @@ def craft_base():
         CREATE TABLE CraftShopInfo (ShopID TEXT, [Order] INT, RecipeID TEXT, AppearQuestID TEXT, AppearQuestDifficulty INT, Feature TEXT);
         INSERT INTO CraftShopInfo VALUES ('BRYN_Craft', 84, 'recipe_ring_old', '', 0, NULL),
             ('_Craft', 166, 'recipe_greatsword_lughlamhfada', '', 0, 'S3EP4_X1');
+        CREATE TABLE SetItemInfo (ItemClass TEXT, BaseItemClass TEXT, SetID TEXT);
+        INSERT INTO SetItemInfo VALUES ('staff_dullahan', 'weapon_dullahan', 'dullahan_set');
+        CREATE TABLE SetInfo (SetID TEXT);
+        INSERT INTO SetInfo VALUES ('dullahan_set');
+        CREATE TABLE SetEffectInfo (SetID TEXT, SetCount INT, EffectTarget TEXT, Amount INT);
+        INSERT INTO SetEffectInfo VALUES ('dullahan_set', 2, 'STR', 60);
     """)
     return db
 
@@ -352,6 +358,13 @@ def craft_na(path):
         INSERT INTO CraftShopInfo VALUES ('FERGHUS_Craft', 163, 'recipe_greatsword_dullahan', 'quest_s3_ep7_dullahan', 0, 1, 'S3EP7_X1'),
             ('FERGHUS_Craft', 10, 'recipe_greatsword_lughlamhfada', '', 0, 1, 'S3EP4_X1'),
             ('NOBODY_Craft', 1, 'recipe_greatsword_dullahan', '', 0, 1, NULL);
+        CREATE TABLE SetItemInfo (ItemClass TEXT, BaseItemClass TEXT, SetID TEXT);
+        INSERT INTO SetItemInfo VALUES ('greatsword_dullahan', 'weapon_dullahan', 'dullahan_set'),
+            ('staff_dullahan', 'weapon_dullahan', 'dullahan_set'), ('other_item', 'x', 'other_set');
+        CREATE TABLE SetInfo (SetID TEXT);
+        INSERT INTO SetInfo VALUES ('dullahan_set'), ('other_set');
+        CREATE TABLE SetEffectInfo (SetID TEXT, SetCount INT, EffectTarget TEXT, Amount INT);
+        INSERT INTO SetEffectInfo VALUES ('dullahan_set', 2, 'STR', 50), ('other_set', 2, 'STR', 1);
     """)
     db.commit()
     return db
@@ -383,6 +396,13 @@ class CraftTest(unittest.TestCase):
         # the Hurk_Teide recipe is of another era; the ring's manufacture recipe needs a missing material
         self.assertEqual((rows['CombineCraftInfo'], rows['RecipeMaterialInfo'], rows['ManufactureRecipeInfo'],
                           rows['ManufactureMaterialInfo'], rows['CraftShopInfo']), (1, 3, 1, 2, 1))
+
+    def test_set_rows_come_with_the_items_and_the_target_keeps_its_own(self):
+        rows = self.result['rows']
+        self.assertEqual((rows['SetItemInfo'], rows['SetInfo'], rows['SetEffectInfo']), (2, 1, 1))
+        # the staff is already in the set, and the set and its effect exist with the target's own amount
+        self.assertEqual(self.rows['SetItemInfo'], [('greatsword_dullahan', 'weapon_dullahan', 'dullahan_set')])
+        self.assertEqual((self.rows['SetInfo'], self.rows['SetEffectInfo']), ([], []))
 
     def test_converted_crafts_take_the_169_form(self):
         combine = self.rows['CombineCraftInfo']

@@ -80,8 +80,16 @@ CRAFT_KEYS = {
     'CraftShopInfo': ('ShopID', 'RecipeID'),
 }
 KEYS.update(CRAFT_KEYS)
+# Equipment sets of a content's items (22/12/2026: the Dullahan armour and weapons imported without their
+# SetItemInfo rows gave no set bonus): the items' rows, and the set and its effects where the target lacks them.
+SET_KEYS = {
+    'SetItemInfo': ('ItemClass', 'SetID'),
+    'SetInfo': ('SetID',),
+    'SetEffectInfo': ('SetID', 'SetCount', 'EffectTarget'),
+}
+KEYS.update(SET_KEYS)
 # Tables whose rows a laboratory layer may already have (class imports): presence is read through the views.
-LAYERED_TABLES = ITEM_TABLES + tuple(CRAFT_KEYS)
+LAYERED_TABLES = ITEM_TABLES + tuple(CRAFT_KEYS) + tuple(SET_KEYS)
 # 1.69 column -> NA column, where the two name the same value differently.
 RENAMED = {'CombineCraftInfo': {f'PartsGroupIcon{i}': f'PartsBaseItemClass{i}' for i in range(1, 6)}}
 # Columns numbered by the target at conversion (the NA numbers collide with the 1.69's).
@@ -309,8 +317,24 @@ def select(na: sqlite3.Connection, base: sqlite3.Connection, content: dict, era_
         cols = [c[0] for c in cursor.description]
         out['EquipItemInfo'] = (cols, _first_per_key(cols, [r for r in cursor.fetchall() if r[cols.index('ItemClass')] in chosen],
                                                      KEYS['EquipItemInfo'], era))
+        out.update(set_rows(na, chosen, era))
         if content.get('crafts'):
             out.update(craft_rows(na, base, chosen, era))
+    return out
+
+
+def set_rows(na: sqlite3.Connection, chosen: set[str], era: set[str]) -> dict:
+    """SetItemInfo rows of the chosen items with the SetInfo and SetEffectInfo rows of their sets."""
+    out = {}
+    cols, rows = _na_rows(na, 'SetItemInfo', 'ItemClass', chosen)
+    if not rows:
+        return out
+    out['SetItemInfo'] = (cols, _first_per_key(cols, rows, KEYS['SetItemInfo'], era))
+    sets = {r[cols.index('SetID')] for r in out['SetItemInfo'][1]}
+    for table in ('SetInfo', 'SetEffectInfo'):
+        cols, rows = _na_rows(na, table, 'SetID', sets)
+        if cols:
+            out[table] = (cols, _first_per_key(cols, rows, KEYS[table], era))
     return out
 
 

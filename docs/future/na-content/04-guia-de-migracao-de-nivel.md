@@ -1,0 +1,186 @@
+# Guia de migração de conteúdo do NA por faixa de nível
+
+Escrito em 22/12/2026 a pedido do operador, a partir do trabalho do nível 95 (trilhas N95 e BB, 19–22/12/2026). Serve de base para a próxima faixa (nível 100, depois 105) e deve virar uma skill do projeto. Regra de manutenção: **cada defeito novo que o cliente mostrar entra na seção 7** (sintoma, causa, correção, onde), no mesmo commit da correção.
+
+O que este guia não repete: o método e os formatos estão em [00-metodo-e-bloqueios.md](00-metodo-e-bloqueios.md); a meta e a ordem das regiões em [03-meta-ate-o-nivel-95.md](03-meta-ate-o-nivel-95.md); cada conteúdo tem o seu documento gerado (`s3-ep*.md`, `s4-ep*.md`); a cidade de Berbhe em [02-berbhe-cidade-e-historia.md](02-berbhe-cidade-e-historia.md); o histórico de cada etapa em `docs/history/session-log.md` (buscar pelo id da etapa, nunca ler inteiro).
+
+## 1. Antes de começar
+
+**Fontes (só leitura):**
+
+| O quê | Onde |
+|---|---|
+| Arquivos do cliente NA | `F:\Games\vindictus\hfsExtracted` (o jogo foi removido; o operador pode baixar de novo se faltar algo) |
+| DLLs do NA (x64) | `.cache\bin_x64` (`client.dll`, `server.dll`) |
+| Banco de conteúdo do NA, legível | `.cache/na-db/heroes-plain.db3` |
+| Banco de conteúdo do servidor 1.69 | `..\ServidorVindictus\Server\zh-tw-x-gm\Bin\heroesContents.db3` (abrir por `content_additions.connect(content_additions.SERVER_DATABASE)`, que já mostra as linhas da camada) |
+| Cliente 1.69 original | `Vindictus1.69EN/` |
+| Código original do servidor | `legacy/decompiled/` (C# descompilado; é a referência do comportamento) |
+| Lista de conferência das batalhas | wiki oficial: `List:Battles_S3`, `List:Battles_S4` (só nome, região, nível e recompensa; abrir pelo navegador, a busca automática recebe 402) |
+
+**Decisões que são do operador, pedir antes:** copiar arquivos do NA de um conteúdo novo para o laboratório; o teto de nível; se uma cidade ou região nova entra; a ordem das regiões. As do nível 95 estão em `01-nivel-95-dullahan.md` (seção 11) e em `03-meta-ate-o-nivel-95.md`.
+
+**O que o cliente NA não tem** (ficava no servidor da Nexon) e por isso é sempre reconstrução: `Sectors`, `SectorGroupInfo`, `Entity`, `EntityAttribute` (qual mapa cada batalha usa, a ordem, o que nasce em cada sala), `MonsterDropItemInfo`, os XML de diálogo dos NPCs e da história, e o código de cada chefe para o `server.dll` 1.69.
+
+## 2. Levantamento da faixa
+
+1. Listar as batalhas da faixa no `QuestInfo` do NA por `QuestSet`, com nível, `Feature` e título (o texto `heroes_quest_title_<id>`), e comparar com o banco do servidor 1.69: **falta**, **tem a linha mas não tem `Sectors`** (aconteceu com o EP4 e o EP5) ou **já joga**. O levantamento do nível 95 está em `03-meta-ate-o-nivel-95.md` seção 1; refazer do mesmo jeito para a faixa nova.
+2. Conferir com a lista da wiki se nenhuma batalha ficou de fora.
+3. Para cada conteúdo, ler o documento gerado (`scripts/reverse/na_content_inventory.py`): classes nativas que faltam no `server.dll` 1.69, mapas, quantidade de arquivos, itens.
+4. Ordenar pelo custo: primeiro o que usa classes e mapas que o laboratório já tem; depois o que pede classe nova.
+
+## 3. As peças, na ordem em que se monta
+
+Cada peça diz o que é dado do NA, o que é escrito à mão e onde fica.
+
+### 3.1 Teto de nível
+
+- `scripts/content/stage_additions.json`: `feature_values.MaxLevel` e `level_exp` (linhas do `LevelUpExpInfo` do 1.69 que estão `Disable` e são ligadas com uma `Feature` ativa).
+- O 1.69 já traz os valores de EXP até o nível 200; o NA tem valores **diferentes** a partir do 95 (95 → 19.708.817 no NA, 16.692.161 no 1.69). Decidir com o operador qual usar ao subir para o 100.
+- **A linha do nível-teto fica desligada** (no nível 95: linhas 90–94 ligadas). O jogo original aceita: `CharacterContents.GetLevelUpExp` devolve 0 para um nível sem linha. O servidor Rust recusava a ficha do personagem (seção 7, "progressão recusada"); corrigido em 22/12.
+- Conferir depois de subir o teto: painel → progressão até o teto novo, relogar, ganhar EXP no teto (não sobe, EXP fica 0).
+
+### 3.2 Linhas do banco (missões, monstros, itens)
+
+- Um conteúdo é uma entrada em `contents[]` de `stage_additions.json`: `slug`, `quests` (regex dos IDs), `feature` (nome que o servidor passa a conhecer), `monsters` (regex de classes), `scale_from` (monstro que os dois lados têm, para escalar HP/ATK/DEF; no nível 95 foi o Lugh, 0,42 do HP do NA), `items`, `crafts`, `set` (valores trocados à mão, por exemplo `AutoReveal`).
+- `py -3.13 scripts/content/stage_imports.py --content <slug>` grava `.cache/private-content/stage-imports/<slug>.db3` (fora do Git). A camada só vale com o marcador `.cache/private-content/stage-imports/enabled`.
+- O NA repete linhas por `Feature` (`X&&!S4EP4`, `X&&S4EP4`): a linha escolhida é a da época do conteúdo (`era` do arquivo). Só as colunas que o 1.69 tem são copiadas.
+- **Variações `_equal` (Ein Lacher) ficam de fora**: um objetivo `_equal` sem `QuestInfo` fez o servidor recusar todos os perfis (19/12).
+- `Feature` nova precisa de linha em `feature_rows` (copiada de uma `Feature` que o 1.69 tem). Fase importada com a `Feature` desligada fica oculta; ligar só quando tiver setores.
+- `AutoGiveLevel` e `AutoReveal`: sem a história, a batalha só aparece se `AutoReveal` for `True`. **Ligar `AutoReveal` antes de qualquer personagem receber a missão** (seção 7, "conteúdo oculto").
+
+### 3.3 Arquivos do cliente
+
+- `scripts/client/stage_na_content.py`, entrada em `CONTENTS`: `keywords`/`needles`/`globs` (o que procurar pelo nome), `files` (caminhos explícitos), `maps`, `scripts`/`script_needles`/`shared` (mescla de scripts de texto), `text` (palavras das chaves de texto), `replace` (arquivo do 1.69 trocado pelo do NA). Saída em `.cache/private-assets/content/<slug>/` com `content-assets.json` (conferir `missing`) e `content-text.json`.
+- O preparador já faz sozinho, e não precisa ser repetido à mão:
+  - modelos dos monstros pelas variações de `scripts/npc_variations.txt`, materiais e texturas de cada modelo;
+  - conversão `.mdl` v45 → v44 e troca do shader `heroes_pbs`;
+  - **padrão de texturas** (`texture_standard.py`: DXT1/DXT5, lado máximo 2048) — sem ele o cliente 32 bits fica sem espaço de endereços e fecha com "Global memory allocation failure";
+  - mapas: lump de objetos estáticos no formato do 1.69 (60 bytes por entrada), arquivos citados no lump de entidades, arquivos embutidos no BSP (lump 40) e as bases dos materiais embutidos, estados de cidade desconhecidos (`cc_change_town_state`);
+  - eventos de animação que o 1.69 não conhece são retirados (`stripped_events` no manifesto);
+  - **das linhas importadas do conteúdo:** as chaves de texto que elas citam (`HEROES_QUEST_GOAL_<id>`), o banner do chefe (`scaleform/target_monster/<fase>_target.tga`) e o retrato de quem pede a missão (`scaleform/client_portrait/quest_client_<npc>.tga`).
+- O que ainda se declara à mão: cenas `maps/vcd/*.vcd` que o mapa dispara (sem a cena, o chefe só nasce se ela for pulada), armas de monstro (`models/weapon/_monster/...`), projéteis e objetos invocados, entradas de som.
+- Rodar o preparador de novo sempre que a entrada ou as linhas do banco mudarem; ele não remove nem altera o que já estava certo.
+
+### 3.4 Classes de monstro que o 1.69 não tem
+
+- Caminho A (classe substituta): `scripts/client/patch_npc_entities.py` registra o nome da entidade do NA sobre `CNPC_NormalMonster` numa cópia do `server.dll`. O monstro anda, usa os golpes do roteiro e morre; as mecânicas próprias não existem. Já registradas: `npc_eochaid`, `npc_morbus`, `npc_deathfreeze`, `npc_priest`, `npc_dullahan`, `npc_ghost`.
+- Caminho B (mecânicas próprias) é etapa separada, uma mecânica por vez. Quando a mecânica falta e trava a luta, contornar por dado (exemplo: `eochaid_fixes.py`, a infecção do Eochaid sai pela animação).
+- Cada raid da faixa 100 pede uma classe nova (`npc_claire`, `npc_elculous`, `npc_macha`, `npc_agares`, `npc_lughlamhfada2`, `npc_selren`, `npc_marject`, `npc_aidan`): registrar todas na mesma passada do patch e conferir o resultado em `DLL_RESULTS` da receita.
+- Nunca iniciar análise de binário inteiro das DLLs; ler só as funções necessárias.
+
+### 3.5 Setores, salas e inimigos (reconstrução)
+
+- Formato em `stage_additions.json` → `sectors[]`: `quest`, `sequence`, `sector`, `bsp`, `prop_items`, `gold_total`, `gold_per_prop`, e ou `entities` (pares nome/valor, para arena de chefe) ou `rooms` (sala = um gatilho do mapa que liga os seus *spawners*): `trigger`, `spawns` (`"<ponto> <classe> <variação> <quantidade>[/<vivos ao mesmo tempo>]"`), `boss`, `clear` (grupo cujo contador abre a porta) e `outputs`.
+- Molde: as batalhas livres da Temporada 3 do 1.69 (setores 11001–11004 e 12001–12004) e as arenas 15100 (Eochaid) e 17100 (Dullahan).
+- Como decidir mapa e ordem, pelas pistas do lump de entidades de cada BSP:
+  - pontos `spawn_point_*` por sala (o tamanho da sala), `spawn_point_boss`, `bgm_boss`;
+  - **mapa sem `trigger_changelevel` só pode ser o último**; mapa com saída pode ser o último também (o portal fica fechado e a fase acaba com o chefe);
+  - marcadores `trig_equalquest*`: a fase que tem variação `_equal` termina num mapa com esses marcadores;
+  - atores e cenas (`actor_<chefe>`), modelos de objeto que citam uma classe, comandos (`creta_group_wake`, `ammo_linkrope_change_infinite`), céu (variações dia/noite do mesmo mapa);
+  - a ordem da história em `ChainBattleInfo` do NA.
+- Regras que evitam fase travada: contar para a porta só os monstros do caminho (os de emboscada, que pulam de cima, não contam); conferir por *script* que todo nome usado (gatilho, ponto, alvo de saída) existe no lump do BSP preparado; todo `TemplateName` tem `MonsterInfo` e classe no `server.dll` do laboratório; o alvo do objetivo principal (`kill npc_x y`) é igual ao `TemplateName` do chefe; nenhum `SectorID` repete.
+- Faixa de IDs usada: `17011`–`17071` (EP7: 170 + fase + mapa). Manter o padrão `<episódio><fase><mapa>` na faixa nova.
+- Escrever no documento do conteúdo a tabela fase → mapas com o que é pista e o que é escolha; o operador compara com o que lembra do NA.
+
+### 3.6 Quadro de missões
+
+- O quadro da Temporada 3 é um mapa só para todas as cidades. A região só acende se: o filme `QuestDistrictSelection.gfx` tiver a área (`MC_Area<N>`; o do NA foi usado no lugar do 1.69 para a 36), o `client.dll` listar o conjunto (`patch_quest_districts.py`, lista `DISTRICTS`) e existirem os textos `GAMEUI_HEROES_QUEST_SET_<N>` e `..._LEVEL_<N>`.
+- Regiões novas da faixa 100: 39 (Astera) e 40 (Rocheste Outskirts); conferir primeiro se o filme do NA tem as áreas e como o `client.dll` 1.69 lê os nomes novos.
+- Battle Info: título, descrição e nome da fase vêm de `QuestInfo`; os objetivos de `QuestGoalInfo.Description`; o banner e o retrato são os arquivos da seção 3.3.
+
+### 3.7 Drops, lojas, itens e Combine Craft
+
+- `drops[]`: lista de um monstro do 1.69 como molde (`template`), com `replace` (troca de nomes de item), `keep`, `extra`, e `monsters` quando vários dividem a lista. No nível 95: chefes de batalha livre com a lista do Akadus e as peças `_lv95_`; comuns com a do guerreiro elfo do EP1.
+- Itens da faixa: `items` (regex) no conteúdo, `counterpart`/`row_counterpart`/`category_map`/`column_values` para as colunas que o NA não tem; `crafts: true` traz Combine Craft, receitas e lojas de *craft*; `shops[]` põe as armas num NPC enquanto o *craft* não é jogado.
+- Classes importadas (Miri): `class_imports.py`. Linha de tabela com `Feature` que o 1.69 não conhece **não pode sumir** quando o cliente espera a sequência completa (ranks de habilidade): fica como `Disable` (seção 7, "ícone ?").
+- Armas da faixa podem exigir rank de maestria acima do teto do laboratório: conferir `RequiredSkillRank` depois de importar.
+- Conjuntos: as linhas de `SetItemInfo` dos itens vêm junto (armas e as cinco peças de armadura do chefe no mesmo conjunto); um conjunto que o laboratório já tem mantém os seus efeitos. Conferir pelas vistas do servidor que o conjunto tem todas as bases (`weapon_<chefe>`, `head_…`, `upper_…`, `lower_…`, `hand_…`, `foot_…`).
+- Painel: depois de importar itens, conferir que todos têm nome em `item-names.json` (a busca do painel é pelo nome); as peças de placa do NA têm `_male` no nome da classe mas servem para todas as classes (`ClassRestriction` 4095).
+
+### 3.8 Textos
+
+- Três caminhos: palavras-chave do conteúdo (`text`), chaves citadas pelas linhas importadas (automático) e o conteúdo `na-text-repair` (todo texto que o 1.69 traz em coreano e o NA tem em inglês; `scripts/client/na_text.py`).
+- **O 1.69 já tem muitas chaves do conteúdo futuro, em coreano.** Texto do NA só entrava onde a chave não existia; desde 22/12 também substitui linha com Hangul. Linhas com marcadores diferentes (`%s`, `{0:item}`) são puladas.
+- Ao mudar de faixa, preparar de novo o `na-text-repair` não é necessário (ele cobre o arquivo inteiro); só os textos do conteúdo novo.
+- Conferência: nenhuma chave citada pelas linhas importadas pode faltar ou estar em coreano no arquivo aplicado (ler de volta os dois arquivos, `english` e `english_eu`).
+
+### 3.9 Cidade e história
+
+- Cidade nova (Berbhe): mapa como teste de laboratório (`lab-<nome>`, `lab_tests.py`), `patch_town_routing.py` (comando de viagem, código da cidade, quadro), bloco em `scripts/lobby_data.txt`, NPCs por `npc_script_additions.py` (roteiro padrão pelo molde do 1.69, comandos e botões com id único), retratos e textos. Enquanto for teste, não entra na árvore do servidor.
+- História (ainda não feita para nenhum conteúdo do NA): `StoryLineInfo`, `StoryGoalInfo` e `ChainBattleInfo` existem no NA; os diálogos só existem como texto de releitura (`resource/story_replay/english`), e os XML do servidor têm de ser escritos a partir dele. **Sem a história não há NPC que libere batalha**: as fases aparecem pelo nível (`AutoGiveLevel`).
+
+## 4. Aplicar, nesta ordem
+
+```bash
+# 1. banco do conteúdo e arquivos do cliente (fora do Git)
+py -3.13 scripts/content/stage_imports.py --content <slug>
+py -3.13 scripts/client/stage_na_content.py --content <slug>
+# 2. testes focados
+(cd scripts/content && py -3.13 -m unittest test_stage_imports test_content_additions test_export_npc_scripts)
+(cd scripts/client && py -3.13 -m unittest test_stage_na_content test_apply_lab_content_additions test_apply_lab_hfs test_build_client_version)
+# 3. perfis do servidor (≈ 15 min; reinicia o serviço game)
+py -3.13 scripts/content/refresh_item_content.py --force > .cache/verification/<etapa>/refresh.log 2>&1
+# 4. cópia de laboratório, com o cliente fechado
+py -3.13 scripts/client/apply_lab_content_additions.py --client-copy .cache/play-client --apply --edits .cache/content-state/content-edits.json
+```
+
+- Mudança em Rust: teste focado dentro do `vcvars64.bat` do VS 18, banco `test-postgres` na porta do `.env`, depois `COMPOSE_PARALLEL_LIMIT=1 docker compose build` e `docker compose up -d --wait`.
+- Versão do cliente para distribuir: **reconstruir a imagem `client-builder` sempre que o código da receita mudar** (ela carrega `scripts/client` e `scripts/content`), enfileirar o trabalho `content` e conferir a árvore do servidor contra a cópia de laboratório antes de o operador publicar no painel. Publicar é sempre do operador.
+- Um trabalho pesado por vez; dois agentes nunca aplicam na cópia de laboratório ao mesmo tempo.
+
+## 5. Conferência antes de chamar o operador
+
+- [ ] Testes focados verdes, sem teste pulado.
+- [ ] `game` saudável depois do refresh e log sem erro; os setores novos aparecem nas vistas do servidor.
+- [ ] Banco do cliente (cópia): fases no `QuestSet` certo, `Feature` ligada, `AutoReveal`.
+- [ ] Textos lidos de volta dos pacotes: título, descrição, nome da fase, **objetivos**, nomes dos monstros (`heroes_monster_<classe>_<variação>`), nome e faixa da região.
+- [ ] Arquivos lidos de volta: banner de cada fase, retrato de cada solicitante, cenas `.vcd`, mapas.
+- [ ] Itens da faixa: nome no painel, conjunto completo, requisito de maestria alcançável.
+- [ ] Personagem de teste: nível suficiente pelo painel (a progressão até o teto funciona), missões **reveladas** no banco (`game_quests.revealed`).
+- [ ] Entrada no roteiro `docs/client-tests/<trilha>.md` com o que é reconstrução e o que observar; `MIGRATION.md` e o histórico atualizados; commit.
+
+## 6. Teste no cliente
+
+- Sempre na cópia de laboratório (`start-lab.bat`), começando pela fase de menor risco (chefe de classe que o 1.69 já tem).
+- Pedir ao operador: o ponto exato (mapa e sala) de porta que não abre, monstro sem modelo/arma, lugar sem saída; em fechamento do cliente, o relatório em `Documents\Vindictus EU GM\Report Error` (o `.mdmp` dá a exceção e a pilha).
+- Regra do projeto: a primeira carga de um mapa novo é validada antes de montar o resto em cima dele.
+
+## 7. Defeitos que já pagamos (não repetir)
+
+| Sintoma no cliente | Causa | Correção | Onde |
+|---|---|---|---|
+| Cliente fecha ao carregar mapa do NA (`engine`, acesso inválido) | lump de objetos estáticos v7/v8 (64/72 bytes); o motor 1.69 lê 60 | conversão no preparador | `stage_na_content.static_props_as_169` |
+| Chão e placas em *wireframe* branco | materiais embutidos no BSP apontam para bases que não foram copiadas | seguir o lump 40 e as bases | `bsp_embedded` |
+| Cliente fecha ao entrar num prédio da cidade nova | `cc_change_town_state` com nome que o 1.69 não conhece | reescrever o estado no lump | `town_states_as_169` |
+| "Global memory allocation failure" numa fase | texturas do NA sem compressão esgotam os 4 GB do cliente 32 bits | padrão DXT, lado ≤ 2048 | `texture_standard.py` |
+| Região desenhada mas apagada no quadro | lista de regiões fixa no `client.dll` | lista nova | `patch_quest_districts.py` |
+| Quadro sem regiões numa cidade nova | seletor de listas só conhece os códigos 0/2/3 | tratar a cidade nova como Colhen | `patch_town_routing.py` |
+| Servidor recusa todos os perfis depois de ligar a camada | objetivo de fase `_equal` sem `QuestInfo` | deixar as `_equal` de fora | `stage_imports.py` |
+| Nomes em coreano ou quadradinhos | o 1.69 já tinha a chave, em coreano; o texto do NA só entrava em chave ausente | substituir linha com Hangul | `na_text.py`, conteúdo `na-text-repair` |
+| `HEROES_QUEST_GOAL_<n>` na Battle Info | a chave não contém nenhuma palavra do conteúdo | chaves citadas pelas linhas importadas | `stage_na_content.content_rows` |
+| Battle Info sem o banner do chefe | só eram copiados arquivos com a palavra-chave no nome | banner e retrato por fase | `stage_na_content.quest_files` |
+| Battle Info com "You may discover new content…" e sem imagem | a personagem recebeu a missão com `AutoReveal` desligado; `revealed` 0 ficou gravado | ligar `AutoReveal` antes; corrigir as linhas já gravadas | `game_quests.revealed` |
+| Painel recusa subir a personagem ao teto ("fora do perfil") | o Rust exigia linha de EXP no nível-teto; o original devolve 0 | nível sem linha vale 0 | `minimum_character_list.rs` |
+| Ícone "?" e custo 0 numa maestria depois de evoluir | ranks com `Feature` desconhecida eram descartados; o cliente espera a sequência | manter como `Disable` | `class_imports.py` (`CLOSED_TABLES`) |
+| Chefe travado numa animação de mecânica | a classe substituta não tem a mecânica | sair pela animação, por dado | `eochaid_fixes.py` |
+| Chefe não nasce depois da cena de abertura | a cena `maps/vcd/*_start.vcd` não foi copiada | declarar em `files` | `CONTENTS[...]['files']` |
+| Árvore do servidor diferente da cópia de laboratório | imagem `client-builder` antiga rodou a receita velha | reconstruir a imagem antes do trabalho `content` | `compose.yaml` |
+| Painel só acha a arma do chefe; armaduras importadas sem nome | a lista de nomes do painel lia só o texto do 1.69 e das classes importadas | incluir os textos dos conteúdos preparados | `export_item_names.staged_entries` |
+| Conjunto do chefe sem bônus (só a arma da classe importada estava no conjunto) | `SetItemInfo`/`SetInfo`/`SetEffectInfo` dos itens do conteúdo não eram importados | linhas de conjunto junto com os itens | `stage_imports.set_rows` |
+| NPC da cidade nova não aparece | prédio só existe se um roteiro padrão põe NPC nele | roteiro padrão por NPC | `npc_script_additions.py` |
+
+## 8. O que muda na faixa do nível 100
+
+- Teto 100: `MaxLevel`, linhas de EXP 95–99 (decidir entre os valores do 1.69 e os do NA) e a linha 100 desligada.
+- Oito raids (Astera e Rocheste Outskirts), cada uma com classe nativa própria: o custo está nas classes e nas mecânicas, não nos setores (arena única, molde 15100/17100).
+- `era` do arquivo de fases: acrescentar as `Feature` da época (`S3EP10_1`…`S3EP14`, `S4EP0`), sem as de reequilíbrio (`S4EP4`, `S4EP7`).
+- Regiões 39 e 40 no quadro (seção 3.6); equipamento da faixa e os ranks de maestria que ele exige (seção 3.7).
+- Refazer a proporção de `scale_from` com um chefe da faixa que os dois lados tenham, ou manter a do Lugh e registrar.
+- Antes de começar: a meta do nível 95 jogada no cliente e a história decidida (se as fases continuam aparecendo pelo nível ou passam a depender dos NPCs).
+
+## 9. Como dividir o trabalho
+
+- A análise (causa, pistas, atribuição fase → mapa) fica na sessão principal; a execução vai para subagentes mais baratos com um resumo completo: o que já foi estabelecido, os moldes a seguir, o que não tocar, como verificar e o que relatar.
+- Dois executores em paralelo só com arquivos disjuntos, sem escrever na cópia de laboratório e sem commit; a sessão principal confere (testes, leitura de volta), aplica e faz o commit.
+- O relato de um executor não é prova: conferir os números antes de avisar o operador.

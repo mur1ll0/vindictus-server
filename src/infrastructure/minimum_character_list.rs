@@ -278,12 +278,14 @@ async fn entry(
             .map_err(|_| MinimumError::Conflict)?,
         level: info.try_get("level")?,
         exp: info.try_get::<i64, _>("exp")? as i32,
-        // CharacterEntity.LevelUpExp: levelUpExpDic of the stored level.
+        // CharacterEntity.LevelUpExp: CharacterContents.GetLevelUpExp of the stored level, whose
+        // TryGetValue leaves 0 for a level without an enabled row (the cap: 95 with rows up to 94).
         level_up_exp: match info.try_get::<i32, _>("level")? {
             1 => profile.level_up_exp(),
             level => progression
-                .and_then(|p| p.level_exp(level))
-                .ok_or(MinimumError::Conflict)?,
+                .ok_or(MinimumError::Conflict)?
+                .level_exp(level)
+                .unwrap_or(0),
         },
         title: info
             .try_get::<Option<i32>, _>("selected_title")?

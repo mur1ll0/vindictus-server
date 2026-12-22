@@ -9292,6 +9292,14 @@ async fn panel_progression_levels_gives_ap_and_title_once_offline() {
         run(PanelGrowth::Title(410019), 6).await,
         PanelGrowthOutcome::Unchanged(_)
     ));
+    // A level without a row in the table (a content's cap: 95 with rows up to 94):
+    // CharacterContents.GetLevelUpExp leaves 0 and the character stays usable.
+    assert!(matches!(
+        run(PanelGrowth::Level(4), 8).await,
+        PanelGrowthOutcome::Applied { .. }
+    ));
+    let top = level().await;
+    assert_eq!((top.0, top.1), (4, 0));
     sqlx::query("UPDATE game_character_info SET is_connected=true WHERE id=1")
         .execute(&p)
         .await
@@ -9306,7 +9314,7 @@ async fn panel_progression_levels_gives_ap_and_title_once_offline() {
     .fetch_one(&p)
     .await
     .unwrap();
-    assert!((3..=4).contains(&audited));
+    assert!((4..=5).contains(&audited));
     cleanup_game_pool(a, p, s).await;
 }
 
