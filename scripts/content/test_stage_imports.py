@@ -296,6 +296,8 @@ def craft_base():
                                             Feature TEXT);
         INSERT INTO CombineCraftPartsInfo VALUES (205, 'wpart1_lv90_lughlamhfada', 'combine_wpart1_lv90_lughlamhfada_5_1', 6584, 9, 2000, NULL),
             (40, 'wpart2_lv90', 'combine_wpart2_lv90_5_1', 10, 3, 100, NULL);
+        CREATE TABLE VariableStatInfo (ItemClass TEXT, VariableStat TEXT, Feature TEXT);
+        INSERT INTO VariableStatInfo VALUES ('combine_wpart1_lv90_lughlamhfada_5_1', 'ATK(496):ATK_Speed(1)', NULL);
         CREATE TABLE RecipeInfo (RecipeID TEXT, AppearQuestID TEXT, DisappearQuestID TEXT);
         CREATE TABLE RecipeMaterialInfo (RecipeID TEXT, ItemClass TEXT, Num INT, Type INT, Feature TEXT);
         INSERT INTO RecipeMaterialInfo VALUES ('recipe_ring_old', 'ring_old', 1, 0, NULL), ('recipe_ring_old', 'gold', 10, 1, NULL),
@@ -379,6 +381,7 @@ CRAFT_SPEC = {
                   'items': '(_dullahan|_lv95|s3ep7_ring)', 'counterpart': [['_dullahan', '_lughlamhfada']],
                   'category_map': {'BURNITEM': {'Category': 'RAREITEM', 'TradeCategory': 'MATERIAL'}},
                   'row_counterpart': {'CombineCraftPartsInfo': [['_lv95_dullahan', '_lv90_lughlamhfada']]},
+                  'part_mold': [['_lv95_dullahan', '_lv90_lughlamhfada']],
                   'column_values': {'CraftShopInfo': {'AppearQuestID': ''}}}],
 }
 
@@ -405,6 +408,21 @@ class CraftTest(unittest.TestCase):
         self.assertEqual(rows['greatsword_dullahan'], ('greatsword_dullahan', 10011, 0, None, 85.5))
         # the staff's Combine Craft row was refused (a parts group nobody defines): it keeps the NA values
         self.assertEqual(rows['staff_dullahan'], ('staff_dullahan', 10012, 7, 'WEAPON_LVL5_15', 0.0))
+
+    def test_an_imported_part_gets_the_bonus_of_its_mold_in_proportion(self):
+        # the mold part has ATK 6584 and rolls up to +496; the imported one has ATK 7000; it has no ATK_Speed
+        self.assertEqual(self.rows['VariableStatInfo'], [('combine_wpart1_lv95_dullahan_5_1', 'ATK(527)', None)])
+        self.assertEqual(si.scaled_variable_stat('DEF(139):Res_Critical(1):STR(-5|10%)', {'DEF': 793, 'Res_Critical': 3, 'STR': 10},
+                                                 {'DEF': 997, 'Res_Critical': 4, 'STR': 20}), 'DEF(175):Res_Critical(1):STR(-10|10%)')
+
+    def test_a_169_part_without_a_bonus_takes_its_mold(self):
+        base = craft_base()
+        base.execute("DELETE FROM VariableStatInfo")
+        base.execute("INSERT INTO VariableStatInfo VALUES ('combine_wpart2_lv90_5_1', 'ATK(2)', NULL)")
+        spec = {'part_molds': [{'parts': '^combine_wpart1_lv90_lughlamhfada_', 'mold': [['wpart1_lv90_lughlamhfada', 'wpart2_lv90']]}]}
+        # the Lugh part has ATK 6584, the mold ATK 10 and rolls up to +2
+        self.assertEqual(si.written_rows(base, spec)['VariableStatInfo'],
+                         [('combine_wpart1_lv90_lughlamhfada_5_1', 'ATK(1317)', None)])
 
     def test_na_trade_categories_take_the_169_form(self):
         known = {('PLATEARMOR', 'PLATEARMOR_TUNIC'), ('CLOTH', 'CLOTH_HELM'), ('AVATAR', 'AVATAR_HELM'), ('WEAPON', 'STAFF')}

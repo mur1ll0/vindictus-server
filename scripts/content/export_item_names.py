@@ -94,7 +94,8 @@ def read_package(localized_path=LOCALIZED, additions=None, overrides=None, stage
             if kind == 'items':
                 desc = entries.get('HEROES_ITEM_DESC_' + short)
                 desc = desc.replace('\\n', '\n') if desc is not None else None
-                names[short] = [name, desc if usable(desc, 4096) else None]
+                # "0" is the localization's own "no description" (the tooltip showed a lone 0)
+                names[short] = [name, desc if usable(desc, 4096) and desc.strip() != '0' else None]
             else:
                 names[short] = name
         package[kind] = dict(sorted(names.items()))

@@ -97,7 +97,8 @@ Cada peça diz o que é dado do NA, o que é escrito à mão e onde fica.
 - Armas da faixa podem exigir rank de maestria acima do teto do laboratório: conferir `RequiredSkillRank` depois de importar.
 - Conjuntos: as linhas de `SetItemInfo` dos itens vêm junto (armas e as cinco peças de armadura do chefe no mesmo conjunto); um conjunto que o laboratório já tem mantém os seus efeitos. Conferir pelas vistas do servidor que o conjunto tem todas as bases (`weapon_<chefe>`, `head_…`, `upper_…`, `lower_…`, `hand_…`, `foot_…`).
 - Modelo do 1.69 para equipamento de chefe: a peça tem linha em `CombineCraftInfo`, **stats 0 e sem `EnhanceType`/`QualityType`**; o tier (azul, roxo, laranja), os stats, o tipo de refino e o rank máximo de pergaminho vêm das partes (`CombineCraftPartsInfo`). No painel, dar a peça e escolher as partes em "Aplicar partes, refino e scrolls". As armas da classe importada (Miri) continuam no modelo do NA, com stats fixos e sem Combine Craft.
-- Conferir depois de importar itens: par de categoria de troca existente no 1.69, peso, ícone com arquivo, e partes dos três tiers em cada grupo da peça.
+- Partes de Combine Craft: declarar `part_mold` no conteúdo (troca de nomes até a parte equivalente do 1.69 que tem `VariableStatInfo`; as da Regina têm, as do Lugh **não** — por isso o molde é a Regina). A faixa gerada é reconstrução (o NA não tem esse dado). Tipos de escudo sem molde (`grandtarge`) ficam sem faixa e fora do painel. As partes do Lugh do próprio 1.69 receberam a faixa pelo mesmo molde (`part_molds` no topo de `stage_additions.json`, pedido do operador de 22/12).
+- Conferir depois de importar itens: par de categoria de troca existente no 1.69, peso, ícone com arquivo, e em cada grupo de cada peça pelo menos uma parte por tier com `VariableStatInfo` e `MaxStack` 1.
 - Painel: depois de importar itens, conferir que todos têm nome em `item-names.json` (a busca do painel é pelo nome); as peças de placa do NA têm `_male` no nome da classe mas servem para todas as classes (`ClassRestriction` 4095).
 
 ### 3.8 Textos
@@ -175,6 +176,8 @@ py -3.13 scripts/client/apply_lab_content_additions.py --client-copy .cache/play
 | Busca do painel lista itens do NA que não existem no servidor | as palavras-chave de texto do conteúdo também casam com itens não importados, e o painel lista todo item com nome | nome de item só entra se o item existe nas vistas do servidor | `export_item_names.known_items` |
 | Peça de Combine Craft com stats em dobro (stats fixos do NA + partes) e refino pelo tipo errado | o NA mais novo tem stats fixos na linha do item; no 1.69 a peça de Combine Craft tem stats 0 e o tipo de refino vem da primeira parte | zerar stats e tipos das peças que têm linha de Combine Craft | `stage_imports.COMBINE_STATS` |
 | Armadura e arma importadas sem peso | o NA zerou o peso de todos os itens | peso do item equivalente do 1.69 (`counterpart`) | `stage_imports.converted` |
+| Painel não lista nenhuma parte na peça importada; a peça fica sem stats | o 1.69 exige em cada parte a faixa de bônus sorteado (`VariableStatInfo`) e partes que não empilham; o NA removeu o sistema (sem tabela, partes com pilha 9999) | gerar a faixa pelo molde da parte da Regina do mesmo tipo e tier, na proporção do stat, e `MaxStack` do molde (`part_mold` no conteúdo) | `stage_imports.variable_stat_rows` |
+| Tooltip do painel com um "0" solto | "0" é o "sem descrição" do texto do jogo | não exportar como descrição | `export_item_names.py` |
 | NPC da cidade nova não aparece | prédio só existe se um roteiro padrão põe NPC nele | roteiro padrão por NPC | `npc_script_additions.py` |
 
 ## 8. O que muda na faixa do nível 100

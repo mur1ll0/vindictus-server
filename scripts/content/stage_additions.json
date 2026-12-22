@@ -68,6 +68,12 @@
      ]
     ]
    },
+   "part_mold": [
+    [
+     "_lv90_habitant",
+     "_lv90_regina"
+    ]
+   ],
    "column_values": {
     "CraftShopInfo": {
      "AppearQuestID": ""
@@ -213,7 +219,29 @@
       "_lv90"
      ]
     ]
-   }
+   },
+   "part_mold": [
+    [
+     "_lv95_dullahan",
+     "_lv90_regina"
+    ],
+    [
+     "_lv95",
+     "_lv90"
+    ]
+   ]
+  }
+ ],
+ "part_molds": [
+  {
+   "parts": "^combine_\\w+_lv90_lughlamhfada_\\d_\\d$",
+   "mold": [
+    [
+     "_lv90_lughlamhfada",
+     "_lv90_regina"
+    ]
+   ],
+   "_doc": "Operator request of 2026-12-22: the 1.69 has the Lugh's Combine Craft parts (S3EP4_X1) without VariableStatInfo rows, so the game and the panel refuse them. The bonus of the Regina part of the same slot and tier, in proportion to the part's stat (a reconstruction: no source has the Lugh's values)."
   }
  ],
  "sectors": [

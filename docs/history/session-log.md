@@ -4559,3 +4559,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: item novo na entrada N95-6b; painel e cliente não testados por mim (senha do painel é do operador).
 - Commits: ver o commit desta entrada.
 - Pendente / próxima ação: operador dá as placas do Dullahan à MiriLab pelo painel (partes, refino, pergaminhos) e joga N95-7a–g e a raid.
+
+## 2026-12-22 — Partes de Combine Craft do Dullahan, da Abominação e do Lugh com bônus sorteado
+- Feito: relato do operador (peça do Dullahan dada pelo painel sem stats e sem nenhuma parte nas listas) e pedido seguinte ("corrija também as partes do Lugh"). Causa: o 1.69 exige `VariableStatInfo` em cada parte (`Refusal::NoVariableStat`; o painel só lista parte com faixa) e as partes dele têm `MaxStack` 1; o NA removeu o sistema (sem tabela, pilha 9999); as partes do Lugh do próprio 1.69 também não têm linha. Correção em `stage_imports.py`: `scaled_variable_stat`/`variable_stat_rows` geram a faixa pela parte da Regina do mesmo tipo e tier, na proporção do stat (couraça: 793 → +139 na Regina, 997 → +175 no Dullahan); opção `part_mold` nos conteúdos EP6 e EP7 (também o `MaxStack` do molde) e `part_molds` no topo de `stage_additions.json` para as 62 partes do Lugh. `VariableStatInfo` 225 → 391 linhas. `export_item_names.py`: descrição "0" deixa de ser exportada. É reconstrução (nenhuma fonte tem os valores); sem molde ficam só os grupos `grandtarge` (classe fora do laboratório).
+- Verificação: 58 testes focados de conteúdo OK; `refresh_item_content.py --force` exit 0, `game` saudável, 0 avisos/erros; `item-enhance.json` lido de volta: 391 faixas, todos os grupos de `upper_dullahan_male`, `greatsword_dullahan`, `upper_habitant_male` e `upper_lughlamhfada_male` com partes dos três tiers com faixa; partes com pilha 1 no catálogo do painel; cópia de laboratório aplicada. Logs em `.cache/verification/n95-7/`.
+- Cliente: item novo na entrada N95-6b; painel e cliente não testados por mim.
+- Commits: ver o commit desta entrada.
+- Pendente / próxima ação: operador monta o conjunto do Dullahan na MiriLab (partes, refino, pergaminhos) e joga N95-7a–g e a raid.

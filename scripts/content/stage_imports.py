@@ -88,8 +88,12 @@ SET_KEYS = {
     'SetEffectInfo': ('SetID', 'SetCount', 'EffectTarget'),
 }
 KEYS.update(SET_KEYS)
+# The bonus a Combine Craft part rolls (VariableStatInfo "DEF(139):Res_Critical(1)"). The NA dropped the system (no
+# table, parts stack to 9999); the 1.69 refuses a part without it (Refusal::NoVariableStat) and its parts do not
+# stack. Written for the imported parts from the 1.69 part named by the content's `part_mold` (variable_stat_rows).
+KEYS['VariableStatInfo'] = ('ItemClass',)
 # Tables whose rows a laboratory layer may already have (class imports): presence is read through the views.
-LAYERED_TABLES = ITEM_TABLES + tuple(CRAFT_KEYS) + tuple(SET_KEYS)
+LAYERED_TABLES = ITEM_TABLES + tuple(CRAFT_KEYS) + tuple(SET_KEYS) + ('VariableStatInfo',)
 # 1.69 column -> NA column, where the two name the same value differently.
 RENAMED = {'CombineCraftInfo': {f'PartsGroupIcon{i}': f'PartsBaseItemClass{i}' for i in range(1, 6)}}
 # Columns numbered by the target at conversion (the NA numbers collide with the 1.69's).
@@ -257,6 +261,12 @@ def load_spec(path: Path = SPEC) -> dict:
         if not monsters or not all(type(m) is int for m in monsters) or type(drop.get('template')) is not int:
             raise StageImportError('A drop needs monster and template ids')
         re.compile(drop.get('keep', ''))
+    for entry in spec.get('part_molds', []):
+        mold = entry.get('mold')
+        if not (isinstance(mold, list) and mold and all(isinstance(m, list) and len(m) == 2 and all(isinstance(v, str) for v in m)
+                                                        for m in mold)):
+            raise StageImportError('A part mold needs name replacements')
+        re.compile(str(entry.get('parts')))
     return spec
 
 
@@ -483,6 +493,51 @@ def counterpart_requirements(db: sqlite3.Connection, item: str, replace: list) -
                       (name,)).fetchone()
 
 
+def scaled_variable_stat(spec: str, mold: dict, part: dict) -> str:
+    """A mold part's VariableStat with each amount in proportion to the part's own stat (Regina chest part: DEF 793,
+    "DEF(139)"; a part with DEF 997 gets "DEF(175)"). Percentages stay; a stat the part lacks is left out."""
+    out = []
+    for entry in filter(None, spec.split(':')):
+        name, _, rest = entry.partition('(')
+        base, own = mold.get(name) or 0, part.get(name) or 0
+        if not own:
+            continue
+        tokens = []
+        for token in filter(None, rest.rstrip(')').split('|')):
+            if '%' in token or not base:
+                tokens.append(token)
+                continue
+            amount = int(token)
+            scaled = round(amount * own / base) or (1 if amount > 0 else -1)
+            tokens.append(str(scaled))
+        out.append(f'{name}({"|".join(tokens)})')
+    return ':'.join(out)
+
+
+def variable_stat_rows(db: sqlite3.Connection, cols: list[str], parts: list[tuple], mold: list) -> list[tuple]:
+    """VariableStatInfo rows of imported parts that have none, from the mold part of each (`part_mold` name
+    replacements: combine_apart1_upper_lv95_dullahan_5_1 -> combine_apart1_upper_lv90_regina_5_1)."""
+    target = columns(db, 'VariableStatInfo')
+    if not target or not mold:
+        return []
+    part_cols = columns(db, 'CombineCraftPartsInfo')
+    rows = []
+    for values in (dict(zip(cols, row)) for row in parts):
+        item = values['ItemClass']
+        name = counterpart_name(item, mold)
+        if name is None or db.execute('SELECT 1 FROM [VariableStatInfo] WHERE ItemClass=?', (item,)).fetchone():
+            continue
+        spec = db.execute('SELECT VariableStat FROM [VariableStatInfo] WHERE ItemClass=?', (name,)).fetchone()
+        base = db.execute('SELECT * FROM [CombineCraftPartsInfo] WHERE ItemClass=?', (name,)).fetchone()
+        if not spec or not spec[0] or base is None:
+            continue
+        scaled = scaled_variable_stat(spec[0], dict(zip(part_cols, base)), values)
+        if scaled:
+            row = {'ItemClass': item, 'VariableStat': scaled}
+            rows.append(tuple(row.get(c) for c in target))
+    return rows
+
+
 def trade_pair(category: str | None, main: str | None, sub: str | None, known: set[tuple]) -> tuple:
     """An item's marketplace category in the 1.69 form. The NA files armour by slot (TUNIC / PLATEARMOR) and outfits
     under DRESSUP; the 1.69 by kind (PLATEARMOR / PLATEARMOR_TUNIC) and under AVATAR. A pair the 1.69 has stays;
@@ -544,6 +599,9 @@ def converted(db: sqlite3.Connection, imported: sqlite3.Connection, table: str, 
     combined = ({r[0] for r in imported.execute('SELECT ItemClass FROM CombineCraftInfo')}
                 if table == 'EquipItemInfo' and imported.execute("SELECT 1 FROM sqlite_master WHERE name='CombineCraftInfo'").fetchone()
                 else set())
+    part_items = ({r[0] for r in imported.execute('SELECT ItemClass FROM CombineCraftPartsInfo')}
+                  if table == 'ItemClassInfo' and content.get('part_mold')
+                  and imported.execute("SELECT 1 FROM sqlite_master WHERE name='CombineCraftPartsInfo'").fetchone() else set())
     trade_pairs = ({tuple(r) for r in db.execute(f'SELECT DISTINCT TradeCategory, TradeCategorySub FROM {schema}.[ItemClassInfo]')}
                    if table == 'ItemClassInfo' and {'TradeCategory', 'TradeCategorySub'} <= set(target) else set())
     rows = []
@@ -578,6 +636,12 @@ def converted(db: sqlite3.Connection, imported: sqlite3.Connection, table: str, 
                 out['ClassRestriction'] = class_mask(values.get('ClassRestriction'))
             for c, v in category.get(values.get('Category'), {}).items():
                 out[c] = v
+            if out['ItemClass'] in part_items and 'MaxStack' in out:
+                # a part carries its rolled bonus: it does not stack (the mold part's MaxStack, 1 in the 1.69)
+                name = counterpart_name(out['ItemClass'], content['part_mold'])
+                row = db.execute('SELECT MaxStack FROM [ItemClassInfo] WHERE ItemClass=?', (name,)).fetchone() if name else None
+                if row:
+                    out['MaxStack'] = row[0]
             if trade_pairs:
                 out['TradeCategory'], out['TradeCategorySub'] = trade_pair(
                     out.get('Category'), out.get('TradeCategory'), out.get('TradeCategorySub'), trade_pairs)
@@ -689,6 +753,14 @@ def written_rows(db: sqlite3.Connection, spec: dict, schema: str = 'main', added
                     values = {**first, 'MonsterID': drop['monster'], 'QuestID': drop.get('quest', first['QuestID']),
                               'Difficulty': difficulty, 'ItemClassEX': item, 'Weight': weight, 'Feature': None}
                     out['MonsterDropItemInfo'].append(tuple(values[c] for c in cols))
+    # 1.69 parts without a bonus (`part_molds`: the Lugh's, whose VariableStatInfo rows the 1.69 lacks, so neither
+    # the game nor the panel accepts them): from the mold part, as for the imported parts.
+    cols = columns(db, 'CombineCraftPartsInfo', schema)
+    for entry in spec.get('part_molds', []) if cols else []:
+        pattern = re.compile(entry['parts'])
+        parts = [r for r in db.execute(f'SELECT * FROM {schema}.[CombineCraftPartsInfo]')
+                 if pattern.search(r[cols.index('ItemClass')] or '')]
+        out['VariableStatInfo'] += variable_stat_rows(db, cols, parts, entry['mold'])
     return out
 
 
@@ -723,9 +795,11 @@ def imported_rows(db: sqlite3.Connection, paths: list[Path], spec: dict, schema:
             meta = dict(imported.execute('SELECT key, value FROM _meta'))
             content = next((c for c in spec.get('contents', []) if c['slug'] == meta['slug']), {})
             for table in KEYS:
-                _, rows = converted(db, imported, table, meta['feature'], known, content.get('scale_from'), schema,
-                                    content.get('set', {}).get(table), content.get('counterpart'), content, counters)
+                cols, rows = converted(db, imported, table, meta['feature'], known, content.get('scale_from'), schema,
+                                       content.get('set', {}).get(table), content.get('counterpart'), content, counters)
                 out[table] += rows
+                if table == 'CombineCraftPartsInfo' and schema == 'main':
+                    out['VariableStatInfo'] += variable_stat_rows(db, cols, rows, content.get('part_mold'))
     return out
 
 
