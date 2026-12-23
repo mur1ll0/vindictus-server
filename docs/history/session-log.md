@@ -4731,3 +4731,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: N95-3t (novo) em `docs/client-tests/N95-nivel-95.md`; nada disto foi visto no cliente real.
 - Commits: este.
 - Pendente / próxima ação: publicar HK7–HK11 no laboratório; transformação em NPC; interlúdio S3EX01.
+
+## 2026-12-23 — Publicação do HK7 ao HK11 no laboratório
+- Feito: Docker reconstruído, conteúdo atualizado e as duas DLLs aplicadas na cópia de laboratório.
+- Verificação: `hk3/publish.sh` com todos os passos em 0 (`.cache/verification/ep46/publish.status`); `game` e `server` saudáveis; `server.dll` da cópia igual ao da receita (`a3f763df7992769e`), `client.dll` da cópia `5b563257bf46c6ff` (receita mais o remendo das cidades).
+- Cliente: N95-2d, N95-3s, N95-3t e BB-4 a BB-8 pendentes no operador.
+- Commits: este.
+- Pendente / próxima ação: transformação em NPC (HK12) e o interlúdio `S3EX01`.
