@@ -291,6 +291,7 @@ static void journey() {
 #include "bone_scale.h"
 #include "freeze_player.h"
 #include "animation_events.h"
+#include "furymace.h"
 
 int main(int argc, char** argv) {
     if (argc != 3) return 2;
@@ -350,6 +351,8 @@ int main(int argc, char** argv) {
     freeze_player();
     std::fflush(stdout);
     marked_teleport();
+    std::fflush(stdout);
+    furymace();
     std::printf("%d checks, %d wrong\n", count, wrong);
     return wrong != 0;
 }

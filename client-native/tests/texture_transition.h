@@ -64,6 +64,17 @@ static int texture_transition(unsigned char* dll) {
     check(reinterpret_cast<bool(__fastcall*)(void*, void*, void*)>((**list->items)[3])(*list->items, nullptr, &material), "every material");
     reinterpret_cast<void*(__fastcall*)(void*, void*, int)>((**list->items)[0])(*list->items, nullptr, 1), list->count = 0;
 
+    // The armor of the Furymace: the server says how much it took in, the animation from where and how far it grows.
+    auto absorbed = [&](const char* on, const char* taken) { arguments = {"cc_absorb_damage", "7", on, "10000", taken}, run(dll, "cc_absorb_damage"); };
+    void* boss_before = boss;
+    boss = monster;
+    absorbed("1", "0"), event(0x137, "0.1 300.0 100.0 hand_point"), draw(10.0f), check(list->count == 1 && set.size() == 3 && set[1] == "$transition_param 0 -10", "nothing taken in");
+    absorbed("1", "5000"), draw(10.1f), check(set.size() == 3 && set[1] == "$transition_param 30 20", "grows to the amount");
+    draw(12.0f), check(set.size() == 3 && set[1] == "$transition_param 50 40", "half of the damage, half of the armor");
+    absorbed("0", "5000"), draw(12.1f), check(set == std::vector<std::string>{"$transition_state 0"}, "ends");
+    boss = boss_before;
+    reinterpret_cast<void*(__fastcall*)(void*, void*, int)>((**list->items)[0])(*list->items, nullptr, 1), list->count = 0;
+
     auto* of_model = static_cast<unsigned char*>(std::calloc(1, 0x20c));
     std::strcpy(reinterpret_cast<char*>(of_model), "ice_aura_blue");
     *reinterpret_cast<unsigned char**>(monster + 0x898) = of_model, *reinterpret_cast<int*>(monster + 0x8a4) = 1;

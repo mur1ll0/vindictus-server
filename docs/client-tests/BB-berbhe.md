@@ -222,10 +222,11 @@ Pré-condição: a do BB-6, já aprovado no passo 1 dele.
 - [ ] Rock rola, salta e golpeia; a Creta de gelo dispara; os kobolds ferem.
 
 - [ ] Efeitos do NA nos golpes (HK7): a segunda textura se espalha no corpo do Furymace e do Sixeye; braços e punhos crescem no golpe do Rock, do Morbus e dos sacerdotes; no EP7, o fantasma marca uma pessoa e reaparece atrás dela.
+- [ ] Furymace (HK8): numa fase ele para, os golpes viram vida dele e a armadura cresce com o dano. Muito dano quebra a fase e ele cai; sem isso, termina numa explosão mais forte quanto mais ele absorveu.
 - [ ] Dullahan (HK7): o golpe de gelo congela (personagem com aparência de gelo) e andar solta; no golpe em que ele carrega, a câmera se afasta e volta.
 - [ ] Os estados dos golpes (veneno do Morbus, chamas, gelo, sino dos sacerdotes) mostram ícone e texto e fazem efeito.
 
-Limites conhecidos: a fase em que o Furymace absorve dano e os golpes próprios do Dullahan ainda não existem (`05-recursos-nativos.md`, 4b).
+Limites conhecidos: os golpes próprios do Dullahan ainda não existem (`05-recursos-nativos.md`, 4b).
 
 Relato: batalha, mapa, sala, monstro e golpe, e a hora.
 

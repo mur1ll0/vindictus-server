@@ -116,7 +116,7 @@ namespace texture_transition {
 void start(void* entity, float width, float speed, float reach, const char* point, bool back) {
     Modifier* m = find_or_add(entity);
     if (!m) return;
-    m->mode = Modifier::TIMED;
+    if (m->mode != Modifier::AMOUNT) m->mode = Modifier::TIMED;  // An amount goes on with this point and reach.
     m->width = width, m->speed = speed, m->reach = reach, m->start = now(), m->back = back;
     name(*m, point);
 }

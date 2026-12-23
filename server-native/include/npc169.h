@@ -91,6 +91,23 @@ struct Number { const char* name; int* id; };  // The number is given when the c
 // Schedules, tasks, conditions, activities and events of one class. The private numbers of the 1.69 start at the ones below.
 constexpr int FIRST_SCHEDULE = 0xaf, FIRST_TASK = 0xfc, FIRST_CONDITION = 0x94;
 
+// Adds them to the names of a class that is already prepared for this map, one of ours or of the 1.69.
+template <int Schedules, int Tasks, int Conditions, int Activities, int Events, int Texts>
+bool teach(unsigned char* space, const char* owner, int* last_event, const Named (&schedules)[Schedules], const Named (&tasks)[Tasks],
+           const Named (&conditions)[Conditions], const Number (&activities)[Activities], const Number (&events)[Events], const char* const (&texts)[Texts]) {
+    const auto add = [&](unsigned at, const Named* names, int count, const char* kind) {
+        for (int i = 0; i < count; ++i)
+            if (!server_40088730(space + at, nullptr, names[i].name, names[i].id, kind, owner)) return false;
+        return true;
+    };
+    for (const Number& a : activities) server_40009780(a.name, *a.id = server_40002fb0(a.name));
+    for (const Number& e : events) server_40071a30(e.name, *e.id = *last_event = server_401683e0(e.name));
+    bool done = add(4, schedules, Schedules, "schedule") && add(0x1c, tasks, Tasks, "task");
+    if (done && server_400885d0(&data_40d1c17c, nullptr) - 1000000000 < 0x100) done = add(0x34, conditions, Conditions, "condition");
+    for (int i = 0; done && i < Texts; ++i) done = server_400b56f0(&data_40d1f10c, nullptr, owner, texts[i], space);
+    return done;
+}
+
 class Mind {
   public:
     explicit constexpr Mind(const char* owner) : owner_(owner) {}
@@ -106,13 +123,9 @@ class Mind {
             for (unsigned at : PARTS) server_400885e0(space_ + at, nullptr, 0);
             server_400885e0(slots_, nullptr, 0);
         }
-        for (const Number& a : activities) server_40009780(a.name, *a.id = server_40002fb0(a.name));
-        for (const Number& e : events) server_40071a30(e.name, *e.id = last_event = server_401683e0(e.name));
         server_4004ff30(space_, nullptr, owner_, &data_40d1c16c, &data_40e07430);
         server_40088620(slots_, nullptr, &data_40d1fb38, &data_40e0747c);
-        loaded = add(4, schedules, Schedules, "schedule") && add(0x1c, tasks, Tasks, "task");
-        if (loaded && server_400885d0(&data_40d1c17c, nullptr) - 1000000000 < 0x100) loaded = add(0x34, conditions, Conditions, "condition");
-        for (int i = 0; loaded && i < Texts; ++i) loaded = server_400b56f0(&data_40d1f10c, nullptr, owner_, texts[i], space_);
+        loaded = teach(space_, owner_, &last_event, schedules, tasks, conditions, activities, events, texts);
     }
     void* space() { return space_; }
     const char* owner() const { return owner_; }
@@ -121,11 +134,6 @@ class Mind {
     int last_event = -1;
 
   private:
-    bool add(unsigned at, const Named* names, int count, const char* kind) {
-        for (int i = 0; i < count; ++i)
-            if (!server_40088730(space_ + at, nullptr, names[i].name, names[i].id, kind, owner_)) return false;
-        return true;
-    }
     const char* owner_;
     int map_ = -1;
     bool ready_ = false;
@@ -134,6 +142,17 @@ class Mind {
 
 inline int hidden(void* self, unsigned at) {  // The life is kept scrambled: {pointer to the value, pointer to the key}.
     return static_cast<int>(*field<unsigned*>(self, at) ^ *field<unsigned char*>(self, at + 4) * 0x01010101u);
+}
+
+SERVER(4002aa90, void*, __fastcall, (void* scrambled, void*, int value));
+inline void set_health(void* self, int value) {
+    constexpr int STATE_CHANGED = 140;
+    constexpr unsigned SENT = 0x84;  // The copy the clients get
+    server_4002aa90(static_cast<unsigned char*>(self) + HEALTH, nullptr, value);
+    int& sent = field<int>(self, SENT);
+    if (sent == value) return;
+    ask(self, STATE_CHANGED, &sent);
+    sent = value;
 }
 
 inline void complete_task(void* self) { ask(self, TASK_COMPLETE, 0); }

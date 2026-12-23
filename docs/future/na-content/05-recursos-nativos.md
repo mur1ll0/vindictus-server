@@ -71,10 +71,11 @@ O preparador retira do roteiro o evento que nenhuma das DLLs do 1.69 tem (`strip
 
 | Evento | Onde |
 |---|---|
-| `AE_OGRE_SET_ABSORB_DAMAGE`, `AE_OGRE_ABSORB_DAMAGE_EXPLOSION` | Furymace: a fase em que absorve dano (condições, agenda e campos de rede do `CNPC_Ogre` do NA) |
 | `AE_DEATHFREEZE_*`, `AE_DULLAHAN_*`, `AE_GHOST_MOVE_TO_DULLAHAN` | classes próprias do EP7 (seção 5) |
 
 **Feitos (HK7):** `AE_SCALE_BONE_*` (tamanho do osso, no desenho e no alcance do golpe), `AE_CL_TEXTURE_TRANSITION`, `AE_CL_ENABLE_EFFECT`, `AE_CL_ENABLE_CAM_REGULAR_DIST` e o par que a desliga, `AE_IGNORE_STUCK_SOLVE_VELOCITY`, `AE_NPC_FIND_TELEPORT_PLAYER_AND_MARK` e `AE_NPC_TELEPORT_TO_MARK_PLAYER`. Os efeitos de estado que os golpes dos chefes aplicam vêm da tabela do NA (`status_effects` em `stage_additions.json`); o tipo que o 1.69 não tem (`freeze_player`, o congelamento do Dullahan) está em `server-native/src/freeze_player.cpp` e, no cliente, em `player_look.cpp`.
+
+**Feito (HK8):** `AE_OGRE_SET_ABSORB_DAMAGE` e `AE_OGRE_ABSORB_DAMAGE_EXPLOSION`, a fase em que o Furymace absorve dano (`server-native/src/furymace.cpp`, no próprio `CNPC_Ogre` do 1.69; a armadura que cresce é o comando `cc_absorb_damage`, `client-native/src/absorb_damage.cpp`).
 
 Não há o que trazer: `AE_HEROES_CLEAR_TARGETS`, `AE_REMOVE_UNTHROWN_PROJECTIL` e `AE_MODIFY_HITBOX_ATTACK_GROUP` (sem sufixo) também não existem nas DLLs do NA; `AE_WEAKPOINT_EVENT` e `AE_SET_LOSE_DAMAGE_AFTER_SEQUENCE` só têm tratamento no Eochaid do NA, e o Dullahan os ignora lá também; `AE_LOCK_SEQUENCE_MOVE_AXIS` só vale para jogador; `AE_HEROPATH_BEGIN_GUIDE_TO_ALL` é do tutorial "Hero's Path", fora desta história. `AE_CL_play_EFFECT` funciona: o registro de nomes não diferencia maiúsculas.
 

@@ -4703,3 +4703,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: itens novos no BB-7, pendente. DLLs da receita: `client.dll` `dc45047db8a468ad`, `server.dll` `d3a2d9803fb69dac`; cópia `b7203f83e4149dd5`. Ainda não publicado no laboratório.
 - Commits: este.
 - Pendente / próxima ação: Furymace (absorção de dano), classes próprias do Dullahan e dos demais chefes; depois a transformação e o interlúdio.
+
+## 2026-12-23 — HK8 Furymace absorve dano
+- Feito: `server-native/src/furymace.cpp` (agenda, eventos e explosão no `CNPC_Ogre` do 1.69), `client-native/src/absorb_damage.cpp` (`cc_absorb_damage`, a armadura acompanha o dano), `npc::teach`/`npc::set_health` em `npc169.h`; EP6 preparado de novo.
+- Verificação: servidor nativo 531 conferências, cliente nativo 342 classes de rede, 0 erradas; `test_build_client_version` 12; `audit_monsters.py` `{}`. Logs em `.cache/verification/hk8`.
+- Cliente: item novo no BB-7, pendente. DLLs da receita: `client.dll` `681d0d9e8b82315c`, `server.dll` `2d7634f022269375`; cópia `59d9a99f9c016eef`. Ainda não publicado no laboratório.
+- Commits: este.
+- Pendente / próxima ação: classes próprias do Dullahan e dos demais chefes; depois a transformação e o interlúdio.
