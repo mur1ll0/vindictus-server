@@ -288,6 +288,9 @@ static void journey() {
 }
 
 #include "habitant.h"
+#include "bone_scale.h"
+#include "freeze_player.h"
+#include "animation_events.h"
 
 int main(int argc, char** argv) {
     if (argc != 3) return 2;
@@ -341,6 +344,12 @@ int main(int argc, char** argv) {
     journey();
     std::fflush(stdout);
     abomination();
+    std::fflush(stdout);
+    bone_scale();
+    std::fflush(stdout);
+    freeze_player();
+    std::fflush(stdout);
+    marked_teleport();
     std::printf("%d checks, %d wrong\n", count, wrong);
     return wrong != 0;
 }

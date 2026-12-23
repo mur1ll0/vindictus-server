@@ -31,6 +31,11 @@ static void __fastcall camera_begins(void*, void*, int kind, int) { camera_kind 
 static void __fastcall camera_ends(void*, void*, int kind, float) { camera_kind = -kind; }
 static void** __fastcall camera_in_use(void*, void*, void** camera) { return *camera = &fake_camera, camera; }
 static void __fastcall look_at(void*, void*, void* entity) { looked_at = entity; }
+struct SeenView { float at[9]; };
+static float view_set[9];
+static void __fastcall set_view(void*, void*, SeenView view) { std::memcpy(view_set, view.at, sizeof(view_set)); }
+static float* __fastcall player_eyes(void*, void*, float* place) { return place[0] = 0, place[1] = -300, place[2] = 60, place; }
+static int __fastcall kind_of_camera(void*, void*) { return 1; }
 
 static void* __fastcall itself(void* self, void*, void*, const char*) { return self; }
 static void* __fastcall itself_1(void* self, void*, const char*) { return self; }
@@ -96,6 +101,32 @@ static int habitant(unsigned char* dll) {
     check(view[0] == 0 && view[2] == 50 && view[4] > 44.9f && view[4] < 45.1f && view[6] == 60, "between the two points");
     boss_handle = 0x9999, view[0] = 1, step(), check(view[0] == 1, "the boss is gone");
     boss_handle = 0x1234, run_with({"cl_habitant_cam_off"}), step(), check(camera_kind == -3 && view[0] == 1, "camera given back");
+
+    // The camera by the player, of the events of the Dullahan.
+    static void* camera_player_methods[180];
+    static void* someone[2] = {camera_player_methods};
+    static float camera_globals[16];
+    void *player_before = rope_player, *globals_before = *reinterpret_cast<void**>(dll + 0xc8f09c);
+    rope_player = someone, *reinterpret_cast<void**>(dll + 0xc8f09c) = camera_globals;
+    camera_player_methods[171] = reinterpret_cast<void*>(player_eyes);
+    camera_methods[3] = reinterpret_cast<void*>(set_view), camera_methods[6] = reinterpret_cast<void*>(kind_of_camera);
+    auto event = [&](int id, const char* options) {
+        reinterpret_cast<void(__fastcall*)(void*, void*, const void*, const void*, int, const char*)>(dll + 0x45580)(entity, nullptr, nullptr, nullptr, id, options);
+    };
+    auto frame = [&](float now) {
+        const float normal[9] = {0, -400, 60, 0, 170, 0, 60, 200, 0};
+        camera_globals[3] = now, std::memcpy(view, normal, sizeof(view)), step();
+    };
+    auto near_to = [](float a, float b) { return a - b < 0.1f && b - a < 0.1f; };
+    frame(10), event(0x139, "1.5 0 -250 -250"), frame(10.75f), check(camera_kind == -3 && near_to(view[1], -400), "a word less");
+    event(0x139, "1.5 0 -250 -250 -480"), frame(10.75f), check(camera_kind == 3 && looked_at == boss && near_to(view[1], -400) && near_to(view[4], 170), "starts where the camera was");
+    frame(11.5f), check(near_to(view[1], -475) && near_to(view[4], 130), "half way");
+    frame(20), check(near_to(view[0], 0) && near_to(view[1], -550) && near_to(view[2], 60) && near_to(view[4], 90), "behind the player, looking at the monster");
+    event(0x13a, "2 1"), check(camera_kind == -3 && near_to(view_set[4], 90), "the player goes on looking there");
+    frame(21), check(near_to(view[1], -475), "half way back"), frame(22), check(near_to(view[1], -400), "back");
+    event(0x13a, "2 1"), event(0x139, "0 30 -100 0 400"), frame(23), check(near_to(view[0], 30) && near_to(view[1], -500), "no nearer than the least distance");
+    boss_handle = 0x9999, frame(24), check(camera_kind == -3, "the monster is gone"), boss_handle = 0x1234, frame(30), check(near_to(view[1], -400), "back again");
+    rope_player = player_before, *reinterpret_cast<void**>(dll + 0xc8f09c) = globals_before;
 
     // The key hint.
     static void* vgui_methods[256];

@@ -93,7 +93,7 @@ class EventTest(unittest.TestCase):
         path = Path(tempfile.mkdtemp()) / 'server.dll'
         path.write_bytes(b'MZ\0\0AE_CL_PLAY_EFFECT\0junk AE_SNATCH_EVENT\0AE_partial')
         known = snc.known_events([path, path.with_name('missing.dll')])
-        ours = {e for e in known if e.startswith(('AE_WEAPON_', 'AE_HABITANT_', 'AE_COCOONGAUGE_', 'AE_ROPEDASH_', 'AE_NPC_ROPE_'))}  # client-native/include/anim_events.h
+        ours = snc.known_events([path.with_name('missing.dll')])  # client-native/include/anim_events.h and server-native/src
         self.assertIn('AE_WEAPON_PLAY_SEQUENCE', ours)
         self.assertEqual(known - ours, {'AE_CL_PLAY_EFFECT', 'AE_SNATCH_EVENT'})
 
@@ -418,6 +418,12 @@ class TextTest(unittest.TestCase):
                          {'scaleform/target_monster/quest_s3_ep7_saw_free_battle_target.tga',
                           'scaleform/client_portrait/quest_client_machina.tga',
                           'scaleform/target_monster/quest_x_target.tga'})
+
+    def test_a_status_effect_brings_what_it_draws_and_its_icon(self):
+        self.assertEqual(snc.status_files([{'Type': 'ghost_teleport', 'IconType': 'Status_dot1', 'Duration': 3,
+                                            'StartEFX': 'effects\\monster\\S3_ghost\\warning_spawn.efx', 'EndEFX': None},
+                                           {'Type': 'freeze_player_second_1', 'IconType': None, 'StartEFX': None}]),
+                         {'effects/monster/s3_ghost/warning_spawn.efx', 'scaleform/status_effect_icon/status_dot1.tga'})
 
     def test_text_repair_takes_the_na_english_of_the_korean_lines(self):
         def text(**lines):

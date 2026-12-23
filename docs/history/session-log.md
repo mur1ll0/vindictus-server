@@ -4696,3 +4696,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Verificação: servidor nativo 491 conferências, cliente nativo 342 classes de rede, 0 erradas; `test_stage_na_content`, `test_apply_lab_hfs`, `test_apply_lab_content_additions` 58; `test_stage_imports`, `test_story_lines` 40; `test_build_client_version` 12; `private_story` 1; `audit_monsters.py` `{}`. Logs em `.cache/verification/hk6`.
 - Cliente: BB-8 pendente. DLLs da receita: `client.dll` `1e2693fed9ccd777`, `server.dll` `82efbca803ae87f4`; cópia `6f2154e59a720fc2`.
 - Pendente / próxima ação: eventos da lista 4b e classes próprias dos chefes (inclui a sombra do Worm); depois a transformação e o interlúdio.
+
+## 2026-12-23 — HK7 eventos comuns e efeitos de estado dos chefes do NA
+- Feito: nas duas DLLs, `AE_SCALE_BONE_*` (`bone_scale`), `AE_CL_TEXTURE_TRANSITION`, `AE_CL_ENABLE_EFFECT`, câmera a distância regular (`entity_camera`), `AE_IGNORE_STUCK_SOLVE_VELOCITY`, teleporte do fantasma até quem ele marcou (`animation_events`); efeito `freeze_player` (servidor) com a aparência de gelo/pedra (`cc_player_look`, cliente); 21 efeitos de estado do NA no EP6/EP7 com EFX, ícones e textos (`status_effects` em `stage_additions.json`)
+- Verificação: servidor nativo 517 conferências, cliente nativo 342 classes de rede, 0 erradas; `test_stage_imports` 27, `test_stage_na_content` 26, `test_build_client_version` 12; `audit_monsters.py` `{}`; EP5, EP6 e EP7 preparados de novo. Logs em `.cache/verification/hk7`.
+- Cliente: itens novos no BB-7, pendente. DLLs da receita: `client.dll` `dc45047db8a468ad`, `server.dll` `d3a2d9803fb69dac`; cópia `b7203f83e4149dd5`. Ainda não publicado no laboratório.
+- Commits: este.
+- Pendente / próxima ação: Furymace (absorção de dano), classes próprias do Dullahan e dos demais chefes; depois a transformação e o interlúdio.

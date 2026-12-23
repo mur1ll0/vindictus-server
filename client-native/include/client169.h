@@ -33,6 +33,13 @@ inline int whole(float value) {
     __asm cvttss2si eax, value
 }
 
+// Square root, for the same reason.
+inline float root(float value) {
+    __asm sqrtss xmm0, value
+    __asm movss value, xmm0
+    return value;
+}
+
 // Field of a client structure whose full layout is not known yet.
 template <typename T>
 inline T& field(void* object, unsigned offset) {

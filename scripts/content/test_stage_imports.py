@@ -180,6 +180,23 @@ class WrittenTest(unittest.TestCase):
         with self.assertRaisesRegex(si.StageImportError, 'no template'):
             si.written_rows(db, {'status_effects': [{'Type': 'fall', 'template': 'none', 'set': {}}]})
 
+    def test_the_status_effects_of_a_content_come_from_the_na(self):
+        with closing(sqlite3.connect(':memory:')) as na, closing(base_db()) as db:
+            na.executescript('''CREATE TABLE QuestInfo (ID TEXT); CREATE TABLE QuestDifficultyInfo (QuestID TEXT, Difficulty INT);
+                CREATE TABLE QuestGoalInfo (ID INT, QuestID TEXT, Target TEXT); CREATE TABLE MonsterInfo (Identifier INT, Class TEXT, Variation TEXT, Difficulty INT);
+                CREATE TABLE StatusEffectGroupInfo (Type TEXT, Level INT, Duration INT, Effect1 TEXT, CasterSeparation INT);
+                INSERT INTO StatusEffectGroupInfo VALUES ('burn', 2, 5, 'poison', 0), ('burn', 1, 5, 'poison', 0), ('other', 1, 9, NULL, 0);''')
+            content = {'slug': 's3-ep7-test', 'quests': '(?!)', 'feature': 'S3EP7', 'status_effects': ['burn']}
+            cols, rows = si.select(na, db, content, [])['StatusEffectGroupInfo']
+            self.assertEqual([r[:2] for r in rows], [('burn', 1), ('burn', 2)])
+            with self.assertRaisesRegex(si.StageImportError, 'no status effect'):
+                si.select(na, db, {**content, 'status_effects': ['burn', 'none']}, [])
+            db.executescript('''CREATE TABLE StatusEffectGroupInfo (Type TEXT, Level INT, Duration INT, Effect1 TEXT);
+                                INSERT INTO StatusEffectGroupInfo VALUES ('burn', 1, 7, 'fire');''')
+            na.execute('CREATE TABLE _meta (key TEXT, value TEXT)')
+            self.assertEqual(si.converted(db, na, 'StatusEffectGroupInfo', 'S3EP7', set())[1],
+                             [('burn', 2, 5, 'poison'), ('other', 1, 9, None)])  # the 1.69's own row stays
+
     def test_sectors_entities_features_and_drops(self):
         db = base_db()
         rows = si.written_rows(db, SPEC)

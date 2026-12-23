@@ -20,7 +20,7 @@ import hfs
 MODEL_SUFFIXES = ('.mdl', '.vvd', '.dx90.vtx', '.dx80.vtx', '.sw.vtx')
 INDEX = 'hfs/E608DF10F284E19AB75FD7D0D8AE9CCF87831041.hfs'
 TEXTURE_PARAMS = re.compile(r'"\$(basetexture|bumpmap|basetexture2|detail|envmapmask|phongexponenttexture|lightwarptexture|'
-                            r'blendmodulatetexture|normalmap|iris|corneatexture|ambientoccltexture|selfillummask|tintmasktexture)"\s+"([^"]*)"',
+                            r'blendmodulatetexture|normalmap|transition_map|iris|corneatexture|ambientoccltexture|selfillummask|tintmasktexture)"\s+"([^"]*)"',
                             re.IGNORECASE)
 
 

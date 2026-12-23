@@ -72,6 +72,7 @@ KEYS = {
     'TitleInfo': ('ID',),  # the titles a storyline gives or a battle earns (content `titles`)
     'TitleGoalInfo': ('ID',),
     'TitleStatInfo': ('TitleID', 'Stat'),
+    'StatusEffectGroupInfo': ('Type', 'Level'),  # what the blows of its monsters give (content `status_effects`)
 }
 ITEM_TABLES = ('ItemClassInfo', 'EquipItemInfo')
 # Craft rows of a content's items (N95-6b): Combine Craft (the item and its parts), the craft-shop recipes
@@ -133,7 +134,7 @@ LAB_REGIONS = ('EN-EU', 'EN-EU-X-GM')
 # Written tables (stage_additions.json); the client has none of them but the last three.
 WRITTEN = ('Sectors', 'SectorGroupInfo', 'Entity', 'EntityAttribute', 'MonsterDropItemInfo', 'FeatureMatrix',
            'LevelUpExpInfo', 'StatusEffectGroupInfo')
-TABLES = tuple(KEYS) + WRITTEN
+TABLES = tuple(dict.fromkeys(tuple(KEYS) + WRITTEN))
 # Entity IDs of written sectors: ENTITY_BASE + SectorID * 1000 + position (the 1.69 tops at 25,598,990).
 ENTITY_BASE = 900_000_000
 MAX_ENTITIES = 999
@@ -348,6 +349,13 @@ def select(na: sqlite3.Connection, base: sqlite3.Connection, content: dict, era_
         for table in ('TitleGoalInfo', 'TitleStatInfo'):  # what earns the title and what it gives; a story's has neither
             cursor = na.execute(f'SELECT * FROM {table} WHERE TitleID IN ({",".join("?" * len(content["titles"]))}) ORDER BY ID', content['titles'])
             out[table] = ([c[0] for c in cursor.description], cursor.fetchall())
+    if content.get('status_effects'):
+        names = content['status_effects']
+        cursor = na.execute(f'SELECT * FROM StatusEffectGroupInfo WHERE Type IN ({",".join("?" * len(names))}) ORDER BY Type, Level', names)
+        cols = [c[0] for c in cursor.description]
+        out['StatusEffectGroupInfo'] = (cols, cursor.fetchall())
+        if lost := set(names) - {r[cols.index('Type')] for r in out['StatusEffectGroupInfo'][1]}:
+            raise StageImportError(f'{content["slug"]}: the NA has no status effect {sorted(lost)}')
     if content.get('items'):
         # Items of the content the laboratory classes can use, in a category the 1.69 knows (or one the content
         # maps to a 1.69 category, `category_map`).

@@ -7,6 +7,11 @@ namespace entity_camera {
 void follow(void* entity, const char* from, const char* to);
 void leave();
 
+// The camera goes to `ahead` and `right` of the player, no nearer than `least` to the sight of the entity, and looks at
+// it; it takes `time` seconds, there and back. With `turn` the player goes on looking the same way.
+void beside_player(void* entity, float time, float right, float ahead, float least);
+void leave_player(float time, bool turn);
+
 // First entity that has the attachment, or null.
 void* find(const char* attachment);
 

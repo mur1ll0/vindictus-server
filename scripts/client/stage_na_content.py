@@ -102,7 +102,9 @@ CONTENTS = {
                                           dullahan_fixes.VARIATIONS: dullahan_fixes.variations},
                                 # the weapon scripts whose CostumeType blocks name the level-95 weapon models
                                 'scripts': tuple(f'scripts/weapon_{w}.txt' for w in WEAPON_SCRIPTS + ('draker',))
-                                + ('scripts/shields.txt', 'scripts/player_costume.txt', 'scripts/weapon_bow_npc.txt'),
+                                + ('scripts/shields.txt', 'scripts/player_costume.txt', 'scripts/weapon_bow_npc.txt',
+                                   # what each status effect does: the two the 1.69 has no entry of (HK7)
+                                   'scripts/status_effect.txt'),
                                 # the plate armour (models/armor/devilsine) and the cloth armour and outfits (N95-6b);
                                 # the weapons of the priests and army kobolds of the free battles, named only by a
                                 # number in npc_variations.txt (weapon_sub_type, N95-7)
@@ -112,7 +114,8 @@ CONTENTS = {
                                           'models/weapon/_monster/etc/book_ice_spell*',
                                           'models/weapon/_monster/hammer/hammer_kobold3_footman*',
                                           'models/weapon/_monster/bow/bow_kobold3_bowman*'),
-                                'script_needles': {'scripts/player_costume.txt': ('models/armor/devilsine/',
+                                'script_needles': {'scripts/status_effect.txt': ('"freeze_player"', '"basic_poison12"'),
+                                                   'scripts/player_costume.txt': ('models/armor/devilsine/',
                                                                                  'models/armor/dullahan/')},
                                 # the Dullahan's sword has 3 trails over 6 attack points (18 slots): client.dll needs
                                 # patch_trail_slots.py, the 1.69 keeps 12 and closed when the weapon was created
@@ -602,7 +605,8 @@ def content_rows(slug: str, na_db: Path, base_db: Path) -> tuple[set[str], set[s
         tables = stage_imports.select(na, base, content, spec.get('era', []))
     cols, rows = tables.get('QuestInfo', ((), ()))
     quests = [(row[cols.index('ID')], row[cols.index('Client')]) for row in rows] if 'Client' in cols else []
-    return row_keys(rows for _, rows in tables.values()), quest_files(quests)
+    cols, rows = tables.get('StatusEffectGroupInfo', ((), ()))
+    return row_keys(rows for _, rows in tables.values()), quest_files(quests) | status_files(dict(zip(cols, r)) for r in rows)
 
 
 def quest_files(quests) -> set[str]:
@@ -612,6 +616,16 @@ def quest_files(quests) -> set[str]:
         out.add(f'scaleform/target_monster/{quest}_target.tga'.lower())
         if client:
             out.add(f'scaleform/client_portrait/quest_client_{client}.tga'.lower())
+    return out
+
+
+def status_files(rows) -> set[str]:
+    """NA files of status effects: what is drawn while each one begins, lasts and ends, and its icon."""
+    out = set()
+    for row in rows:
+        out |= {v.replace(chr(92), '/').lower() for v in row.values() if isinstance(v, str) and v.lower().endswith('.efx')}
+        if row.get('IconType'):
+            out.add(f"scaleform/status_effect_icon/{row['IconType']}.tga".lower())
     return out
 
 
