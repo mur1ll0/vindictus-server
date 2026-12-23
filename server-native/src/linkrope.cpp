@@ -1,6 +1,7 @@
 // CWeaponLinkrope of the NA server (180d3c7a0 to 180d3ea50) on the CWeaponHookshot of the 1.69.
 #include "../include/linkrope.h"
 #include "../include/habitant.h"
+#include "../include/sub_weapon_time.h"
 #include "../../client-native/include/rope_conditions.h"
 
 namespace {
@@ -652,6 +653,7 @@ REPLACE(40830690, void, __fastcall, (void* animation, void*)) {
     void* player = server_400cac90(animation, nullptr);
     if (!player || !is_player(player)) return;
     settle(player);
+    sub_weapon::look_at(player);
     Weapon* weapon = held(player);
     if (!weapon) return original_40830690(animation, nullptr);
     void* conditions = &field<unsigned char>(animation, STATES);

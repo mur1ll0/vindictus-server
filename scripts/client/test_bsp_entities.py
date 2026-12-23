@@ -33,16 +33,6 @@ class BspEntitiesTest(unittest.TestCase):
         self.assertEqual(b.value(actors['npc_delia'], 'target_csf_name'), 'csf/createcharacter_delia.csf')
         self.assertIsNone(b.with_creation_actors(out, 'delia', ('miri',)))
 
-    def test_a_supply_box_changes_its_item_and_nothing_else_moves(self):
-        box = '{\n"itemclass" "old_item"\n"targetname" "%s"\n"classname" "trigger_givesubweapon"\n}\n'
-        src = bsp(box % 'one' + box % 'two')
-        out = b.with_sub_weapon(src, 'old_item', 'a_longer_item', ('one',))
-        self.assertEqual(out[24:len(src)], src[24:])
-        self.assertEqual([b.value(x, 'itemclass') for x in b.blocks(b.entity_text(out))], [None, 'a_longer_item', 'old_item'])
-        self.assertIsNone(b.with_sub_weapon(out, 'old_item', 'a_longer_item', ('one',)))
-        with self.assertRaises(b.BspError):
-            b.with_sub_weapon(src, 'other_item', 'x')
-
     def test_a_map_without_the_donor_is_refused(self):
         with self.assertRaises(b.BspError):
             b.with_creation_actors(bsp(''), 'delia', ('miri',))

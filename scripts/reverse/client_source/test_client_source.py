@@ -156,6 +156,8 @@ class NativeTest(unittest.TestCase):
     @unittest.skipUnless(LAB.exists(), "needs the laboratory copy")
     def test_replacements_run_on_the_laboratory_dll_whose_header_is_full(self):
         before = LAB.read_bytes()
+        if Image(before).sections[-1].name == ".hsrc":
+            self.skipTest("the laboratory DLL already has our code")
         image, after = Image(before), Image(self.check(before, "lab"))
         self.assertEqual([s[:6] for s in after.sections[:-1]], [s[:6] for s in image.sections])
         for s in image.sections:  # Only the entries and pointers change.

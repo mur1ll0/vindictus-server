@@ -1,39 +1,33 @@
 // The ogre of the NA that takes the blows in (Furymace; CNPC_Ogre 180961fb0, 1809644a0, 180964e00, 180963da0 and
 // 180961dd0): for some seconds the damage becomes life and is counted. Past a limit the ogre breaks and pays for it; if
 // the time ends first, it gives all of it back in blasts, shared by the players alive.
-#include "../include/npc169.h"
+#include "../include/blast.h"
 #include "../../client-native/include/anim_events.h"
 
 namespace {
 using namespace npc;
+using blast::server_4003d580;
 
 SERVER(40115020, void, __fastcall, (void* target, void*, void* damage, const Vector* way, void* trace));  // Gives a blow
 SERVER(402cac40, void*, __fastcall, (void* damage, void*, void* by, void* from, float amount, int type));
-SERVER(402cad40, void*, __fastcall, (void* damage, void*, void* by, void* from, const Vector* force, const Vector* at, float amount, int type));
-SERVER(402c98b0, void, __fastcall, (void* damage, void*, const char* attack));
-SERVER(4003d580, void, __fastcall, (void* damage, void*));
 SERVER(4010ff30, void, __fastcall, (void* target, void*, void* damage));                       // Takes it
-SERVER(400f61a0, void*, __fastcall, (void* rules, void*));                                    // Of the damage around a place
-SERVER(400f6270, void, __fastcall, (void* rules, void*));
-SERVER(40767820, void*, __cdecl, (int* counts, void* damage, const Vector* center, float radius, void* from, void* rules, void* spared, unsigned mask));
 SERVER(40537ed0, void*, __fastcall, (void* player, void*));
 SERVER(4035faa0, void, __cdecl, (void* player, const char* what));                             // Counts for titles and quests
-SERVER_DATA(40f85c68, Vector);                                                                // Zero
 SERVER_DATA(40e11178, unsigned char);                                                         // Names of CNPC_Ogre
 SERVER_DATA(40cf4fb4, int);                                                                   // Its last event
 
 constexpr int PLACE = 18, UNTOUCHABLE = 387, OGRES = 16;
-constexpr unsigned AMOUNT = 0x30, REACHES_ALL = 0x81, SOLID = 0x80002080;
+constexpr unsigned AMOUNT = 0x30;
 
 enum : int { SCHED_ABSORB = FIRST_SCHEDULE, TASK_DURING = FIRST_TASK, TASK_END, COND_FAILED = FIRST_CONDITION, COND_START, COND_FINISH, COND_NEW_SCHEDULE = 0x24 };
-int during, given_back, broken, set_absorb, blast;
+int during, given_back, broken, set_absorb, explosion;
 
 constexpr Named SCHEDULES[] = {{"SCHED_OGRE_ABSORB_DAMAGE", SCHED_ABSORB}};
 constexpr Named TASKS[] = {{"TASK_OGRE_ABSORB_DAMAGE_DURING", TASK_DURING}, {"TASK_OGRE_ABSORB_DAMAGE_END", TASK_END}};
 constexpr Named CONDITIONS[] = {{"COND_OGRE_ABSORB_DAMAGE_FAILED", COND_FAILED}, {"COND_OGRE_ABSORB_DAMAGE_START", COND_START}, {"COND_OGRE_ABSORB_DAMAGE_FINISH", COND_FINISH}};
 constexpr Number ACTIVITIES[] = {
     {"ACT_HEROES_OGRE_ABSORB_DAMAGE_DURING", &during}, {"ACT_HEROES_OGRE_ABSORB_DAMAGE_RETURN", &given_back}, {"ACT_HEROES_OGRE_ABSORB_DAMAGE_FAIL", &broken}};
-constexpr Number EVENTS[] = {{"AE_OGRE_SET_ABSORB_DAMAGE", &set_absorb}, {"AE_OGRE_ABSORB_DAMAGE_EXPLOSION", &blast}};
+constexpr Number EVENTS[] = {{"AE_OGRE_SET_ABSORB_DAMAGE", &set_absorb}, {"AE_OGRE_ABSORB_DAMAGE_EXPLOSION", &explosion}};
 constexpr const char* TEXTS[] = {
     "\n\tSchedule\n\t\tSCHED_OGRE_ABSORB_DAMAGE\tTasks\t\tTASK_OGRE_ABSORB_DAMAGE_DURING\t0\t\tTASK_OGRE_ABSORB_DAMAGE_END\t0\tInterrupts\n"};
 
@@ -74,21 +68,9 @@ void stop(Absorbing* a) {
 }
 
 void explode(void* self, float each, float radius, const char* attack) {
-    const Vector* center = ask<const Vector*>(self, PLACE);
-    alignas(8) unsigned char damage[0x140], rules[0x40];
-    server_400f61a0(rules, nullptr);
-    constexpr bool WHO[] = {false, false, true, true, false, false, false, false, false, false, true, true};  // Enemies only, as strong far as near
-    for (unsigned i = 0; i < sizeof(WHO); ++i) field<bool>(rules, i) = WHO[i];
-    field<bool>(rules, 0x29) = true;
-    server_402cad40(damage, nullptr, self, self, &data_40f85c68, center, 1.0f, 0);
-    server_402c98b0(damage, nullptr, attack);
-    field<bool>(damage, REACHES_ALL) = true;
-    int counts[5];
     shared = each;
-    server_40767820(counts, damage, center, radius, self, rules, self, SOLID);
+    blast::around(self, ask<const Vector*>(self, PLACE), radius, attack);
     shared = 0.0f;
-    server_4003d580(damage, nullptr);
-    server_400f6270(rules, nullptr);
 }
 
 void on_blast(void* self, const Absorbing& a, const anim_event::Words& words) {
@@ -119,7 +101,7 @@ REPLACE(4048f9d0, void, __fastcall, (void* self, void*, const anim_event::Event*
         a.healed = words.number(1), a.paid = words.number(2), a.seconds = words.number(3);
         server_4002e6e0(self, nullptr, COND_START);
         server_4002e6e0(self, nullptr, COND_NEW_SCHEDULE);
-    } else if (event && event->id == blast) {
+    } else if (event && event->id == explosion) {
         const anim_event::Words words(event->options);
         const Absorbing* a = find(self);
         if (a && words.count() > 2) on_blast(self, *a, words);
@@ -199,7 +181,7 @@ SLOT(40b672dc, void, __fastcall, (void* self, void*, const int* task)) {  // 474
     complete_task(self);
     stop(a);
     if (!in_time) return;
-    alignas(8) unsigned char damage[0x140];
+    alignas(8) unsigned char damage[blast::DAMAGE_SIZE];
     server_402cac40(damage, nullptr, self, self, a->paid * a->taken, 0);
     server_4010ff30(self, nullptr, damage);
     server_4003d580(damage, nullptr);

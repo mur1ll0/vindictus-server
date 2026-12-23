@@ -38,25 +38,20 @@ Relato 20/12 (depois da correção acima, ainda sem clique): a causa real era o 
 Relato 20/12 (região abre, fase não parte): "Daily trip count exceeded" em todas as raids. Causa: a progressão pelo painel contava uma viagem de cada raid concluída (`PlayCount` 1), e o Lugh e o Eochaid têm `MaxPlayCount` 1 sem linha de `QuestPeriodInfo`, então a contagem não zera nunca (o Regina zera a cada 24 h). Corrigido: a progressão do painel não conta viagem das fases com limite, e o painel ganhou **Ajustes de jogo → Missões** (`Event_PlayCount_Unlimited` liga raids sem limite; `Event_PlayCount_Plus` soma viagens). Para a MiriLab, que já tem as viagens contadas: ligar "Raids sem limite diário" = 1 e salvar.
 Limites conhecidos: sem montaria, escalada, balistas e ponto fraco (classe substituta); os objetivos de bônus `weakpoint_break` e `armorbroken` podem não disparar. Se o cliente fechar ao nascer o chefe, guardar o relatório de `Documents\Vindictus EU GM\Report Error` e parar aqui.
 
-### N95-2d — Eochaid: fase de infecção, ganchos e dano da terceira barra (relato de 21/12)
-Pré-condição: cópia do cliente com as correções da camada de conteúdo (`scripts/client/eochaid_fixes.py`; aplicadas na cópia de laboratório em 21/12 por `apply_lab_content_additions.py --apply`; pelo launcher, a versão do cliente seguinte à 7); personagem de nível ≥ 80; raids sem limite diário ligadas no painel.
-- [ ] Bater até ele perder 2 barras (abaixo de 80 % de vida) → a animação de infecção toca **uma vez**, a mensagem "Infected Creature takes over Yohaad…" e "Chain Hooks have been supplied…" aparecem e ele volta a atacar (golpes do modo infectado); nunca fica parado tomando dano.
-- [ ] Ir a um dos dois baús rachados com luz (perto de (-923, 195) e (890, -2159) no mapa) → pega 3 Chain Hooks (`hookshot_eochaid_normal`) no subarma; o baú volta a dar ganchos 10 s depois.
-- [x] Lançar o gancho no olho da infecção → nada (relato de 22/12). Não era erro do jogador: ver N95-2e, que troca o gancho por lança.
-- [ ] Ao sobrar 3 barras (30 %) → segunda animação (uma vez), mensagem "The power of the Infected Creature has gotten stronger…", ataque 25 % maior; ele segue atacando até morrer.
-- [ ] Dano "invisível": o cone do olho (`eochaid_attack_big_eye`, 1.650 unidades, não esquivável, envenena até 3 níveis por 15 s; também no fim do salto para trás do modo infectado) → relatar se o veneno aparece no HUD.
-Causa do relato: no 1.69 o modo `mode_change_lv1` só saía abaixo de 30 % de vida; quem encerra a infecção é o evento nativo `AE_EOCHAID_FORCE_AI_MODE`, que a classe substituta ignora. Os baús 1 e 2 só eram ligados aos 30 %. Correção: saída pela própria animação (como no NA e no `mode_change_lv2` do 1.69) e baús ligados também no começo da infecção.
-Limites conhecidos (N95-8): sem escalada, montaria, quebra do ponto fraco com queda, balistas do céu nem pele infectada (o olho não aparece, `AE_CL_TEXTURE_TRANSITION` não existe no 1.69). A quebra do ponto fraco com queda passou a existir por dados em 22/12 (N95-2e).
-
-### N95-2e — Eochaid: arrancar a infecção com a lança (relato de 22/12)
-Pré-condição: cópia com `eochaid_fixes.py` de 22/12 (mapa `3_19`, `npc_variations.txt` e os dois scripts de animação do Eochaid); personagem de nível ≥ 80; raids sem limite diário ligadas.
-- [ ] Bater até a infecção (abaixo de 80 % de vida) → os dois baús com luz ligam. Pegar um baú → a subarma é a **lança** "Judgment of the Goddess" (`javelin_piercing_catacomb`), não o gancho. A mensagem do jogo continua falando em Chain Hook.
-- [ ] Mirar o olho da infecção (no pescoço dele) e arremessar → a infecção quebra: ele cai (animação de uns 12 s) e volta aos golpes de antes da infecção. Anotar **quantas lanças** foram precisas.
-- [ ] Depois de levantar, os baús ficam desligados; uns 90 s depois ele se infecta de novo e os baús voltam. Repetir a quebra.
-- [ ] Abaixo de 30 % → segunda infecção; a lança também quebra.
-- [ ] Efeito colateral a observar: infectado, ele agora pode ser derrubado por dano de queda (antes era imune). Relatar se cair com frequência demais.
-Causa (lida no `server.dll`): o gancho entrega o acerto ao chefe por uma função da classe dele (posição `0x6b4` da tabela); só `CNPC_Glasgavelen`, `CNPC_Lavasat` e `CNPC_Zecallion` a têm, e na classe substituta ela é vazia. A lança usa o caminho genérico das algemas do `npc_ancient_glasgavelen` (`3_11`).
-Limite conhecido: a infecção não se solta como objeto (`AE_WEAKPOINT_EVENT`) nem some do modelo.
+### N95-2d — Eochaid com a classe do NA: infecção, gancho, escalada, montaria e pedras do céu (HK10)
+Pré-condição: DLLs da cópia com o HK10 (`server.dll` da receita `7201b3f0b5315904`) **e** o conteúdo do EP5 preparado em 23/12, aplicados juntos (cliente e servidor da mesma cópia); personagem de nível ≥ 80; raids sem limite diário ligadas no painel. Substitui os passos N95-2d, 2e (lança) e 2g de 21 e 22/12: o contorno por lança saiu.
+- [ ] Bater até abaixo de 70 % de vida → ele se infecta: as animações de andar, virar e apanhar mudam, a pele muda e aparece o parasita no pescoço. Ele não fica parado tomando dano.
+- [ ] Infectado, ele corre até o ponto do salto, pula e se pendura no penhasco. Passar pela área da escalada entrega **1 gancho pesado** (`hookshot_eochaid`), que some depois de 120 s.
+- [ ] Com ele pendurado, ir às costas dele → tecla E na tela; apertar → o personagem se segura nas costas (até 9 jogadores) e a câmera muda. Apertar de novo → solta e cai num ponto seguro.
+- [ ] Lançar o gancho pesado no parasita e **manter a corda esticada** → o parasita sai do pescoço e voa como objeto, ele cai do penhasco e fica no chão um tempo. Soltar a corda antes não vale. Anotar quantos ganchos foram precisos.
+- [ ] Quem está nas costas quando ele se sacode → é jogado longe, sem travar o personagem.
+- [ ] Enquanto ele está no penhasco → caem pedaços de prédio do céu, um a cada 1,5 s, com sombra no chão antes. A primeira rodada passa pelos 11 pontos sem repetir. No chão explodem, tremem a tela e soltam uma onda; no jogador, só a explosão.
+- [ ] Golpe da cauda que agarra → o jogador preso é atirado para cima e explode ao cair, ferindo quem está perto; se os outros o soltarem antes, não explode.
+- [ ] Vida baixa → ele se infecta de novo; repetir a retirada. Ao morrer, as pedras param e ninguém fica preso nas costas.
+- [ ] Dano "invisível" do cone do olho (`eochaid_attack_big_eye`, 1.650 unidades, envenena até 3 níveis por 15 s) → relatar se o veneno aparece no HUD.
+- **Pare e relate** se o cliente fechar ao nascer o chefe, ao pular, ao montar ou ao cair a primeira pedra; guardar o relatório de queda.
+Diferença mantida do mapa do 1.69: o gancho pesado dura 120 s (180 s no mapa do NA).
+Voltar atrás: `git revert` do HK10, preparar o EP5 de novo e reaplicar as DLLs.
 
 ### N95-2f — Eochaid: monstrinhos de infecção (relato de 22/12)
 Pré-condição: `server.dll` da cópia `8fc201fc…` (entidade `npc_worm`); fechar o jogo antes de aplicar.
@@ -65,10 +60,6 @@ Pré-condição: `server.dll` da cópia `8fc201fc…` (entidade `npc_worm`); fec
 - [ ] Três usos seguidos do golpe → o cliente não fecha e os vermes não se acumulam.
 - [ ] Se o cliente fechar quando o verme nascer: guardar o relatório de queda e parar.
 Causa: o 1.69 já tinha projétil, roteiro, golpe, modelo e linha de monstro (`MonsterInfo` 825); faltava só a entidade `npc_worm`.
-
-### N95-2g — Eochaid: escalada e montaria (relato de 22/12, **não disponível**)
-- [ ] Só observar: infectado, ele pode tocar a animação do pulo (`eochaid_pm_attack_climb_start`) → cai de volta e segue lutando. Não se pendura na parede, não derruba pedras e a tecla E nas costas dele não faz nada.
-No NA: ele salta para a parede, a mensagem "Approach Eochaid to get on its back." aparece, quem está nas costas monta (E) e a câmera muda; depois ele cai e joga os jogadores fora. O salto, a pendura, a montaria e a câmera são código das classes nativas do chefe, do jogador e do cliente; não há correção por dados.
 
 ### N95-2c — Limite de viagens das raids no painel
 Pré-condição: servidor e painel com a aba **Ajustes de jogo → Missões** (Docker reconstruído); personagem com a raid do Lugh já feita hoje (ou a MiriLab, com as viagens contadas pela progressão antiga).

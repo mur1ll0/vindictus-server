@@ -11,6 +11,8 @@ except for the insertions, so the result is the original file plus the class's l
 
 A needle between quotes (`"goblin3_attack_jump"`) is the exact name of a block: it adds that block when the 1.69 has
 none of the name, and nothing else that only mentions it.
+
+A needle after `=` (`=npc_eochaid`) is a block taken whole from the NA: the 1.69's one of the same name gives its place.
 """
 from __future__ import annotations
 import re
@@ -109,10 +111,11 @@ def _indent(text: bytes, at: int) -> bytes:
 def merge(base: bytes, source: bytes, needles: tuple[str, ...]) -> tuple[bytes, dict]:
     """Returns the 1.69 file with the class's NA nodes added, and a report (added blocks and lines,
     conflicts as key paths)."""
-    wanted = tuple(n.lower().encode('latin-1') for n in needles if not n.startswith('"'))
-    named = {n.lower().strip('"') for n in needles if n.startswith('"')}
+    wanted = tuple(n.lower().encode('latin-1') for n in needles if n[0] not in '"=')
+    replaced = {n.lower()[1:] for n in needles if n.startswith('=')}
+    named = {n.lower().strip('"') for n in needles if n.startswith('"')} | replaced
     base_root, source_root = parse(base), parse(source)
-    inserts: list[tuple[int, bytes]] = []
+    inserts: list[tuple[int, int, bytes]] = []  # start and end of what the bytes take the place of
     report = {'blocks': 0, 'lines': 0, 'conflicts': []}
 
     def walk(base_node: Node, source_node: Node, path: tuple[str, ...]):
@@ -133,6 +136,10 @@ def merge(base: bytes, source: bytes, needles: tuple[str, ...]) -> tuple[bytes, 
                 target = next((n for n in same if n.block), None)
                 if target is None:
                     added.append(child)
+                elif child.key.lower() in replaced:
+                    if base[target.start:target.end] != source[child.start:child.end]:
+                        inserts.append((target.start, target.end, source[child.start:child.end]))
+                        report['blocks'] += 1
                 else:
                     walk(target, child, path + (child.key,))
             else:
@@ -158,10 +165,10 @@ def merge(base: bytes, source: bytes, needles: tuple[str, ...]) -> tuple[bytes, 
             start = _line_start(source, node.start)
             chunk += source[start:node.end] + b'\r\n'
             report['blocks' if node.block else 'lines'] += 1
-        inserts.append((at, bytes(chunk)))
+        inserts.append((at, at, bytes(chunk)))
 
     walk(base_root, source_root, ())
     out = bytearray(base)
-    for at, chunk in sorted(inserts, key=lambda i: i[0], reverse=True):
-        out[at:at] = chunk
+    for start, end, chunk in sorted(inserts, key=lambda i: i[0], reverse=True):
+        out[start:end] = chunk
     return bytes(out), report

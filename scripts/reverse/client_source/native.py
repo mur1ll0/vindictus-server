@@ -179,9 +179,16 @@ class Builder:
         rva = int(m[2], 16) - BASE
         if m[1] == "slot":
             rva = self.pointed(rva)
+        reached = rva  # The furthest place the function jumps to: past it, a jump is its end.
         for insn in masm.decoder(False).disasm(self.source.read(rva, 0x4000), rva):
             if insn.mnemonic == "int3":
                 return  # Ends in a jump: nothing to compare with.
+            if insn.mnemonic.startswith("j"):
+                inside = insn.op_str.startswith("0x") and rva <= int(insn.op_str, 16) < rva + 0x4000
+                if inside:
+                    reached = max(reached, int(insn.op_str, 16))
+                elif insn.mnemonic == "jmp" and insn.address + insn.size > reached and insn.op_str.startswith("0x"):
+                    return
             if insn.mnemonic == "ret":
                 popped = insn.operands[0].imm if insn.operands else 0
                 if popped != declared:

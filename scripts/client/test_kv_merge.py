@@ -42,6 +42,17 @@ class MergeTest(unittest.TestCase):
         self.assertEqual(report['conflicts'], [])
         self.assertIn(b'"wave"\t"miri_b.wav"\r\n}', out)
 
+    def test_a_block_can_take_the_place_of_the_old_one(self):
+        base = b'"all"\r\n{\r\n\t"one"\r\n\t{\r\n\t\t"old"\t"1"\r\n\t}\r\n\t"two"\r\n\t{\r\n\t}\r\n}\r\n'
+        source = b'"all"\r\n{\r\n\t"one"\r\n\t{\r\n\t\t"new"\t"2"\r\n\t}\r\n\t"two"\r\n\t{\r\n\t\t"new"\t"3"\r\n\t}\r\n}\r\n'
+        out, report = kv_merge.merge(base, source, ('new_thing', '=one'))
+        self.assertEqual(out, base.replace(b'"old"\t"1"', b'"new"\t"2"'))
+        self.assertEqual(report['blocks'], 1)
+        self.assertEqual(kv_merge.merge(out, source, ('new_thing', '=one'))[0], out)
+        alone = kv_merge.merge(b'"all"\r\n{\r\n}\r\n', source, ('=one',))[0]
+        self.assertIn(b'"new"\t"2"', alone)
+        self.assertNotIn(b'"3"', alone)
+
     def test_unbalanced_files_are_refused(self):
         with self.assertRaises(kv_merge.MergeError):
             kv_merge.parse(b'"a"\r\n{\r\n')

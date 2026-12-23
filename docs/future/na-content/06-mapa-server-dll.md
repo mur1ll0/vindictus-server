@@ -341,7 +341,7 @@ Todos derivam de `CHeroes_AI_BaseActor`. "Além do comum" é o código próprio 
 - **Worm**: tipo `0x6f` (idem) e, ao nascer (`1808aa760`), dois efeitos visuais: sem sombra (`0x50`).
 - **Ghost**: uma condição e uma agenda de fusão (`COND_GHOST_FUSION`, `SCHED_GHOST_FUSION`).
 - **Dullahan**: agendas de espírito, selo, escudo e volta ao centro; usa o medidor `CocoonGauge` da Abominação.
-- **Eochaid**: agendas de escalada e quebra do ponto fraco, controle de agarrão próprio (`SnatchControllerEochaid`), flecha de cenário (`CEochaidEnvArrow`) e câmera (`cl_eochaid_cam_on`).
+- **Eochaid**: agendas de escalada e quebra do ponto fraco, controle de agarrão próprio (`SnatchControllerEochaid`), flecha de cenário (`CEochaidEnvArrow`) e câmera (`cl_eochaid_cam_on`). Escrita no 1.69 em `server-native/src/eochaid.cpp` e `sky_arrow.cpp` (HK10).
 
 ## 7. O que escrever, e em que ordem
 

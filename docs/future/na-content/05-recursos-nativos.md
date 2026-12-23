@@ -79,9 +79,11 @@ O preparador retira do roteiro o evento que nenhuma das DLLs do 1.69 tem (`strip
 
 **Feito (HK9):** `AE_DULLAHAN_*` e `AE_GHOST_MOVE_TO_DULLAHAN`, nas classes próprias do Dullahan e da alma (`server-native/src/dullahan.cpp`) e na bomba de alma (`spirit_bomb.cpp`: quica no corpo, explode na cabeça). O cliente não precisou de nada: a câmera da tempestade usa `cc_camera_to_entity_attachment_on/off`, que o 1.69 já tem.
 
+**Feito (HK10):** `AE_EOCHAID_*`, `AE_WEAKPOINT_EVENT` e `AE_SET_LOSE_DAMAGE_AFTER_SEQUENCE`, na classe própria do Eochaid (`server-native/src/eochaid.cpp`: infecção, gancho, escalada, montaria, agarrão da cauda); as pedras do céu, `eochaid_env_arrow` e `cc_env_ballista_manager_regist_in_eochaid(_end)` (`sky_arrow.cpp`); `cc_set_sub_weapon` e `cc_set_sub_weapon_time` (`sub_weapon_time.cpp`).
+
 Não há o que trazer: `AE_HEROES_CLEAR_TARGETS`, `AE_REMOVE_UNTHROWN_PROJECTIL` e `AE_MODIFY_HITBOX_ATTACK_GROUP` (sem sufixo) também não existem nas DLLs do NA; `AE_WEAKPOINT_EVENT` e `AE_SET_LOSE_DAMAGE_AFTER_SEQUENCE` só têm tratamento no Eochaid do NA, e o Dullahan os ignora lá também; `AE_LOCK_SEQUENCE_MOVE_AXIS` só vale para jogador; `AE_HEROPATH_BEGIN_GUIDE_TO_ALL` é do tutorial "Hero's Path", fora desta história. `AE_CL_play_EFFECT` funciona: o registro de nomes não diferencia maiúsculas.
 
-Comandos de mapa ainda sem par: `creta_group_wake` (`3_22d`, `3_22e`, `3_22f` e as noturnas, EP4) e `cc_set_sub_weapon_time` (`3_19_ex`).
+Comandos de mapa ainda sem par: `creta_group_wake` (`3_22d`, `3_22e`, `3_22f` e as noturnas, EP4).
 
 ## 5. Substitutos postos antes desta regra
 
@@ -89,8 +91,7 @@ Estão no jogo e **não são** o comportamento do NA:
 
 | Onde | O que foi feito no lugar | O que seria o do NA |
 |---|---|---|
-| Eochaid, Morbus, Death Freeze, Priest, Worm | classe `CNPC_NormalMonster` (`patch_npc_entities.py`) | a classe própria de cada um |
-| Infecção do Eochaid | ponto fraco quebrado por lança ou bomba (`eochaid_fixes.py`) | o gancho (`hookshot`) chama uma função da classe do chefe |
+| Morbus, Death Freeze, Priest, Worm | classe `CNPC_NormalMonster` (`patch_npc_entities.py`) | a classe própria de cada um |
 | Mapas do EP4 | falta `creta_group_wake`; as Cretas de pedra ficam fora da contagem das salas | o grupo acorda pelo comando |
 
 Além disso, **todo** setor é reconstrução: o cliente do NA não traz a tabela `Sectors`.

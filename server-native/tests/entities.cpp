@@ -293,6 +293,8 @@ static void journey() {
 #include "animation_events.h"
 #include "furymace.h"
 #include "dullahan.h"
+#include "eochaid.h"
+#include "sky_arrow.h"
 
 int main(int argc, char** argv) {
     if (argc != 3) return 2;
@@ -356,6 +358,10 @@ int main(int argc, char** argv) {
     furymace();
     std::fflush(stdout);
     headless_knight();
+    std::fflush(stdout);
+    dragon_of_the_cliff();
+    rubble_from_the_sky();
     std::printf("%d checks, %d wrong\n", count, wrong);
+    std::fflush(stdout);
     return wrong != 0;
 }

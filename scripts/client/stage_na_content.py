@@ -31,7 +31,6 @@ import sys
 import zipfile
 from pathlib import Path
 
-import eochaid_fixes
 import kv_merge
 import mdl_v45_to_v44
 import named_blocks
@@ -63,8 +62,11 @@ WEAPON_SCRIPTS = ('longsword', 'hammer', 'dualsword', 'dualspear', 'staff', 'scy
 CONTENTS = {
     's3-ep5-ben-chenner-eochaid': {'keywords': ('eochaid', 'morbus'), 'maps': ('3_19_ex',),
                                    'needles': ('eochaid', 'morbus'), 'text': ('s3_ep5', 'eochaid', 'morbus'),
-                                   # NA files rewritten for the substitute class (path -> function; None = as it is)
-                                   'fixes': {eochaid_fixes.MAP_HARD: eochaid_fixes.supply_map}},
+                                   # his class is the NA's (server-native/src/eochaid.cpp): so are his modes and moves
+                                   'as_na': {VARIATIONS: ('npc_eochaid',)},
+                                   'replace': tuple(f'models/monster/eochaid/{name}' for name in (
+                                       '_eochaid_attack_motion.txt', '_eochaid_common_motion.txt',
+                                       '_anim/eochaid_attack_motion.mdl', '_anim/eochaid_common_motion.mdl'))},
     # Abomination gear only (N95-6b, 2026-12-21): its weapons and shields (`*_s3_ep6` models) and its plate, cloth
     # armour and outfits (models/armor/eochaid, the NA's name for the S3 chapter 2 armour).
     # N95-8c, HK3 (2026-12-23): the eight battles of the caves and their maps. HK6: the raid (3_21), its scene, the
@@ -714,6 +716,19 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
                     for model in weapon_entry(na[script].read_bytes(), kind):
                         queue += [model] if model in na and model not in lab else []
                         needles.setdefault(script, set()).add(Path(model).stem)
+    replacing: dict[str, bytes] = {}
+    for rel in sorted(p for p in na if any(fnmatch.fnmatchcase(p, g) for g in spec.get('replace', ()))):
+        data = na[rel].read_bytes()
+        if rel.endswith('.vtf'):
+            data = texture_standard.standardize(data)
+        if is_event_script(rel):
+            if known:
+                data, removed = without_unknown_events(data, known)
+                if removed:
+                    stripped[rel] = sorted(set(removed))
+            words |= named_blocks.event_words(data)
+            queue += [n for n in event_effects(data) + named_blocks.includes(data) if n in na and n not in lab]
+        replacing[rel] = data
     named: dict[str, dict[bytes, bytes]] = {}
     while True:
         if not queue:
@@ -774,9 +789,8 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
             else:
                 missing.add(need)
     replaces = []
-    for rel in sorted(p for p in na if any(fnmatch.fnmatchcase(p, g) for g in spec.get('replace', ()))):
+    for rel, data in replacing.items():
         source = na[rel].read_bytes()
-        data = texture_standard.standardize(source) if rel.endswith('.vtf') else source
         target = out / 'replace' / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         if not target.is_file() or sc.sha256(target.read_bytes()) != sc.sha256(data):
@@ -816,7 +830,7 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
             trail_overflows[rel] = over
         merges.append({'path': rel, 'source': na[rel].relative_to(na_root).as_posix(), 'source_sha256': sc.sha256(source),
                        'needles': (list(spec.get('script_needles', {}).get(rel, spec['needles'])) if rel in shared else [])
-                       + sorted(needles.get(rel, ()))})
+                       + sorted(needles.get(rel, ())) + [f'={name}' for name in spec.get('as_na', {}).get(rel, ())]})
     text_needles = tuple(spec.get('text', ())) + tuple(f'{c}_{v}' for c, vs in (monsters or {}).items() for v in (vs or ()))
     tokens = (content_text(na[TEXT_SOURCE].read_bytes(), text_needles, text_keys or frozenset())
               if TEXT_SOURCE in na and (text_needles or text_keys) else {})

@@ -6,9 +6,6 @@ npc_character_create_select moves to the select point. It has the eleven 1.69 cl
 same entity for the Miri (`npc_miri`, csf/createcharacter_miri.csf). with_creation_actors copies the donor
 class's actor block with the class name changed and writes the grown entity lump at the end of the file, so
 every other lump (and the absolute offsets inside the game lump) stays where it was.
-
-with_sub_weapon changes the item a map's supply boxes give (N95: the NA raids' items the 1.69 has no weapon
-or no boss class for, eochaid_fixes.py), the same way.
 """
 from __future__ import annotations
 
@@ -18,7 +15,6 @@ import struct
 HEADER_LUMPS = 8  # ident, version, then 64 lumps of (offset, length, version, fourCC)
 ENTITIES = 0
 ACTOR = 'npc_character_creation_actor'
-SUB_WEAPON_TRIGGER = 'trigger_givesubweapon'
 
 
 class BspError(ValueError):
@@ -69,19 +65,3 @@ def _with_entity_text(bsp: bytes, text: str) -> bytes:
     out = bytearray(bsp + b'\0' * (-len(bsp) % 4))
     struct.pack_into('<ii', out, HEADER_LUMPS + 16 * ENTITIES, len(out), len(grown))
     return bytes(out + grown)
-
-
-def with_sub_weapon(bsp: bytes, old: str, new: str, names: tuple[str, ...] | None = None) -> bytes | None:
-    """The map whose supply boxes (SUB_WEAPON_TRIGGER, only those named `names` when given) give `new` instead
-    of `old`; None when they already do."""
-    text = entity_text(bsp)
-    boxes = [b for b in blocks(text) if value(b, 'classname') == SUB_WEAPON_TRIGGER
-             and (names is None or value(b, 'targetname') in names)]
-    found = {value(b, 'targetname') for b in boxes if value(b, 'itemclass') in (old, new)}
-    if not found or (names is not None and found != set(names)):
-        raise BspError(f'The map has no {SUB_WEAPON_TRIGGER} of {old} (found {sorted(found, key=str)}).')
-    changed = text
-    for block in boxes:
-        if value(block, 'itemclass') == old:
-            changed = changed.replace(block, re.sub(r'("itemclass"\s+)"%s"' % re.escape(old), r'\1"%s"' % new, block))
-    return None if changed == text else _with_entity_text(bsp, changed)

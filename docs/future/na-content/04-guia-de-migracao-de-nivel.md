@@ -69,7 +69,7 @@ Cada peça diz o que é dado do NA, o que é escrito à mão e onde fica.
 ### 3.4 Classes de monstro que o 1.69 não tem
 
 - Caminho A (classe substituta): `scripts/client/patch_npc_entities.py` registra o nome da entidade do NA sobre `CNPC_NormalMonster` numa cópia do `server.dll`. O monstro anda, usa os golpes do roteiro e morre; as mecânicas próprias não existem. Já registradas: `npc_eochaid`, `npc_morbus`, `npc_deathfreeze`, `npc_priest`, `npc_dullahan`, `npc_ghost`.
-- Caminho B (mecânicas próprias) é etapa separada, uma mecânica por vez. Quando a mecânica falta e trava a luta, contornar por dado (exemplo: `eochaid_fixes.py`, a infecção do Eochaid sai pela animação).
+- Caminho B (mecânicas próprias) é etapa separada, uma mecânica por vez. Quando a mecânica falta e trava a luta, escrever a classe do NA em C++ (exemplos: `server-native/src/dullahan.cpp` e `eochaid.cpp`); contorno por dado só com o aceite do operador.
 - Cada raid da faixa 100 pede uma classe nova (`npc_claire`, `npc_elculous`, `npc_macha`, `npc_agares`, `npc_lughlamhfada2`, `npc_selren`, `npc_marject`, `npc_aidan`): registrar todas na mesma passada do patch e conferir o resultado em `DLL_RESULTS` da receita.
 - Nunca iniciar análise de binário inteiro das DLLs; ler só as funções necessárias.
 
@@ -183,7 +183,7 @@ py -3.13 scripts/client/apply_lab_content_additions.py --client-copy .cache/play
 | Battle Info com "You may discover new content…" e sem imagem | a personagem recebeu a missão com `AutoReveal` desligado; `revealed` 0 ficou gravado | ligar `AutoReveal` antes; corrigir as linhas já gravadas | `game_quests.revealed` |
 | Painel recusa subir a personagem ao teto ("fora do perfil") | o Rust exigia linha de EXP no nível-teto; o original devolve 0 | nível sem linha vale 0 | `minimum_character_list.rs` |
 | Ícone "?" e custo 0 numa maestria depois de evoluir | ranks com `Feature` desconhecida eram descartados; o cliente espera a sequência | manter como `Disable` | `class_imports.py` (`CLOSED_TABLES`) |
-| Chefe travado numa animação de mecânica | a classe substituta não tem a mecânica | sair pela animação, por dado | `eochaid_fixes.py` |
+| Chefe travado numa animação de mecânica | a classe substituta não tem a mecânica | a classe do NA em C++, com os eventos de modo dela | `server-native/src/eochaid.cpp` |
 | Chefe não nasce depois da cena de abertura | a cena `maps/vcd/*_start.vcd` não foi copiada | declarar em `files` | `CONTENTS[...]['files']` |
 | Árvore do servidor diferente da cópia de laboratório | imagem `client-builder` antiga rodou a receita velha | reconstruir a imagem antes do trabalho `content` | `compose.yaml` |
 | Painel só acha a arma do chefe; armaduras importadas sem nome | a lista de nomes do painel lia só o texto do 1.69 e das classes importadas | incluir os textos dos conteúdos preparados | `export_item_names.staged_entries` |
@@ -200,8 +200,8 @@ py -3.13 scripts/client/apply_lab_content_additions.py --client-copy .cache/play
 | Câmera da cena de abertura parada | o modelo da câmera (`models/editor/cutscene_cam.mdl`) só inclui as animações das cenas do 1.69; a da cena nova (`models/editor/_anim/<cena>.mdl`) não está na lista | acrescentar as animações preparadas à lista de inclusão do modelo do 1.69 | `stage_na_content.camera_with_cutscenes` |
 | Cena ou golpe sem efeitos visuais | os efeitos citados só nos scripts de eventos (`AE_CL_PLAY_EFFECT effects\\...\\x.efx`, com barra invertida) não eram seguidos | seguir as referências `.efx` dos scripts de eventos | `stage_na_content.event_effects` |
 | Caixa ou placa do mapa toca o som e não dá a subarma | o item do NA não existe no 1.69, e o servidor só entrega subarmas cujo nome começa por um dos nomes que a arma aceita (`sticky_bomb`, `javelin`, `hookshot`…) | item com o nome do NA (`item_additions.json`), a entidade do projétil e o nome dele na lista da arma, em C++ | `server-native/src/spirit_bomb.cpp` |
-| Gancho acerta o ponto fraco do chefe e nada acontece | o gancho chama uma função da classe do chefe (posição `0x6b4`), vazia em `CNPC_NormalMonster` | dar lança ou bomba: ponto fraco com `action_filter` igual à classe do item, `flinch_sequence` da quebra e modo com `enter_conditions` nessa animação | `eochaid_fixes.py` |
-| Ponto fraco nunca quebra, mesmo com o filtro certo | o chefe ficou no modo sem queda (`AE_NPC_ENABLE_SUPER_ARMOR_NO_DOWN_MODE`), que segura o medidor em 1 | terminar a animação com o evento `DISABLE` | `eochaid_fixes.end_without_no_down` |
+| Gancho acerta o ponto fraco do chefe e nada acontece | o gancho chama uma função da classe do chefe (posição `0x6b4`), vazia em `CNPC_NormalMonster` | escrever essa função na classe do chefe (acerto, corda esticada, quebra) | `server-native/src/eochaid.cpp` |
+| Ponto fraco nunca quebra, mesmo com o filtro certo | o chefe ficou no modo sem queda (`AE_NPC_ENABLE_SUPER_ARMOR_NO_DOWN_MODE`), que segura o medidor em 1 | usar o arquivo de eventos do NA inteiro, e não a mistura com o do 1.69 (`replace` e `as_na` no preparador) | `stage_na_content.py`, EP5 |
 | Golpe do chefe não cria os monstros menores | o projétil cria (`create_summon_zacco`) uma entidade que o 1.69 não registra | conferir em `projectile.txt` e `summon_zacco` toda classe `npc_*` e registrar as que faltam | `patch_npc_entities.ENTITIES` |
 | NPC da cidade nova não aparece | prédio só existe se um roteiro padrão põe NPC nele | roteiro padrão por NPC | `npc_script_additions.py` |
 | A história principal parava no `S3E03_M01` para todos | O roteiro do próprio 1.69 manda para uma fase B que não existe no arquivo; os três seguintes estão em coreano | Roteiros do EP3 refeitos pelo gerador, com os setores de história do 1.69 | `story_lines.py` (`KEPT`) |

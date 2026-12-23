@@ -12,8 +12,8 @@ import stage_na_content as snc
 
 MOTION = (b'"motion"\n{\n'
           b'\t"0"\n\t{\n\t\t"event"\t"AE_CL_PLAY_EFFECT\tfoo"\n\t}\n'
-          b'\t"12"\n\t{\n\t\t"event"\t"AE_EOCHAID_FORCE_AI_MODE\tmode_pm_lv1"\n\t\t"is_finally"\t"1"\n\t}\n'
-          b'\t// __AEE__ "12"\t{\t"event"\t"AE_EOCHAID_FORCE_AI_MODE\tmode_pm_lv1"\t} __AEE__\n'
+          b'\t"12"\n\t{\n\t\t"event"\t"AE_WE_LACK_THIS_ONE\tmode_pm_lv1"\n\t\t"is_finally"\t"1"\n\t}\n'
+          b'\t// __AEE__ "12"\t{\t"event"\t"AE_WE_LACK_THIS_ONE\tmode_pm_lv1"\t} __AEE__\n'
           b'\t// __AEE__ "0"\t{\t"event"\t"AE_CL_PLAY_EFFECT\tfoo"\t} __AEE__\n'
           b'}\n')
 
@@ -83,8 +83,8 @@ PATCH = b'"patch"\n{\n\t"include"\t\t"materials/DULLAHAN/WALL.vmt"\n\t"replace"\
 class EventTest(unittest.TestCase):
     def test_unknown_event_blocks_and_comments_leave(self):
         data, removed = snc.without_unknown_events(MOTION, {'AE_CL_PLAY_EFFECT'})
-        self.assertEqual(removed, ['AE_EOCHAID_FORCE_AI_MODE'])
-        self.assertNotIn(b'AE_EOCHAID', data)
+        self.assertEqual(removed, ['AE_WE_LACK_THIS_ONE'])
+        self.assertNotIn(b"AE_WE_LACK", data)
         self.assertIn(b'"event"\t"AE_CL_PLAY_EFFECT\tfoo"', data)
         self.assertIn(b'__AEE__ "0"', data)
         self.assertEqual(data.count(b'{'), data.count(b'}'))
@@ -288,7 +288,7 @@ class StageTest(unittest.TestCase):
                                  'models/monster/dullahan/_dullahan_attack_motion.txt', 'sound/monster/dullahan/roar.wav'})
         # the variation models are not in this NA tree: only the BSP's static prop is reported
         self.assertEqual(manifest['missing'], ['models/props/dullahan_pillar.mdl'])
-        self.assertEqual(manifest['stripped_events'], {'models/monster/dullahan/_dullahan_attack_motion.txt': ['AE_EOCHAID_FORCE_AI_MODE']})
+        self.assertEqual(manifest['stripped_events'], {'models/monster/dullahan/_dullahan_attack_motion.txt': ['AE_WE_LACK_THIS_ONE']})
         self.assertEqual([m['path'] for m in manifest['merge']], ['scripts/npc_variations.txt'])
         # the NA board movie replaces the 1.69 one (not a new file); its texture comes along
         self.assertEqual([(r['path'], r['in_169']) for r in manifest['replace']],
@@ -297,6 +297,29 @@ class StageTest(unittest.TestCase):
         self.assertFalse(any(f['path'].startswith('scaleform/questdistrict') for f in manifest['files']))
         self.assertEqual((out / 'maps/3_23/3_23.bsp').read_bytes(), files['maps/3_23.bsp'])
         self.assertEqual(json.loads((out / snc.MANIFEST).read_text())['content'], 's3-ep7-donegal-dullahan')
+
+    def test_a_boss_of_the_169_takes_the_modes_and_moves_of_the_na(self):
+        root = Path(tempfile.mkdtemp())
+        na, lab, out = root / 'na', root / 'lab', root / 'out'
+        motion = 'models/monster/eochaid/_eochaid_attack_motion.txt'
+        for base, data in ((na, b'"npc_variations"\n{\n\t"npc_eochaid"\n\t{\n\t\t"new"\t"1"\n\t}\n}\n'),
+                           (lab, b'"npc_variations"\n{\n\t"npc_eochaid"\n\t{\n\t\t"old"\t"1"\n\t}\n}\n')):
+            (base / 'models/monster/eochaid').mkdir(parents=True)
+            (base / 'scripts').mkdir()
+            (base / 'scripts/npc_variations.txt').write_bytes(data)
+            (base / motion).write_bytes(MOTION if base is na else b'"old"\n{\n}\n')
+        dll = root / 'client.dll'
+        dll.write_bytes(b'AE_CL_PLAY_EFFECT\0')
+        with unittest.mock.patch.dict(snc.CONTENTS['s3-ep5-ben-chenner-eochaid'], {'maps': ()}):
+            manifest = snc.stage('s3-ep5-ben-chenner-eochaid', na, lab, out, {'npc_eochaid': None}, [dll])
+        self.assertEqual([(r['path'], r['in_169']) for r in manifest['replace']], [(motion, True)])
+        self.assertEqual(manifest['stripped_events'], {motion: ['AE_WE_LACK_THIS_ONE']})
+        self.assertNotIn(b"AE_WE_LACK", (out / 'replace' / motion).read_bytes())
+        merge, = manifest['merge']
+        self.assertIn('=npc_eochaid', merge['needles'])
+        merged, _ = kv_merge.merge((lab / merge['path']).read_bytes(), (out / 'merge' / merge['path']).read_bytes(), tuple(merge['needles']))
+        self.assertIn(b'"new"', merged)
+        self.assertNotIn(b'"old"', merged)
 
     def test_a_content_rewrites_its_own_files(self):
         root = Path(tempfile.mkdtemp())

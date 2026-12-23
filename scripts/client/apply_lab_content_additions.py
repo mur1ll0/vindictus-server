@@ -33,7 +33,6 @@ import na_text  # noqa: E402
 import bsp_entities  # noqa: E402
 import gfx_patch  # noqa: E402
 import mdl_anim  # noqa: E402
-import eochaid_fixes  # noqa: E402
 import lab_tests  # noqa: E402
 
 ADDITIONS = Path(__file__).resolve().parents[1] / 'content/lab_content_additions.json'
@@ -371,7 +370,7 @@ CONTENT_MANIFEST = 'content-assets.json'
 CONTENT_PREFIXES = CLASS_PREFIXES + ('maps/',)
 # a word or a model folder (`models/armor/eochaid/`, N95-6b): text searched in the NA script, never a path opened
 # or, between quotes, the exact name of a block (kv_merge.py)
-CONTENT_NEEDLE = re.compile(r'(?=.{3,64}$)[a-z0-9][a-z0-9_]*(?:/[a-z0-9_]+)*/?|"[a-z0-9_][a-z0-9_. -]{0,76}[a-z0-9_]"')
+CONTENT_NEEDLE = re.compile(r'(?=.{3,64}$)[a-z0-9][a-z0-9_]*(?:/[a-z0-9_]+)*/?|"[a-z0-9_][a-z0-9_. -]{0,76}[a-z0-9_]"|=[a-z0-9_]{3,64}')
 
 
 def content_manifests(assets: Path = ASSETS, tests: frozenset[str] = frozenset()) -> list[Path]:
@@ -387,8 +386,9 @@ def content_asset_files(assets: Path = ASSETS, tests: frozenset[str] = frozenset
 
 
 # the board movie of a content, the cutscene camera with its scenes' animations (stage_na_content.py), and the
-# player motion models and scripts with the rope hook's insertions (stage_linkrope.py)
-CONTENT_REPLACE_PREFIXES = ('scaleform/', 'models/editor/cutscene_cam.mdl', 'models/player/_anim/',
+# player motion models and scripts with the rope hook's insertions (stage_linkrope.py); a boss whose class came from the
+# NA (server-native/src) moves by the NA's animations and events
+CONTENT_REPLACE_PREFIXES = ('models/monster/eochaid/', 'scaleform/', 'models/editor/cutscene_cam.mdl', 'models/player/_anim/',
                             'models/npc/s3_actor/pc_actor_motion_', 'scripts/actionstate/player_action_state_')
 
 
@@ -656,12 +656,8 @@ MIRI_FIXES = {UI_ELEMENTS: lambda data, read: ui_elements_with_classes(data),
 ORIGINAL_FIXES = {**DELIA_FIXES, **MIRI_FIXES}
 STORY_LIST = 'scaleform/storylinelist.gfx'
 # 1.69 files the NA stage content needs changed (stage layer, class_layers.STAGE_VERSIONS, and the lab copy
-# with the stage marker): the Eochaid on the substitute class (eochaid_fixes.py, N95 2026-12-21).
-STAGE_FIXES = {eochaid_fixes.VARIATIONS: lambda data, read: eochaid_fixes.variations(data),
-               eochaid_fixes.MOTION: lambda data, read: eochaid_fixes.motion(data),
-               eochaid_fixes.COMMON_MOTION: lambda data, read: eochaid_fixes.common_motion(data),
-               eochaid_fixes.MAP: lambda data, read: eochaid_fixes.supply_map(data),
-               UI_ELEMENTS: lambda data, read: ui_elements_with_classes(data, STAGE_UI_ELEMENTS),
+# with the stage marker).
+STAGE_FIXES = {UI_ELEMENTS: lambda data, read: ui_elements_with_classes(data, STAGE_UI_ELEMENTS),
                # Berbhe among the places of the story list, as in the NA's movie
                STORY_LIST: lambda data, read: gfx_patch.with_story_stage(data, 'Berbe', 'Morvan')}
 
