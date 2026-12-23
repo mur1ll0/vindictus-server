@@ -25,7 +25,7 @@ and `clear` maps each group to the outputs of its math_counter (doors and locks 
 
 `same_as` gives a sector the map and the entities of another one: a story quest goes through the maps of its free
 battle (1.69: 60111 is 11001's map), and its raid is the raid's sector (60151 is 11100's). The other sector is one of
-this file, or one the 1.69 has.
+this file, or one the 1.69 has. `swap` puts other monsters in the copy, [[regular expression, monster], ...].
 
 Conversion (docs/future/na-content/00-metodo-e-bloqueios.md, section 7): target columns only (the NA
 value where the NA has the column, else the column's most common value); text/int booleans in the
@@ -248,11 +248,31 @@ def sector_entities(sector: dict) -> list[list[list[str]]]:
     return out
 
 
+def swapped(value, pairs: list[list[str]]):
+    """`value` (text, list or block) with every monster of the pairs [regular expression, monster] replaced, in one pass."""
+    if isinstance(value, str):
+        return re.sub('|'.join(f'({old})' for old, _ in pairs), lambda m: pairs[m.lastindex - 1][1], value)
+    if isinstance(value, list):
+        return [swapped(v, pairs) for v in value]
+    return {k: swapped(v, pairs) for k, v in value.items()} if isinstance(value, dict) else value
+
+
+def with_swap(sector: dict, content):
+    """`content` with the sector's `swap`; a monster nobody finds is an error of the file."""
+    pairs = sector.get('swap')
+    if not pairs:
+        return content
+    text = json.dumps(content)
+    if missing := [old for old, _ in pairs if '(' in old.replace('(?', '') or not re.search(old, text)]:
+        raise StageImportError(f'Sector {sector["sector"]}: nothing to swap for {missing}')
+    return swapped(content, pairs)
+
+
 def shared_sectors(sectors: list[dict]) -> list[dict]:
     """The sectors with `same_as` filled in from the other sector of the file; one of the 1.69 stays for `written_rows`."""
     known = {s.get('sector'): s for s in sectors if 'same_as' not in s}
     own = ('quest', 'sequence', 'sector', '_doc')
-    return [{**{k: v for k, v in known[s['same_as']].items() if k not in own}, **{k: v for k, v in s.items() if k != 'same_as'}}
+    return [{**with_swap(s, {k: v for k, v in known[s['same_as']].items() if k not in own}), **{k: v for k, v in s.items() if k not in ('same_as', 'swap')}}
             if s.get('same_as') in known else s for s in sectors]
 
 
@@ -783,6 +803,7 @@ def written_rows(db: sqlite3.Connection, spec: dict, schema: str = 'main', added
                                                   (sector['same_as'],))]
                 if not entities:
                     raise StageImportError(f'Sector {sector["sector"]}: there is no sector {sector["same_as"]}')
+                entities = with_swap(sector, entities)
             for i, entity in enumerate(entities):
                 identifier = ENTITY_BASE + sector['sector'] * 1000 + i
                 out['Entity'].append((identifier, sector['sector']))

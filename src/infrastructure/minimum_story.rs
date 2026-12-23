@@ -69,13 +69,62 @@ async fn progress(
         .collect()
 }
 
-fn npc_list_packet(
+/// The NPC the character is transformed into, by the status effect of the form.
+pub(super) async fn active_form(
+    tx: &mut Transaction<'_, Postgres>,
     scripts: &NpcScripts,
-    policy: &crate::domain::feature_policy::FeaturePolicy,
+    cid: i64,
+) -> Result<Option<String>, MinimumError> {
+    if scripts.forms.is_empty() {
+        return Ok(None);
+    }
+    let now = super::lab_clock::utc_now().map_err(|_| fail())?.ticks();
+    let names: Vec<Vec<u8>> = scripts
+        .forms
+        .values()
+        .map(|f| utf16(&f.status_effect))
+        .collect();
+    let active: Option<Vec<u8>> = sqlx::query_scalar(
+        "SELECT type_utf16 FROM game_status_effects WHERE cid=$1 AND type_utf16=ANY($2) AND (expire_ticks IS NULL OR expire_ticks>$3) ORDER BY row_id LIMIT 1",
+    )
+    .bind(cid)
+    .bind(&names)
+    .bind(now)
+    .fetch_optional(&mut **tx)
+    .await?;
+    let active = active.as_deref().map(text).transpose()?;
+    Ok(active.and_then(|a| {
+        let mut forms = scripts.forms.iter();
+        forms
+            .find(|(_, f)| f.status_effect == a)
+            .map(|(n, _)| n.clone())
+    }))
+}
+
+/// The NPC list again, after the character changed form.
+pub(super) async fn npc_list_again(
+    tx: &mut Transaction<'_, Postgres>,
+    assets: &Assets,
+    cid: i64,
+) -> Result<Option<OutgoingPacket>, MinimumError> {
+    let Some(npc) = assets.npc.as_ref().filter(|n| !n.scripts.forms.is_empty()) else {
+        return Ok(None);
+    };
+    let rows = progress(tx, cid).await?;
+    Ok(Some(npc_list_packet(tx, npc, cid, &rows).await?))
+}
+
+/// NpcListMessage of the character's progress and form.
+async fn npc_list_packet(
+    tx: &mut Transaction<'_, Postgres>,
+    npc: &super::npc_scripts::Profile,
+    cid: i64,
     progress: &[Progress],
 ) -> Result<OutgoingPacket, MinimumError> {
-    let buildings = scripts
-        .building_list(progress, policy)
+    let form = active_form(tx, &npc.scripts, cid).await?;
+    let buildings = npc
+        .scripts
+        .building_list(progress, form.as_deref(), &npc.policy)
         .map_err(|_| fail())?
         .into_iter()
         .map(|(building, npcs)| {
@@ -151,7 +200,7 @@ pub async fn npc_list(
         let mut tx = super::fiona_character_state::owned_first_fiona(pool, owner, cid).await?;
         character(&mut tx, cid).await?;
         let rows = progress(&mut tx, cid).await?;
-        let out = npc_list_packet(&npc.scripts, &npc.policy, &rows)?;
+        let out = npc_list_packet(&mut tx, npc, cid, &rows).await?;
         tx.commit().await?;
         Ok(out)
     })
@@ -175,7 +224,7 @@ pub async fn in_game_sync(
         let rows = progress(&mut tx, cid).await?;
         let mut out = vec![
             story_lines_packet(npc, &rows, c.hint)?,
-            npc_list_packet(&npc.scripts, &npc.policy, &rows)?,
+            npc_list_packet(&mut tx, npc, cid, &rows).await?,
         ];
         if npc
             .policy
@@ -303,7 +352,7 @@ pub async fn delete_story_line(
         rows.retain(|p| p.story_line != story);
         let out = vec![
             story_lines_packet(npc, &rows, c.hint)?,
-            npc_list_packet(&npc.scripts, &npc.policy, &rows)?,
+            npc_list_packet(&mut tx, npc, cid, &rows).await?,
         ];
         tx.commit().await?;
         Ok(out)
@@ -404,7 +453,7 @@ pub async fn login(
         if !opened.is_empty() {
             rows.extend(opened);
             packets.push(story_lines_packet(npc, &rows, c.hint)?);
-            packets.push(npc_list_packet(&npc.scripts, &npc.policy, &rows)?);
+            packets.push(npc_list_packet(&mut tx, npc, cid, &rows).await?);
         }
         tx.commit().await?;
         Ok(packets)
@@ -648,6 +697,7 @@ pub async fn talk(
             .map_err(|_| fail())?
             .as_secs();
         let minute_second = (now % 3600) as i32;
+        session.form = active_form(&mut tx, &npc.scripts, cid).await?;
         let backup = session.clone();
         let talker = Talker::new(
             &npc.scripts,
@@ -859,7 +909,7 @@ pub(super) async fn level_up(
     rows.extend(opened);
     Ok(vec![
         story_lines_packet(npc, &rows, hint)?,
-        npc_list_packet(&npc.scripts, &npc.policy, &rows)?,
+        npc_list_packet(tx, npc, cid, &rows).await?,
     ])
 }
 
@@ -918,7 +968,7 @@ pub(super) async fn give_story(
     rows.push(opened);
     Ok(GiveStory::Opened(vec![
         story_lines_packet(npc, &rows, hint)?,
-        npc_list_packet(&npc.scripts, &npc.policy, &rows)?,
+        npc_list_packet(tx, npc, cid, &rows).await?,
     ]))
 }
 
@@ -961,7 +1011,7 @@ pub(super) async fn quest_finished(
         outcome.story_sector,
         vec![
             story_lines_packet(npc, &rows, c.hint)?,
-            npc_list_packet(&npc.scripts, &npc.policy, &rows)?,
+            npc_list_packet(tx, npc, cid, &rows).await?,
         ],
     ))
 }
@@ -1005,7 +1055,7 @@ async fn apply_outputs(
             }
             Output::SyncStory(rows) => {
                 packets.push(story_lines_packet(npc, &rows, hint)?);
-                packets.push(npc_list_packet(&npc.scripts, &npc.policy, &rows)?);
+                packets.push(npc_list_packet(tx, npc, cid, &rows).await?);
             }
             Output::QuestProgress(snapshot) => {
                 let (ctx, clock) = quests;

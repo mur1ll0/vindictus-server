@@ -250,6 +250,16 @@ class WrittenTest(unittest.TestCase):
         with self.assertRaises(si.StageImportError):
             si.written_rows(base_db(), {**SPEC, 'sectors': [{**story, 'same_as': 14999}]})
 
+    def test_a_copy_may_have_other_monsters_and_a_swap_that_finds_none_is_an_error(self):
+        first = {'quest': 'q', 'sequence': 1, 'sector': 1, 'bsp': '3_16', 'rooms': [
+            {'trigger': 't', 'spawns': ['a npc_morbus normal 1', 'b npc_gnoll infected_elite 1', 'c npc_morbus normal_ice 1']}]}
+        copy = {'quest': 'r', 'sequence': 1, 'sector': 2, 'same_as': 1,
+                'swap': [[r'npc_morbus normal\b(?!_)', 'npc_morbus agile'], ['npc_gnoll infected_elite', 'npc_morbus normal']]}
+        self.assertEqual(si.shared_sectors([first, copy])[1]['rooms'][0]['spawns'],
+                         ['a npc_morbus agile 1', 'b npc_morbus normal 1', 'c npc_morbus normal_ice 1'])
+        with self.assertRaises(si.StageImportError):
+            si.shared_sectors([first, {**copy, 'swap': [['npc_toad', 'npc_morbus agile']]}])
+
     def test_monsters_of_a_group_sleep_until_it_wakes(self):
         of = lambda text: dict(si._maker('m', text, []))
         alone, together = of('p npc_creta ice 1'), of('p npc_creta ice 2/1 @1')

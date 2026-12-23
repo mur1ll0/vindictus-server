@@ -352,21 +352,41 @@
   },
   {
    "slug": "s3-interlude",
-   "quests": "(?!)",
+   "quests": "^quest_s3_ex0[1-9]_",
    "feature": "S3EX1",
    "items": "^polymorph_ceara_s3ex01$",
    "status_effects": [
     "npc_roleplay_ceara01"
    ],
-   "_doc": "The interlude between EP6 and EP7, lived as Ceara (BB-9): the item that puts her form on and takes it off, and its status effect."
+   "_doc": "The interlude between EP6 and EP7, lived as Ceara (BB-9, BB-10): the item that puts her form on and takes it off, its status effect, the nine battles, the Ceara of the trial (ex08) and the titles (421045/421046: what is said to Marrec; 421047: the end). The storylines are built by story_lines.py.",
+   "monsters": [
+    [
+     "npc_mankind",
+     "ceara_ex01"
+    ]
+   ],
+   "titles": [
+    421045,
+    421046,
+    421047
+   ]
   }
  ],
  "status_effects": [
   {
    "Type": "revive_invincible_habitant_raid",
    "template": "revive_invincible_normal",
-   "set": {"IDTag": "revive_invincible_habitant_raid", "Duration": 3, "RemoveOnDeath": 1, "InfecteePropagation": 0, "ToolTipState": 1, "IconType": null,
-    "NameLocalizedText": "Heroes_Status_Name_revive_invincible_habitant_raid_1", "DescLocalizedText": "Heroes_Status_Desc_revive_invincible_habitant_raid_1", "StartEFX": null},
+   "set": {
+    "IDTag": "revive_invincible_habitant_raid",
+    "Duration": 3,
+    "RemoveOnDeath": 1,
+    "InfecteePropagation": 0,
+    "ToolTipState": 1,
+    "IconType": null,
+    "NameLocalizedText": "Heroes_Status_Name_revive_invincible_habitant_raid_1",
+    "DescLocalizedText": "Heroes_Status_Desc_revive_invincible_habitant_raid_1",
+    "StartEFX": null
+   },
    "_doc": "HK2: the maps with the rope hook give it to who falls (rope_falling_invincible, NA StatusEffectGroupInfo)"
   }
  ],
@@ -4657,6 +4677,188 @@
      ]
     ]
    ]
+  },
+  {
+   "quest": "quest_s3_ex01_training",
+   "sequence": 1,
+   "sector": 60711,
+   "bsp": "01j",
+   "same_as": 32,
+   "_doc": "BB-10, reconstruction (the NA lists the goal, not the rooms). The watchman of the 1.69 (quest_gnoll_watchman), as the training asks."
+  },
+  {
+   "quest": "quest_s3_ex02_spite",
+   "sequence": 1,
+   "sector": 60721,
+   "bsp": "08_mboss",
+   "same_as": 3029,
+   "swap": [
+    [
+     "npc_goblin gunner",
+     "npc_gnoll infected_bow"
+    ],
+    [
+     "npc_goblin spearman",
+     "npc_attackdog infected"
+    ],
+    [
+     "npc_goblin noncom",
+     "npc_toad infected"
+    ],
+    [
+     "npc_goblin fanstic",
+     "npc_spider infected"
+    ],
+    [
+     "npc_ogre jirkal",
+     "npc_gnoll infected"
+    ]
+   ],
+   "_doc": "BB-10, reconstruction (the NA lists the goal, not the rooms). The hall of the Fomorian Base (quest_ogre_jirkal), held by the infected of the EP5; the gnoll of the goal comes last."
+  },
+  {
+   "quest": "quest_s3_ex03_coincidence",
+   "sequence": 1,
+   "sector": 60731,
+   "bsp": "07j",
+   "same_as": 4036,
+   "swap": [
+    [
+     "npc_ratman small",
+     "npc_gnoll infected_bow"
+    ],
+    [
+     "npc_cragdigger spine",
+     "npc_toad infected"
+    ],
+    [
+     "npc_jelly rainbow",
+     "npc_attackdog infected"
+    ],
+    [
+     "npc_ratman rakrak",
+     "npc_gnoll infected_elite"
+    ]
+   ],
+   "_doc": "BB-10, reconstruction (the NA lists the goal, not the rooms). The sewers of quest_ratman_rakrak, where what is left of the attack on Colhen hides."
+  },
+  {
+   "quest": "quest_s3_ex04_revisitation",
+   "sequence": 1,
+   "sector": 60741,
+   "bsp": "07_mboss",
+   "same_as": 4030,
+   "_doc": "BB-10, reconstruction (the NA lists the goal, not the rooms). Ingkara where the 1.69 has him."
+  },
+  {
+   "quest": "quest_s3_ex05_beyond",
+   "sequence": 1,
+   "sector": 60751,
+   "bsp": "3_01",
+   "same_as": 60111,
+   "swap": [
+    [
+     "npc_woodenelf warrior_uniq",
+     "npc_morbus epidemia_uniq"
+    ],
+    [
+     "npc_woodenelf warrior\\b(?!_)",
+     "npc_morbus normal"
+    ],
+    [
+     "npc_woodenelf mage\\b(?!_)",
+     "npc_spider infected"
+    ],
+    [
+     "npc_spider colorful_small",
+     "npc_attackdog infected"
+    ]
+   ],
+   "_doc": "BB-10, reconstruction (the NA lists the goal, not the rooms). The entrance of Ben Chenner (quest_s3_ep1_01) with the infected of the EP5."
+  },
+  {
+   "quest": "quest_s3_ex06_through",
+   "sequence": 1,
+   "sector": 60761,
+   "bsp": "3_07",
+   "same_as": 60222,
+   "swap": [
+    [
+     "npc_woodenelf archer_named",
+     "npc_morbus epidemia_uniq"
+    ],
+    [
+     "npc_woodenelf (?:warrior|shield_guard)\\b(?!_)",
+     "npc_morbus normal"
+    ],
+    [
+     "npc_woodenelf archer\\b(?!_)",
+     "npc_gnoll infected_bow"
+    ],
+    [
+     "npc_woodenelf (?:mage|seed)\\b(?!_)",
+     "npc_spider infected"
+    ]
+   ],
+   "_doc": "BB-10, reconstruction (the NA lists the goal, not the rooms). The trailhead (quest_s3_ep2_02); the elves that follow orders (`brave`, `berserker`, `mist`) stay."
+  },
+  {
+   "quest": "quest_s3_ex07_nowhere",
+   "sequence": 1,
+   "sector": 60771,
+   "bsp": "3_14",
+   "same_as": 14013,
+   "swap": [
+    [
+     "npc_creta capitan",
+     "npc_morbus epidemia_uniq"
+    ],
+    [
+     "npc_woodenelf (?:warrior|shield_guard)\\b(?!_)",
+     "npc_morbus normal"
+    ],
+    [
+     "npc_woodenelf archer\\b(?!_)",
+     "npc_gnoll infected_bow"
+    ],
+    [
+     "npc_woodenelf (?:mage|seed)\\b(?!_)",
+     "npc_spider infected"
+    ]
+   ],
+   "_doc": "BB-10, reconstruction (the NA lists the goal, not the rooms). The last stretch before the summit: the arena of the summit itself (3_15) opens with the scene of the Lugh."
+  },
+  {
+   "quest": "quest_s3_ex08_temple",
+   "sequence": 1,
+   "sector": 60781,
+   "bsp": "3_18",
+   "same_as": 15013,
+   "swap": [
+    [
+     "npc_morbus pestis",
+     "npc_mankind ceara_ex01"
+    ]
+   ],
+   "_doc": "BB-10, reconstruction (the NA lists the goal, not the rooms). The trial: Ceara against herself at the end of the plains (3_18)."
+  },
+  {
+   "quest": "quest_s3_ex09_end",
+   "sequence": 1,
+   "sector": 60791,
+   "bsp": "3_16",
+   "same_as": 15011,
+   "swap": [
+    [
+     "npc_morbus normal",
+     "npc_morbus agile"
+    ],
+    [
+     "npc_gnoll infected_elite",
+     "npc_morbus normal"
+    ]
+   ],
+   "_doc": "BB-10, reconstruction (the NA lists the goal, not the rooms). The plains again (3_16); the morbus of the goal comes last."
   }
  ],
  "drops": [

@@ -533,6 +533,9 @@ pub async fn daily_process(
     Ok(vec![progress_packet(&quests, ctx, clock, now)?])
 }
 
+/// A battle the form the character is in does not take part in (the NA has its own text for it).
+pub(super) const DURING_POLYMORPH: &str = "DuringPolymorph";
+
 /// QueryQuestDigestProcessor's checks before the digest: QuestOwner.CheckConstraint
 /// (play count ignored in practice mode), then RequiredStoryLineID/RequiredPhase
 /// against the character's story progress. `Ok(None)` passes; `Ok(Some(name))` is the
@@ -572,7 +575,11 @@ pub async fn digest_constraint(
             .fetch_optional(&mut *tx)
             .await?,
         };
+    let form = super::minimum_story::active_form(&mut tx, &npc.scripts, cid).await?;
     tx.commit().await?;
+    if form.is_some() && form.as_deref() != story.and_then(|(line, _)| npc.scripts.form_of(line)) {
+        return Ok(Some(DURING_POLYMORPH));
+    }
     let ctx = Context {
         contents,
         policy: &npc.policy,
@@ -593,7 +600,10 @@ pub async fn digest_constraint(
     if name.is_some() {
         return Ok(name);
     }
-    if let Some((_, phases)) = story {
+    if let Some((line, phases)) = story {
+        if npc.scripts.form_of(line) != form.as_deref() {
+            return Ok(Some("InvalidStoryPhase"));
+        }
         let phase = phase
             .flatten()
             .map(|p| {

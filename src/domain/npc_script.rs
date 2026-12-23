@@ -676,6 +676,13 @@ pub struct NpcBaseInfo {
 }
 impl NpcBaseInfo {
     pub fn load(arena: &mut Arena, defaults: &[DefaultScript<'_>]) -> Result<Self, ScriptError> {
+        let info = Self::read(arena, defaults)?;
+        if info.default_button_set.is_none() {
+            return Err(ScriptError("base_buttonset is missing"));
+        }
+        Ok(info)
+    }
+    fn read(arena: &mut Arena, defaults: &[DefaultScript<'_>]) -> Result<Self, ScriptError> {
         let mut info = Self::default();
         for d in defaults {
             for b in d.root.children.iter().filter(|c| c.name == "ButtonSet") {
@@ -729,9 +736,6 @@ impl NpcBaseInfo {
                     .entry(npc)
                     .or_insert_with(|| d.feature.to_owned());
             }
-        }
-        if info.default_button_set.is_none() {
-            return Err(ScriptError("base_buttonset is missing"));
         }
         Ok(info)
     }
@@ -789,6 +793,8 @@ pub struct StoryLineInfo {
     pub auto_reveal: bool,
     pub episode: Option<String>,
     pub feature: Option<String>,
+    /// RPStatus of the NA: the form the character plays it in; `None` is the character's own.
+    pub form: Option<String>,
 }
 impl StoryLineInfo {
     /// StoryContents.IsAllowedTo: (1 << class) & ClassRestriction.
@@ -1003,14 +1009,73 @@ fn validate_event(xml: &Element) -> Result<(), ScriptError> {
     Ok(())
 }
 
+/// An NPC the character may be transformed into (the interlude of the NA, S3EX01).
+#[derive(Debug, Default)]
+pub struct Form {
+    /// The status effect of the transformation.
+    pub status_effect: String,
+    /// What the NPCs say to that form; who has nothing for it speaks as always.
+    pub base: NpcBaseInfo,
+}
+
 /// NPCTalkInfo: base info plus every StoryLineInfo with an XmlPath, in table order.
 #[derive(Debug, Default)]
 pub struct NpcScripts {
     pub arena: Arena,
     pub base: NpcBaseInfo,
     pub story_lines: Vec<StoryLine>,
+    pub forms: BTreeMap<String, Form>,
 }
 impl NpcScripts {
+    /// Adds a form: its name, its status effect and the default scripts of the NPCs for it.
+    pub fn add_form(
+        &mut self,
+        name: &str,
+        status_effect: &str,
+        defaults: &[DefaultScript<'_>],
+    ) -> Result<(), ScriptError> {
+        let base = NpcBaseInfo::read(&mut self.arena, defaults)?;
+        let status_effect = status_effect.to_owned();
+        let form = Form {
+            status_effect,
+            base,
+        };
+        if self.forms.insert(name.to_owned(), form).is_some() {
+            return Err(ScriptError("duplicate form"));
+        }
+        Ok(())
+    }
+    fn form_base(&self, form: Option<&str>) -> Option<&NpcBaseInfo> {
+        form.and_then(|f| self.forms.get(f)).map(|f| &f.base)
+    }
+    /// An NPC's default talk for the form the character is in.
+    pub fn command_talk(
+        &self,
+        form: Option<&str>,
+        building: &str,
+        npc: &str,
+        command: &str,
+    ) -> Option<&Talk> {
+        self.form_base(form)
+            .and_then(|b| b.command_talk(building, npc, command))
+            .or_else(|| self.base.command_talk(building, npc, command))
+    }
+    pub fn button_set(&self, form: Option<&str>, id: &str) -> Option<NodeId> {
+        self.form_base(form)
+            .and_then(|b| b.button_sets.get(id))
+            .or_else(|| self.base.button_sets.get(id))
+            .copied()
+    }
+    pub fn server_command(&self, form: Option<&str>, id: &str) -> Option<NodeId> {
+        self.form_base(form)
+            .and_then(|b| b.server_commands.get(id))
+            .or_else(|| self.base.server_commands.get(id))
+            .copied()
+    }
+    /// The form a storyline is played in, `None` for the character's own (or a storyline not here).
+    pub fn form_of(&self, story_line: &str) -> Option<&str> {
+        self.story_line(story_line)?.info.form.as_deref()
+    }
     pub fn load(
         defaults: &[DefaultScript<'_>],
         story_lines: Vec<(StoryLineInfo, Option<&Element>)>,
@@ -1034,6 +1099,7 @@ impl NpcScripts {
             arena,
             base,
             story_lines: lines,
+            forms: BTreeMap::new(),
         })
     }
     pub fn story_line(&self, id: &str) -> Option<&StoryLine> {
@@ -1210,10 +1276,12 @@ impl NpcScripts {
         let phase = line.phase(p.phase.as_deref()?)?;
         Some((line, phase))
     }
-    /// NpcManager.Load then GetBuildingList for the character's progress.
+    /// NpcManager.Load then GetBuildingList for the character's progress. The NPCs only offer the
+    /// storylines of the form the character is in.
     pub fn building_list(
         &self,
         progress: &[Progress],
+        form: Option<&str>,
         policy: &crate::domain::feature_policy::FeaturePolicy,
     ) -> Result<Vec<(String, Vec<NpcEntry>)>, ScriptError> {
         // Building.StoryLineNpcs: default NPCs first, then NPCs added by phase talks.
@@ -1234,6 +1302,10 @@ impl NpcScripts {
             let Some((line, phase)) = self.progress_phase(p) else {
                 continue;
             };
+            deleted.extend(phase.deleted_npcs.iter());
+            if line.info.form.as_deref() != form {
+                continue;
+            }
             for talk in &phase.talks {
                 let Some((_, npcs)) = buildings.iter_mut().find(|(b, _)| *b == talk.key.0) else {
                     continue;
@@ -1251,7 +1323,6 @@ impl NpcScripts {
                     None => talks.push((line.info.id.clone(), talk)),
                 }
             }
-            deleted.extend(phase.deleted_npcs.iter());
         }
         let mut out = Vec::with_capacity(buildings.len());
         for (building, npcs) in buildings {

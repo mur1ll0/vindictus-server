@@ -31,6 +31,16 @@ struct RawDefault {
     feature: String,
     path: String,
     tree: Value,
+    /// The form of the character it is for (absent: any).
+    #[serde(default)]
+    form: Option<String>,
+}
+/// An NPC the character may be transformed into (S3EX01).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawForm {
+    form: String,
+    status_effect: String,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "PascalCase")]
@@ -92,6 +102,8 @@ struct RawRepair {
 struct RawStoryLine {
     info: RawInfo,
     tree: Option<Value>,
+    #[serde(default)]
+    form: Option<String>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -100,6 +112,8 @@ struct Export {
     source: String,
     manifest: Manifest,
     features: Vec<Feature>,
+    #[serde(default)]
+    forms: Vec<RawForm>,
     defaults: Vec<RawDefault>,
     storylines: Vec<RawStoryLine>,
     shops: Vec<RawShop>,
@@ -206,16 +220,29 @@ impl Profile {
         {
             return Err(fail());
         }
-        let defaults = export
-            .defaults
-            .iter()
-            .map(|d| {
-                if d.path.is_empty() {
-                    return Err(fail());
-                }
-                Ok((d.feature.clone(), element(&d.tree, 0)?))
-            })
-            .collect::<Result<Vec<_>, MinimumError>>()?;
+        let known = |form: &Option<String>| {
+            form.as_ref()
+                .is_none_or(|f| export.forms.iter().any(|k| k.form == *f))
+        };
+        if !export.defaults.iter().all(|d| known(&d.form))
+            || !export.storylines.iter().all(|s| known(&s.form))
+        {
+            return Err(fail());
+        }
+        let of_form = |form: Option<&str>| {
+            export
+                .defaults
+                .iter()
+                .filter(|d| d.form.as_deref() == form)
+                .map(|d| {
+                    if d.path.is_empty() {
+                        return Err(fail());
+                    }
+                    Ok((d.feature.clone(), element(&d.tree, 0)?))
+                })
+                .collect::<Result<Vec<_>, MinimumError>>()
+        };
+        let defaults = of_form(None)?;
         let mut trees = Vec::with_capacity(export.storylines.len());
         for s in &export.storylines {
             let r = &s.info;
@@ -240,11 +267,12 @@ impl Profile {
                     auto_reveal: r.auto_reveal,
                     episode: r.episode.clone(),
                     feature: r.feature.clone(),
+                    form: s.form.clone(),
                 },
                 s.tree.as_ref().map(|t| element(t, 0)).transpose()?,
             ));
         }
-        let scripts = NpcScripts::load(
+        let mut scripts = NpcScripts::load(
             &defaults
                 .iter()
                 .map(|(feature, root)| DefaultScript { feature, root })
@@ -252,6 +280,16 @@ impl Profile {
             trees.iter().map(|(i, t)| (i.clone(), t.as_ref())).collect(),
         )
         .map_err(|_| fail())?;
+        for f in &export.forms {
+            let trees = of_form(Some(&f.form))?;
+            let defaults: Vec<_> = trees
+                .iter()
+                .map(|(feature, root)| DefaultScript { feature, root })
+                .collect();
+            scripts
+                .add_form(&f.form, &f.status_effect, &defaults)
+                .map_err(|_| fail())?;
+        }
         let shop_rows = export
             .shops
             .into_iter()

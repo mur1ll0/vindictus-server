@@ -488,9 +488,14 @@ pub fn recommend_ships(
 }
 /// BattleServiceProxy.SendErrorMessage(Dialog, key, error).
 fn general_fail(key: &str, error: &str) -> Result<Vec<OutgoingPacket>, MinimumError> {
+    let text = if error == super::minimum_quest::DURING_POLYMORPH {
+        "GameUI_Heroes_Cannot_Launch_Ship_During_Polymorph".to_owned()
+    } else {
+        format!("GameUI_Heroes_PartyInMicroPlay_{key}_{error}")
+    };
     Ok(vec![super::minimum_shop::system_message(
         DIALOG,
-        &format!("GameUI_Heroes_PartyInMicroPlay_{key}_{error}"),
+        &text,
         &[],
     )?])
 }

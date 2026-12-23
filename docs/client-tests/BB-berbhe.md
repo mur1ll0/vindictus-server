@@ -279,3 +279,31 @@ Pré-condição: nenhuma batalha em andamento. O item vem da história (BB-10); 
 Relato: o passo, uma captura e a hora. Se algo ficar da Ceara depois de desfazer, diga o quê.
 
 Resultado: pendente.
+
+## BB-10 — O interlúdio entre o EP6 e o EP7, vivido pela Ceara
+
+**O que mudou (23/12/2026):** as nove histórias `Interlude` do NA existem, com as escolhas de resposta, nove batalhas e três títulos. Antes, o fim do EP6 pulava direto para o EP7.
+
+Pré-condição: BB-9 aprovado e a história do EP6 terminada (`S3E06_M11`). Quem já passou para o EP7 não recebe o interlúdio de volta.
+
+1. Falar com a Ceara (história do interlúdio). Responder **No** e depois **Do not skip**; por fim, **Yes**.
+2. Sem se transformar, olhar a lista de histórias e procurar o Marrec: a história da Ceara não aparece nele.
+3. Na rua, usar `Transformation: Ceara`. Falar com três NPCs de Colhen sem história aberta e escolher `Chitchat`.
+4. Transformado, tentar zarpar para uma batalha comum. Desfazer e tentar a `Continued Training`.
+5. Transformado outra vez, seguir a história até o fim: `Continued Training`, `Malice`, `An Accidental Meeting`, `A Revisit`, `Over the Edge`, `Far Off Still`, `Refuge` e `The Trial`.
+6. Na conversa com o Marrec antes de `Over the Edge`, escolher uma das duas respostas até o fim.
+7. Depois de `The Trial`, desfazer a transformação e falar com a Machina; jogar `Drifting` e voltar a ela.
+
+- [ ] Recebe o item no passo 1, e a história seguinte abre.
+- [ ] Os NPCs falam com a Ceara (chamam pelo nome dela), não com o mercenário.
+- [ ] Batalha comum transformado: recusa com o aviso do NA. Batalha do interlúdio sem a forma: também recusa.
+- [ ] As nove batalhas abrem, os monstros aparecem e a fase termina quando o último cai.
+- [ ] `The Trial`: a inimiga é uma guerreira de espada e escudo com o nome `Ceara`, e ela usa os golpes da Fiona.
+- [ ] Depois de cada batalha, a cena com o texto aparece.
+- [ ] Título `Obvious Liar` ou `Honest to a Fault`, conforme a resposta; no fim, o título do interlúdio e a história do EP7.
+
+Com outro personagem no mesmo ponto, vale testar o atalho: **No** → **Instant Skip** → **Yes** leva direto ao EP7.
+
+Relato: a história e a batalha, uma captura e a hora. Se uma batalha não terminar, diga quais monstros sobraram.
+
+Resultado: pendente.

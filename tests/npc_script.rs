@@ -373,7 +373,7 @@ fn building_list_and_login_openings_follow_npc_manager_and_open_story_line() {
     // Other classes and already-owned storylines are not opened again.
     assert!(scripts.login_openings(&[], 1, 3).unwrap().is_empty());
     assert_eq!(scripts.login_openings(&opened, 1, 1).unwrap(), []);
-    let list = scripts.building_list(&opened, &policy).unwrap();
+    let list = scripts.building_list(&opened, None, &policy).unwrap();
     assert_eq!(list.len(), 1);
     let (building, npcs) = &list[0];
     assert_eq!(building, "t01_bs");
@@ -399,7 +399,7 @@ fn building_list_and_login_openings_follow_npc_manager_and_open_story_line() {
         ]
     );
     // Without progress only the default NPCs are listed.
-    let empty = scripts.building_list(&[], &policy).unwrap();
+    let empty = scripts.building_list(&[], None, &policy).unwrap();
     assert_eq!(empty[0].1.len(), 2);
     let _ = Progress {
         story_line: String::new(),

@@ -35,9 +35,11 @@ import json
 import re
 import sqlite3
 import sys
+from collections.abc import Callable
 from contextlib import closing
 from pathlib import Path
 
+import npc_forms
 import npc_script_additions as additions
 import stage_imports
 
@@ -124,6 +126,33 @@ SCENES: dict[str, dict] = {
     'S3E05_S01_Bryn_Support': {'ends': [], 'hidden': True, 'phases': {
         'A': {'talk': 'BLANK', 'at': additions.EYE_LOCATION, 'seq': '1 +storyitem_s3e05_e01_sample'},
         'B': {'talk': 'BLANK', 'at': additions.EYE_LOCATION, 'seq': '1', 'stays': True}}},
+    # The interlude between EP6 and EP7, lived as Ceara (`form`, npc_forms.py). The NA's scroll that runs through the story
+    # (`story_auto_progress_skip_interlude`, sold and per account) does not exist here: skipping goes to EP7 at once.
+    'S3EX01_M00_Interlude': {'ends': ['S3EX01_M01_Voice'], 'phases': {
+        'A': {'seq': '1 ( 2 3@BLANK +polymorph_ceara_s3ex01 t1 | 4 5@BLANK ( 11 12@BLANK ( 2 >S3E07_M01_Intro | 4 10@BLANK ~ ) '
+                     '| 15 16@BLANK ( 2 17@BLANK +polymorph_ceara_s3ex01 t1 | 4 10@BLANK ~ ) ) )'}}},
+    'S3EX01_M01_Voice': {'ends': ['S3EX01_M02_Friction'], 'phases': {
+        'A': {'seq': '1 2 3@BLANK 4@VOICE 5-22 t1'}, 'C': {'seq': 'S1-S4 S5@VOICE', 'sector': 'MARREC'}}},
+    'S3EX01_M02_Friction': {'ends': ['S3EX01_M03_Blockade'], 'phases': {
+        'A': {'seq': '1-28'}, 'B': {'seq': '1-20'}, 'C': {'seq': '1-28'},
+        'E': {'seq': 'S1@BLANK S2-S19', 'sector': 'BLAWIN'}}},
+    'S3EX01_M03_Blockade': {'ends': ['S3EX01_M04_Breakthrough'], 'phases': {
+        'C': {'seq': '1-6'}, 'D': {'seq': '1-8'}, 'G': {'seq': 'S1-S13', 'sector': 'MARREC'}}},
+    'S3EX01_M04_Breakthrough': {'ends': ['S3EX01_M05_Persuade'], 'phases': {'G': {'seq': 'S1-S17', 'sector': 'BRYN'}}},
+    'S3EX01_M05_Persuade': {'ends': ['S3EX01_M06_Choice'], 'phases': {
+        'B': {'seq': '1-14 15@BLANK 16-51'},
+        # one title or the other (421045, 421046): what the notes say
+        'C': {'seq': '1-3 t1 t2 ( 4 5 ( 8 7@BLANK 9@BLANK ( 10 11 12 13 14-19 *421045 | 6 ~ ) | 6 ~ ) '
+                     '| 20 21@BLANK ( 22 23@BLANK ( 24 25-28 13 14-19 *421046 | 6 ~ ) | 6 ~ ) )'},
+        'E': {'seq': 'S1@SOLDIER_EX S2-S6', 'sector': 'SOLDIER_EX'}}},
+    'S3EX01_M06_Choice': {'ends': ['S3EX01_M07_Chosen'], 'phases': {
+        'B': {'seq': 'S1@SOLDIER_EX S2-S45', 'sector': 'SOLDIER_EX'},
+        'D': {'seq': 'S1-S8 ( S9 S10-S23 S24@CEARA_EX S25-S48 S49@TWOMACHA S50 | S51 S52@CEARA_EX S11-S23 S24@CEARA_EX S25-S48 S49@TWOMACHA S50 )',
+              'sector': 'MEER_HUMAN'}}},
+    'S3EX01_M07_Chosen': {'ends': ['S3EX01_M08_Intersection'], 'phases': {
+        'B': {'seq': 'S1@VOICE S2@VOICE S3-S11', 'sector': 'VOICE'}}},
+    'S3EX01_M08_Intersection': {'ends': ['S3E07_M01_Intro'], 'phases': {
+        'C': {'seq': 'S1-S11', 'sector': 'CEARA'}}},
     # EP6, Berbhe
     'S3E06_M01_Intro': {'ends': ['S3E06_M02_Test'], 'phases': {
         'A': {'main': 'BLANK', 'seq': '6 7 8 2 3 4 9 10 11',
@@ -158,7 +187,7 @@ SCENES: dict[str, dict] = {
         'C': {'seq': 'S1-S7 +storyitem_s3e06_perfectshade S8', 'sector': 'GERTRUD'},
         'D': {'seq': '-storyitem_s3e06_perfectshade 1-3 +storyitem_s3e06_lemu_perfect',
               'moves': [('S3E06_Goodbye_Berbhe', 'D')]}}},
-    'S3E06_M11_End': {'ends': ['S3E06_S04_Romu_Request', 'S3E06_S06_Fury_Gone', 'S3E06_S08_Habitant', 'S3E07_M01_Intro'],
+    'S3E06_M11_End': {'ends': ['S3E06_S04_Romu_Request', 'S3E06_S06_Fury_Gone', 'S3E06_S08_Habitant', 'S3EX01_M00_Interlude'],
                       'phases': {'A': {'seq': '1-3 -storyitem_s3e06_lemu_perfect 4-13'}}},
     'S3E06_S01_W_Expectation': {'ends': [], 'phases': {
         'A': {'moved': ('RESHAU_STORE', None, '1-11')},
@@ -313,26 +342,70 @@ def goal_key(tokens: dict[str, str], line: str, phase: str) -> str:
 NO_GOAL = {'S3E05_S01_Bryn_Support': ('B',)}
 
 
-STEP = re.compile(r'(?P<give>\+[\w]+)|(?P<take>-[a-z]\w+)|(?P<s>S?)(?P<a>\d+)(?:-S?(?P<b>\d+))?(?:@(?P<who>\w+))?')
+STEP = re.compile(r'(?P<give>\+[\w]+)|(?P<title>\*\d+)|t(?P<tele>\d+)|(?P<take>-[a-z]\w+)|(?P<s>S?)(?P<a>\d+)(?:-S?(?P<b>\d+))?(?:@(?P<who>\w+))?')
 
 
 def steps(seq: str) -> list[tuple]:
-    """`1-3 S4@NPC +item -item` -> ('line', sector, number, speaker) | ('give', item) | ('take', item)."""
-    out: list[tuple] = []
-    for word in seq.split():
+    """`1-3 S4@NPC +item -item *title t1` -> ('line', sector, number, speaker) | ('give', item) | ('take', item) |
+    ('title', id) | ('telepathy', number: a note on the screen, from the NPC's own `_TELEPATHY` lines).
+    `( 4 5 | 6 7 )`: a choice, each branch opened by its first line (a button) -> ('choice', [steps, ...]). It ends the
+    talk: what follows for both is written in both. A branch ends as the phase does, `~` leaves without moving the
+    story, `>LINE` completes the storyline and starts that one."""
+    words = seq.split()
+
+    def read(at: int, inside: bool) -> tuple[list[tuple], int]:
+        out: list[tuple] = []
+        while at < len(words) and words[at] not in ('|', ')'):
+            word = words[at]
+            at += 1
+            if word == '(':
+                branches = []
+                while True:
+                    branch, at = read(at, True)
+                    branches.append(branch)
+                    if at >= len(words):
+                        raise StoryError(f'Open choice in {seq!r}')
+                    at += 1
+                    if words[at - 1] == ')':
+                        break
+                if len(branches) < 2 or not all(branch and branch[0][0] == 'line' for branch in branches):
+                    raise StoryError(f'Choice without branches in {seq!r}')
+                out.append(('choice', branches))
+                if at < len(words) and words[at] not in ('|', ')'):
+                    raise StoryError(f'Steps after a choice in {seq!r}')
+            elif word == '~':
+                out.append(('leave',))
+            elif word[0] == '>':
+                out.append(('jump', word[1:]))
+            else:
+                out += one(word)
+        if at < len(words) and not inside:
+            raise StoryError(f'Choice closed without opening in {seq!r}')
+        return out, at
+
+    def one(word: str) -> list[tuple]:
         found = STEP.fullmatch(word)
         if not found:
             raise StoryError(f'Unreadable step {word!r}')
         if found['give']:
-            out.append(('give', found['give'][1:]))
-        elif found['take']:
-            out.append(('take', found['take'][1:]))
-        else:
-            first, last = int(found['a']), int(found['b'] or found['a'])
-            if last < first:
-                raise StoryError(f'Backward range {word!r}')
-            out += [('line', bool(found['s']), n, found['who']) for n in range(first, last + 1)]
-    return out
+            return [('give', found['give'][1:])]
+        if found['take']:
+            return [('take', found['take'][1:])]
+        if found['title']:
+            return [('title', found['title'][1:])]
+        if found['tele']:
+            return [('telepathy', int(found['tele']))]
+        first, last = int(found['a']), int(found['b'] or found['a'])
+        if last < first:
+            raise StoryError(f'Backward range {word!r}')
+        return [('line', bool(found['s']), n, found['who']) for n in range(first, last + 1)]
+
+    return read(0, False)[0]
+
+
+def flat(items: list[tuple]) -> list[tuple]:
+    """The steps of every branch."""
+    return [one for i in items for one in ([j for branch in i[1] for j in flat(branch)] if i[0] == 'choice' else [i])]
 
 
 class Script:
@@ -350,45 +423,74 @@ class Script:
             attrs['arg2'] = arg2
         return NODE(name, attrs)
 
-    def conversation(self, npc: str, items: list[tuple], ending: list, reveal: bool = False, black: bool = False) -> list:
+    def conversation(self, npc: str, items: list[tuple], ending: Callable[[str | None], list], reveal: bool = False, black: bool = False) -> list:
         """The Do of a talk opened by `npc`: the lines with the speaker changes, a line's button opening the rest of
-        the talk inside itself (as every Season 3 script of the 1.69), then `ending`.
-        items: ('say', speaker, key), ('button', key), ('give', item), ('take', item)."""
-        root = top = NODE('Do')
-        current = npc
-        if black:
-            top[3].append(NODE('set_bg', text=BLACK))
-        for item in items:
-            kind = item[0]
-            if kind == 'say':
-                if item[1] != current:
-                    current = item[1]
-                    top[3].append(NODE('change_npc', text=current))
-                top[3].append(NODE('talk', text=item[2]))
-                if reveal:
-                    top[3].append(self.command('reveal_storyline'))
-                    reveal = False
-            elif kind == 'button':
-                inner = NODE('Do')
-                top[3].append(NODE('ButtonSet', children=[NODE('Button', {'caption': item[1]}, children=[inner])]))
-                top = inner
-            elif kind == 'give':
-                top[3].append(self.command('give_item', item[1], '1'))
-            else:
-                # every copy, and nothing when there is none (an `If` ends the chain it is in)
-                top[3].append(self.command('take_item_silent', item[1]))
-        if black:
-            top[3].append(NODE('clear_bg'))
-        top[3] += ending
-        return root
+        the talk inside itself (as every Season 3 script of the 1.69), then `ending`, asked for once per end of the
+        talk (a command id is never repeated in a line): with None, or with the storyline a branch jumps to.
+        items: ('say', speaker, key), ('button', key), ('give', item), ('take', item), ('title', id),
+        ('telepathy', key), ('choice', [items, ...]), ('leave',), ('jump', line)."""
+        def part(items: list[tuple], current: str, reveal: bool, black: bool) -> list:
+            root = top = NODE('Do')
+            if black:
+                top[3].append(NODE('set_bg', text=BLACK))
+            for item in items:
+                kind = item[0]
+                if kind == 'say':
+                    if item[1] != current:
+                        current = item[1]
+                        top[3].append(NODE('change_npc', text=current))
+                    top[3].append(NODE('talk', text=item[2]))
+                    if reveal:
+                        top[3].append(self.command('reveal_storyline'))
+                        reveal = False
+                elif kind == 'button':
+                    inner = NODE('Do')
+                    top[3].append(NODE('ButtonSet', children=[NODE('Button', {'caption': item[1]}, children=[inner])]))
+                    top = inner
+                elif kind == 'choice':
+                    top[3].append(NODE('ButtonSet', children=[
+                        NODE('Button', {'caption': branch[0][1]}, children=[part(branch[1:], current, reveal, False)]) for branch in item[1]]))
+                    return root
+                elif kind == 'give':
+                    top[3].append(self.command('give_item', item[1], '1'))
+                elif kind == 'title':
+                    top[3].append(self.command('acquire_title', item[1]))
+                elif kind == 'telepathy':
+                    top[3].append(NODE('telepathy', text=item[1]))
+                elif kind in ('leave', 'jump'):
+                    top[3] += ending(item[1]) if kind == 'jump' else [NODE('button_set', text='endtalk')]
+                    return root
+                else:
+                    # every copy, and nothing when there is none (an `If` ends the chain it is in)
+                    top[3].append(self.command('take_item_silent', item[1]))
+            if black:
+                top[3].append(NODE('clear_bg'))
+            top[3] += ending(None)
+            return root
+        return part(items, npc, reveal, black)
 
 
 def resolve(lines: dict, seq: str | None, npc: str, main: str, sector: str | None) -> list[tuple]:
     """The steps of a talk with their keys: numbers of the NPC's lines, `S` numbers of the scene after the battle."""
     own, scene = lines.get(npc, {}), lines.get(None, {})
     wanted = steps(seq) if seq else [('line', not own, n, None) for n in sorted(own or scene)]
+    return keyed(wanted, own, scene, lines.get(f'{npc}_TELEPATHY', {}), npc, main, sector)
+
+
+def keyed(wanted: list[tuple], own: dict, scene: dict, notes: dict, npc: str, main: str, sector: str | None) -> list[tuple]:
     out = []
     for step in wanted:
+        if step[0] == 'choice':
+            branches = [keyed(branch, own, scene, notes, npc, main, sector) for branch in step[1]]
+            if any(branch[0][0] != 'button' for branch in branches):
+                raise StoryError(f'A choice of {npc} opens with a line that is no button')
+            out.append(('choice', branches))
+            continue
+        if step[0] == 'telepathy':
+            if step[1] not in notes:
+                raise StoryError(f'No note {step[1]} for {npc}')
+            out.append(('telepathy', notes[step[1]][0]))
+            continue
         if step[0] != 'line':
             out.append(step)
             continue
@@ -437,9 +539,11 @@ def line_tree(line: str, goals: list[dict], tokens: dict[str, str], playable: se
     phases: dict[str, list] = {}
     client: list[dict] = []
 
-    def ending(phase: str, leave: str = 'endtalk') -> list:
+    def ending(phase: str, leave: str = 'endtalk', jump: str | None = None) -> list:
         spec = staged.get(phase, {})
         out = []
+        if jump:
+            return [script.command('start_storyline', jump), script.command('complete_storyline'), NODE('button_set', text=leave)]
         if spec.get('stays'):
             return [NODE('button_set', text=leave)]
         nxt = following[phase]
@@ -482,9 +586,9 @@ def line_tree(line: str, goals: list[dict], tokens: dict[str, str], playable: se
         lines = phase_lines(tokens, line, phase)
         main = spec.get('main') or source
         items = resolve(lines, spec.get('seq'), source, main, spec.get('sector'))
-        if not any(i[0] == 'say' for i in items):
+        if not any(i[0] == 'say' for i in flat(items)):
             raise StoryError(f'{line} {phase}: no lines for {source}')
-        scenes = any(s[0] == 'line' and s[1] for s in steps(spec['seq'])) if spec.get('seq') else source not in lines
+        scenes = any(s[0] == 'line' and s[1] for s in flat(steps(spec['seq']))) if spec.get('seq') else source not in lines
         reveal = not scene.get('hidden') and (phase == kept[0] or any(g['Command'] == 'Reveal' for g in by_phase[phase]))
         black = spec.get('black', scenes)
         gate = spec.get('item') if (line, phase) not in ungated else None
@@ -500,41 +604,45 @@ def line_tree(line: str, goals: list[dict], tokens: dict[str, str], playable: se
         if 'stage' in spec:
             there = spec['stage'][1]
             element[3].append(NODE('StorySectorTalk', {'id': there}, children=[
-                script.conversation(there, items, ending(phase, 'return'), reveal)]))
+                script.conversation(there, items, lambda jump: ending(phase, 'return', jump), reveal)]))
         speakers = [(npc, items)]
         if 'moved' in spec:
             there, own, rest = spec['moved']
             speakers.append((there, (resolve(lines, own, there, main, None) if own else []) + resolve(lines, rest, source, main, None)))
         for who, said_there in speakers:
-            body = script.conversation(who, said_there, ending(phase), reveal, black)
+            body = script.conversation(who, said_there, lambda jump: ending(phase, jump=jump), reveal, black)
             if 'visit' in spec:
                 body = NODE('Do', children=[visited(spec['visit'], body, script.conversation(
-                    who, resolve(lines, spec['before'], source, main, None), [NODE('button_set', text='endtalk')]))])
+                    who, resolve(lines, spec['before'], source, main, None), leave_talk))])
             elif gate:
                 item, count, without = gate
                 asked = [NODE('has_item', text=f'{i},{n}') for i, n in ((item, count), *((other, 1) for other in spec.get('with', ())))]
                 said = resolve(lines, without, source, main, None) if without else resolve(lines, spec['seq'], source, main, None)[:1]
-                refusal = script.conversation(who, said, [NODE('button_set', text='endtalk')])
+                refusal = script.conversation(who, said, leave_talk)
                 body = NODE('Do', children=[NODE('If', children=[
                     NODE('Condition', children=[asked[0] if len(asked) == 1 else NODE('AND', children=asked)]),
                     NODE('Then', children=body[3]), NODE('Else', children=refusal[3])])])
             element[3].append(NODE('Talk', {'id': who, **({'location': spec['at']} if 'at' in spec else {})}, children=[body]))
         if 'also' in spec:
             element[3].append(NODE('Talk', {'id': spec['also']}, children=[
-                script.conversation(spec['also'], items, ending(phase), reveal, black)]))
+                script.conversation(spec['also'], items, lambda jump: ending(phase, jump=jump), reveal, black)]))
         for other, seq in spec.get('extra', {}).items():
             speaker = ALIAS.get(other, other)
             element[3].append(NODE('Talk', {'id': speaker}, children=[script.conversation(
-                speaker, resolve(lines, seq, other, other, None), [NODE('button_set', text='endtalk')])]))
+                speaker, resolve(lines, seq, other, other, None), leave_talk)]))
         for other in spec.get('visit', ()):
             element[3].append(NODE('Talk', {'id': other}, children=[NODE('Do', children=[visit_once(
                 script, other, script.conversation(other, resolve(lines, None, other, other, None),
-                                                   [script.command('set_token', other.lower(), '1'),
-                                                    NODE('button_set', text='endtalk')]),
+                                                   lambda _: [script.command('set_token', other.lower(), '1'),
+                                                              NODE('button_set', text='endtalk')]),
                 KEY.format(line=line.upper(), phase=phase) + 'TALK_CAITHLEANN_TELEPATHY_1')])]))
         client += client_goals(by_phase[phase], npc, gate and (gate[0], *spec.get('with', ())))
     tree = NODE('StoryLine', children=[phases[p] for p in kept] + [phases[p] for p in skipped])
     return tree, client, [clears[p] for p in skipped]
+
+
+def leave_talk(_: str | None) -> list:
+    return [NODE('button_set', text='endtalk')]
 
 
 def visited(names: tuple, then: list, otherwise: list) -> list:
@@ -577,6 +685,7 @@ QUEST_AT_START = {
     'S3E06_M04_Truth': 'quest_s3_ep6_special_forces_free_battle', 'S3E06_M08_Spread': 'quest_s3_ep6_rock_free_battle',
     'S3E06_M09_Trust': 'quest_s3_ep6_sixeye_free_battle', 'S3E07_M09_End': 'quest_s3_ep7_dullahan',
     'S3E07_S01_Guardian_Winter': 'quest_s3_ep7_ice_spell_free_battle',
+    'S3EX01_M06_Choice': 'quest_s3_ex06_through', 'S3EX01_M07_Chosen': 'quest_s3_ex08_temple',
 }
 
 
@@ -602,7 +711,7 @@ def info_row(na: dict, titles: set[int], feature: str | None = None) -> dict:
 
 
 def is_town_line(line: str) -> bool:
-    return line.startswith(('S3E06', 'S3E07'))
+    return line.startswith(('S3E06', 'S3EX01', 'S3E07'))
 
 
 def generate(na: sqlite3.Connection, tokens: dict[str, str], playable: set[str], titles: set[int], town: bool = True) -> dict:
@@ -616,9 +725,9 @@ def generate(na: sqlite3.Connection, tokens: dict[str, str], playable: set[str],
         raise StoryError(f'The NA has no StoryLineInfo for {sorted(missing)}')
     lines, goals, stepped = [], [], {}
     for name in names:
-        rows = [dict(r) for r in na.execute('SELECT * FROM StoryGoalInfo WHERE StoryLine=? ORDER BY rowid', (name,))]
+        rows = [dict(r) for r in na.execute('SELECT * FROM StoryGoalInfo WHERE StoryLine=? AND Phase<>? ORDER BY rowid', (name, 'skip_phase'))]
         tree, client, skipped = line_tree(name, rows, tokens, playable, present)
-        lines.append({'info': info_row(infos[name], titles), 'tree': tree, 'kept': name in KEPT})
+        lines.append({'info': info_row(infos[name], titles), 'tree': tree, 'kept': name in KEPT, 'form': infos[name].get('RPStatus') or None})
         goals += client
         if skipped:
             stepped[name] = skipped
@@ -626,6 +735,7 @@ def generate(na: sqlite3.Connection, tokens: dict[str, str], playable: set[str],
         feature, phases = PRESENCE[name]
         lines.append({'info': info_row(infos[name], titles, feature), 'tree': presence_tree(phases), 'kept': False})
     used = {k for entry in lines for k in keys(entry['tree'])}
+    used |= {k for form in {entry.get('form') for entry in lines} - {None} for k in npc_forms.text_keys(form)}
     absent = sorted(k for k in used if k not in tokens)
     if absent:
         raise StoryError(f'{len(absent)} story keys have no NA text: {absent[:5]}')
@@ -676,6 +786,11 @@ def load(path: Path | None = None) -> dict:
 
 def trees(path: Path | None = None) -> dict[str, list]:
     return {entry['info']['StoryLineID']: entry['tree'] for entry in load(path)['lines']} if active(path) else {}
+
+
+def forms(path: Path | None = None) -> dict[str, str]:
+    """Storyline -> the form it is played in (npc_forms.py)."""
+    return {entry['info']['StoryLineID']: entry['form'] for entry in load(path)['lines'] if entry.get('form')} if active(path) else {}
 
 
 def texts(path: Path | None = None) -> dict[str, str]:

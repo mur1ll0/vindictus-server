@@ -159,7 +159,9 @@ fn assets_market(
         Vec::new()
     };
     let polymorphs: Vec<Value> = if scroll_class.starts_with("polymorph_") {
-        vec![json!({"item_class":scroll_class,"status_effect":"npc_roleplay_ceara01","level":1,"duration_sec":604800})]
+        vec![
+            json!({"item_class":scroll_class,"status_effect":"npc_roleplay_ceara01","level":1,"duration_sec":604800}),
+        ]
     } else {
         Vec::new()
     };
@@ -7766,6 +7768,104 @@ async fn minimum_hot_spring_potion_sets_the_channel_buff_and_gives_its_effect() 
     assert!(effect("hotspring_powder_honey").await.is_empty());
     cleanup_game_pool(a, p, s).await;
 }
+/// S3EX01: a storyline of a form is offered, and its battles sail, only in that form; any other
+/// battle waits for the character's own.
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL"]
+async fn minimum_story_offers_what_the_form_of_the_character_plays() {
+    use vindictus_server::{
+        domain::character_stats::Arithmetic,
+        infrastructure::{
+            character_lobby::QueryConfig, minimum_quest, minimum_selection, minimum_story,
+        },
+    };
+    let (a, p, s) = isolated_game_pool().await;
+    minimum_character::setup(&p).await;
+    minimum_character::initialize(&p).await.unwrap();
+    let mut export = npc_export_p3(None);
+    export["storylines"][0]["form"] = json!("CEARA");
+    export["forms"] = json!([{"form":"CEARA","status_effect":"npc_roleplay_ceara01"}]);
+    let assets = skill_assets(&p, 0)
+        .await
+        .with_npc_scripts(npc_profile_from(export))
+        .unwrap();
+    let owner = super::initial_inventory::key();
+    let config = QueryConfig {
+        max_free: 5,
+        care_clock: None,
+    };
+    minimum_selection::select(&p, &owner, &assets, 0, config, Arithmetic::FrameworkX64)
+        .await
+        .unwrap();
+    minimum_story::login(&p, &owner, &assets, 1, vec![910_000_000_000_000_001])
+        .await
+        .unwrap();
+    let ids = vec![940_000_000_000_000_001, 940_000_000_000_000_002];
+    minimum_quest::login(&p, &owner, &assets, 1, ids, quest_clock())
+        .await
+        .unwrap();
+    let phase: Vec<u8> = sqlx::query_scalar("SELECT phase_utf16 FROM game_story_progress")
+        .fetch_one(&p)
+        .await
+        .unwrap();
+    let units: Vec<u16> = phase
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|c| u16::from_le_bytes(*c))
+        .collect();
+    let phase = String::from_utf16(&units).unwrap();
+    let story = ("GuidePlay_1_SkillTrain", phase.as_str());
+    let offered = || async {
+        let list = minimum_story::npc_list(&p, &owner, &assets, 1)
+            .await
+            .unwrap();
+        let Some(Message::NpcList(Some(buildings))) =
+            inventory::decode(Kind::NpcList, &list.body, DEFAULT_MAX_BODY).unwrap()
+        else {
+            panic!("npc list missing")
+        };
+        let npcs = buildings.into_iter().flatten().filter_map(|b| b.npcs);
+        npcs.flatten()
+            .flatten()
+            .filter_map(|n| n.story_lines)
+            .map(|lines| lines.len())
+            .sum::<usize>()
+    };
+    let refusal = |story: Option<(&'static str, String)>| {
+        let (p, owner, assets) = (&p, &owner, &assets);
+        async move {
+            let story = story.as_ref().map(|(l, ph)| (*l, ph.as_str()));
+            let quest = "quest_gnoll_watchman";
+            minimum_quest::digest_constraint(p, owner, assets, 1, quest, 2, false, story)
+                .await
+                .unwrap()
+        }
+    };
+    let own = || Some((story.0, story.1.to_owned()));
+    assert_eq!(offered().await, 0);
+    assert_eq!(refusal(None).await, None);
+    assert_eq!(refusal(own()).await, Some("InvalidStoryPhase"));
+    let put_on = |ticks: i64| {
+        sqlx::query("INSERT INTO game_status_effects(row_id,cid,type_utf16,level,expire_ticks) VALUES(900,1,$1,1,$2)")
+            .bind(utf16("npc_roleplay_ceara01"))
+            .bind(ticks)
+            .execute(&p)
+    };
+    // an effect that is over is no form
+    put_on(1).await.unwrap();
+    assert_eq!((offered().await, refusal(None).await), (0, None));
+    sqlx::query("DELETE FROM game_status_effects")
+        .execute(&p)
+        .await
+        .unwrap();
+    put_on(i64::MAX / 3).await.unwrap();
+    assert_eq!(offered().await, 1);
+    assert_eq!(refusal(None).await, Some("DuringPolymorph"));
+    assert_eq!(refusal(own()).await, None);
+    cleanup_game_pool(a, p, s).await;
+}
+
 /// HK12: the item of the interlude puts Ceara's form on and takes it off, is never spent, and the
 /// form (DeleteOnLogOut) is gone at the next entry into the game.
 #[tokio::test]
@@ -7810,13 +7910,11 @@ async fn minimum_use_puts_a_form_on_and_off_and_keeps_the_item() {
             .unwrap()
     };
     let items = || async {
-        sqlx::query_as::<_, (i64, i32)>(
-            "SELECT id,count FROM game_items WHERE item_class_utf16=$1",
-        )
-        .bind(utf16(class))
-        .fetch_one(&p)
-        .await
-        .unwrap()
+        sqlx::query_as::<_, (i64, i32)>("SELECT id,count FROM game_items WHERE item_class_utf16=$1")
+            .bind(utf16(class))
+            .fetch_one(&p)
+            .await
+            .unwrap()
     };
     let stored = || async {
         sqlx::query_scalar::<_, i64>("SELECT count(*) FROM game_status_effects WHERE cid=1")

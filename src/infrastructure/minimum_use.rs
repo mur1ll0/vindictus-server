@@ -456,10 +456,12 @@ pub async fn use_item(
             {
                 return Err(fail());
             }
-            let packets = vec![
+            let mut packets = vec![
                 use_ok(&class)?,
                 super::minimum_status_effect::updated_packet(&mut tx, contents, cid).await?,
             ];
+            // The NPCs offer the storylines of the form (S3EX01).
+            packets.extend(super::minimum_story::npc_list_again(&mut tx, assets, cid).await?);
             tx.commit().await?;
             return Ok((Outcome::Applied(packets), None));
         }

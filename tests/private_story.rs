@@ -1,4 +1,4 @@
-//! Season 3 storylines made from the NA (scripts/content/story_lines.py, BB-4 to BB-6): a character
+//! Season 3 storylines made from the NA (scripts/content/story_lines.py, BB-4 to BB-10): a character
 //! plays them from S3E03 to the end of S3E07 on the private export. Skipped without it.
 use std::collections::{BTreeMap, BTreeSet};
 use vindictus_server::domain::{
@@ -10,7 +10,7 @@ use vindictus_server::domain::{
 use vindictus_server::infrastructure::npc_scripts::Profile;
 
 /// S3E03 to S3E07, main and side lines.
-const MADE: [&str; 5] = ["S3E03_M", "S3E04", "S3E05", "S3E06", "S3E07"];
+const MADE: [&str; 6] = ["S3E03_M", "S3E04", "S3E05", "S3E06", "S3EX01", "S3E07"];
 const FIRST: &str = "S3E03_M01_Intro";
 const LAST: &str = "S3E07_M09_End";
 const BRYN: &str = "S3E05_S01_Bryn";
@@ -20,6 +20,7 @@ const SAMPLE: &str = "storyitem_s3e05_e01_sample";
 struct Hero<'a> {
     class: i32,
     bag: BTreeMap<String, i32>,
+    titles: Vec<i32>,
     quests: Option<&'a QuestContents>,
 }
 impl Facts for Hero<'_> {
@@ -72,7 +73,7 @@ fn profile() -> Profile {
     Profile::read(std::fs::File::open(path).unwrap()).unwrap()
 }
 
-/// The whole conversation, pressing the only button each time; the entities the client got.
+/// The whole conversation, pressing the first button each time; the entities the client got.
 fn converse(
     p: &Profile,
     hero: &mut Hero<'_>,
@@ -81,7 +82,20 @@ fn converse(
     npc: &str,
     line: &str,
 ) -> Vec<TalkEntity> {
+    converse_choosing(p, hero, state, (building, npc, line), &[])
+}
+
+/// The same, pressing the buttons of `choices` first. The character is in the storyline's form.
+fn converse_choosing(
+    p: &Profile,
+    hero: &mut Hero<'_>,
+    state: &mut StoryState,
+    (building, npc, line): (&str, &str, &str),
+    choices: &[i32],
+) -> Vec<TalkEntity> {
+    let mut choices = choices.iter();
     let mut session = Session::default();
+    session.form = p.scripts.form_of(line).map(str::to_owned);
     let mut said = Vec::new();
     let mut pick = |_| 0;
     let mut pushed = Talker::new(
@@ -105,6 +119,7 @@ fn converse(
                 Output::Effect(Effect::TakeItem { class, count }) => {
                     *hero.bag.entry(class.clone()).or_default() -= count;
                 }
+                Output::Effect(Effect::AcquireTitle(title)) => hero.titles.push(*title),
                 _ => {}
             }
         }
@@ -126,7 +141,7 @@ fn converse(
         let next = if command {
             talker.execute_server_command()
         } else {
-            talker.select_button(0)
+            talker.select_button(choices.next().copied().unwrap_or(0))
         };
         pushed = next.unwrap_or_else(|e| panic!("{line} {npc}: {e:?}"));
     }
@@ -145,11 +160,26 @@ fn ended(p: &Profile, session: &Session) -> bool {
 }
 
 fn building_has(p: &Profile, progress: &[Progress], building: &str, npc: &str) -> bool {
+    building_offers(p, progress, None, building, npc).is_some()
+}
+
+/// The storylines an NPC of a building offers to a character in that form.
+fn building_offers(
+    p: &Profile,
+    progress: &[Progress],
+    form: Option<&str>,
+    building: &str,
+    npc: &str,
+) -> Option<Vec<String>> {
     p.scripts
-        .building_list(progress, &p.policy)
+        .building_list(progress, form, &p.policy)
         .unwrap()
-        .iter()
-        .any(|(b, npcs)| b == building && npcs.iter().any(|n| n.npc == npc))
+        .into_iter()
+        .find(|(b, _)| b == building)?
+        .1
+        .into_iter()
+        .find(|n| n.npc == npc)
+        .map(|n| n.story_lines.into_iter().map(|(line, _)| line).collect())
 }
 
 /// Plays every open storyline until nothing moves; returns the battles cleared, in order.
@@ -210,11 +240,17 @@ fn play(
                     break;
                 }
                 let (building, npc) = (&talk.key.0, &talk.key.1);
-                if !building_has(p, &state.progress, building, npc) {
+                let form = p.scripts.form_of(&open.story_line);
+                let Some(offered) = building_offers(p, &state.progress, form, building, npc) else {
                     // hidden by another storyline: somebody else of the phase must take it on
                     absent.push(npc.clone());
                     continue;
-                }
+                };
+                assert!(
+                    offered.contains(&open.story_line),
+                    "{} {npc}",
+                    open.story_line
+                );
                 let said = converse(p, hero, state, building, npc, &open.story_line);
                 assert!(
                     said.iter().any(|e| e.command == "talk"),
@@ -285,6 +321,12 @@ fn arrive_at_episode_3(p: &Profile, class: i32, state: &mut StoryState) {
         plan.complete.iter().any(|l| l == FIRST),
         "the main story does not reach {FIRST}"
     );
+    // the first days in Colhen are over: their lines still hide Asher
+    for q in &mut state.progress {
+        if plan.complete.contains(&q.story_line) && !q.story_line.starts_with("S3E0") {
+            q.phase = None;
+        }
+    }
     for id in &plan.open {
         if !id.starts_with("S3E0") && !state.progress.iter().any(|q| q.story_line == *id) {
             let line = p.scripts.story_line(id).unwrap();
@@ -341,6 +383,7 @@ fn a_character_plays_the_story_from_episode_3_to_the_end_of_episode_7() {
         let mut hero = Hero {
             class,
             bag: BTreeMap::new(),
+            titles: Vec::new(),
             quests: p.quests.as_ref(),
         };
         let mut state = StoryState {
@@ -431,6 +474,15 @@ fn a_character_plays_the_story_from_episode_3_to_the_end_of_episode_7() {
             "quest_s3_ep6_cook_free_battle",
             "quest_s3_ep6_sixeye_free_battle",
             "quest_s3_ep6_furymace_free_battle",
+            "quest_s3_ex01_training",
+            "quest_s3_ex02_spite",
+            "quest_s3_ex03_coincidence",
+            "quest_s3_ex04_revisitation",
+            "quest_s3_ex05_beyond",
+            "quest_s3_ex06_through",
+            "quest_s3_ex07_nowhere",
+            "quest_s3_ex08_temple",
+            "quest_s3_ex09_end",
             "quest_s3_ep7_saw_free_battle",
             "quest_s3_ep7_dubanak_free_battle",
             "quest_s3_ep7_creta_ice_free_battle",
@@ -456,9 +508,128 @@ fn a_character_plays_the_story_from_episode_3_to_the_end_of_episode_7() {
     }
 }
 
+/// S3EX01: the interlude may be skipped, and Marrec's answer gives one title or the other.
+#[test]
+#[ignore = "requires the private export .cache/private-content/npc-scripts.json"]
+fn the_choices_of_the_interlude_lead_where_the_na_leads() {
+    const INTRO: &str = "S3EX01_M00_Interlude";
+    const MARREC: &str = "S3EX01_M05_Persuade";
+    let p = profile();
+    let opened = |line: &str, phase: Option<&str>| {
+        let mut row = p
+            .scripts
+            .open_story_line(p.scripts.story_line(line).unwrap())
+            .unwrap();
+        if let Some(phase) = phase {
+            row.phase = Some(phase.to_owned());
+        }
+        StoryState {
+            progress: vec![row],
+            ..Default::default()
+        }
+    };
+    let play = |line: &str, phase: Option<&str>, choices: &[i32]| {
+        let mut hero = Hero {
+            class: 1,
+            bag: BTreeMap::new(),
+            titles: Vec::new(),
+            quests: p.quests.as_ref(),
+        };
+        let mut state = opened(line, phase);
+        let id = state.progress[0].phase.clone().unwrap();
+        let talk = &p
+            .scripts
+            .story_line(line)
+            .unwrap()
+            .phase(&id)
+            .unwrap()
+            .talks[0]
+            .key;
+        let at = (talk.0.as_str(), talk.1.as_str(), line);
+        let said = converse_choosing(&p, &mut hero, &mut state, at, choices);
+        assert!(said.iter().all(|e| e.command != "Error"), "{said:?}");
+        let lines: Vec<String> = state
+            .progress
+            .iter()
+            .map(|q| q.story_line.clone())
+            .collect();
+        (hero, state.progress[0].phase.clone(), lines)
+    };
+    const FORM: &str = "polymorph_ceara_s3ex01";
+    // yes; no, then "do not skip", then yes: the item and the first chapter
+    for choices in [&[0][..], &[1, 1, 0]] {
+        let (hero, phase, lines) = play(INTRO, None, choices);
+        assert_eq!((hero.bag.get(FORM), phase), (Some(&1), None));
+        assert_eq!(lines, [INTRO, "S3EX01_M01_Voice"]);
+    }
+    // no, skip it all, yes: Episode 7 at once
+    let (hero, phase, lines) = play(INTRO, None, &[1, 0, 0]);
+    assert_eq!((hero.bag.get(FORM), &phase), (None, &None), "{lines:?}");
+    assert_eq!(lines, [INTRO, "S3E07_M01_Intro"]);
+    // no, skip, no: nothing happens
+    let (_, phase, lines) = play(INTRO, None, &[1, 0, 1]);
+    assert_eq!((phase.is_some(), lines.len()), (true, 1));
+    for (choices, title) in [(&[0][..], 421_045), (&[1], 421_046)] {
+        let (hero, phase, _) = play(MARREC, Some("C"), choices);
+        assert_eq!((hero.titles, phase.as_deref()), (vec![title], Some("D")));
+    }
+    let (hero, phase, _) = play(MARREC, Some("C"), &[0, 1]);
+    assert_eq!((hero.titles.len(), phase.as_deref()), (0, Some("C")));
+}
+
+/// Transformed into Ceara, the NPCs talk to her and only offer the storylines of the interlude.
+#[test]
+#[ignore = "requires the private export .cache/private-content/npc-scripts.json"]
+fn the_town_knows_ceara() {
+    let p = profile();
+    let ceara = Some("CEARA");
+    let progress: Vec<Progress> = ["S3EX01_M01_Voice", "S3EX01_M08_Intersection"]
+        .iter()
+        .map(|l| {
+            let line = p.scripts.story_line(l).unwrap();
+            p.scripts.open_story_line(line).unwrap()
+        })
+        .collect();
+    let npc = "MARREC";
+    let home = &p.scripts.base.default_building(npc);
+    let offered = |form| building_offers(&p, &progress, form, home, npc).unwrap();
+    assert_eq!(offered(ceara), ["S3EX01_M01_Voice"]);
+    assert!(offered(None).is_empty());
+    for form in [None, ceara] {
+        let mut session = Session::default();
+        session.form = form.map(str::to_owned);
+        let mut hero = Hero {
+            class: 1,
+            bag: BTreeMap::new(),
+            titles: Vec::new(),
+            quests: p.quests.as_ref(),
+        };
+        let mut state = StoryState::default();
+        let mut pick = |_| 0;
+        let hero = &mut hero;
+        let pushed = Talker::new(
+            &p.scripts,
+            &p.policy,
+            &*hero,
+            &mut state,
+            &mut pick,
+            0,
+            &mut session,
+        )
+        .talk_to(Some(home), npc, None, Some("greeting"))
+        .unwrap();
+        let said = pushed.messages()[0];
+        let own = said
+            .iter()
+            .any(|e| e.arg1.contains("_CEARA_DEFAULT_MARREC_"));
+        assert_eq!(own, form.is_some(), "{said:?}");
+        assert!(said.iter().all(|e| e.command != "Error"));
+    }
+}
+
 fn lines(scripts: &NpcScripts) -> Vec<&str> {
     let later = |id: &str| {
-        ["S3E04", "S3E05", "S3E06", "S3E07"]
+        ["S3E04", "S3E05", "S3E06", "S3EX01", "S3E07"]
             .iter()
             .any(|p| id.starts_with(p))
     };

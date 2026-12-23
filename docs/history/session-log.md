@@ -4746,3 +4746,11 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: BB-9 (novo) em `docs/client-tests/BB-berbhe.md`; nada disto foi visto no cliente real.
 - Commits: este.
 - Pendente / próxima ação: interlúdio `S3EX01` (BB-10) e publicar os dois juntos no laboratório.
+
+## 2026-12-23 — BB-10: interlúdio S3EX01 entre o EP6 e o EP7
+- Feito: nove histórias com escolhas, telepatia e títulos (`scripts/content/story_lines.py`), falas dos NPCs com a Ceara (`npc_forms.py`, 50 NPCs), nove batalhas, `npc_mankind ceara_ex01` e títulos 421045–421047 no conteúdo `s3-interlude` (`stage_additions.json`, `swap` em `stage_imports.py`, `stage_na_content.py`); exportação com `forms`/`form` (`export_npc_scripts.py`). Rust: história com `RPStatus` só é oferecida na forma, batalha dela só parte na forma, qualquer outra é recusada transformado (`digest_constraint`), e a lista de NPCs é reenviada ao usar o item (`npc_script.rs`, `npc_talk.rs`, `minimum_story.rs`, `minimum_use.rs`, `minimum_quest.rs`, `minimum_mission.rs`).
+- Reconstruído, sem evidência direta do NA: as salas das nove batalhas (o NA local só tem o objetivo de cada uma); `Refuge` no `3_14` porque o `3_15` abre com a cena do Lugh. De fora: pergaminho de avanço automático, atalho por outro personagem da conta e `S3EX01_Goodbye_Interlude` (sem texto). Quem já está no EP7 não recebe o interlúdio; o fim do prazo da forma (7 dias) não reenvia a lista de NPCs.
+- Verificação: `private_story` 3 testes OK com o pacote privado (EP3 ao EP7 inteiro, escolhas do interlúdio, falas da Ceara); `npc_script` 3 e `npc_talk` 15 OK; PostgreSQL: 18 testes focados de história, uso e missão OK e o da regra da forma OK; Python 52+27 OK; preparação com `audit_monsters.py` vazio. Logs em `.cache/verification/bb10`.
+- Cliente: BB-10 (novo) em `docs/client-tests/BB-berbhe.md`; nada disto foi visto no cliente real.
+- Commits: este.
+- Pendente / próxima ação: publicar HK12 e BB-10 juntos no laboratório; depois, BB-4 a BB-10, N95-2d, N95-3s e N95-3t no operador.

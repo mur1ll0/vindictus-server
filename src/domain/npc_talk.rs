@@ -246,6 +246,8 @@ pub struct Session {
     can_process_server_command: bool,
     pub story_line_changed: bool,
     is_error_handling: bool,
+    /// The NPC the character is transformed into (NpcScripts::forms).
+    pub form: Option<String>,
 }
 impl Default for Session {
     fn default() -> Self {
@@ -261,6 +263,7 @@ impl Default for Session {
             can_process_server_command: false,
             story_line_changed: false,
             is_error_handling: false,
+            form: None,
         }
     }
 }
@@ -1267,7 +1270,8 @@ impl<'a> Talker<'a> {
         let npc = self.session.talking_npc.clone();
         let building = self.scripts.base.default_building(&npc);
         let fail = format!("{command}_fail");
-        match self.scripts.base.command_talk(&building, &npc, &fail) {
+        let form = self.session.form.as_deref();
+        match self.scripts.command_talk(form, &building, &npc, &fail) {
             Some(talk) => {
                 let content = talk.content;
                 self.process(content, K::DefaultPush)
@@ -1305,7 +1309,8 @@ impl<'a> Talker<'a> {
                 self.resume(k)
             }
             "button_set" => {
-                let set = arg1.and_then(|a| self.scripts.base.button_sets.get(a).copied());
+                let form = self.session.form.as_deref();
+                let set = arg1.and_then(|a| self.scripts.button_set(form, a));
                 match set {
                     Some(s) => self.do_chain(s, k),
                     None => {
@@ -1592,7 +1597,8 @@ impl<'a> Talker<'a> {
         npc: &str,
         command: &str,
     ) -> Result<(), TalkError> {
-        match self.scripts.base.command_talk(building, npc, command) {
+        let form = self.session.form.as_deref();
+        match self.scripts.command_talk(form, building, npc, command) {
             Some(talk) => {
                 let content = talk.content;
                 self.process(content, K::DefaultPush)
@@ -1621,6 +1627,15 @@ impl<'a> Talker<'a> {
             ));
             return self.default_push();
         };
+        if line.info.form != self.session.form {
+            // The list never offers it: the character is in another form.
+            self.add(entity(
+                "talk",
+                Some(&format!("invalid storyline!!! : {line_id}")),
+                None,
+            ));
+            return self.default_push();
+        }
         if !NpcScripts::is_story_enabled(&line.info, self.policy)
             .map_err(|_| TalkError::Unsupported("feature".into()))?
         {
@@ -1692,6 +1707,15 @@ impl<'a> Talker<'a> {
             ));
             return self.default_push();
         };
+        if line.info.form != self.session.form {
+            // The list never offers it: the character is in another form.
+            self.add(entity(
+                "talk",
+                Some(&format!("invalid storyline!!! : {line_id}")),
+                None,
+            ));
+            return self.default_push();
+        }
         if !NpcScripts::is_story_enabled(&line.info, self.policy)
             .map_err(|_| TalkError::Unsupported("feature".into()))?
         {
@@ -1745,7 +1769,8 @@ impl<'a> Talker<'a> {
     /// StoryEntity.TalkTo_SavePoint: resume after the saved server command.
     fn talk_to_save_point(&mut self, line: &str, command: &str) -> Result<bool, TalkError> {
         let saved = if line == "default" {
-            self.scripts.base.server_commands.get(command).copied()
+            self.scripts
+                .server_command(self.session.form.as_deref(), command)
         } else {
             match self.scripts.story_line(line) {
                 Some(l) => l.server_commands.get(command).copied(),

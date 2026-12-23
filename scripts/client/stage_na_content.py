@@ -186,12 +186,14 @@ CONTENTS['s3-interlude'] = {
     'keywords': (), 'maps': (), 'needles': ('npc_ceara',), 'shared': False,
     'files': ('scripts/change_csf_info.txt', 'csf/npc_ceara.csf', 'csf/npc_ceara_battle.csf'),
     'globs': ('models/player/fiona/npc_ceara_*',),
-    'scripts': ('scripts/status_effect.txt', 'scripts/player_costume.txt'),
-    'script_needles': {'scripts/status_effect.txt': ('"npc_polymorph"',),
+    'scripts': ('scripts/status_effect.txt', 'scripts/player_costume.txt', VARIATIONS, 'scripts/npc_talk_menu.txt'),
+    'script_needles': {'scripts/status_effect.txt': ('"npc_polymorph"',), VARIATIONS: ('ceara_ex01',),
+                       'scripts/npc_talk_menu.txt': ('"believer"', '"ceara_ex"', '"twomacha"', '"soldieres"', '"voice"'),
                        'scripts/player_costume.txt': ('models/player/fiona/npc_ceara_',)},
     'text': ('gameui_heroes_must_use_polymorph_item_outdoor', 'gameui_heroes_cannot_use_polymorph_item_npctalk',
              'gameui_heroes_inventory_dialog_use_item_statustoggle', 'gameui_heroes_cannot_launch_ship_during_polymorph',
-             'heroes_npc_ceara', 'heroes_npc_swordwind')}
+             'heroes_npc_ceara', 'heroes_npc_swordwind', 'heroes_npc_believer', 'heroes_npc_twomacha',
+             'heroes_npc_voice', 'heroes_npc_soldieres')}
 # Regular content without files: the 1.69 lines left in Korean, in the NA English (stage_text_repair).
 TEXT_REPAIR = 'na-text-repair'
 CONTENTS[TEXT_REPAIR] = {'keywords': (), 'maps': (), 'needles': ()}

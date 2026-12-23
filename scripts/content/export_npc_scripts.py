@@ -233,6 +233,12 @@ def read_package(base, database, config, edits=content_edits.EMPTY):
     built = story_lines.trees() if pathlib.Path(database).resolve() == content_additions.SERVER_DATABASE.resolve() else {}
     if built:
         hasher.update(story_lines.BUILT.read_bytes())
+    import npc_forms  # noqa: PLC0415
+    forms = story_lines.forms() if built else {}
+    if forms:
+        # what the NPCs say while the character is transformed (the interlude, BB-10)
+        defaults += npc_forms.defaults(defaults)
+        hasher.update(pathlib.Path(npc_forms.__file__).read_bytes())
     storylines = []
     with contextlib.closing(content_additions.connect(database)) as db:
         db.execute('PRAGMA query_only=ON'); db.execute('BEGIN'); db.row_factory = sqlite3.Row
@@ -245,6 +251,7 @@ def read_package(base, database, config, edits=content_edits.EMPTY):
             info.update({k: integer(r[k]) for k in ('RewardGold', 'RewardExp', 'RewardAp', 'RewardTitle', 'RewardItemCount', 'RewardSkillRank', 'AutoGiveLevel', 'ClassRestriction', 'Season')})
             info.update({k: boolean(r[k]) for k in ('AutoProcess', 'AutoReveal')})
             entry = {'info': info, 'tree': None}
+            if info['StoryLineID'] in forms: entry['form'] = forms[info['StoryLineID']]
             if info['StoryLineID'] in built:
                 # an NA storyline whose script is made here (story_lines.py): no XML in the 1.69, or a broken one
                 entry['tree'] = built.pop(info['StoryLineID'])
@@ -609,7 +616,7 @@ def read_package(base, database, config, edits=content_edits.EMPTY):
             'manifest': {'database_sha256': catalog['manifest']['database_sha256'], 'config_sha256': catalog['manifest']['config_sha256'],
                          'scripts_sha256': hasher.hexdigest(), 'defaults': len(defaults), 'storylines': len(storylines),
                          'coerced_integers': coerced, 'shops': len(shops), 'coerced_shop_integers': coerced_shop},
-            'features': features, 'defaults': defaults, 'storylines': storylines, 'shops': shops, 'repair': repair, 'quests': quests, 'progression': progression, 'mission': mission, 'events': events, 'coupons': coupons, 'pvp': pvp}
+            'features': features, 'forms': [{'form': f, 'status_effect': npc_forms.FORMS[f]} for f in sorted(set(forms.values()))], 'defaults': defaults, 'storylines': storylines, 'shops': shops, 'repair': repair, 'quests': quests, 'progression': progression, 'mission': mission, 'events': events, 'coupons': coupons, 'pvp': pvp}
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(); parser.add_argument('--output', required=True); args = parser.parse_args()

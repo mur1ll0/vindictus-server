@@ -36,6 +36,31 @@ class StepsTest(unittest.TestCase):
                 sl.steps(bad)
 
 
+class ChoiceTest(unittest.TestCase):
+    def test_choices_notes_titles_and_ways_out(self):
+        self.assertEqual(sl.steps('1 ( 2 *42 t1 | 3 ( 4 ~ | 5 >LINE ) )'),
+                         [('line', False, 1, None), ('choice', [
+                             [('line', False, 2, None), ('title', '42'), ('telepathy', 1)],
+                             [('line', False, 3, None), ('choice', [[('line', False, 4, None), ('leave',)],
+                                                                    [('line', False, 5, None), ('jump', 'LINE')]])]])])
+        for bad in ('( 1 | 2', '1 )', '( 1 )', '( 1 | 2 ) 3', '( +item | 2 )'):
+            with self.assertRaises(sl.StoryError, msg=bad):
+                sl.steps(bad)
+
+    def test_each_end_of_a_choice_has_its_own_commands(self):
+        items = [('say', 'MARREC', 'a'), ('choice', [[('button', 'b'), ('title', '42')], [('button', 'c'), ('say', 'CEARA_EX', 'd')],
+                                                      [('button', 'e'), ('leave',)], [('button', 'f'), ('jump', 'OTHER')]])]
+        script = sl.Script()
+        tree = script.conversation('MARREC', items, lambda jump: [script.command('goto_phase', jump or 'D')])
+        self.assertEqual([[nsa.attr(b, 'caption') for b in s[3]] for s in found(tree, 'ButtonSet')], [['b', 'c', 'e', 'f']])
+        inner = [[(e[0], e[2]) for e in b[3][0][3]] for b in found(tree, 'Button')]
+        self.assertEqual([[k for k, _ in one] for one in inner],
+                         [['acquire_title', 'goto_phase'], ['change_npc', 'talk', 'goto_phase'], ['button_set'], ['goto_phase']])
+        self.assertEqual(inner[2], [('button_set', 'endtalk')])
+        ids = [nsa.attr(e, 'id') for e in nsa.walk(tree) if e[0] in ('goto_phase', 'acquire_title')]
+        self.assertEqual(len(ids), len(set(ids)))
+
+
 class KeyTest(unittest.TestCase):
     def test_an_npc_name_may_end_in_a_digit_and_the_scene_after_a_battle_has_none(self):
         tokens = {key('S3E04_M04', 'A_TALK_GERENS1_10'): 'a', key('S3E04_M04', 'A_TALK_GERENS1_11_BTN'): 'b',

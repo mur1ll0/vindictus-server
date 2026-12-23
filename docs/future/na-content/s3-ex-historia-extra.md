@@ -16,15 +16,15 @@ Missões de história que reaproveitam mapas antigos. Os BSPs de cada missão n�
 
 | Fase | Título (NA) | Local | Nível | QuestSet | Raid | Membros | `Feature` das linhas | No servidor 1.69 |
 |---|---|---|---|---|---|---|---|---|
-| `quest_s3_ex01_training` | Continued Training | Perilous Ruins | 80 | 1 | não | 1–1 | S3EX1 | falta |
-| `quest_s3_ex02_spite` | Malice | Fomorian Base | 80 | 8 | não | 1–1 | S3EX1 | falta |
-| `quest_s3_ex03_coincidence` | An Accidental Meeting | Sewers | 80 | 9 | não | 1–1 | S3EX1 | falta |
-| `quest_s3_ex04_revisitation` | A Revisit | Sewers | 80 | 9 | não | 1–1 | S3EX1 | falta |
-| `quest_s3_ex05_beyond` | Over the Edge | Ben Chenner Entrance | 80 | 30 | não | 1–1 | S3EX1 | falta |
-| `quest_s3_ex06_through` | Far Off Still | Ben Chenner Trailhead | 80 | 31 | não | 1–1 | S3EX1 | falta |
-| `quest_s3_ex07_nowhere` | Refuge | Ben Chenner Summit | 80 | 33 | não | 1–1 | S3EX1 | falta |
-| `quest_s3_ex08_temple` | The Trial | Lochlann Plains | 80 | 34 | não | 1–1 | S3EX1 | falta |
-| `quest_s3_ex09_end` | Drifting | Lochlann Plains | 80 | 34 | não | 1–1 | S3EX1 | falta |
+| `quest_s3_ex01_training` | Continued Training | Perilous Ruins | 80 | 1 | não | 1–1 | S3EX1 | **implementada** (BB-10) |
+| `quest_s3_ex02_spite` | Malice | Fomorian Base | 80 | 8 | não | 1–1 | S3EX1 | **implementada** (BB-10) |
+| `quest_s3_ex03_coincidence` | An Accidental Meeting | Sewers | 80 | 9 | não | 1–1 | S3EX1 | **implementada** (BB-10) |
+| `quest_s3_ex04_revisitation` | A Revisit | Sewers | 80 | 9 | não | 1–1 | S3EX1 | **implementada** (BB-10) |
+| `quest_s3_ex05_beyond` | Over the Edge | Ben Chenner Entrance | 80 | 30 | não | 1–1 | S3EX1 | **implementada** (BB-10) |
+| `quest_s3_ex06_through` | Far Off Still | Ben Chenner Trailhead | 80 | 31 | não | 1–1 | S3EX1 | **implementada** (BB-10) |
+| `quest_s3_ex07_nowhere` | Refuge | Ben Chenner Summit | 80 | 33 | não | 1–1 | S3EX1 | **implementada** (BB-10) |
+| `quest_s3_ex08_temple` | The Trial | Lochlann Plains | 80 | 34 | não | 1–1 | S3EX1 | **implementada** (BB-10) |
+| `quest_s3_ex09_end` | Drifting | Lochlann Plains | 80 | 34 | não | 1–1 | S3EX1 | **implementada** (BB-10) |
 
 - **Região no quadro do barco (`QuestSet`):** 1 = "Perilous Ruins" (Lv 1 - 10); 8 = "Fomorian Base" (Lv 57 - 59); 9 = "Sewer" (Lv 59 - 60); 30 = "Ben Chenner Entrance" (Lv. 80 - 90); 31 = "Ben Chenner Trailhead" (Lv. 90 - 95); 33 = "Ben Chenner Summit" (Lv. 90 - 95); 34 = "Lochlann Plains" (Lv. 90 - 95). O cliente monta o nome por `#GameUI_Heroes_Quest_Set_%d`; a chave precisa existir em `heroes_text_english_eu.txt` (seção 9).
 - O NA tem 13 colunas em `QuestInfo` que o 1.69 não tem (`PrecedingQuest`, `IsRaid`, `Season`, `MinMemberCount`…): a conversão copia só as colunas do 1.69 e escolhe **uma** linha por fase quando o NA tem duas (variações por `Feature`).

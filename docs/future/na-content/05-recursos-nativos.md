@@ -35,7 +35,7 @@ Raid `quest_s3_ep6_habitant`, mapa `3_21`, publicada no quadro e na história (`
 - minijogo e câmera: `cc_habitant_minigame_start`/`_end`, `cl_habitant_cam_on`/`_off`, `habitant_key_input`;
 - mapa: `func_move_shuttle` (6), `trigger_aggro` (4), `title_habitant_rope_bell`, `title_habitant_rope_move` (12), `habitant_cocoon_break` (5), `habitant_battle_prepare`, `eventqueue_clear` (`0x602490`).
 
-## 3b. Transformação em NPC (Ceara) — escrita (HK12, 23/12/2026); falta o interlúdio
+## 3b. Transformação em NPC (Ceara) e o interlúdio — escritos (HK12 e BB-10, 23/12/2026)
 
 O interlúdio entre o EP6 e o EP7 (`S3EX01_M00` a `M08`, 9 batalhas `quest_s3_ex01_training` a `quest_s3_ex09_end`) é vivido pela Ceara. O próprio texto do NA diz que as batalhas 1 a 8 só abrem **transformado**.
 
@@ -43,9 +43,10 @@ O interlúdio entre o EP6 e o EP7 (`S3EX01_M00` a `M08`, 9 batalhas `quest_s3_ex
 - **Cliente**: troca a classe desenhada do jogador (`cl_polymorph_playerclass`, `npc_polymorph`) e recusa transformar dentro de prédio ou numa conversa, zarpar sem a forma certa, exército real, batalha rápida.
 - **Servidor da fase** (`server.dll`): tipo de estado `polymorph_csf` e a mesma variável de classe.
 - **1.69**: nada disso existia. Escrito em `client-native/src/polymorph.cpp` e `server-native/src/polymorph.cpp` (mapa em `06-mapa-server-dll.md`, §5.3 e §7), conteúdo `s3-interlude` e o uso do item em `minimum_use.rs` (liga e desliga, sem gastar o item; sair do jogo desfaz). Conferir no BB-9.
-- **Também falta**: `npc_mankind ceara_ex01` (chefe da batalha 8), o título 421047 e os setores das 9 batalhas (os mapas são os antigos; candidatos `*_return`, `3_14_ex`, `3_15_ending`, `3_19_ex`).
-
-As conversas estão prontas para montar (transcrições em `resource/story_replay/english/MainStream_S3/S3EX01_*`); até lá o `S3E06_M11` continua ligando direto no `S3E07_M01`.
+- **O interlúdio** (BB-10): `S3E06_M11` abre o `S3EX01_M00` e o `M08` abre o `S3E07_M01`. As nove histórias, com as escolhas, são montadas por `story_lines.py`; o que cada NPC diz à Ceara está em `npc_forms.py` (50 NPCs; os de viagem, loja e ofício falam como sempre). A `npc_mankind ceara_ex01` usa a classe, o modelo e os golpes que o 1.69 já tem.
+- **Regra da forma** (servidor): a história com `RPStatus` só é oferecida, e a batalha dela só parte, com o estado da forma ativo; transformado, qualquer outra batalha é recusada. O teste é um só (`digest_constraint`), usado ao criar, entrar e recomendar barcos.
+- **Reconstruído**: as salas das nove batalhas. O NA local só traz o conjunto e o objetivo de cada uma; usamos mapas do mesmo lugar com a disposição de batalhas que o 1.69 ou o EP5 já têm e os monstros trocados (`swap` em `stage_additions.json`). A `Refuge` usa o `3_14`, porque a arena do topo (`3_15`) abre com a cena do Lugh.
+- **De fora**: o pergaminho que percorre a história sozinho (`story_auto_progress_skip_interlude`, item pago por conta), o atalho para quem já terminou com outro personagem e a linha `S3EX01_Goodbye_Interlude`, que não tem texto nenhum.
 
 ## 4. O que cada batalha do EP6 espera
 
