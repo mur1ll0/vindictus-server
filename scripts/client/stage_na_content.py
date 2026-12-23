@@ -31,6 +31,8 @@ import sys
 import zipfile
 from pathlib import Path
 
+import dullahan_fixes
+import eochaid_fixes
 import kv_merge
 import mdl_v45_to_v44
 import na_text
@@ -60,7 +62,9 @@ WEAPON_SCRIPTS = ('longsword', 'hammer', 'dualsword', 'dualspear', 'staff', 'scy
                   'dualblade', 'greatsword', 'battleglaive', 'longblade', 'phantomdagger', 'bastardsword')
 CONTENTS = {
     's3-ep5-ben-chenner-eochaid': {'keywords': ('eochaid', 'morbus'), 'maps': ('3_19_ex',),
-                                   'needles': ('eochaid', 'morbus'), 'text': ('s3_ep5', 'eochaid', 'morbus')},
+                                   'needles': ('eochaid', 'morbus'), 'text': ('s3_ep5', 'eochaid', 'morbus'),
+                                   # NA files rewritten for the substitute class (path -> function; None = as it is)
+                                   'fixes': {eochaid_fixes.MAP_HARD: eochaid_fixes.supply_map}},
     # Abomination gear only (N95-6b, 2026-12-21): its weapons and shields (`*_s3_ep6` models) and its plate, cloth
     # armour and outfits (models/armor/eochaid, the NA's name for the S3 chapter 2 armour); no monster, map or quest.
     's3-ep6-berbhe-abominacao': {'keywords': (), 'maps': (), 'needles': ('s3_ep6',), 'shared': False,
@@ -82,7 +86,12 @@ CONTENTS = {
                                           # clients of the free battles (QuestInfo.Client) the 1.69 has no portrait of
                                           'scaleform/client_portrait/quest_client_machina.tga',
                                           'scaleform/client_portrait/quest_client_remu.tga',
-                                          'scaleform/client_portrait/quest_client_romu.tga'),
+                                          'scaleform/client_portrait/quest_client_romu.tga',
+                                          # the soul bomb of the plates (item_additions.json, dullahan_fixes.py)
+                                          dullahan_fixes.ICON),
+                                'fixes': {dullahan_fixes.MAP: dullahan_fixes.soul_bomb_map,
+                                          dullahan_fixes.MOTION: dullahan_fixes.motion,
+                                          dullahan_fixes.VARIATIONS: dullahan_fixes.variations},
                                 # the weapon scripts whose CostumeType blocks name the level-95 weapon models
                                 'scripts': tuple(f'scripts/weapon_{w}.txt' for w in WEAPON_SCRIPTS + ('draker',))
                                 + ('scripts/shields.txt', 'scripts/player_costume.txt', 'scripts/weapon_bow_npc.txt'),
@@ -584,6 +593,7 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
             data, removed = without_unknown_events(data, known)
             if removed:
                 stripped[rel] = sorted(set(removed))
+        data = fixed(spec, rel, data)
         target = out / rel
         if not target.is_file() or sc.sha256(target.read_bytes()) != sc.sha256(data):
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -643,7 +653,7 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
         elif rel in spec.get('lobby_maps', {}):
             target.write_bytes(lobby_maps_as_169(lab_files[rel].read_bytes(), *spec['lobby_maps'][rel]))
         else:
-            target.write_bytes(source)
+            target.write_bytes(fixed(spec, rel, source))
         if Path(rel).name.startswith('weapon_') and Path(rel).name not in trail_slots.OWN_LIST and (over := trail_slots.overflows(source)):
             trail_overflows[rel] = over
         merges.append({'path': rel, 'source': na[rel].relative_to(na_root).as_posix(), 'source_sha256': sc.sha256(source),
@@ -666,6 +676,13 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
     out.mkdir(parents=True, exist_ok=True)
     (out / MANIFEST).write_text(json.dumps(manifest, indent=1), encoding='utf-8')
     return manifest
+
+
+def fixed(spec: dict, rel: str, data: bytes) -> bytes:
+    """The staged file with the content's own rewrite (`fixes`), when it has one for this path."""
+    fix = spec.get('fixes', {}).get(rel)
+    changed = fix(data) if fix else None
+    return data if changed is None else changed
 
 
 def original_texts(original: Path, keystream: Path) -> list[str]:

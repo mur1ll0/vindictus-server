@@ -161,6 +161,13 @@ def digest(items: list[dict], overrides: dict[str, dict]) -> str:
     return hashlib.sha256(data.encode()).hexdigest()
 
 
+def _sub_weapon(db: sqlite3.Connection, name: str) -> bool:
+    """A bomb, spear or hook: carried in a quick slot, never worn, so without an EquipItemInfo row."""
+    if 'Category' not in {r[1] for r in db.execute('PRAGMA main.table_info([ItemClassInfo])')}:
+        return False
+    return bool(db.execute("SELECT 1 FROM main.[ItemClassInfo] WHERE ItemClass=? AND Category='SUBWEAPON'", (name,)).fetchone())
+
+
 def item_rows(db: sqlite3.Connection, table: str, item: dict, source: str = 'main') -> tuple[list[str], list[tuple]]:
     """Column names and the added rows of one table: the template's rows with the item's changes.
     `source` is a schema name or a full table expression (the overridden copy of a base table)."""
@@ -172,7 +179,7 @@ def item_rows(db: sqlite3.Connection, table: str, item: dict, source: str = 'mai
     if unknown:
         raise ValueError(f'{table} has no column {sorted(unknown)[0]}')
     rows = [tuple(changes.get(c, v) for c, v in zip(columns, row)) for row in cursor]
-    if table in ('ItemClassInfo', 'EquipItemInfo') and not rows:
+    if not rows and (table == 'ItemClassInfo' or (table == 'EquipItemInfo' and not _sub_weapon(db, item['template']))):
         raise ValueError(f'Template {item["template"]} has no {table} row')
     return columns, rows
 

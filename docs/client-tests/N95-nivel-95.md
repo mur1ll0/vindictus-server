@@ -42,11 +42,33 @@ Limites conhecidos: sem montaria, escalada, balistas e ponto fraco (classe subst
 Pré-condição: cópia do cliente com as correções da camada de conteúdo (`scripts/client/eochaid_fixes.py`; aplicadas na cópia de laboratório em 21/12 por `apply_lab_content_additions.py --apply`; pelo launcher, a versão do cliente seguinte à 7); personagem de nível ≥ 80; raids sem limite diário ligadas no painel.
 - [ ] Bater até ele perder 2 barras (abaixo de 80 % de vida) → a animação de infecção toca **uma vez**, a mensagem "Infected Creature takes over Yohaad…" e "Chain Hooks have been supplied…" aparecem e ele volta a atacar (golpes do modo infectado); nunca fica parado tomando dano.
 - [ ] Ir a um dos dois baús rachados com luz (perto de (-923, 195) e (890, -2159) no mapa) → pega 3 Chain Hooks (`hookshot_eochaid_normal`) no subarma; o baú volta a dar ganchos 10 s depois.
-- [ ] Lançar o gancho no olho da infecção → anotar o que acontece (quebra do ponto fraco ou nada; a reação de puxar a infecção é da classe nativa, N95-8).
+- [x] Lançar o gancho no olho da infecção → nada (relato de 22/12). Não era erro do jogador: ver N95-2e, que troca o gancho por lança.
 - [ ] Ao sobrar 3 barras (30 %) → segunda animação (uma vez), mensagem "The power of the Infected Creature has gotten stronger…", ataque 25 % maior; ele segue atacando até morrer.
 - [ ] Dano "invisível": o cone do olho (`eochaid_attack_big_eye`, 1.650 unidades, não esquivável, envenena até 3 níveis por 15 s; também no fim do salto para trás do modo infectado) → relatar se o veneno aparece no HUD.
 Causa do relato: no 1.69 o modo `mode_change_lv1` só saía abaixo de 30 % de vida; quem encerra a infecção é o evento nativo `AE_EOCHAID_FORCE_AI_MODE`, que a classe substituta ignora. Os baús 1 e 2 só eram ligados aos 30 %. Correção: saída pela própria animação (como no NA e no `mode_change_lv2` do 1.69) e baús ligados também no começo da infecção.
-Limites conhecidos (N95-8): sem escalada, montaria, quebra do ponto fraco com queda, balistas do céu nem pele infectada (o olho não aparece, `AE_CL_TEXTURE_TRANSITION` não existe no 1.69).
+Limites conhecidos (N95-8): sem escalada, montaria, quebra do ponto fraco com queda, balistas do céu nem pele infectada (o olho não aparece, `AE_CL_TEXTURE_TRANSITION` não existe no 1.69). A quebra do ponto fraco com queda passou a existir por dados em 22/12 (N95-2e).
+
+### N95-2e — Eochaid: arrancar a infecção com a lança (relato de 22/12)
+Pré-condição: cópia com `eochaid_fixes.py` de 22/12 (mapa `3_19`, `npc_variations.txt` e os dois scripts de animação do Eochaid); personagem de nível ≥ 80; raids sem limite diário ligadas.
+- [ ] Bater até a infecção (abaixo de 80 % de vida) → os dois baús com luz ligam. Pegar um baú → a subarma é a **lança** "Judgment of the Goddess" (`javelin_piercing_catacomb`), não o gancho. A mensagem do jogo continua falando em Chain Hook.
+- [ ] Mirar o olho da infecção (no pescoço dele) e arremessar → a infecção quebra: ele cai (animação de uns 12 s) e volta aos golpes de antes da infecção. Anotar **quantas lanças** foram precisas.
+- [ ] Depois de levantar, os baús ficam desligados; uns 90 s depois ele se infecta de novo e os baús voltam. Repetir a quebra.
+- [ ] Abaixo de 30 % → segunda infecção; a lança também quebra.
+- [ ] Efeito colateral a observar: infectado, ele agora pode ser derrubado por dano de queda (antes era imune). Relatar se cair com frequência demais.
+Causa (lida no `server.dll`): o gancho entrega o acerto ao chefe por uma função da classe dele (posição `0x6b4` da tabela); só `CNPC_Glasgavelen`, `CNPC_Lavasat` e `CNPC_Zecallion` a têm, e na classe substituta ela é vazia. A lança usa o caminho genérico das algemas do `npc_ancient_glasgavelen` (`3_11`).
+Limite conhecido: a infecção não se solta como objeto (`AE_WEAKPOINT_EVENT`) nem some do modelo.
+
+### N95-2f — Eochaid: monstrinhos de infecção (relato de 22/12)
+Pré-condição: `server.dll` da cópia `8fc201fc…` (entidade `npc_worm`); fechar o jogo antes de aplicar.
+- [ ] Esperar o golpe das bolhas (`eochaid_attack_range_bubble`; também no modo infectado) → onde as bolhas batem no cenário nascem vermes vermelhos, no máximo 5 vivos, que correm até o jogador.
+- [ ] Perto do jogador, ou depois de uns 8 s, o verme explode, com efeito e dano, e some.
+- [ ] Três usos seguidos do golpe → o cliente não fecha e os vermes não se acumulam.
+- [ ] Se o cliente fechar quando o verme nascer: guardar o relatório de queda e parar.
+Causa: o 1.69 já tinha projétil, roteiro, golpe, modelo e linha de monstro (`MonsterInfo` 825); faltava só a entidade `npc_worm`.
+
+### N95-2g — Eochaid: escalada e montaria (relato de 22/12, **não disponível**)
+- [ ] Só observar: infectado, ele pode tocar a animação do pulo (`eochaid_pm_attack_climb_start`) → cai de volta e segue lutando. Não se pendura na parede, não derruba pedras e a tecla E nas costas dele não faz nada.
+No NA: ele salta para a parede, a mensagem "Approach Eochaid to get on its back." aparece, quem está nas costas monta (E) e a câmera muda; depois ele cai e joga os jogadores fora. O salto, a pendura, a montaria e a câmera são código das classes nativas do chefe, do jogador e do cliente; não há correção por dados.
 
 ### N95-2c — Limite de viagens das raids no painel
 Pré-condição: servidor e painel com a aba **Ajustes de jogo → Missões** (Docker reconstruído); personagem com a raid do Lugh já feita hoje (ou a MiriLab, com as viagens contadas pela progressão antiga).
@@ -94,6 +116,17 @@ Pré-condição: cópia de laboratório com `client.dll` `3cd9d395…` (`patch_t
 - [ ] **7. Troca:** trocar de arma e passar cidade ↔ masmorra 5 vezes → sem fechar. Uma queda em outro endereço também interessa: anotar a hora.
 Critério: passos 1 a 4 e 7 sem queda → o ajuste fica. Se fechar, mandar a hora; o relatório fica em `Documents`.
 Voltar atrás: `client.dll.2bf43576a380745d.pre-trailslots.bak` na pasta `bin` da cópia **e** o corte de rastros no conteúdo (os dois juntos: a espada original sem o ajuste fecha o cliente).
+
+### N95-3s — Dullahan: bomba das placas e separação da alma (relato de 22/12)
+Pré-condição: perfis e cópia com o item novo `sticky_bomb_dullahan` ("Soul Splitter") **e** o conteúdo do EP7 preparado em 22/12 (mapa `3_23`, roteiro e animações do Dullahan), aplicados juntos; `server.dll` com `npc_ghost`.
+- [ ] Bater até a fase de gelo (abaixo de 70 % de vida, ou 60 s depois da fase anterior) → uns 10 s depois as quatro placas acendem.
+- [ ] Pisar numa placa → som **e** a bomba "Soul Splitter" na subarma (1 por placa; a placa volta em 10 s), com ícone e modelo de bomba adesiva.
+- [ ] Arremessar na cabeça dele (o tronco alto e os ombros também valem) → a bomba gruda e explode; ele toca a separação da alma e a alma (`npc_ghost`) nasce perto. Anotar **quantas bombas** foram precisas.
+- [ ] Durante a separação → o dano nele sobe (o escudo de gelo sai); as placas não dão bomba.
+- [ ] Uns 85 s depois → animação de fusão, mensagem "Dullahan's soul has reunited…", a alma some, o escudo e as placas voltam. Repetir uma vez.
+- [ ] Matar a alma antes do tempo → a raid **não** termina; ele se recompõe no fim do tempo.
+- [ ] Abaixo de 30 % (última fase) → as placas somem, como no NA.
+Causa: a placa dava `spiritbomb`, item que o 1.69 não tem nem sabe transformar em arma; só o som tocava. A contagem de acertos do NA ("({0}/{1})"), a câmera da batalha da alma e os efeitos do escudo são da classe nativa e ficam fora: aqui uma quebra do ponto fraco basta.
 
 ### N95-7 — Batalhas livres de Donegal (comum às entradas N95-7a a N95-7g)
 Pré-condição: cópia do cliente aplicada com o conteúdo de 22/12 (`apply_lab_content_additions.py --apply`: modelos e armas dos kobolds do exército, dos sacerdotes e da Creta de gelo, arqueiros, golpes do Eviscerator e as cenas `maps/vcd/s3_ch2_ep3_*_start.vcd`); perfis republicados e `game` reiniciado (setores 17011–17071); personagem de nível 95 (painel → progressão).

@@ -1,6 +1,7 @@
 import pathlib
 import struct
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent / '.deps'))
@@ -81,6 +82,25 @@ class LabCopyTest(unittest.TestCase):
             npc.plan(bytes(broken))
         with self.assertRaises(PreparationError):
             npc.plan(self.data, {'npc_regina': npc.SUBSTITUTE})  # a name the 1.69 already has
+
+    def test_a_copy_with_a_shorter_list_is_patched_again_from_its_backup(self):
+        older = {name: npc.SUBSTITUTE for name in list(npc.ENTITIES)[:-1]}
+        old = npc.plan(self.data, older)[0]
+        self.assertEqual(npc.installed(old), tuple(older))
+        self.assertEqual(npc.installed(self.patched), tuple(npc.ENTITIES))
+        self.assertEqual(npc.installed(self.data), ())
+        with tempfile.TemporaryDirectory() as folder:
+            bin_folder = pathlib.Path(folder) / 'bin'
+            bin_folder.mkdir()
+            dll = bin_folder / 'server.dll'
+            dll.write_bytes(old)
+            with self.assertRaises(PreparationError):  # no backup gives this image
+                npc.patch(pathlib.Path(folder))
+            (bin_folder / f'server.dll.{npc.digest(self.data)[:16]}.pre-npc.bak').write_bytes(self.data)
+            report = npc.patch(pathlib.Path(folder), apply=True)
+            self.assertEqual(report['added'], [list(npc.ENTITIES)[-1]])
+            self.assertEqual(dll.read_bytes(), self.patched)
+            self.assertTrue(npc.patch(pathlib.Path(folder), apply=True)['already_patched'])
 
 
 class BytesTest(unittest.TestCase):

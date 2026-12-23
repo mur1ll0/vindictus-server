@@ -9,15 +9,18 @@ CNPC_Dullahan...) the 1.69 server.dll (the client's local game server) does not 
     npc_vamplord on CNPC_Vampire), each with its own npc_variations.txt block;
   * a factory's Create builds the entity and calls PostConstructor(requested name) (vtable +0x74), so the
     entity's class name, and the npc_variations.txt block it reads, is the name asked for;
-  * in the NA (x64, RTTI names obfuscated but shared) the six classes below derive straight from the base of
+  * in the NA (x64, RTTI names obfuscated but shared) the classes below (npc_worm not read) derive straight from the base of
     CNPC_NormalMonster, Lughlamhfada, Regina and Creta (1.69: CHeroes_AI_BaseActor, depth 20 on both sides);
     CNPC_NormalMonster overrides 8 base methods (Lughlamhfada 29, Regina 19, Creta 20): the most generic one.
 The patch adds a `.hnpc` section with one factory object per name (the substitute factory's vtable, as
 LINK_ENTITY_TO_CLASS makes them) and a stub that runs the npc_regina installation and then installs each name;
 the installer's first instruction jumps to it. The network class is the substitute's (the client has it): the
 boss walks, uses the attacks its npc_variations.txt and action table give it and dies, without the NA mechanics.
+A name the 1.69 data only spawns from another file works the same: projectile.txt `eochaid_bubble_bolt` creates
+`npc_worm sperma_red` (create_summon_zacco), whose variation, actions, model and MonsterInfo row the 1.69 has.
 Runs after patch_class_routing.py (the end of the server.dll chain); the relocation directory moves into
-`.hnpc` with a block for the new pointers. Dry-run by default; the unpatched copy is kept next to the DLL.
+`.hnpc` with a block for the new pointers. A copy patched with a shorter list is patched again from the backup
+that reproduces it byte for byte with that list. Dry-run by default; the unpatched copy is kept next to the DLL.
 """
 from __future__ import annotations
 import argparse
@@ -45,6 +48,7 @@ ENTITIES = {
     'npc_ghost': SUBSTITUTE,        # the Dullahan's soul (CNPC_Ghost)
     'npc_deathfreeze': SUBSTITUTE,  # S3 EP7 sub-bosses (CNPC_DeathFreeze)
     'npc_priest': SUBSTITUTE,       # S3 EP7 priests (CNPC_Priest)
+    'npc_worm': SUBSTITUTE,         # the Eochaid's infection, spawned by his bubbles (CNPC_Worm)
 }
 INSTALL = re.compile(rb'\xe8(....)\x8b\x10\x68(....)\x8b\xc8\x8b\x02\x68(....)\xff\xd0', re.S)
 
@@ -186,12 +190,40 @@ def plan(data: bytes, entities: dict[str, str] = ENTITIES) -> tuple[bytes, dict,
     return bytes(image.data), report, False
 
 
+def installed(data: bytes) -> tuple[str, ...]:
+    """The names a patched image installs after INSTALLER_NAME, in the stub's order; empty when not patched."""
+    image = Image(data)
+    section = next((s for s in image.sections() if s[0] == SECTION), None)
+    if section is None:
+        return ()
+    low = image.base + section[2]
+    sites = sorted((site, name) for name, (site, _) in installs(image).items() if low <= site < low + section[1])
+    return tuple(name for _, name in sites if name != INSTALLER_NAME)
+
+
+def unpatched(dll: Path, data: bytes, names: tuple[str, ...]) -> bytes:
+    """The backup next to the DLL that gives `data` when patched with `names`: the image to patch again."""
+    entities = {name: ENTITIES.get(name, SUBSTITUTE) for name in names}
+    for backup in sorted(dll.parent.glob('server.dll.*.pre-npc.bak')):
+        source = backup.read_bytes()
+        try:
+            if plan(source, entities)[0] == data and not installed(source):
+                return source
+        except PreparationError:
+            continue
+    raise PreparationError('The copy has an older entity list and no backup reproduces it; restore server.dll first.')
+
+
 def patch(client_copy: Path, apply: bool = False) -> dict:
     dll = reject_original(client_copy / 'bin' / 'server.dll')
     data = dll.read_bytes()
+    before = digest(data)
+    names = installed(data)
+    if names and names != tuple(ENTITIES):
+        data = unpatched(dll, data, names)
     patched, report, already = plan(data)
     backup = dll.with_name(f'server.dll.{digest(data)[:16]}.pre-npc.bak')
-    result = {'mode': 'apply' if apply else 'dry-run', 'dll': str(dll), 'before_sha256': digest(data),
+    result = {'mode': 'apply' if apply else 'dry-run', 'dll': str(dll), 'before_sha256': before, 'added': [n for n in ENTITIES if n not in names],
               'after_sha256': digest(patched), 'already_patched': already, 'backup': str(backup), **report}
     if apply and not already:
         if not backup.exists():

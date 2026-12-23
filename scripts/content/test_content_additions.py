@@ -111,6 +111,19 @@ class ContentAdditionsTest(unittest.TestCase):
             rows = db.execute("SELECT CostumeType FROM EquipItemInfo WHERE ItemClass='new_inner'").fetchall()
         self.assertEqual(rows, [(16,), (16,)])
 
+    def test_only_a_sub_weapon_goes_without_an_equipment_row(self):
+        with closing(sqlite3.connect(self.database)) as db:
+            db.execute("INSERT INTO ItemClassInfo VALUES('bomb', 'bomb', NULL)")
+            bomb = {'ItemClass': 'new_bomb', 'template': 'bomb', 'set': {'ItemClassInfo': {'Icon': 'soul'}}}
+            with self.assertRaises(ValueError):
+                additions.item_rows(db, 'EquipItemInfo', bomb)
+            db.execute('ALTER TABLE ItemClassInfo ADD COLUMN Category TEXT')
+            with self.assertRaises(ValueError):
+                additions.item_rows(db, 'EquipItemInfo', bomb)
+            db.execute("UPDATE ItemClassInfo SET Category='SUBWEAPON' WHERE ItemClass='bomb'")
+            self.assertEqual(additions.item_rows(db, 'EquipItemInfo', bomb)[1], [])
+            self.assertEqual(additions.item_rows(db, 'ItemClassInfo', bomb)[1], [('new_bomb', 'soul', None, 'SUBWEAPON')])
+
     def test_an_existing_item_class_is_refused(self):
         with mock.patch.object(additions, 'SERVER_DATABASE', self.database), \
                 mock.patch.object(additions, 'load', return_value=[{**ITEMS[0], 'ItemClass': 'a'}]):

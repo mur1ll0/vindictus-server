@@ -248,8 +248,9 @@ class VariationTest(unittest.TestCase):
 
 class StageTest(unittest.TestCase):
     def setUp(self):
-        # the scene files the real content names (N95-7) are not in these small NA trees
-        without = unittest.mock.patch.dict(snc.CONTENTS['s3-ep7-donegal-dullahan'], {'files': ()})
+        # the scene files the real content names (N95-7) and the raid's rewrites (dullahan_fixes.py) are not in
+        # these small NA trees
+        without = unittest.mock.patch.dict(snc.CONTENTS['s3-ep7-donegal-dullahan'], {'files': (), 'fixes': {}})
         without.start()
         self.addCleanup(without.stop)
 
@@ -293,6 +294,23 @@ class StageTest(unittest.TestCase):
         self.assertFalse(any(f['path'].startswith('scaleform/questdistrict') for f in manifest['files']))
         self.assertEqual((out / 'maps/3_23/3_23.bsp').read_bytes(), files['maps/3_23.bsp'])
         self.assertEqual(json.loads((out / snc.MANIFEST).read_text())['content'], 's3-ep7-donegal-dullahan')
+
+    def test_a_content_rewrites_its_own_files(self):
+        root = Path(tempfile.mkdtemp())
+        na, lab, out = root / 'na', root / 'lab', root / 'out'
+        for rel, data in {'models/monster/dullahan/a.txt': b'NA', 'models/monster/dullahan/b.txt': b'NA',
+                          'scripts/npc_variations.txt': VARIATIONS}.items():
+            (na / rel).parent.mkdir(parents=True, exist_ok=True)
+            (na / rel).write_bytes(data)
+        (lab / 'scripts').mkdir(parents=True)
+        (lab / 'scripts/npc_variations.txt').write_bytes(b'"npc_variations"\n{\n}\n')
+        fixes = {'models/monster/dullahan/a.txt': lambda data: data + b'+LAB', 'models/monster/dullahan/b.txt': lambda data: None,
+                 'scripts/npc_variations.txt': lambda data: data + b'// lab\n'}
+        with unittest.mock.patch.dict(snc.CONTENTS['s3-ep7-donegal-dullahan'], {'fixes': fixes}):
+            manifest = snc.stage('s3-ep7-donegal-dullahan', na, lab, out, {}, [])
+        self.assertEqual((out / 'models/monster/dullahan/a.txt').read_bytes(), b'NA+LAB')
+        self.assertEqual({f['path'][-5:]: f['converted'] for f in manifest['files']}, {'a.txt': True, 'b.txt': False})
+        self.assertEqual((out / 'merge/scripts/npc_variations.txt').read_bytes(), VARIATIONS + b'// lab\n')
 
     def test_the_base_of_a_material_the_map_patches_comes_along(self):
         # Berbhe (BB-2): the floor is `maps/t04/.../stone_floor_g_<x>_<y>_<z>`, a patch inside the BSP over a base

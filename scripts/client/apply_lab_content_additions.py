@@ -642,7 +642,9 @@ ORIGINAL_FIXES = {**DELIA_FIXES, **MIRI_FIXES}
 # 1.69 files the NA stage content needs changed (stage layer, class_layers.STAGE_VERSIONS, and the lab copy
 # with the stage marker): the Eochaid on the substitute class (eochaid_fixes.py, N95 2026-12-21).
 STAGE_FIXES = {eochaid_fixes.VARIATIONS: lambda data, read: eochaid_fixes.variations(data),
-               eochaid_fixes.MOTION: lambda data, read: eochaid_fixes.motion(data)}
+               eochaid_fixes.MOTION: lambda data, read: eochaid_fixes.motion(data),
+               eochaid_fixes.COMMON_MOTION: lambda data, read: eochaid_fixes.common_motion(data),
+               eochaid_fixes.MAP: lambda data, read: eochaid_fixes.supply_map(data)}
 
 
 def layer_fixes(classes: tuple[str, ...] | None, class_files: list, stage: bool = False) -> dict:

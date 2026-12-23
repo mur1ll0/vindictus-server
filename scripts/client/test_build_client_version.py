@@ -91,6 +91,15 @@ class RulesTest(unittest.TestCase):
             raised = recipe.refresh_dlls(tree, 4)
             self.assertEqual([s.get('already_patched') for s in raised['client.dll'][:-1]], [True, False])
             self.assertTrue(raised['client.dll'][-1]['result_sha256'].startswith(recipe.DLL_RESULTS[4]['client.dll']))
+            # A tree of before npc_worm: the entity step alone, again from its own backup.
+            import patch_npc_entities as npc
+            shorter = {name: npc.SUBSTITUTE for name in npc.ENTITIES if name != 'npc_worm'}
+            (tree / 'bin/server.dll').write_bytes(npc.plan(sources['server.dll'].read_bytes(), shorter)[0])
+            self.assertTrue(recipe.dll_sha(tree, 'server.dll').startswith(recipe.STAGE_INPUTS[1]['server.dll']))
+            raised = recipe.refresh_dlls(tree, 4)
+            self.assertEqual([(s['script'], s.get('already_patched')) for s in raised['server.dll'][:-1]],
+                             [('patch_npc_entities.py', False)])
+            self.assertTrue(raised['server.dll'][-1]['result_sha256'].startswith(recipe.DLL_RESULTS[4]['server.dll']))
             # A DLL from an older class routing (a tree synced back to a version published before the
             # patch changed) is rebuilt from the seed's backups of before the routing.
             routing = {'client.dll': lab / 'client.dll.0a0b866dcc0a1852.pre-routing.bak',
