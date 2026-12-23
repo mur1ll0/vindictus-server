@@ -250,6 +250,12 @@ class WrittenTest(unittest.TestCase):
         with self.assertRaises(si.StageImportError):
             si.written_rows(base_db(), {**SPEC, 'sectors': [{**story, 'same_as': 14999}]})
 
+    def test_monsters_of_a_group_sleep_until_it_wakes(self):
+        of = lambda text: dict(si._maker('m', text, []))
+        alone, together = of('p npc_creta ice 1'), of('p npc_creta ice 2/1 @1')
+        self.assertEqual((alone['GroupNumber'], alone['WakeUpDistance']), ('0', '1000'))
+        self.assertEqual((together['MaxNPCCount'], together['MaxLiveChildren'], together['GroupNumber'], together['WakeUpDistance']), ('2', '1', '1', '-1'))
+
     def test_rooms_refuse_unreadable_spawns_and_unknown_groups(self):
         for bad in ({'rooms': [{'trigger': 't', 'spawns': ['spawn_point_1 npc_morbus 2']}]},
                     {'rooms': [{'trigger': 't', 'spawns': ['spawn_point_1 npc_morbus normal 1/2']}]},

@@ -67,12 +67,6 @@ O preparador retira do roteiro o evento que nenhuma das DLLs do 1.69 tem (`strip
 
 **Feitos (HK4):** `AE_WEAPON_ENABLE_ATTACK_POINTS`, `AE_WEAPON_DISABLE_ATTACK_POINTS` (Glodarmor, Johanus, Icebound) e `AE_WEAPON_PLAY_SEQUENCE` (goblins, Furymace, sacerdotes, Dullahan). HK6: `AE_ROPEDASH_MOVE_SCALE` (puxão do gancho). Os eventos próprios de um monstro nosso (`AE_HABITANT_*`, `AE_COCOONGAUGE_*`, `AE_NPC_ROPE_TARGET_STATE`) ficam no `.cpp` da classe; o preparador também os lê.
 
-**A implementar:**
-
-| Evento | Onde |
-|---|---|
-| `AE_DEATHFREEZE_*` | classe própria do Death Freeze (seção 5) |
-
 **Feitos (HK7):** `AE_SCALE_BONE_*` (tamanho do osso, no desenho e no alcance do golpe), `AE_CL_TEXTURE_TRANSITION`, `AE_CL_ENABLE_EFFECT`, `AE_CL_ENABLE_CAM_REGULAR_DIST` e o par que a desliga, `AE_IGNORE_STUCK_SOLVE_VELOCITY`, `AE_NPC_FIND_TELEPORT_PLAYER_AND_MARK` e `AE_NPC_TELEPORT_TO_MARK_PLAYER`. Os efeitos de estado que os golpes dos chefes aplicam vêm da tabela do NA (`status_effects` em `stage_additions.json`); o tipo que o 1.69 não tem (`freeze_player`, o congelamento do Dullahan) está em `server-native/src/freeze_player.cpp` e, no cliente, em `player_look.cpp`.
 
 **Feito (HK8):** `AE_OGRE_SET_ABSORB_DAMAGE` e `AE_OGRE_ABSORB_DAMAGE_EXPLOSION`, a fase em que o Furymace absorve dano (`server-native/src/furymace.cpp`, no próprio `CNPC_Ogre` do 1.69; a armadura que cresce é o comando `cc_absorb_damage`, `client-native/src/absorb_damage.cpp`).
@@ -83,15 +77,12 @@ O preparador retira do roteiro o evento que nenhuma das DLLs do 1.69 tem (`strip
 
 Não há o que trazer: `AE_HEROES_CLEAR_TARGETS`, `AE_REMOVE_UNTHROWN_PROJECTIL` e `AE_MODIFY_HITBOX_ATTACK_GROUP` (sem sufixo) também não existem nas DLLs do NA; `AE_WEAKPOINT_EVENT` e `AE_SET_LOSE_DAMAGE_AFTER_SEQUENCE` só têm tratamento no Eochaid do NA, e o Dullahan os ignora lá também; `AE_LOCK_SEQUENCE_MOVE_AXIS` só vale para jogador; `AE_HEROPATH_BEGIN_GUIDE_TO_ALL` é do tutorial "Hero's Path", fora desta história. `AE_CL_play_EFFECT` funciona: o registro de nomes não diferencia maiúsculas.
 
-Comandos de mapa ainda sem par: `creta_group_wake` (`3_22d`, `3_22e`, `3_22f` e as noturnas, EP4).
+**Feito (HK11):** `AE_DEATHFREEZE_*` (arma no ombro do valente) e `AE_PESTIS_PROP_ATTACK`, nas classes próprias do Death Freeze (`server-native/src/death_freeze.cpp`: gelo que se parte, salto só para baixo) e do Morbus (`morbus.cpp`: o gigante que segura o jogador, a tecla de sair, o ganho por chutar os pequenos); a guarda que não abre dos fortes (`strong_guard.cpp`); o Worm (`worm.cpp`: o do lago não é inimigo); `creta_group_wake` e as Cretas de gelo com os feixes e o sono de pedra das outras (`creta.cpp`). O Priest do NA não tem comportamento que a base do 1.69 não tenha. A função do cliente do NA que encolhe as mãos do Johanus não é chamada por ninguém lá: não há o que trazer.
+
+Comandos de mapa sem par: nenhum conhecido.
 
 ## 5. Substitutos postos antes desta regra
 
-Estão no jogo e **não são** o comportamento do NA:
-
-| Onde | O que foi feito no lugar | O que seria o do NA |
-|---|---|---|
-| Morbus, Death Freeze, Priest, Worm | classe `CNPC_NormalMonster` (`patch_npc_entities.py`) | a classe própria de cada um |
-| Mapas do EP4 | falta `creta_group_wake`; as Cretas de pedra ficam fora da contagem das salas | o grupo acorda pelo comando |
+Nenhum restante: as classes próprias e o `creta_group_wake` entraram no HK11. O Priest continua sobre `CNPC_NormalMonster`, o que equivale à classe dele no NA.
 
 Além disso, **todo** setor é reconstrução: o cliente do NA não traz a tabela `Sectors`.

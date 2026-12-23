@@ -84,6 +84,10 @@ static int habitant(unsigned char* dll) {
     for (unsigned buttons : {0u, 0x20u, 0x20u, 0u, 0u, 0x21u, 1u}) if (room[0]) room[0](buttons, 0);
     check(said == std::vector<std::string>{"habitant_key_input", "habitant_key_input"}, "each key let go");
     run_with({"cc_habitant_minigame_end"}), check(listening == 0, "hears them no more");
+    said.clear(), run_with({"cc_pestis_disable_input_start"});
+    for (unsigned buttons : {0u, 0x20u, 0u}) if (room[0]) room[0](buttons, 0);
+    check(listening == 1 && said == std::vector<std::string>{"pestis_key_input"}, "the keys of who the infected giant holds");
+    run_with({"cc_pestis_disable_input_finish"}), check(listening == 0, "until it lets go");
 
     static void *boss_methods[8], *drawn_methods[64], *camera_methods[32];
     static void* entity[4] = {boss_methods, drawn_methods};

@@ -39,7 +39,7 @@ Relato 20/12 (região abre, fase não parte): "Daily trip count exceeded" em tod
 Limites conhecidos: sem montaria, escalada, balistas e ponto fraco (classe substituta); os objetivos de bônus `weakpoint_break` e `armorbroken` podem não disparar. Se o cliente fechar ao nascer o chefe, guardar o relatório de `Documents\Vindictus EU GM\Report Error` e parar aqui.
 
 ### N95-2d — Eochaid com a classe do NA: infecção, gancho, escalada, montaria e pedras do céu (HK10)
-Pré-condição: DLLs da cópia com o HK10 (`server.dll` da receita `7201b3f0b5315904`) **e** o conteúdo do EP5 preparado em 23/12, aplicados juntos (cliente e servidor da mesma cópia); personagem de nível ≥ 80; raids sem limite diário ligadas no painel. Substitui os passos N95-2d, 2e (lança) e 2g de 21 e 22/12: o contorno por lança saiu.
+Pré-condição: DLLs da cópia com o HK10 (`server.dll` da receita `a3f763df7992769e`, com o HK11) **e** o conteúdo do EP5 preparado em 23/12, aplicados juntos (cliente e servidor da mesma cópia); personagem de nível ≥ 80; raids sem limite diário ligadas no painel. Substitui os passos N95-2d, 2e (lança) e 2g de 21 e 22/12: o contorno por lança saiu.
 - [ ] Bater até abaixo de 70 % de vida → ele se infecta: as animações de andar, virar e apanhar mudam, a pele muda e aparece o parasita no pescoço. Ele não fica parado tomando dano.
 - [ ] Infectado, ele corre até o ponto do salto, pula e se pendura no penhasco. Passar pela área da escalada entrega **1 gancho pesado** (`hookshot_eochaid`), que some depois de 120 s.
 - [ ] Com ele pendurado, ir às costas dele → tecla E na tela; apertar → o personagem se segura nas costas (até 9 jogadores) e a câmera muda. Apertar de novo → solta e cai num ponto seguro.
@@ -121,6 +121,20 @@ Pré-condição: DLLs da cópia com o HK9 (`server.dll` da receita `0ac48470814c
 - [ ] Matar → a barra do escudo some; o objetivo bônus da separação da alma conta.
 Voltar atrás: `git revert` do HK9, preparar o EP7 de novo e reaplicar as DLLs (a bomba antiga e a classe nova não funcionam juntas).
 
+### N95-3t — Infectados, soldados de gelo e Cretas com as classes do NA (HK11)
+Pré-condição: DLLs da cópia com o HK11 (`server.dll` da receita `a3f763df7992769e`, `client.dll` `f9015fad48a3f4f3`) **e** o conteúdo do EP5 ao EP7 preparado em 23/12, aplicados juntos; perfis republicados (as Cretas têm grupo).
+- [ ] Batalha do Morbus do EP5, último mapa (`3_18`): o gigante segura o jogador → a câmera vai para ele, aparece a tecla de sair e a vida cai a cada segundo.
+- [ ] Apertar a tecla dez vezes em três segundos → o jogador escapa, com um enfraquecimento curto. Não apertar → é jogado no chão, de costas para o gigante, com dano. Nunca morre no agarrão: fica com 1 de vida.
+- [ ] Gigante com o pilar: bate de perto e, a mais de 450 de distância, usa o golpe de longe.
+- [ ] Chutar um infectado pequeno → ele voa e quebra, e quem está perto ganha o efeito de proteção.
+- [ ] Vermes do lago (`3_18`) → não atacam, e a mira não vai para eles.
+- [ ] Donegal (N95-7a a N95-7g): soldado de gelo comum morto → um segundo depois o corpo se parte em pedaços de gelo. Chefes não se partem.
+- [ ] Death Freeze valente → ao trocar entre arco e espada, a outra arma fica no ombro.
+- [ ] Death Freeze guerreiro e Morbus forte: bater na guarda → ele continua em guarda; pelas costas o golpe entra.
+- [ ] Cretas de gelo (`3_22d`, `3_22e`, `3_22f` e as noturnas) e de pedra (`3_13`, `3_14`) → começam paradas como estátua; acordam ao passar pelo gatilho do mapa ou ao levar um golpe. A de gelo usa o feixe.
+- **Pare e relate** se o cliente ou a fase fechar, com o mapa, a sala e o monstro.
+Voltar atrás: `git revert` do HK11, preparar EP5 a EP7 de novo e reaplicar as DLLs.
+
 ### N95-7 — Batalhas livres de Donegal (comum às entradas N95-7a a N95-7g)
 Pré-condição: cópia do cliente aplicada com o conteúdo de 22/12 (`apply_lab_content_additions.py --apply`: modelos e armas dos kobolds do exército, dos sacerdotes e da Creta de gelo, arqueiros, golpes do Eviscerator e as cenas `maps/vcd/s3_ch2_ep3_*_start.vcd`); perfis republicados e `game` reiniciado (setores 17011–17071); personagem de nível 95 (painel → progressão).
 - [ ] Quadro do barco → **Donegal** → além de "The Missing Soul" aparecem as sete batalhas: A Long, Dark Path; Frozen Land; Nothing to Lose; You Only Live Once; Impermanence; A Clue; What to Believe In (1 a 4 jogadores, uma dificuldade, nível 95).
@@ -128,9 +142,9 @@ Pré-condição: cópia do cliente aplicada com o conteúdo de 22/12 (`apply_lab
 - **O que é reconstrução (comparar com o que o operador lembra do NA):** qual mapa cada fase usa, a ordem dos mapas, quais monstros nascem em cada ponto e quantos, o prêmio dos monstros. **O que é dado do NA:** nome, nível, objetivos e EXP da fase, chefe, atributos dos monstros (HP escalado pela proporção do Lugh, 0,42), pontos de nascimento, portas e travas dos mapas.
 - Regra das salas: a trava ou a porta abre quando morrem os monstros **contados** da sala. Os de emboscada (que pulam de cima) e os de cantos fora do caminho não contam. Metade dos pontos traz um segundo monstro depois que o primeiro morre.
 - Em cada mapa, anotar: monstro sem modelo, em pose T ou sem arma na mão; monstro parado em cima de uma pedra; porta ou trava que não abre com a sala vazia (dizer a sala); lugar sem saída; textura roxa.
-- **Pare e relate** se o cliente fechar: a classe substituta só foi testada em combate com o Eochaid; Morbus, Death Freeze e sacerdotes nunca lutaram no 1.69.
+- **Pare e relate** se o cliente fechar: Morbus, Death Freeze (classes do HK11) e sacerdotes nunca lutaram no 1.69.
 - Drops: chefes com a lista do Akadus (chefe da batalha livre de nível 80 do 1.69) com as peças de combinação de nível 95 (`combine_*_lv95_5_1`, `_4_1`, `_3_1`); comuns com a lista do guerreiro elfo do EP1 (pedra de melhoria, couro e tecido de nível 5).
-Limites conhecidos: sem mecânicas próprias dos chefes (N95-8) e sem história; objetivos de bônus `armorbroken` e os de golpe normal podem não disparar. O portal do último mapa de cada fase fica fechado de propósito: a fase acaba com o chefe.
+Limites conhecidos: objetivos de bônus `armorbroken` e os de golpe normal podem não disparar. O portal do último mapa de cada fase fica fechado de propósito: a fase acaba com o chefe.
 
 ### N95-7a — A Long, Dark Path (`quest_s3_ep7_saw_free_battle`): `3_22a` → `3_22b`
 Pré-condição: a comum acima. Primeira a testar: o chefe usa a classe Kobold do próprio 1.69.

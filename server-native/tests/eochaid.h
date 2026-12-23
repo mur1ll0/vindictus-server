@@ -162,7 +162,7 @@ static void dragon_of_the_cliff() {
     for (const auto& one : answers) answer(one.address, one.function);
     engine_methods[40] = reinterpret_cast<void*>(send), engine_methods[52] = reinterpret_cast<void*>(arguments), engine_methods[53] = reinterpret_cast<void*>(argument);
     const struct { int slot; void* function; } slots[] = {
-        {18, reinterpret_cast<void*>(position_of)}, {19, reinterpret_cast<void*>(angles_of)}, {64, reinterpret_cast<void*>(strike)}, {449, reinterpret_cast<void*>(nothing)}, {545, reinterpret_cast<void*>(fail)},
+        {18, reinterpret_cast<void*>(position_of)}, {19, reinterpret_cast<void*>(angles_of)}, {64, reinterpret_cast<void*>(strike)}, {449, reinterpret_cast<void*>(nothing)}, {486, reinterpret_cast<void*>(fail)},
         {651, reinterpret_cast<void*>(no_sir)}, {793, reinterpret_cast<void*>(nothing)}, {794, reinterpret_cast<void*>(nothing)}, {npc::TELEPORT, reinterpret_cast<void*>(teleport_boss)},
         {npc::CHANGE_MODE, reinterpret_cast<void*>(enter_mode)}, {npc::TASK_COMPLETE, reinterpret_cast<void*>(task_done)}, {npc::IS_ACTIVITY_FINISHED, reinterpret_cast<void*>(is_over)},
         {npc::AUTO_MOVEMENT, reinterpret_cast<void*>(nothing_8)}, {npc::SELECT_SEQUENCE, reinterpret_cast<void*>(one_sequence)},
@@ -173,7 +173,7 @@ static void dragon_of_the_cliff() {
     static void* physics[] = {physics_methods};
     static unsigned char blocks[2][0x1000];
     simple[2] = reinterpret_cast<void*>(handle_at), simple[18] = reinterpret_cast<void*>(position_of), simple[19] = reinterpret_cast<void*>(angles_of), simple[26] = reinterpret_cast<void*>(nothing);
-    simple[28] = simple[122] = reinterpret_cast<void*>(nothing_4), simple[37] = reinterpret_cast<void*>(set_parent);
+    simple[28] = simple[110] = reinterpret_cast<void*>(nothing_4), simple[37] = reinterpret_cast<void*>(set_parent);
     physics_methods[37] = reinterpret_cast<void*>(physics_goes), physics_methods[41] = reinterpret_cast<void*>(push), physics_methods[13] = reinterpret_cast<void*>(weigh);
     for (auto& block : blocks) *reinterpret_cast<void**>(block) = simple;
     model = blocks[0], torn = blocks[1], *reinterpret_cast<void**>(blocks[1] + 0x21c) = physics;

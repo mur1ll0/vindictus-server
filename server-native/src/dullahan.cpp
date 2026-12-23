@@ -345,11 +345,11 @@ void __fastcall run_task(Dullahan* self, void*, const int* task) {
     server_403d43c0(self, nullptr, task);
 }
 
-int __fastcall translate_schedule(Dullahan* self, void*, int schedule) {
-    constexpr int FAILED[] = {0xb, 0xc, 0xd, 0xe, 0xf, 0x14, 0x16, 0x19};  // Of a route
-    for (int failed : FAILED)
-        if (schedule == failed && server_4006fa50(self, nullptr, MOVE_TO_CENTER, false)) set(self, COND_ROUTE_BLOCKED);
-    return server_403ac650(self, nullptr, schedule);
+void __fastcall task_failed(Dullahan* self, void*, int why) {
+    constexpr int ROUTE[] = {0xb, 0xc, 0xd, 0xe, 0xf, 0x14, 0x16, 0x19};  // The reasons of a route
+    for (int failed : ROUTE)
+        if (why == failed && server_4006fa50(self, nullptr, MOVE_TO_CENTER, false)) set(self, COND_ROUTE_BLOCKED);
+    server_403ac650(self, nullptr, why);
 }
 
 void __fastcall choose_interrupts(Dullahan* self, void*) {
@@ -514,7 +514,7 @@ SLOT(40a3a33c, void, __cdecl, (void)) {
     table.set(SELECT_SCHEDULE, select_schedule);
     table.set(START_TASK, start_task);
     table.set(RUN_TASK, run_task);
-    table.set(TRANSLATE_SCHEDULE, translate_schedule);
+    table.set(TASK_FAILED, task_failed);
     table.set(INTERRUPTS, choose_interrupts);
     table.set(SET_ENEMY, set_enemy);
     MindSlots<mind>::put(table);

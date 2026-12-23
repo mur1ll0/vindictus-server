@@ -94,10 +94,10 @@ SERVER_DATA(40c1692c, void*);                                                   
 SERVER_DATA(40d6ee58, void*);                                                        // Variables of the console
 
 // Virtual slots.
-constexpr int HIT = 64, DEAL_DAMAGE = 70, KILLED = 75, TRANSLATE_ACTIVITY = 332, RESISTS = 389, ROPE_HIT = 429, ROPE_EVENT = 431, FAIL = 545,
+constexpr int HIT = 64, DEAL_DAMAGE = 70, KILLED = 75, TRANSLATE_ACTIVITY = 332, RESISTS = 389, ROPE_HIT = 429, ROPE_EVENT = 431,
               GOING_DOWN = 651, BREAKS_WHILE_RESISTING = 765, PLAY_SEQUENCE = 770, ROPE_GONE = 776, POINT_BREAKS = 792, POINT_BROKEN_1 = 793, POINT_BROKEN_2 = 794,
               POINT_FULL = 795, POINT_BROKEN = 828, POINT_DAMAGE = 829, TIGHT_ROPE = 855;
-constexpr int ANGLES = 19, SET_MODEL = 28, ENTITY_SPAWN = 26, SET_SKIN = 122, SHOW_WEAPON = 340, ADD_STATUS = 224, ALL_SET = 449, SET_POSITION = 37, SET_VELOCITY = 41,
+constexpr int ANGLES = 19, SET_MODEL = 28, ENTITY_SPAWN = 26, CHANGE_TEAM = 110, SHOW_WEAPON = 340, ADD_STATUS = 224, ALL_SET = 449, SET_POSITION = 37, SET_VELOCITY = 41,
               SET_MASS = 13, WAKE = 2, FIND_VARIABLE = 8, SNATCH_SLOTS = 26, SNATCH_TAKE = 2, SNATCH_EVENT = 6, SNATCH_SAVED = 13, SNATCH_LET_GO = 21;
 // Fields.
 constexpr unsigned MOVE_TYPE = 0xf4, PARENT = 0xf8, COLLISION = 0x104, SOLID_FLAGS = 0x134, SOLID = 0x139, FLAGS = 0xbc, EFFECTS = 0x6c, GROUP = 0x218, PHYSICS = 0x21c,
@@ -363,7 +363,7 @@ void detach_parasite(Eochaid* self, float distance, float speed, float spin, flo
     server_40115000(late);
     remove_parasite(self);
     if (!prop) return;
-    ask(prop, SET_SKIN, server_401034f0(self, nullptr));
+    ask(prop, CHANGE_TEAM, server_401034f0(self, nullptr));
     server_4010cb60(prop, nullptr, PHYSICAL, 0);
     server_4010ceb0(prop, nullptr, &from);
     server_4010cfe0(prop, nullptr, &angles);
@@ -634,7 +634,7 @@ void __fastcall deal_damage(Eochaid* self, void*, void* damage, void* target) {
     if (!target || !rope::is_player(target)) return;
     Tail* tail = tail_of(self);
     if (tail && server_4065c440(tail, nullptr, server_408bcca0(static_cast<unsigned char*>(damage) + ATTACK, nullptr)))
-        ask(tail, SNATCH_TAKE, target, damage, "ValveBiped.Bip01", "snatch");
+        ask(tail, SNATCH_TAKE, target, "ValveBiped.Bip01", "snatch");
     else
         server_403a4440(self, nullptr, damage, target);
 }
@@ -799,7 +799,7 @@ void __fastcall run_task(Eochaid* self, void*, const int* task) {
     if (*task == ANGLE_VERIFY && !self->verifying) return;
     ask(self, AUTO_MOVEMENT, 0, 0);
     if (*task == BREAK_DURING && !tight(self->heavy) && tight(self->normal) < NORMAL_HOOKS) {
-        ask(self, FAIL, self->normal.count < NORMAL_HOOKS ? "Taut RopeRelease!!" : "Taut RopeRelease Count!!");
+        ask(self, TASK_FAILED, self->normal.count < NORMAL_HOOKS ? "Taut RopeRelease!!" : "Taut RopeRelease Count!!");
         self->pulled = false;
         return;
     }

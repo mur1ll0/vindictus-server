@@ -295,6 +295,7 @@ static void journey() {
 #include "dullahan.h"
 #include "eochaid.h"
 #include "sky_arrow.h"
+#include "infected.h"
 
 int main(int argc, char** argv) {
     if (argc != 3) return 2;
@@ -361,6 +362,9 @@ int main(int argc, char** argv) {
     std::fflush(stdout);
     dragon_of_the_cliff();
     rubble_from_the_sky();
+    std::fflush(stdout);
+    infected_ones();
+    cretas();
     std::printf("%d checks, %d wrong\n", count, wrong);
     std::fflush(stdout);
     return wrong != 0;

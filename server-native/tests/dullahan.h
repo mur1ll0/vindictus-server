@@ -207,7 +207,7 @@ static void headless_knight() {
     event(raw, "AE_DULLAHAN_MOVE_TO_CENTER", ""), check(choose(raw) == MOVE_TO_CENTER, "goes to the middle");
     clear(raw, COND_MOVE_TO_CENTER);
     start(raw, IGNORE_COLLISION), start(raw, IGNORE_COLLISION), check(group == 1 && boss->collision == 9, "through the players");
-    auto translate = [&](int schedule) { method<int(__fastcall*)(void*, void*, int)>(raw, npc::TRANSLATE_SCHEDULE)(raw, nullptr, schedule); };
+    auto translate = [&](int schedule) { method<int(__fastcall*)(void*, void*, int)>(raw, npc::TASK_FAILED)(raw, nullptr, schedule); };
     answer(0x403ac650, reinterpret_cast<void*>(one_sequence));
     translate(0xb), check(!has(raw, COND_ROUTE_BLOCKED), "a way that fails for something else");
     schedule_now = MOVE_TO_CENTER, translate(0xb), check(choose(raw) == ROUTE_BLOCKED_ATTACK && !has(raw, COND_ROUTE_BLOCKED), "the way is blocked");

@@ -785,7 +785,7 @@
       "spawn_point_3_1_2 npc_deathfreeze warrior 2",
       "spawn_point_3_1_3 npc_deathfreeze assassin 1",
       "spawn_point_3_1_4 npc_deathfreeze assassin 1",
-      "spawn_point_3_1_5 npc_creta ice 1",
+      "spawn_point_3_1_5 npc_creta ice 1 @1",
       "spawn_point_3_2_1 npc_deathfreeze valiant 2"
      ],
      "clear": "lock_3"
@@ -911,7 +911,7 @@
    ],
    "gold_total": 300,
    "gold_per_prop": 11,
-   "_doc": "N95-7c, reconstruction. command_lock_N/command_lock_break_N and trig_room_lock_N are the BSP's own names; the three creta_wake triggers only send a console command the 1.69 lacks; the BSP turns the portal on when lock 4 breaks.",
+   "_doc": "N95-7c, reconstruction. command_lock_N/command_lock_break_N and trig_room_lock_N are the BSP's own names; the three creta_wake triggers wake the group of the stone Cretas (creta.cpp); the BSP turns the portal on when lock 4 breaks.",
    "rooms": [
     {
      "trigger": "trig_room_lock_1",
@@ -939,7 +939,7 @@
       "spawn_point_2_1_3 npc_deathfreeze warrior 2",
       "spawn_point_2_2_3 npc_morbus strong_ice 1",
       "spawn_point_2_2_4 npc_morbus unstable_ice 2",
-      "spawn_point_0_2_9 npc_creta ice 1"
+      "spawn_point_0_2_9 npc_creta ice 1 @1"
      ],
      "clear": "lock_2"
     },
@@ -954,7 +954,7 @@
       "spawn_point_3_1_1 npc_deathfreeze warrior 1",
       "spawn_point_3_1_2 npc_deathfreeze warrior 1",
       "spawn_point_3_1_3 npc_deathfreeze shaman 1",
-      "spawn_point_3_1_5 npc_creta ice 1",
+      "spawn_point_3_1_5 npc_creta ice 1 @1",
       "spawn_point_3_2_1 npc_deathfreeze warrior 2",
       "spawn_point_3_2_2 npc_deathfreeze warrior 2"
      ],
@@ -972,7 +972,7 @@
       "spawn_point_4_1_4 npc_deathfreeze assassin 1",
       "spawn_point_4_1_5 npc_deathfreeze shaman 1",
       "spawn_point_4_1_6 npc_deathfreeze valiant 1",
-      "spawn_point_4_1_7 npc_creta ice 1"
+      "spawn_point_4_1_7 npc_creta ice 1 @1"
      ],
      "clear": "lock_4"
     }
@@ -1047,7 +1047,7 @@
     {
      "trigger": "trig_room_3_2",
      "spawns": [
-      "spawn_point_3_1_2 npc_creta ice 1",
+      "spawn_point_3_1_2 npc_creta ice 1 @1",
       "spawn_point_3_2_1 npc_deathfreeze assassin 1",
       "spawn_point_3_2_3 npc_deathfreeze assassin 1",
       "spawn_point_3_2_4 npc_deathfreeze assassin 1"
@@ -1227,7 +1227,7 @@
       "spawn_point_3_1_2 npc_deathfreeze valiant 2",
       "spawn_point_3_1_3 npc_deathfreeze shaman 1",
       "spawn_point_3_1_4 npc_deathfreeze assassin 1",
-      "spawn_point_3_1_5 npc_creta ice 1",
+      "spawn_point_3_1_5 npc_creta ice 1 @1",
       "spawn_point_3_2_1 npc_deathfreeze valiant 2"
      ],
      "clear": "lock_3"
@@ -1294,7 +1294,7 @@
       "spawn_point_2_1_3 npc_deathfreeze valiant 2",
       "spawn_point_2_2_3 npc_deathfreeze shaman 1",
       "spawn_point_2_2_4 npc_morbus unstable_ice 2",
-      "spawn_point_0_2_9 npc_creta ice 1"
+      "spawn_point_0_2_9 npc_creta ice 1 @1"
      ],
      "clear": "lock_2"
     },
@@ -1309,7 +1309,7 @@
       "spawn_point_3_1_1 npc_deathfreeze warrior 1",
       "spawn_point_3_1_2 npc_deathfreeze warrior 1",
       "spawn_point_3_1_3 npc_deathfreeze shaman 1",
-      "spawn_point_3_1_5 npc_creta ice 1",
+      "spawn_point_3_1_5 npc_creta ice 1 @1",
       "spawn_point_3_2_1 npc_deathfreeze warrior 2",
       "spawn_point_3_2_2 npc_deathfreeze assassin 2"
      ],
@@ -1327,7 +1327,7 @@
       "spawn_point_4_1_4 npc_deathfreeze assassin 1",
       "spawn_point_4_1_5 npc_deathfreeze shaman 1",
       "spawn_point_4_1_6 npc_deathfreeze valiant 1",
-      "spawn_point_4_1_7 npc_creta ice 1"
+      "spawn_point_4_1_7 npc_creta ice 1 @1"
      ],
      "clear": "lock_4"
     }
@@ -2057,7 +2057,7 @@
     {
      "trigger": "trig_room_6_4",
      "spawns": [
-      "spawn_point_room6_m4 npc_creta guardian 2"
+      "spawn_point_room6_m4 npc_creta guardian 2 @1"
      ]
     },
     {
@@ -2125,7 +2125,7 @@
    ],
    "gold_total": 300,
    "gold_per_prop": 11,
-   "_doc": "N95-8a, reconstruction (the client has no sectors), from the map of the 1.69: rooms, points and locks are its own. trig_boss follows the map's own scene (trig_capitan_start). Stone Cretas are not counted: the 1.69 has no creta_group_wake, the command of the map's creta_wake.",
+   "_doc": "N95-8a, reconstruction (the client has no sectors), from the map of the 1.69: rooms, points and locks are its own. trig_boss follows the map's own scene (trig_capitan_start). The stone Cretas (group 1) wake by the map's creta_wake or by a blow.",
    "rooms": [
     {
      "trigger": "trig_room_1",
@@ -2238,7 +2238,7 @@
       "spawn_point_room6_m7 npc_woodenelf warrior 1",
       "spawn_point_room6_m8 npc_woodenelf archer 1",
       "spawn_point_room6_m9 npc_woodenelf mage 1",
-      "spawn_point_room6_m11 npc_creta guardian 3"
+      "spawn_point_room6_m11 npc_creta guardian 3 @1"
      ]
     },
     {

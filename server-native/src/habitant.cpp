@@ -526,14 +526,14 @@ void climb_again_soon(Habitant* self) {  // The way to the bell was blocked: the
     }
 }
 
-int __fastcall translate_schedule(Habitant* self, void*, int schedule) {  // The ones of a route that fails
+void __fastcall task_failed(Habitant* self, void*, int why) {  // 180d39cf0: the ones of a route
     constexpr int BLOCKED[] = {0xb, 0xc, 0xd, 0xe, 0xf, 0x14, 0x16, 0x19};
     for (int blocked : BLOCKED) {
-        if (schedule != blocked) continue;
+        if (why != blocked) continue;
         if (server_4006fa50(self, nullptr, CLIMB_MODE, false)) climb_again_soon(self);
-        return ROUTE_BLOCKED_ATTACK;
+        return server_4002e6e0(self, nullptr, COND_ROUTE_BLOCKED_ATTACK);
     }
-    return server_403ac650(self, nullptr, schedule);
+    server_403ac650(self, nullptr, why);
 }
 
 void __fastcall choose_interrupts(Habitant* self, void*) {  // 180d35d90
@@ -684,7 +684,7 @@ SLOT(40a3a0e0, void, __cdecl, (void)) {
     table.set(SELECT_SCHEDULE, select_schedule);
     table.set(START_TASK, start_task);
     table.set(RUN_TASK, run_task);
-    table.set(TRANSLATE_SCHEDULE, translate_schedule);
+    table.set(TASK_FAILED, task_failed);
     table.set(INTERRUPTS, choose_interrupts);
     MindSlots<mind>::put(table);
     capture_table.copy(&data_40bd92ac);

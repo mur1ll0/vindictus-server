@@ -17,7 +17,8 @@ A sector lists its entities as [name, value] pairs (`entities`) and/or as `rooms
 free battles (sectors 11001-11004): each room is a BSP trigger that enables its spawners.
   trigger   the BSP trigger; `start_disabled` "1" keeps it off (default "0", as the 1.69 writes it)
   outputs   OnStartTouch values besides the spawners' Enable
-  spawns    "<spawn destination> <class> <variation> <count>[/<alive at once>]", one npc_template_maker each
+  spawns    "<spawn destination> <class> <variation> <count>[/<alive at once>][ @<group>]", one npc_template_maker each; a
+            group sleeps until the map's `creta_group_wake <group>` or a blow wakes it
   boss      {"spawn": the same, "drop_item": DropItem, "outputs": OnAllSpawnedDead values}
   clear     the sector's `clear` group whose counter gets one Add per spawner of the room, boss included
 and `clear` maps each group to the outputs of its math_counter (doors and locks that open).
@@ -139,7 +140,7 @@ TABLES = tuple(dict.fromkeys(tuple(KEYS) + WRITTEN))
 ENTITY_BASE = 900_000_000
 MAX_ENTITIES = 999
 # "<spawn destination> <class> <variation> <count>[/<alive at once>]" of a sector's rooms
-SPAWN = re.compile(r'^([A-Za-z0-9_]{1,64}) (npc_[a-z0-9_]+ [a-z0-9_]+) ([1-9]\d?)(?:/([1-9]\d?))?$')
+SPAWN = re.compile(r'^([A-Za-z0-9_]{1,64}) (npc_[a-z0-9_]+ [a-z0-9_]+) ([1-9]\d?)(?:/([1-9]\d?))?(?: @([1-9]\d?))?$')
 TARGET = re.compile(r'^(?:kill|weakpoint_break)\s+(npc_\w+)\s+(\w+)')
 
 
@@ -207,13 +208,13 @@ def _maker(name: str, text: str, extra: list[list[str]]) -> list[list[str]]:
     found = SPAWN.match(text) if isinstance(text, str) else None
     if not found:
         raise StageImportError(f'Unreadable spawn {text!r}')
-    group, template, count, alive = found.groups()
+    group, template, count, alive, sleepers = found.groups()
     if not 0 < int(alive or count) <= int(count):
         raise StageImportError(f'Bad count in spawn {text!r}')
     return [['classname', 'npc_template_maker'], ['targetname', name], ['StartDisabled', '1'], ['TemplateName', template],
             ['DestinationGroup', group], ['MaxNPCCount', count], ['MaxLiveChildren', alive or count],
-            ['SpawnFrequency', '0.8'], ['SpawnElite', '0'], ['GroupNumber', '0'], ['RespawnTime', '300'],
-            ['WakeUpDistance', '1000'], ['WakeUpHeight', '-1'], *extra]
+            ['SpawnFrequency', '0.8'], ['SpawnElite', '0'], ['GroupNumber', sleepers or '0'], ['RespawnTime', '300'],
+            ['WakeUpDistance', '-1' if sleepers else '1000'], ['WakeUpHeight', '-1'], *extra]
 
 
 def sector_entities(sector: dict) -> list[list[list[str]]]:

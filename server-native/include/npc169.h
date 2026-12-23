@@ -16,7 +16,7 @@ constexpr int BASE_SIZE = 0x2270, SLOTS = 856;
 // Virtual slots of CHeroes_AI_BaseActor.
 enum Slot : int {
     TOUCH = 117, TELEPORT = 130, IS_ACTIVITY_FINISHED = 248, SELECT_SEQUENCE = 250, ANIM_EVENT = 264, THINK = 461, SELECT_SCHEDULE = 468,
-    START_TASK = 472, RUN_TASK = 474, TRANSLATE_SCHEDULE = 486, AI_CLASS_NAME = 489, SCHEDULES_LOADED = 490, INTERRUPTS = 491,
+    START_TASK = 472, RUN_TASK = 474, TASK_FAILED = 486, AI_CLASS_NAME = 489, SCHEDULES_LOADED = 490, INTERRUPTS = 491,
     LAST_EVENT = 492, TASK_NAME = 649, AUTO_MOVEMENT = 638, START_FACING = 688, ID_SPACE = 702, TASK_COMPLETE = 756, CHANGE_MODE = 761, PLAY_ACTIVITY = 771,
     TAKE_DAMAGE = 67, HURT = 69, SET_ENEMY = 531, IS_NPC = 82, SET_PARENT = 37,
 };
@@ -36,7 +36,7 @@ SERVER(403c1040, void, __fastcall, (void* self, void*));
 SERVER(403da840, int, __fastcall, (void* self, void*));
 SERVER(403cc780, void, __fastcall, (void* self, void*, const int* task));
 SERVER(403d43c0, void, __fastcall, (void* self, void*, const int* task));
-SERVER(403ac650, int, __fastcall, (void* self, void*, int schedule));
+SERVER(403ac650, void, __fastcall, (void* self, void*, int why));
 SERVER(403a4f10, void, __fastcall, (void* self, void*));
 
 SERVER(4002e6e0, void, __fastcall, (void* self, void*, int condition));          // Sets
@@ -144,7 +144,24 @@ class Mind {
     template <int Schedules, int Tasks, int Conditions, int Activities, int Events, int Texts>
     void learn(const Named (&schedules)[Schedules], const Named (&tasks)[Tasks], const Named (&conditions)[Conditions], const Number (&activities)[Activities],
                const Number (&events)[Events], const char* const (&texts)[Texts]) {
-        if (map_ == data_40d1f10c) return;  // The schedules are thrown away with each map.
+        if (!begin()) return;
+        loaded = teach(space_, owner_, &last_event, schedules, tasks, conditions, activities, events, texts);
+    }
+    template <int Events>
+    void learn(const Number (&events)[Events]) {  // A class that only has events of its own
+        if (!begin()) return;
+        for (const Number& e : events) server_40071a30(e.name, *e.id = last_event = server_401683e0(e.name));
+        loaded = true;
+    }
+    void* space() { return space_; }
+    const char* owner() const { return owner_; }
+    const char* slot_name(int id) { return server_400885a0(&data_40d1fb38, nullptr, server_400886d0(slots_, nullptr, id)); }
+    bool loaded = false;
+    int last_event = -1;
+
+  private:
+    bool begin() {
+        if (map_ == data_40d1f10c) return false;  // The schedules are thrown away with each map.
         map_ = data_40d1f10c;
         if (!ready_) {
             ready_ = true;
@@ -154,15 +171,9 @@ class Mind {
         }
         server_4004ff30(space_, nullptr, owner_, &data_40d1c16c, &data_40e07430);
         server_40088620(slots_, nullptr, &data_40d1fb38, &data_40e0747c);
-        loaded = teach(space_, owner_, &last_event, schedules, tasks, conditions, activities, events, texts);
+        return true;
     }
-    void* space() { return space_; }
-    const char* owner() const { return owner_; }
-    const char* slot_name(int id) { return server_400885a0(&data_40d1fb38, nullptr, server_400886d0(slots_, nullptr, id)); }
-    bool loaded = false;
-    int last_event = -1;
 
-  private:
     const char* owner_;
     int map_ = -1;
     bool ready_ = false;

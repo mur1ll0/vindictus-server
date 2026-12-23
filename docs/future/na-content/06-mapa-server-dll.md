@@ -342,6 +342,7 @@ Todos derivam de `CHeroes_AI_BaseActor`. "Além do comum" é o código próprio 
 - **Ghost**: uma condição e uma agenda de fusão (`COND_GHOST_FUSION`, `SCHED_GHOST_FUSION`).
 - **Dullahan**: agendas de espírito, selo, escudo e volta ao centro; usa o medidor `CocoonGauge` da Abominação.
 - **Eochaid**: agendas de escalada e quebra do ponto fraco, controle de agarrão próprio (`SnatchControllerEochaid`), flecha de cenário (`CEochaidEnvArrow`) e câmera (`cl_eochaid_cam_on`). Escrita no 1.69 em `server-native/src/eochaid.cpp` e `sky_arrow.cpp` (HK10).
+- **Morbus, Death Freeze e Worm**: escritos em `server-native/src/morbus.cpp`, `death_freeze.cpp`, `worm.cpp` e `strong_guard.cpp`; a tecla de sair do agarrão em `client-native/src/habitant.cpp` (HK11).
 
 ## 7. O que escrever, e em que ordem
 

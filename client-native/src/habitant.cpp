@@ -45,17 +45,24 @@ void __cdecl gauge_alpha() {
     if (engine::argument_count() == 3) call("CocoonGauge.alphaUpdate", {engine::number(1), engine::number(2)});
 }
 
-// Each time the player lets the key go counts.
+// Each time the player lets the key go counts, for the monster that holds the player.
 bool pressed;
+const char* counter;
 void __cdecl on_buttons(unsigned buttons, unsigned) {
     if (buttons & USE) {
         pressed = true;
     } else if (pressed) {
-        engine::ask_server("habitant_key_input");
+        engine::ask_server(counter);
         pressed = false;
     }
 }
-void __cdecl minigame_start() { client_381ee2a0(reinterpret_cast<void*>(on_buttons)); }
+void listen(const char* command) {
+    counter = command;
+    pressed = false;
+    client_381ee2a0(reinterpret_cast<void*>(on_buttons));
+}
+void __cdecl minigame_start() { listen("habitant_key_input"); }
+void __cdecl pestis_start() { listen("pestis_key_input"); }  // server-native/src/morbus.cpp
 void __cdecl minigame_end() { client_381edf00(reinterpret_cast<void*>(on_buttons)); }
 
 void __cdecl camera_on() {
@@ -76,6 +83,7 @@ void __cdecl camera_off() { entity_camera::leave(); }
 constexpr engine::Command LIST[] = {
     {"cocoon_gauge_visible", gauge_visible}, {"cocoon_gauge_update", gauge_update}, {"cocoon_gauge_alpha", gauge_alpha},
     {"cc_habitant_minigame_start", minigame_start}, {"cc_habitant_minigame_end", minigame_end},
+    {"cc_pestis_disable_input_start", pestis_start}, {"cc_pestis_disable_input_finish", minigame_end},
     {"cl_habitant_cam_on", camera_on}, {"cl_habitant_cam_off", camera_off},
 };
 engine::Commands<sizeof(LIST) / sizeof(LIST[0])> commands;

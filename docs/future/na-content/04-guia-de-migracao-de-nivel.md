@@ -214,6 +214,8 @@ py -3.13 scripts/client/apply_lab_content_additions.py --client-copy .cache/play
 | Monstro anima o golpe, mas sem dano, projétil nem som (kobolds, sacerdotes, ogros, fantasmas, Creta de gelo) | o roteiro do modelo só inclui outro (`"$include$" ".../_goblin3_attack_motion.txt"`), e o preparador não seguia a inclusão; os golpes, projéteis, áreas e sons citados também ficavam de fora | o preparador segue inclusões e nomes sozinho; `audit_monsters.py` lista o que faltar | `stage_na_content.py`, `named_blocks.py` |
 | Chefe parado (Rock), golpes que não saem (Creta de gelo) | o 1.69 tem a animação com o mesmo nome, em versão antiga, sem os golpes novos | cópia própria da animação do NA (`…_na.mdl`), sem mexer na do 1.69 | `stage_na_content.own_motions` |
 | "No room for another section header" ao remendar o `client.dll` | o cabeçalho do arquivo está cheio | pôr o código no fim da última seção | `patch_na_map_commands.py` |
+| Fase cai com monstro de classe nossa (achado antes de publicar, HK11) | função virtual chamada pela posição do NA, ou com outro número de argumentos: a pilha fica torta | posição e argumentos conferidos na tabela da classe do 1.69; nome de função da classe base já traz a posição do 1.69, o da classe derivada traz a do NA | `server-native/include/npc169.h` |
+| Estátuas (Creta) acordadas ao entrar na sala | gerador com `GroupNumber` 0 e distância de despertar | ` @<grupo>` na linha de `spawns`: só o `creta_group_wake` do mapa ou um golpe acorda | `stage_imports.py`, `creta.cpp` |
 
 ## 8. O que muda na faixa do nível 100
 

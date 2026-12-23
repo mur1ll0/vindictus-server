@@ -112,7 +112,10 @@ CONTENTS = {
                                           'models/weapon/_monster/staff/staff_priest_encanto*',
                                           'models/weapon/_monster/etc/book_ice_spell*',
                                           'models/weapon/_monster/hammer/hammer_kobold3_footman*',
-                                          'models/weapon/_monster/bow/bow_kobold3_bowman*'),
+                                          'models/weapon/_monster/bow/bow_kobold3_bowman*',
+                                          # what the valiant carries on the shoulder: named by death_freeze.cpp
+                                          'models/weapon/_monster/bow/bow_deathfreeze_valiant*',
+                                          'models/weapon/_monster/sword/sword_deathfreeze_valiant*'),
                                 'script_needles': {'scripts/status_effect.txt': ('"freeze_player"', '"basic_poison12"'),
                                                    'scripts/player_costume.txt': ('models/armor/devilsine/',
                                                                                  'models/armor/dullahan/')},

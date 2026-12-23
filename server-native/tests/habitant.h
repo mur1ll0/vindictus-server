@@ -224,8 +224,9 @@ static void abomination() {
     check(wanted == id_of(0x40002fb0, "ACT_HABITANT_TRACE_ATTACK_2"), "a high target");
     run(HEIGHT_ATTACK);
     check(tasks_done == 3 && *reinterpret_cast<unsigned*>(raw + npc::FORCED_TARGET) == 0xffffffff, "the attack ends and the target is forgotten");
-    auto translate = [&](int schedule) { return method<int(__fastcall*)(void*, void*, int)>(boss, npc::TRANSLATE_SCHEDULE)(boss, nullptr, schedule); };
-    check(translate(0xb) == ROUTE_BLOCKED_ATTACK && translate(0x19) == ROUTE_BLOCKED_ATTACK, "a blocked way");
+    auto fail = [&](int why) { method<void(__fastcall*)(void*, void*, int)>(boss, npc::TASK_FAILED)(boss, nullptr, why); };
+    fail(0xb), check(choose() == ROUTE_BLOCKED_ATTACK, "a blocked way");
+    fail(0x19), check(choose() == ROUTE_BLOCKED_ATTACK, "and one it cannot find");
 
     // The player who enters the trigger is the target for as long as it says.
     if (unsigned char* trigger = create("trigger_aggro")) {
