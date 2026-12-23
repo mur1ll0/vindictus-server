@@ -370,7 +370,7 @@ CONTENT_MANIFEST = 'content-assets.json'
 # NA stage content (stage_na_content.py): the class folders plus maps/ (one new pack per BSP folder, as the 1.69).
 CONTENT_PREFIXES = CLASS_PREFIXES + ('maps/',)
 # a word or a model folder (`models/armor/eochaid/`, N95-6b): text searched in the NA script, never a path opened
-CONTENT_NEEDLE = re.compile(r'(?=.{3,64}$)[a-z][a-z0-9_]*(?:/[a-z0-9_]+)*/?')
+CONTENT_NEEDLE = re.compile(r'(?=.{3,64}$)[a-z0-9][a-z0-9_]*(?:/[a-z0-9_]+)*/?')
 
 
 def content_manifests(assets: Path = ASSETS, tests: frozenset[str] = frozenset()) -> list[Path]:

@@ -62,6 +62,7 @@ class StageContentManifestTest(unittest.TestCase):
         # player_costume.txt merges by the armour's model folder (N95-6b)
         assets = self.manifest(needles=('models/armor/eochaid/',))
         self.assertEqual(a.content_merges(assets)[0][2], ('models/armor/eochaid/',))
+        self.assertEqual(a.content_merges(self.manifest(needles=('3_16_sample',)))[0][2], ('3_16_sample',))
         # a second content staging the same file: once when equal, refused when it differs
         other = assets / 'content' / 's3-ep6-berbhe-abominacao'
         (other / 'maps/3_23').mkdir(parents=True)

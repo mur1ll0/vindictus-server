@@ -4640,3 +4640,9 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: não necessário.
 - Commits: ver o commit desta entrada.
 - Pendente / próxima ação: pseudo-C das duas e o mapa dos três recursos.
+
+## 2026-12-23 — Publicação de N95-8a/8b/8c e BB-7 no laboratório
+- Feito: DLLs da cópia (`client.dll` `1dd3a2e1…`, com a cidade de Berbhe; `server.dll` `01113fb1…`), imagens do Docker, perfis do servidor e cópia do cliente (5 HFS, 14 pacotes). A primeira aplicação foi recusada: nome de mescla começado por número (`3_16_sample`); regra `CONTENT_NEEDLE` corrigida com teste e imagem `client-builder` refeita.
+- Verificação: `refresh` exit 0 (256 s), `apply` exit 0; lidos de volta 5 títulos, 56 histórias e 22 batalhas do EP4 ao EP7 no banco do cliente; `game` saudável, 0 avisos; Python 18 OK. Logs `.cache/verification/ep46/pub-*.log`.
+- Cliente: BB-4 e BB-5 de `docs/client-tests/BB-berbhe.md`, pendentes.
+- Pendente / próxima ação: sessão de cliente do operador; gerar de novo o rascunho da versão 8; gancho, Abominação e transformação quando o fonte do `server.dll` ficar pronto.
