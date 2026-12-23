@@ -136,7 +136,7 @@ TABLES = tuple(KEYS) + WRITTEN
 ENTITY_BASE = 900_000_000
 MAX_ENTITIES = 999
 # "<spawn destination> <class> <variation> <count>[/<alive at once>]" of a sector's rooms
-SPAWN = re.compile(r'^([a-z0-9_]{1,64}) (npc_[a-z0-9_]+ [a-z0-9_]+) ([1-9]\d?)(?:/([1-9]\d?))?$')
+SPAWN = re.compile(r'^([A-Za-z0-9_]{1,64}) (npc_[a-z0-9_]+ [a-z0-9_]+) ([1-9]\d?)(?:/([1-9]\d?))?$')
 TARGET = re.compile(r'^(?:kill|weakpoint_break)\s+(npc_\w+)\s+(\w+)')
 
 

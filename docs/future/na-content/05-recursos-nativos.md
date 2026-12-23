@@ -15,7 +15,7 @@ Evidência: `client.dll` e `server.dll` x64 do NA (`.cache/bin_x64`), mapas e sc
 
 Fora das DLLs, também em 23/12: o lugar "Berbhe" na lista de histórias (`gfx_patch.with_story_stage`), os cinco títulos das histórias (`stage_additions.json`, `titles`), Berbhe vazia até o EP6 (`S3E06_Goodbye_Berbhe`) e o olho estranho da batalha `quest_s3_ep5_02` (`S3E05_S01_Bryn_Support`; o "prédio dentro da fase" `colhen.3_16_sample` usa o mecanismo que as criptas de Malina já tinham).
 
-## 2. Gancho (`linkrope`) — aberto
+## 2. Gancho (`linkrope`) — feito em 23/12 (HK1, HK2), menos o puxão direto para o chefe
 
 A arma de gancho com corda: o jogador recebe `linkrope` num gatilho do mapa, mira numa âncora e é puxado, ou balança e sobe.
 
@@ -53,15 +53,29 @@ As conversas estão prontas para montar (transcrições em `resource/story_repla
 |---|---|---|
 | Rock | `3_20e`, `3_20g` | pronta |
 | Doctor | `3_20f`, `3_20g` | pronta |
-| Special Forces | `3_20h`, `3_20c` | gancho no `3_20h` |
-| Captain | `3_20a`, `3_20b`, `3_20c` | gancho no `3_20a` |
-| Spearman | `3_20d`, `3_20i` | gancho |
-| Cook | `3_20i`, `3_20j` | gancho |
-| Sixeye | `3_20d`, `3_20j` | gancho |
-| Furymace | `3_20j`, `3_20k` | gancho no `3_20j` (o salto do `3_20k` já existe) |
-| Raid da Abominação | `3_21` | gancho e `npc_habitant` |
+| Special Forces | `3_20h`, `3_20c` | pronta (HK3) |
+| Captain | `3_20a`, `3_20b`, `3_20c` | pronta (HK3) |
+| Spearman | `3_20d`, `3_20i` | pronta (HK3) |
+| Cook | `3_20i`, `3_20j` | pronta (HK3) |
+| Sixeye | `3_20d`, `3_20j` | pronta (HK3) |
+| Furymace | `3_20j`, `3_20k` | pronta (HK3) |
+| Raid da Abominação | `3_21` | `npc_habitant` e o puxão direto do gancho |
 
-Os setores das seis batalhas que esperam e da raid já estão montados em `ep6-setores-em-espera.json` (mesmo formato do `stage_additions.json`), à espera do recurso. Os da raid são rascunho.
+O setor da raid está em `ep6-setores-em-espera.json` (mesmo formato do `stage_additions.json`) e é rascunho.
+
+### 4b. Eventos de animação e comandos que o 1.69 não conhece
+
+O preparador retira do roteiro o evento que nenhuma das DLLs do 1.69 tem (`stripped_events` do manifesto). O golpe funciona, o detalhe some. **A implementar:**
+
+| Evento | Onde |
+|---|---|
+| `AE_HEROES_CLEAR_TARGETS` | Doctor, Sixeye e Furymace (EP6) |
+| `AE_CL_TEXTURE_TRANSITION` | Sixeye e Furymace |
+| `AE_SCALE_BONE_ONCE`, `AE_SCALE_BONE_ONCE_ONLY`, `AE_LOCK_SEQUENCE_MOVE_AXIS` | Rock, Morbus, sacerdotes, EP7 |
+| `AE_CL_ENABLE_EFFECT`, `AE_CL_DISABLE_CAM_REGULAR_DIST`, `AE_SET_LOSE_DAMAGE_AFTER_SEQUENCE`, `AE_WEAKPOINT_EVENT` | EP7 |
+| `AE_DEATHFREEZE_*`, `AE_DULLAHAN_*`, `AE_GHOST_MOVE_TO_DULLAHAN` | classes próprias do EP7 (seção 5) |
+
+Comandos de mapa ainda sem par: `creta_group_wake` (`3_22d`, `3_22e`, `3_22f` e as noturnas, EP4) e `cc_set_sub_weapon_time` (`3_19_ex`).
 
 ## 5. Substitutos postos antes desta regra
 
@@ -72,7 +86,6 @@ Estão no jogo e **não são** o comportamento do NA:
 | Eochaid, Morbus, Dullahan, Ghost, Death Freeze, Priest, Worm | classe `CNPC_NormalMonster` (`patch_npc_entities.py`) | a classe própria de cada um |
 | Infecção do Eochaid | ponto fraco quebrado por lança ou bomba (`eochaid_fixes.py`) | o gancho (`hookshot`) chama uma função da classe do chefe |
 | Bomba de alma do Dullahan | item próprio da família `sticky_bomb`; sem contador de acertos nem câmera do mundo espiritual (`dullahan_fixes.py`) | `spiritbomb`, com a mecânica nativa |
-| Cannon (`3_22g`) e Arcbard (`3_22g_night`), EP7 | jogadas sem o gancho; o gatilho que entrega `linkrope` não entrega nada | travessia com o gancho |
 | Mapas do EP4 | falta `creta_group_wake`; as Cretas de pedra ficam fora da contagem das salas | o grupo acorda pelo comando |
 
 Além disso, **todo** setor é reconstrução: o cliente do NA não traz a tabela `Sectors`.

@@ -8,6 +8,9 @@ merged recursively; a key-value present on both sides with another value is a co
 and left as the 1.69 has it (for example a player_costume.txt entry number the 1.69 already uses).
 Repeated keys (sound wave lists) are compared by key and value. The 1.69 bytes are never rewritten
 except for the insertions, so the result is the original file plus the class's lines.
+
+A needle between quotes (`"goblin3_attack_jump"`) is the exact name of a block: it adds that block when the 1.69 has
+none of the name, and nothing else that only mentions it.
 """
 from __future__ import annotations
 import re
@@ -106,7 +109,8 @@ def _indent(text: bytes, at: int) -> bytes:
 def merge(base: bytes, source: bytes, needles: tuple[str, ...]) -> tuple[bytes, dict]:
     """Returns the 1.69 file with the class's NA nodes added, and a report (added blocks and lines,
     conflicts as key paths)."""
-    wanted = tuple(n.lower().encode('latin-1') for n in needles)
+    wanted = tuple(n.lower().encode('latin-1') for n in needles if not n.startswith('"'))
+    named = {n.lower().strip('"') for n in needles if n.startswith('"')}
     base_root, source_root = parse(base), parse(source)
     inserts: list[tuple[int, bytes]] = []
     report = {'blocks': 0, 'lines': 0, 'conflicts': []}
@@ -120,7 +124,9 @@ def merge(base: bytes, source: bytes, needles: tuple[str, ...]) -> tuple[bytes, 
             repeated[child.key.lower()] = repeated.get(child.key.lower(), 0) + 1
         added = []
         for child in source_node.children:
-            if not mentions(source, child, wanted):
+            mentioned = mentions(source, child, wanted)
+            # the block itself, or the root block of a table that holds the named ones
+            if not mentioned and not (child.block and named and (child.key.lower() in named or not path and len(source_node.children) == 1)):
                 continue
             same = by_key.get(child.key.lower(), [])
             if child.block:

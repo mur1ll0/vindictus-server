@@ -62,7 +62,8 @@ ALIAS = {'CICHOL': 'SEREUHA_TEMPLE'}
 # at (building of the talk, for an NPC with several: BLANK's own is `dev`), starts (hidden lines the talk opens),
 # moved ((NPC, seq of its own lines, seq of the phase's): where the NPC went later).
 # Phase fields: talk (NPC), seq, main (speaker of a line whose key names none), sector (the same for `S` lines),
-# extra ({NPC: seq}: other NPCs with a line in that phase), item ((class, count, line said without it)).
+# extra ({NPC: seq}: other NPCs with a line in that phase), item ((class, count, line said without it)), with (the other
+# items the same talk asks for, one of each).
 SCENES: dict[str, dict] = {
     'S3E03_M01_Intro': {'ends': ['S3E03_M02_Summon'], 'phases': {'B': {'seq': '1-25 27 28'}}},
     'S3E03_M02_Summon': {'ends': ['S3E03_M03_Bryn'], 'phases': {
@@ -131,7 +132,7 @@ SCENES: dict[str, dict] = {
         'B4': {'seq': '1-5 6@SEREUHA 7 8@SEREUHA 9-18', 'moves': [('S3E06_Goodbye_Berbhe', 'C')]}}},
     'S3E06_M02_Test': {'ends': ['S3E06_M03_Vanish'], 'phases': {
         'A': {'seq': '1-18 19@SEREUHA 20-25 26@JORNIN'},
-        'C': {'seq': '1 4 5 6 +storyitem_s3e06_remu_temp'},
+        'C': {'seq': '1 -questitem_s3e06_rustyshade 4 5 6 +storyitem_s3e06_remu_temp', 'item': ('questitem_s3e06_rustyshade', 1, '3')},
         'D': {'seq': '-storyitem_s3e06_remu_temp 1-25', 'moves': [('S3E06_Goodbye_Berbhe', 'D')]}}},
     'S3E06_M03_Vanish': {'ends': ['S3E06_M04_Truth'], 'phases': {
         'A': {'seq': '1 38 39 3-37'}, 'E': {'seq': 'S1 S2', 'sector': 'HARKISH'}}},
@@ -141,6 +142,7 @@ SCENES: dict[str, dict] = {
         'D': {'extra': {'GERTRUD': '1@BLANK'}, 'moves': [('S3E06_Goodbye_Berbhe', 'C')]}}},
     'S3E06_M05_Doubt': {'ends': ['S3E06_M06_Leak'], 'phases': {
         'A': {'seq': '1-17 18@MACHINA 19', 'extra': {'GERTRUD': '1@BLANK'}},
+        'B': {'seq': '1 -questitem_s3e06_gert_potion 2-7', 'item': ('questitem_s3e06_gert_potion', 1, '8')},
         'C': {'seq': '1-13 14@MACHINA 15 16@MACHINA'},
         'D': {'seq': '1-6 7@RESHAU 8-17'}}},
     'S3E06_M06_Leak': {'ends': ['S3E06_M07_Silence'], 'phases': {
@@ -160,17 +162,19 @@ SCENES: dict[str, dict] = {
                       'phases': {'A': {'seq': '1-3 -storyitem_s3e06_lemu_perfect 4-13'}}},
     'S3E06_S01_W_Expectation': {'ends': [], 'phases': {
         'A': {'moved': ('RESHAU_STORE', None, '1-11')},
-        'C': {'seq': '1-19'}, 'D': {'seq': '1-11', 'item': ('questitem_s3e06_manes', 1, '12')}}},
+        'C': {'seq': '1-19'}, 'D': {'seq': '1 -questitem_s3e06_manes 2-11', 'item': ('questitem_s3e06_manes', 1, '12')}}},
     'S3E06_S02_Caithlean_Request': {'ends': [], 'phases': {
         'D': {'seq': 'S1@BLANK S2 S3', 'sector': 'CAITHLEANN'}, 'F': {'seq': 'S1-S4', 'sector': 'CAITHLEANN'},
         'H': {'seq': 'S1 S2', 'sector': 'CAITHLEANN'},
-        'I': {'seq': '1-16', 'item': ('storyitem_s3e06_cook_3', 1, '17')}}},
+        'I': {'seq': '1 2 -storyitem_s3e06_cook_3 3-16', 'item': ('storyitem_s3e06_cook_3', 1, '17')}}},
     'S3E06_S03_Reshau_Belief': {'ends': [], 'phases': {
         'A': {'seq': '1 2 3@RESHAU 4@RESHAU 5 6@RESHAU 7-11 12@RESHAU 13-31 32@RESHAU 33'},
-        'B': {'seq': '1 2', 'extra': {'MACHINA': '1', 'REMU': '1'}, 'item': ('questitem_s3e06_cichol_1', 1, '3')},
+        'B': {'seq': '1 -questitem_s3e06_cichol_1 -questitem_s3e06_cichol_2 -questitem_s3e06_cichol_3 2',
+              'extra': {'MACHINA': '1', 'REMU': '1'}, 'item': ('questitem_s3e06_cichol_1', 1, '3'),
+              'with': ('questitem_s3e06_cichol_2', 'questitem_s3e06_cichol_3')},
         'C': {'seq': '1-3 4@BLANK 5', 'moved': ('RESHAU_STORE', '1-7', '4@BLANK 5')}}},
     'S3E06_S04_Romu_Request': {'ends': ['S3E06_S05_Remu_Doll'], 'phases': {
-        'A': {'seq': '1 2 13 4-7 14 9-12'}, 'B': {'seq': '1-8', 'item': ('questitem_s3e06_lightshade', 1, '9')}}},
+        'A': {'seq': '1 2 13 4-7 14 9-12'}, 'B': {'seq': '1 -questitem_s3e06_lightshade 2-8', 'item': ('questitem_s3e06_lightshade', 1, '9')}}},
     'S3E06_S05_Remu_Doll': {'ends': [], 'phases': {
         'A': {'main': 'REMU', 'extra': {'CAITHLEANN': '1', 'JORNIN': '1 2', 'MACHINA': '1', 'RESHAU': '1 2', 'ROMU': '1 2'}},
         'C': {'seq': 'S1@BLANK S2-S5', 'sector': 'REMU'}}},
@@ -250,6 +254,17 @@ PRESENCE = {
 # falls is in the goal's text; amounts as the 1.69's `storyitem_s3e03_lightshade` row (several) or one in one try.
 DROPS = (
     ('S3E05_S01_Bryn', 'C', 'quest_mountain', '^npc_gremlin2 .*', 'questitem_s3e05_e01_erg', 1, 30, 50),
+    ('S3E06_M02_Test', 'C', 'quest_s3_ep6_captain_free_battle', '^npc_.*', 'questitem_s3e06_rustyshade', 1, 30, 50),
+    ('S3E06_M05_Doubt', 'B', 'quest_s3_ep6_cook_free_battle', '^npc_kobold cook$', 'questitem_s3e06_gert_potion', 1, 100, 1),
+    ('S3E06_S01_W_Expectation', 'D', None, '^npc_priest manes_named$', 'questitem_s3e06_manes', 1, 100, 1),
+    ('S3E06_S01_W_Expectation', 'D', 'quest_s3_ep6_captain_free_battle', '^npc_goblin captain$', 'questitem_s3e06_manes', 1, 100, 1),
+    # the cask the cook had: in the battle the story sends to, or again when it was missed
+    ('S3E06_S02_Caithlean_Request', 'G', 'quest_s3_ep6_cook_free_battle', '^npc_kobold cook$', 'storyitem_s3e06_cook_3', 1, 100, 1),
+    ('S3E06_S02_Caithlean_Request', 'I', 'quest_s3_ep6_cook_free_battle', '^npc_kobold cook$', 'storyitem_s3e06_cook_3', 1, 100, 1),
+    ('S3E06_S03_Reshau_Belief', 'B', 'quest_s3_ep6_captain_free_battle', '^npc_goblin captain$', 'questitem_s3e06_cichol_1', 1, 100, 1),
+    ('S3E06_S03_Reshau_Belief', 'B', 'quest_s3_ep6_special_forces_free_battle', '^npc_goblin special_forces$', 'questitem_s3e06_cichol_2', 1, 100, 1),
+    ('S3E06_S03_Reshau_Belief', 'B', 'quest_s3_ep6_sixeye_free_battle', '^npc_ogre sixeye$', 'questitem_s3e06_cichol_3', 1, 100, 1),
+    ('S3E06_S04_Romu_Request', 'B', 'quest_s3_ep6_captain_free_battle', '^npc_.*', 'questitem_s3e06_lightshade', 1, 30, 50),
     ('S3E07_S02_Crystal_Eternal', 'B', None, '^npc_deathfreeze .*', 'questitem_s3e07_s02_piece', 20, 100, 50),
     ('S3E07_S04_Two_Legions', 'B', None, '^npc_deathfreeze (dubanak|arcbard)$', 'questitem_s3e07_s04_whole', 1, 100, 1),
 )
@@ -497,10 +512,11 @@ def line_tree(line: str, goals: list[dict], tokens: dict[str, str], playable: se
                     who, resolve(lines, spec['before'], source, main, None), [NODE('button_set', text='endtalk')]))])
             elif gate:
                 item, count, without = gate
+                asked = [NODE('has_item', text=f'{i},{n}') for i, n in ((item, count), *((other, 1) for other in spec.get('with', ())))]
                 said = resolve(lines, without, source, main, None) if without else resolve(lines, spec['seq'], source, main, None)[:1]
                 refusal = script.conversation(who, said, [NODE('button_set', text='endtalk')])
                 body = NODE('Do', children=[NODE('If', children=[
-                    NODE('Condition', children=[NODE('has_item', text=f'{item},{count}')]),
+                    NODE('Condition', children=[asked[0] if len(asked) == 1 else NODE('AND', children=asked)]),
                     NODE('Then', children=body[3]), NODE('Else', children=refusal[3])])])
             element[3].append(NODE('Talk', {'id': who, **({'location': spec['at']} if 'at' in spec else {})}, children=[body]))
         if 'also' in spec:
@@ -516,7 +532,7 @@ def line_tree(line: str, goals: list[dict], tokens: dict[str, str], playable: se
                                                    [script.command('set_token', other.lower(), '1'),
                                                     NODE('button_set', text='endtalk')]),
                 KEY.format(line=line.upper(), phase=phase) + 'TALK_CAITHLEANN_TELEPATHY_1')])]))
-        client += client_goals(by_phase[phase], npc, gate)
+        client += client_goals(by_phase[phase], npc, gate and (gate[0], *spec.get('with', ())))
     tree = NODE('StoryLine', children=[phases[p] for p in kept] + [phases[p] for p in skipped])
     return tree, client, [clears[p] for p in skipped]
 
@@ -541,7 +557,7 @@ def client_goals(rows: list[dict], npc: str, gate: tuple | None) -> list[dict]:
     """StoryGoalInfo of a talk phase as the script has it: one talk, with the NPC the laboratory uses."""
     out, talked, results = [], False, set()
     for row in rows:
-        if row['Type'] == 'Condition' and (gate is None or row['Arg'].split()[0] != gate[0]):
+        if row['Type'] == 'Condition' and (gate is None or row['Arg'].split()[0] not in gate):
             continue
         if row['Type'] == 'Action':
             if talked:

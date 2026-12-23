@@ -51,6 +51,20 @@ class KeyTest(unittest.TestCase):
         self.assertEqual(sl.goal_key(tokens, 'L', 'B'), 'GAMEUI_HEROES_STORY_L_B_PHASETEXT')
 
 
+class ItemsTest(unittest.TestCase):
+    def test_a_talk_that_asks_for_three_items_checks_and_takes_the_three(self):
+        line, items = 'S3E06_S03_Reshau_Belief', [f'questitem_s3e06_cichol_{i}' for i in (1, 2, 3)]
+        goals = [goal(line, p, k, c, a) for p, k, c, a in (
+            ('A', 'Action', 'talk_to', 'MACHINA'), ('B', 'PhaseText', '', ''), *(('B', 'Condition', 'has_item', f'{i} 1') for i in items),
+            ('B', 'Action', 'talk_to', 'GERTRUD'), ('C', 'Action', 'talk_to', 'RESHAU'))]
+        tokens = {key(line, f'A_TALK_MACHINA_{n}'): 'x' for n in range(1, 34)}
+        tokens |= {key(line, f'B_TALK_{n}'): 'x' for n in ('GERTRUD_1', 'GERTRUD_2', 'GERTRUD_3', 'MACHINA_1', 'REMU_1')}
+        tokens |= {key(line, f'C_TALK_{who}_{n}'): 'x' for who in ('RESHAU', 'RESHAU_STORE') for n in range(1, 8)} | {key(line, f'{p}_GOAL_1'): 'g' for p in 'ABC'}
+        tree, client, _ = sl.line_tree(line, goals, tokens, set(), {line})
+        self.assertEqual([e[2] for e in found(tree, 'has_item')], [f'{i},1' for i in items])
+        self.assertEqual([r['Arg'] for r in client if r['Command'] == 'has_item'], [f'{i} 1' for i in items])
+
+
 class LineTest(unittest.TestCase):
     """S3E07_S05_Gunfiring: a talk, a battle and a talk, with no staging of its own."""
     LINE = 'S3E07_S05_Gunfiring'

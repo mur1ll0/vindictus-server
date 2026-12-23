@@ -62,7 +62,8 @@ Cada peça diz o que é dado do NA, o que é escrito à mão e onde fica.
 - **Tamanho do mapa:** medir o lump de iluminação (8) e o arquivo de cada BSP novo. Com o ajuste do motor (`patch_engine_hunk_size.py`) o limite dos dados do mapa é 128 MB; antes era 48 MB. Um mapa acima disso precisa de novo ajuste antes do teste.
 - **Armas de monstro:** nada a adaptar nos rastros: o `client.dll` tem 18 posições por arma, como o NA (`patch_trail_slots.py`), e nenhum *script* de arma do NA passa disso. O manifesto do preparo lista em `trail_overflows` a arma que passar; ela perderia os últimos rastros, sem fechar o cliente. O patch precisa estar no cliente antes do conteúdo.
 - **Cenas:** a animação da câmera vem de `models/editor/_anim/<cena>.mdl`; o preparador já a acrescenta ao modelo da câmera quando o conteúdo traz o arquivo.
-- O que ainda se declara à mão: cenas `maps/vcd/*.vcd` que o mapa dispara (sem a cena, o chefe só nasce se ela for pulada), armas de monstro (`models/weapon/_monster/...`), projéteis e objetos invocados, entradas de som.
+- O que ainda se declara à mão: cenas `maps/vcd/*.vcd` que o mapa dispara (sem a cena, o chefe só nasce se ela for pulada) e, em `contents[].monsters`, todo monstro que uma sala usa e não está num objetivo. Armas, golpes, projéteis, áreas e sons vêm sozinhos.
+- **Conferir sempre:** `py -3.13 scripts/client/audit_monsters.py --quests "^quest_s3_"` (15 s). Segue cada monstro das salas até o modelo, a arma, o golpe, o projétil, o som e a linha do banco; a saída vazia (`{}`) é o esperado.
 - Rodar o preparador de novo sempre que a entrada ou as linhas do banco mudarem; ele não remove nem altera o que já estava certo.
 
 ### 3.4 Classes de monstro que o 1.69 não tem
@@ -210,6 +211,8 @@ py -3.13 scripts/client/apply_lab_content_additions.py --client-copy .cache/play
 | Exportar os roteiros passou de 1 para mais de 4 minutos | cada conexão marcava as classes de milhares de itens sem índice (22 s; são 11 conexões) | índice temporário durante a marcação (4 s), mesmo resultado | `class_imports._class_base` |
 | As três passagens sorteadas de um mapa abrem todas depois da luta | o 1.69 religa os `trigger_sector_move` quando ninguém luta; o NA manda `combat_status_update_trigger_disable` antes | comando do NA no `server.dll` | `patch_na_map_commands.py` |
 | Mapa do NA pede um comando, arma ou entidade que o 1.69 não tem | o recurso é nativo, das DLLs do NA | implementar o recurso; se for grande, a fase espera (não trocar por teleporte nem por regra própria) | `05-recursos-nativos.md` |
+| Monstro anima o golpe, mas sem dano, projétil nem som (kobolds, sacerdotes, ogros, fantasmas, Creta de gelo) | o roteiro do modelo só inclui outro (`"$include$" ".../_goblin3_attack_motion.txt"`), e o preparador não seguia a inclusão; os golpes, projéteis, áreas e sons citados também ficavam de fora | o preparador segue inclusões e nomes sozinho; `audit_monsters.py` lista o que faltar | `stage_na_content.py`, `named_blocks.py` |
+| Chefe parado (Rock), golpes que não saem (Creta de gelo) | o 1.69 tem a animação com o mesmo nome, em versão antiga, sem os golpes novos | cópia própria da animação do NA (`…_na.mdl`), sem mexer na do 1.69 | `stage_na_content.own_motions` |
 | "No room for another section header" ao remendar o `client.dll` | o cabeçalho do arquivo está cheio | pôr o código no fim da última seção | `patch_na_map_commands.py` |
 
 ## 8. O que muda na faixa do nível 100

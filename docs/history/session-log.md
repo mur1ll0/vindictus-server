@@ -4668,3 +4668,11 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: BB-6 em `docs/client-tests/BB-berbhe.md`, pendente (nada aplicado na cópia ainda).
 - Commits: este.
 - Pendente / próxima ação: as seis batalhas do EP6 e a travessia do `3_22g` com o gancho; depois a Abominação.
+
+## 2026-12-23 — HK3 / batalhas do EP6 com o gancho e golpes dos monstros do NA
+- Feito: setores 16011–16013, 16021–16022, 16031–16032, 16041–16042, 16061–16062 e 16071–16072 em `stage_additions.json` (Captain, Spearman, Special Forces, Cook, Sixeye, Furymace), sete monstros comuns e as listas de drop; `story_lines.py` com os itens dessas batalhas (nove linhas de drop novas, conversa com três itens) e sem pular fases do EP6, menos a da Abominação.
+- Defeito achado: o preparador não seguia `"$include$"` nos roteiros de animação. Kobolds, sacerdotes, ogros, fantasmas e Creta de gelo do EP7 e os do EP6 estavam sem golpes com dano, projéteis e sons; Rock e Creta de gelo usavam a animação antiga do 1.69, sem os golpes. `stage_na_content.py` segue inclusões, traz por nome golpes/projéteis/áreas/sons (`named_blocks.py`, agulha exata em `kv_merge.py`) e dá cópia própria (`_na`) da animação mais nova. `audit_monsters.py` confere tudo; saída vazia. `game_files` passou de 74 s para 2 s.
+- Verificação: `audit_monsters.py` sem faltas (EP4 a EP7); `stage_map.py check` 17 setores do EP6 ok; testes `test_named_blocks` 10, `test_stage_na_content` 25, `test_stage_na_class` 32, `test_kv_merge` 4, `test_apply_lab_content_additions` 16, `test_stage_map` 4, `test_story_lines` 14, `test_stage_imports` 26, `test_content_additions` 16.
+- Cliente: BB-7 em `docs/client-tests/BB-berbhe.md`.
+- Commits: este.
+- Pendente / próxima ação: publicar no laboratório; BB-6 e BB-7 com o operador; depois os eventos da lista 4b, a Abominação e a transformação.

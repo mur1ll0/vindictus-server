@@ -35,6 +35,7 @@ import dullahan_fixes
 import eochaid_fixes
 import kv_merge
 import mdl_v45_to_v44
+import named_blocks
 import na_text
 import stage_na_class as sc
 import texture_standard
@@ -67,10 +68,10 @@ CONTENTS = {
                                    'fixes': {eochaid_fixes.MAP_HARD: eochaid_fixes.supply_map}},
     # Abomination gear only (N95-6b, 2026-12-21): its weapons and shields (`*_s3_ep6` models) and its plate, cloth
     # armour and outfits (models/armor/eochaid, the NA's name for the S3 chapter 2 armour).
-    # N95-8c (2026-12-23): the battles of the Rock and of the Doctor and their maps; the other maps of the caves
-    # wait for the hook (docs/future/na-content/05-recursos-nativos.md).
-    's3-ep6-berbhe-abominacao': {'keywords': (), 'maps': ('3_20e', '3_20e_*', '3_20f', '3_20f_*', '3_20g', '3_20g_*'),
-                                 'needles': ('s3_ep6', 'kobold3', 'morbus_rock', 'morbus_attack_punch_rock',
+    # N95-8c, HK3 (2026-12-23): the eight battles of the caves and their maps; the 3_21, of the raid, waits for the
+    # Abomination (docs/future/na-content/05-recursos-nativos.md).
+    's3-ep6-berbhe-abominacao': {'keywords': (), 'maps': ('3_20?', '3_20?_*'),
+                                 'needles': ('s3_ep6', 'kobold3', 'goblin3', 'ogre2', 'morbus_rock', 'morbus_attack_punch_rock',
                                              'morbus_attack_rolling', 'morbus_attack_spin_rock', 'morbus_attack_jumping', 'morbus_attack_2combo_rock'),
                                  'globs': ('models/weapon/_monster/hammer/hammer_kobold3_*',
                                            'models/weapon/*_s3_ep6*', 'materials/models/weapon/*_s3_ep6*',
@@ -287,18 +288,27 @@ def camera_with_cutscenes(camera: bytes, models: list[str]) -> bytes:
     label and name offsets from the entry) is written again at the end of the file with the new names."""
     if camera[:4] != b'IDST' or struct.unpack_from('<i', camera, 4)[0] != 44:
         raise StageError('The cutscene camera is not a version 44 model.')
-    count, index = struct.unpack_from('<ii', camera, INCLUDE_COUNT)
-    names = []
-    for i in range(count):
-        at = index + 8 * i
-        start = at + struct.unpack_from('<i', camera, at + 4)[0]
-        names.append(camera[start:camera.index(b'\0', start)].decode('latin-1'))
+    names = include_names(camera)
     have = {n.replace(chr(92), '/').lower() for n in names}
     added = [m for m in sorted(set(models)) if m.lower() not in have]
     if not added:
         return camera
-    names += added
-    out = bytearray(camera)
+    return with_includes(camera, names + added)
+
+
+def include_names(model: bytes) -> list[str]:
+    count, index = struct.unpack_from('<ii', model, INCLUDE_COUNT)
+    names = []
+    for i in range(count if 0 < index < len(model) else 0):
+        at = index + 8 * i
+        start = at + struct.unpack_from('<i', model, at + 4)[0]
+        names.append(model[start:model.index(b'\0', start)].decode('latin-1'))
+    return names
+
+
+def with_includes(model: bytes, names: list[str]) -> bytes:
+    """The model with this include list, in a new table at the end of the file."""
+    out = bytearray(model)
     out += b'\0' * (-len(out) % 4)
     table = len(out)
     out += bytes(8 * len(names))
@@ -309,6 +319,50 @@ def camera_with_cutscenes(camera: bytes, models: list[str]) -> bytes:
     struct.pack_into('<ii', out, INCLUDE_COUNT, len(names), table)
     struct.pack_into('<i', out, MDL_LENGTH, len(out))
     return bytes(out)
+
+
+OWN_COPY = '_na'  # `morbus_attack_motion_na.mdl`: the NA's version of a file the 1.69 has under the plain name
+
+
+def sequence_names(model: bytes) -> set[bytes]:
+    """Sequences a model holds itself (studiohdr: count at 188, table at 192, 212 bytes each, label at +4)."""
+    count, at = struct.unpack_from('<ii', model, 188)
+    out = set()
+    for i in range(count if 0 < at < len(model) else 0):
+        row = at + 212 * i
+        name = row + struct.unpack_from('<i', model, row + 4)[0]
+        out.add(model[name:model.index(b'\0', name)].lower())
+    return out
+
+
+def newer(rel: str, na: bytes, lab: bytes) -> bool:
+    """The NA's animation model or event script has sequences the 1.69's one of the same name lacks."""
+    names = sequence_names if rel.endswith('.mdl') else lambda text: set(named_blocks.blocks(text))
+    return bool(names(na) - names(lab))
+
+
+def own_motions(rel: str, data: bytes, own) -> tuple[bytes, dict[str, str]]:
+    """A monster's model or event script with the shared animation files the 1.69 has in an older version replaced by
+    copies of the NA's under a name of their own (`own(path)` tells which); copy -> NA path. The Rock's blows are in
+    the NA's morbus_attack_motion.mdl and the 1.69's has none of them: the boss stood still (HK3)."""
+    copies: dict[str, str] = {}
+
+    def renamed(name: str) -> str:
+        path = name.replace(chr(92), '/').lower()
+        path = path if path.startswith('models/') else 'models/' + path
+        if not own(path):
+            return name
+        stem, dot, extension = name.rpartition('.')
+        copies[f"{path.rpartition('.')[0]}{OWN_COPY}.{extension.lower()}"] = path
+        return f'{stem}{OWN_COPY}{dot}{extension}'
+
+    if rel.endswith('.mdl'):
+        names = include_names(data)
+        new = [renamed(n) for n in names]
+        return (with_includes(data, new) if copies else data), copies
+    if rel.endswith('.txt'):
+        data = named_blocks.INCLUDE.sub(lambda m: m.group(0).replace(m.group(1), renamed(m.group(1).decode('latin-1')).encode('latin-1')), data)
+    return data, copies
 
 
 SPRP = int.from_bytes(b'sprp', 'big')
@@ -441,10 +495,51 @@ def bsp_embedded(data: bytes) -> dict[str, bytes]:
         raise StageError(f'The map\'s pak lump cannot be read: {error}') from error
 
 
+def named_tables(files) -> list[str]:
+    """The scripts whose blocks the event scripts name, the content's usual ones first."""
+    first = [rel for rel in SHARED_SCRIPTS if rel in files and rel != VARIATIONS and not Path(rel).name.startswith('weapon_')]
+    return first + sorted(rel for rel in files if named_blocks.SOUND_TABLES.fullmatch(rel) and 'relationship' not in rel and rel not in first)
+
+
+def monster_weapon(block: bytes) -> tuple[str, str]:
+    """(weapon script, entry number) of a variation of npc_variations.txt."""
+    get = lambda key: next((m.group(1).decode('latin-1').lower() for m in re.finditer(rb'(?i)"' + key + rb'"\s+"([^"]*)"', block)), '')  # noqa: E731
+    return f"scripts/{get(b'additionalequipment') or 'weapon_meleebase'}.txt", get(b'weapon_sub_type')
+
+
+def weapon_entry(script: bytes, kind: str) -> list[str]:
+    """Models of a numbered entry of a weapon script."""
+    stack, out = [kv_merge.parse(script)], set()
+    while stack:
+        node = stack.pop()
+        for c in node.children:
+            if c.block and c.key == kind:
+                out |= {v.value.replace('\\', '/').lower() for v in c.children if v.key.lower() in ('viewmodel', 'playermodel') and v.value}
+            elif c.block:
+                stack.append(c)
+    return sorted(out)
+
+
 def variation_models(script: bytes, wanted: dict[str, set | None]) -> set[str]:
     """`model` paths of npc_variations.txt: a whole class block (None) or the named variations and their bases."""
-    root = kv_merge.parse(script)
     out = set()
+    for node in variation_nodes(kv_merge.parse(script), wanted):
+        stack = [node]
+        while stack:
+            for c in stack.pop().children:
+                if c.block:
+                    stack.append(c)
+                elif c.key.lower() == 'model' and c.value:
+                    out.add(c.value.replace('\\', '/').lower())
+    return out
+
+
+def variation_blocks(script: bytes, wanted: dict[str, set | None]) -> list[bytes]:
+    return [script[n.start:n.end] for n in variation_nodes(kv_merge.parse(script), wanted)]
+
+
+def variation_nodes(root, wanted: dict[str, set | None]) -> list:
+    out = []
     top = next((n for n in root.children if n.key.lower() == 'npc_variations'), root)
     for node in top.children:
         if node.key not in wanted or not node.block:
@@ -459,16 +554,7 @@ def variation_models(script: bytes, wanted: dict[str, set | None]) -> set[str]:
             base = next((c.value for c in block.children if c.key == 'base' and not c.block), None) if block else None
             if base and base not in chosen:
                 pending.add(base)
-        for variation in node.children:
-            if variation.key in chosen and variation.block:
-                stack = [variation]
-                while stack:
-                    n = stack.pop()
-                    for c in n.children:
-                        if c.block:
-                            stack.append(c)
-                        elif c.key.lower() == 'model' and c.value:
-                            out.add(c.value.replace('\\', '/').lower())
+        out += [v for v in node.children if v.key in chosen and v.block]
     return out
 
 
@@ -590,11 +676,41 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
             if staged not in lab:
                 queue.append(staged)
                 sources[staged] = source
+    compared: dict[str, bool] = {}
+
+    def is_newer(rel: str) -> bool:
+        if rel not in compared:
+            compared[rel] = rel in lab and rel in na and newer(rel, na[rel].read_bytes(), lab_files[rel].read_bytes())
+        return compared[rel]
+
     records: dict[str, dict] = {}
     missing: set[str] = set()
     stripped: dict[str, list[str]] = {}
     trail_overflows: dict[str, list[dict]] = {}  # weapons that would lose trails (trail_slots.py); none so far
-    while queue:
+    tables, have, words, needles = {}, {}, set(), {}
+    if spec.get('shared', True):
+        tables = {rel: named_blocks.blocks(na[rel].read_bytes()) for rel in named_tables(na) if rel in lab}
+        have = {rel: set(named_blocks.blocks(lab_files[rel].read_bytes())) for rel in tables}
+        if VARIATIONS in na and monsters:
+            for block in variation_blocks(na[VARIATIONS].read_bytes(), monsters):
+                words |= named_blocks.block_words(block)
+                script, kind = monster_weapon(block)
+                if script in na and script in lab:
+                    for model in weapon_entry(na[script].read_bytes(), kind):
+                        queue += [model] if model in na and model not in lab else []
+                        needles.setdefault(script, set()).add(Path(model).stem)
+    named: dict[str, dict[bytes, bytes]] = {}
+    while True:
+        if not queue:
+            # the blows, projectiles, areas and sounds the event scripts and the monsters name, and what those need
+            reached = named_blocks.closure(words, tables)
+            named = {t: new for t, found in reached.items() if (new := {n: b for n, b in found.items() if n not in have[t]})}
+            own = tuple(n.encode('latin-1') for n in spec['needles'])  # lines of these go into the 1.69's blocks too
+            queue = sorted({rel for t, found in reached.items() for name, block in found.items()
+                            if name not in have[t] or any(n in block.lower() for n in own) for rel in named_blocks.files(block)
+                            if rel in na and rel not in lab and rel not in records})
+            if not queue:
+                break
         rel = queue.pop()
         if rel in records:
             continue
@@ -614,6 +730,9 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
             if removed:
                 stripped[rel] = sorted(set(removed))
         data = fixed(spec, rel, data)
+        if rel.startswith('models/monster/') and rel.endswith(('.mdl', '.txt')):
+            data, copies = own_motions(rel, data, is_newer)
+            sources.update(copies)
         target = out / rel
         if not target.is_file() or sc.sha256(target.read_bytes()) != sc.sha256(data):
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -629,11 +748,12 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
         else:
             needs = sc.dependencies(rel, data, exists)
             if is_event_script(rel):
-                needs += [n for n in event_effects(data) if n not in needs]
+                needs += [n for n in event_effects(data) + named_blocks.includes(data) if n not in needs]
+                words |= named_blocks.event_words(data)
         for need in needs:
             if need in records or need in lab:
                 continue
-            if need in na:
+            if need in na or need in sources:
                 queue.append(need)
                 sources.setdefault(need, need)
             else:
@@ -662,7 +782,10 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
         replaces.append({'path': CUTSCENE_CAMERA, 'source': f'1.69 {CUTSCENE_CAMERA} + {len(scenes)} scene animation(s)',
                          'source_sha256': sc.sha256(source), 'sha256': sc.sha256(data), 'bytes': len(data), 'in_169': True})
     merges = []
-    for rel in (SHARED_SCRIPTS if spec.get('shared', True) else ()) + tuple(spec.get('scripts', ())):
+    for rel, found in named.items():
+        needles.setdefault(rel, set()).update('"' + name.decode('latin-1') + '"' for name in found)
+    shared = (SHARED_SCRIPTS if spec.get('shared', True) else ()) + tuple(spec.get('scripts', ()))
+    for rel in shared + tuple(sorted(set(needles) - set(shared))):
         if rel not in na or rel not in lab:
             continue
         source = na[rel].read_bytes()
@@ -677,7 +800,8 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
         if Path(rel).name.startswith('weapon_') and Path(rel).name not in trail_slots.OWN_LIST and (over := trail_slots.overflows(source)):
             trail_overflows[rel] = over
         merges.append({'path': rel, 'source': na[rel].relative_to(na_root).as_posix(), 'source_sha256': sc.sha256(source),
-                       'needles': list(spec.get('script_needles', {}).get(rel, spec['needles']))})
+                       'needles': (list(spec.get('script_needles', {}).get(rel, spec['needles'])) if rel in shared else [])
+                       + sorted(needles.get(rel, ()))})
     text_needles = tuple(spec.get('text', ())) + tuple(f'{c}_{v}' for c, vs in (monsters or {}).items() for v in (vs or ()))
     tokens = (content_text(na[TEXT_SOURCE].read_bytes(), text_needles, text_keys or frozenset())
               if TEXT_SOURCE in na and (text_needles or text_keys) else {})

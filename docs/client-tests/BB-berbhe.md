@@ -156,7 +156,7 @@ Resultado: pendente.
 
 ## BB-5 — Batalhas do EP4, do EP5 e as duas primeiras do EP6
 
-**O que mudou (23/12/2026):** as batalhas do EP4 (Wooden Elf e as quatro da história), do EP5 (Morbus e as quatro da história) e, do EP6, as do Rock e do Doctor passam a existir, com os mapas do NA. Salas, monstros e quantidades são **reconstrução** (o NA não traz essa tabela). As outras seis batalhas do EP6 e a raid da Abominação esperam o gancho, que o 1.69 não tem (`docs/future/na-content/05-recursos-nativos.md`): a história ainda passa por cima delas.
+**O que mudou (23/12/2026):** as batalhas do EP4 (Wooden Elf e as quatro da história), do EP5 (Morbus e as quatro da história) e, do EP6, as do Rock e do Doctor passam a existir, com os mapas do NA. Salas, monstros e quantidades são **reconstrução** (o NA não traz essa tabela). As outras seis do EP6 estão no BB-7; a raid da Abominação ainda não existe e a história passa por cima dela.
 
 Pré-condição: conteúdo aplicado com o jogo fechado; `game` saudável; personagem com a história a partir do EP3 concluído (preparo do BB-4).
 
@@ -196,5 +196,32 @@ Pré-condição: conteúdo e DLLs aplicados com o jogo fechado; as batalhas do B
 - [ ] Repetir com outra classe (cada uma tem a sua animação) e com a Miri.
 
 Relato: classe, mapa, em que ponto (brilho, lançamento, balanço, chegada) e a hora. Se o jogo cair ou a batalha do passo 1 não carregar, pare e diga só isso.
+
+Resultado: pendente.
+
+## BB-7 — As seis batalhas do EP6 com o gancho, e os golpes dos monstros do NA
+
+**O que mudou (HK3, 23/12/2026):**
+
+- Captain, Spearman, Special Forces, Cook, Sixeye e Furymace existem, com os mapas do NA. Salas e quantidades são **reconstrução**.
+- A história do EP6 e as paralelas pedem essas batalhas e os itens delas; antes passavam por cima.
+- **Correção em fases já publicadas:** kobolds, sacerdotes, ogros, fantasmas e a Creta de gelo (EP7) animavam os golpes sem dano, projétil nem som; o Rock (EP6) não tinha golpes. Os roteiros e as animações do NA agora vêm juntos. **Essas fases ficam mais difíceis do que nos testes anteriores.**
+
+Pré-condição: a do BB-6, já aprovado no passo 1 dele.
+
+1. Região 35 do quadro: uma batalha por vez, na ordem Special Forces, Captain, Spearman, Cook, Sixeye, Furymace.
+2. História: a partir do `S3E06_M02` (Blighted Shade na batalha do Captain) até o `S3E06_M11`.
+3. Repetir a batalha do Rock e uma do EP7 com kobolds (Saw) e uma com a Creta de gelo.
+
+- [ ] A região 35 mostra as oito batalhas, com nome, imagem e retrato de quem pede.
+- [ ] Os vãos se atravessam com o gancho (BB-6).
+- [ ] Goblins, kobolds e sacerdotes aparecem com arma, acertam, disparam e fazem som.
+- [ ] Cada chefe usa golpes variados e a missão termina quando ele morre.
+- [ ] Itens da história: Blighted Shade e Small Light Shade (monstros do Captain), Murky Antidote e Large Ale Cask (Cook), Cult Leader's Cloth (sacerdote Manus ou Captain), as três partes do artefato (Captain, Special Forces, Sixeye). A conversa os recolhe.
+- [ ] Rock rola, salta e golpeia; a Creta de gelo dispara; os kobolds ferem.
+
+Limites conhecidos: detalhes de efeito de alguns golpes (troca de textura do Furymace, por exemplo) ainda não existem (`05-recursos-nativos.md`, 4b).
+
+Relato: batalha, mapa, sala, monstro e golpe, e a hora.
 
 Resultado: pendente.
