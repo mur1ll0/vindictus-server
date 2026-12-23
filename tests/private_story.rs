@@ -306,16 +306,16 @@ fn arrive_at_episode_3(p: &Profile, class: i32, state: &mut StoryState) {
     state
         .progress
         .push(p.scripts.open_story_line(first).unwrap());
-    // with every battle cleared the panel would stop where the story waits for one nobody can play
+    // with every battle cleared the panel takes the character to the end: no main line waits for one nobody can play
     let all = story_plan(95, &facts, &|q| {
         p.mission.as_ref().unwrap().builder(q).is_some()
     });
-    assert!(all.open.iter().any(|l| l == "S3E06_M03_Vanish"));
+    assert!(all.complete.iter().any(|l| l == LAST), "{:?}", all.open);
     // and Berbhe already has its people, even if the character never logged in with these lines
     let berbhe = "S3E06_Goodbye_Berbhe";
     assert!(all.login_given.iter().any(|l| l == berbhe));
     let last = all.phase_changes.iter().rev().find(|(l, _)| l == berbhe);
-    assert_eq!(last.map(|(_, phase)| phase.as_str()), Some("D"));
+    assert_eq!(last.map(|(_, phase)| phase.as_str()), Some("F"));
 }
 
 #[test]
@@ -325,6 +325,14 @@ fn a_character_plays_the_story_from_episode_3_to_the_end_of_episode_7() {
     let asked = [
         ("S3E03_M04_Collapse", "storyitem_s3e03_lightshade", 5),
         ("S3E05_S01_Bryn", "questitem_s3e05_e01_erg", 1),
+        ("S3E06_M02_Test", "questitem_s3e06_rustyshade", 1),
+        ("S3E06_M05_Doubt", "questitem_s3e06_gert_potion", 1),
+        ("S3E06_S01_W_Expectation", "questitem_s3e06_manes", 1),
+        ("S3E06_S02_Caithlean_Request", "storyitem_s3e06_cook_3", 1),
+        ("S3E06_S03_Reshau_Belief", "questitem_s3e06_cichol_1", 1),
+        ("S3E06_S03_Reshau_Belief", "questitem_s3e06_cichol_2", 1),
+        ("S3E06_S03_Reshau_Belief", "questitem_s3e06_cichol_3", 1),
+        ("S3E06_S04_Romu_Request", "questitem_s3e06_lightshade", 1),
         ("S3E07_S02_Crystal_Eternal", "questitem_s3e07_s02_piece", 20),
         ("S3E07_S04_Two_Legions", "questitem_s3e07_s04_whole", 1),
     ];
@@ -418,6 +426,11 @@ fn a_character_plays_the_story_from_episode_3_to_the_end_of_episode_7() {
             "quest_s3_ep5_04",
             "quest_s3_ep6_rock_free_battle",
             "quest_s3_ep6_doctor_free_battle",
+            "quest_s3_ep6_spearman_free_battle",
+            "quest_s3_ep6_special_forces_free_battle",
+            "quest_s3_ep6_cook_free_battle",
+            "quest_s3_ep6_sixeye_free_battle",
+            "quest_s3_ep6_furymace_free_battle",
             "quest_s3_ep7_saw_free_battle",
             "quest_s3_ep7_dubanak_free_battle",
             "quest_s3_ep7_creta_ice_free_battle",
@@ -433,7 +446,9 @@ fn a_character_plays_the_story_from_episode_3_to_the_end_of_episode_7() {
             .bag
             .iter()
             .filter(|(k, v)| {
-                **v > 0 && k.starts_with("storyitem_s3e0") && *k != "storyitem_s3e06_cook_4"
+                **v > 0
+                    && (k.starts_with("storyitem_s3e0") || k.starts_with("questitem_s3e06"))
+                    && *k != "storyitem_s3e06_cook_4"
             })
             .map(|(k, _)| k)
             .collect();
