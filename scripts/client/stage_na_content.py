@@ -31,7 +31,6 @@ import sys
 import zipfile
 from pathlib import Path
 
-import dullahan_fixes
 import eochaid_fixes
 import kv_merge
 import mdl_v45_to_v44
@@ -95,11 +94,9 @@ CONTENTS = {
                                           'scaleform/client_portrait/quest_client_machina.tga',
                                           'scaleform/client_portrait/quest_client_remu.tga',
                                           'scaleform/client_portrait/quest_client_romu.tga',
-                                          # the soul bomb of the plates (item_additions.json, dullahan_fixes.py)
-                                          dullahan_fixes.ICON),
-                                'fixes': {dullahan_fixes.MAP: dullahan_fixes.soul_bomb_map,
-                                          dullahan_fixes.MOTION: dullahan_fixes.motion,
-                                          dullahan_fixes.VARIATIONS: dullahan_fixes.variations},
+                                          # the soul bomb of the plates (item_additions.json, spirit_bomb.cpp): the
+                                          # DLL names its effect and the 1.69 its icon, no content does
+                                          'scaleform/item_icon/spirit_bomb.tga', 'effects/monster/s3_dullahan/head_bomb.efx'),
                                 # the weapon scripts whose CostumeType blocks name the level-95 weapon models
                                 'scripts': tuple(f'scripts/weapon_{w}.txt' for w in WEAPON_SCRIPTS + ('draker',))
                                 + ('scripts/shields.txt', 'scripts/player_costume.txt', 'scripts/weapon_bow_npc.txt',

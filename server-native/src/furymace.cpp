@@ -16,15 +16,13 @@ SERVER(4010ff30, void, __fastcall, (void* target, void*, void* damage));        
 SERVER(400f61a0, void*, __fastcall, (void* rules, void*));                                    // Of the damage around a place
 SERVER(400f6270, void, __fastcall, (void* rules, void*));
 SERVER(40767820, void*, __cdecl, (int* counts, void* damage, const Vector* center, float radius, void* from, void* rules, void* spared, unsigned mask));
-SERVER(402f9b80, void*, __cdecl, (int index));                                                // Player by number, from 1
 SERVER(40537ed0, void*, __fastcall, (void* player, void*));
 SERVER(4035faa0, void, __cdecl, (void* player, const char* what));                             // Counts for titles and quests
 SERVER_DATA(40f85c68, Vector);                                                                // Zero
-SERVER_DATA(40d6ee50, void*);                                                                 // Engine
 SERVER_DATA(40e11178, unsigned char);                                                         // Names of CNPC_Ogre
 SERVER_DATA(40cf4fb4, int);                                                                   // Its last event
 
-constexpr int CLIENT_COMMAND_ALL = 41, PLACE = 18, UNTOUCHABLE = 387, OGRES = 16;
+constexpr int PLACE = 18, UNTOUCHABLE = 387, OGRES = 16;
 constexpr unsigned AMOUNT = 0x30, REACHES_ALL = 0x81, SOLID = 0x80002080;
 
 enum : int { SCHED_ABSORB = FIRST_SCHEDULE, TASK_DURING = FIRST_TASK, TASK_END, COND_FAILED = FIRST_CONDITION, COND_START, COND_FINISH, COND_NEW_SCHEDULE = 0x24 };
@@ -67,8 +65,7 @@ Absorbing& find_or_add(void* self) {
 
 void show(const Absorbing& a) {
     constexpr unsigned ENTITY = 0x3fff;
-    method<void(__cdecl*)(void*, const char*, ...)>(data_40d6ee50, CLIENT_COMMAND_ALL)(data_40d6ee50, "cc_absorb_damage %d %d %d %d", a.ogre & ENTITY, a.on ? 1 : 0,
-                                                                                      server::whole(a.limit), server::whole(a.taken));
+    tell_all("cc_absorb_damage %d %d %d %d", a.ogre & ENTITY, a.on ? 1 : 0, server::whole(a.limit), server::whole(a.taken));
 }
 void stop(Absorbing* a) {
     if (!a || !a->on) return;
@@ -97,8 +94,8 @@ void explode(void* self, float each, float radius, const char* attack) {
 void on_blast(void* self, const Absorbing& a, const anim_event::Words& words) {
     int alive = 0;
     for (int i = 1; i <= most_players(); ++i) {
-        void* player = server_402f9b80(i);
-        if (player && rope::is_player(player) && !field<char>(player, LIFE) && !ask<bool>(player, UNTOUCHABLE, 2)) ++alive;
+        void* player = player_at(i);
+        if (player && !is_dead(player) && !ask<bool>(player, UNTOUCHABLE, 2)) ++alive;
     }
     if (alive) explode(self, words.number(0) * a.taken / static_cast<float>(alive), words.number(1), words.text(2));
 }
@@ -171,8 +168,8 @@ SLOT(40b672d4, void, __fastcall, (void* self, void*, const int* task)) {  // 472
         } else if (server_4002e740(self, nullptr, COND_FAILED)) {
             server_40029f70(self, nullptr, broken);
             for (int i = 1; i <= most_players(); ++i) {
-                void* player = server_402f9b80(i);
-                if (player && rope::is_player(player)) server_4035faa0(server_40537ed0(player, nullptr), "furymace_stop_charge");
+                void* player = player_at(i);
+                if (player) server_4035faa0(server_40537ed0(player, nullptr), "furymace_stop_charge");
             }
         }
     } else {

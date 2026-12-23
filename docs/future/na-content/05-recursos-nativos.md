@@ -71,11 +71,13 @@ O preparador retira do roteiro o evento que nenhuma das DLLs do 1.69 tem (`strip
 
 | Evento | Onde |
 |---|---|
-| `AE_DEATHFREEZE_*`, `AE_DULLAHAN_*`, `AE_GHOST_MOVE_TO_DULLAHAN` | classes próprias do EP7 (seção 5) |
+| `AE_DEATHFREEZE_*` | classe própria do Death Freeze (seção 5) |
 
 **Feitos (HK7):** `AE_SCALE_BONE_*` (tamanho do osso, no desenho e no alcance do golpe), `AE_CL_TEXTURE_TRANSITION`, `AE_CL_ENABLE_EFFECT`, `AE_CL_ENABLE_CAM_REGULAR_DIST` e o par que a desliga, `AE_IGNORE_STUCK_SOLVE_VELOCITY`, `AE_NPC_FIND_TELEPORT_PLAYER_AND_MARK` e `AE_NPC_TELEPORT_TO_MARK_PLAYER`. Os efeitos de estado que os golpes dos chefes aplicam vêm da tabela do NA (`status_effects` em `stage_additions.json`); o tipo que o 1.69 não tem (`freeze_player`, o congelamento do Dullahan) está em `server-native/src/freeze_player.cpp` e, no cliente, em `player_look.cpp`.
 
 **Feito (HK8):** `AE_OGRE_SET_ABSORB_DAMAGE` e `AE_OGRE_ABSORB_DAMAGE_EXPLOSION`, a fase em que o Furymace absorve dano (`server-native/src/furymace.cpp`, no próprio `CNPC_Ogre` do 1.69; a armadura que cresce é o comando `cc_absorb_damage`, `client-native/src/absorb_damage.cpp`).
+
+**Feito (HK9):** `AE_DULLAHAN_*` e `AE_GHOST_MOVE_TO_DULLAHAN`, nas classes próprias do Dullahan e da alma (`server-native/src/dullahan.cpp`) e na bomba de alma (`spirit_bomb.cpp`: quica no corpo, explode na cabeça). O cliente não precisou de nada: a câmera da tempestade usa `cc_camera_to_entity_attachment_on/off`, que o 1.69 já tem.
 
 Não há o que trazer: `AE_HEROES_CLEAR_TARGETS`, `AE_REMOVE_UNTHROWN_PROJECTIL` e `AE_MODIFY_HITBOX_ATTACK_GROUP` (sem sufixo) também não existem nas DLLs do NA; `AE_WEAKPOINT_EVENT` e `AE_SET_LOSE_DAMAGE_AFTER_SEQUENCE` só têm tratamento no Eochaid do NA, e o Dullahan os ignora lá também; `AE_LOCK_SEQUENCE_MOVE_AXIS` só vale para jogador; `AE_HEROPATH_BEGIN_GUIDE_TO_ALL` é do tutorial "Hero's Path", fora desta história. `AE_CL_play_EFFECT` funciona: o registro de nomes não diferencia maiúsculas.
 
@@ -87,9 +89,8 @@ Estão no jogo e **não são** o comportamento do NA:
 
 | Onde | O que foi feito no lugar | O que seria o do NA |
 |---|---|---|
-| Eochaid, Morbus, Dullahan, Ghost, Death Freeze, Priest, Worm | classe `CNPC_NormalMonster` (`patch_npc_entities.py`) | a classe própria de cada um |
+| Eochaid, Morbus, Death Freeze, Priest, Worm | classe `CNPC_NormalMonster` (`patch_npc_entities.py`) | a classe própria de cada um |
 | Infecção do Eochaid | ponto fraco quebrado por lança ou bomba (`eochaid_fixes.py`) | o gancho (`hookshot`) chama uma função da classe do chefe |
-| Bomba de alma do Dullahan | item próprio da família `sticky_bomb`; sem contador de acertos nem câmera do mundo espiritual (`dullahan_fixes.py`) | `spiritbomb`, com a mecânica nativa |
 | Mapas do EP4 | falta `creta_group_wake`; as Cretas de pedra ficam fora da contagem das salas | o grupo acorda pelo comando |
 
 Além disso, **todo** setor é reconstrução: o cliente do NA não traz a tabela `Sectors`.

@@ -4710,3 +4710,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: item novo no BB-7, pendente. DLLs da receita: `client.dll` `681d0d9e8b82315c`, `server.dll` `2d7634f022269375`; cópia `59d9a99f9c016eef`. Ainda não publicado no laboratório.
 - Commits: este.
 - Pendente / próxima ação: classes próprias do Dullahan e dos demais chefes; depois a transformação e o interlúdio.
+
+## 2026-12-23 — HK9 Dullahan, a alma e a bomba com as classes do NA
+- Feito: `server-native/src/dullahan.cpp` (`CNPC_Dullahan`, `CNPC_Ghost`: fases por vida, escudo, selo, separação e fusão, tempestade, caminho bloqueado), `server-native/src/spirit_bomb.cpp` (`spiritbomb`: quica, explode na cabeça; nome aceito pelo lançador), `take_factory` em `entity169.h`, peças comuns dos chefes em `npc169.h`. Removidos os substitutos `dullahan_fixes.py` e o item `sticky_bomb_dullahan` (agora `spiritbomb`); efeito `head_bomb.efx` no EP7, preparado de novo. Cliente sem código novo: o 1.69 já tem `cc_camera_to_entity_attachment_on/off`.
+- Verificação: servidor nativo 590 conferências (também na `server.dll` da cópia), cliente nativo 342 classes de rede, 0 erradas; `test_stage_na_content`, `test_bsp_entities` e `test_eochaid_fixes` 42; `test_build_client_version` 12; `audit_monsters.py` `{}`. Logs em `.cache/verification/hk9`.
+- Cliente: N95-3s reescrito, pendente. DLLs da receita: `client.dll` `681d0d9e8b82315c`, `server.dll` `0ac48470814c0ab7`. HK7 a HK9 ainda não publicados no laboratório.
+- Commits: este.
+- Pendente / próxima ação: classe do Eochaid, com a infecção retirada pelo gancho; depois Worm, Death Freeze, Morbus, a transformação e o interlúdio.

@@ -98,7 +98,7 @@ Pré-condição: N95-2a passou (a classe substituta funciona); cópia do cliente
 - [ ] Ele anda, ataca e morre (HP 4.387.500, escalado pela proporção do Lugh 1.69/NA). Sem separação da alma, selo, escudo e raio (N95-8).
 - [ ] Recompensa: 2.400.000 de EXP no objetivo principal; caem peças `combine_*_lv95_dullahan_*`, `combine_*_lv95_5_1`, `sealed_power_dullahan`, pergaminhos de encantamento.
 - [ ] Relogar → itens e nível preservados.
-Limites conhecidos: as 7 batalhas livres de Donegal têm roteiro próprio (N95-7a a N95-7g, desde 22/12); os objetivos `weakpoint_break` e `spirit_separation` não disparam; pergaminhos `underseal` e `truth` fora (o `EnchantInfo` do NA tem outro formato); raid para grupo depende do B5 (solo pelo caminho do B2).
+Limites conhecidos: as 7 batalhas livres de Donegal têm roteiro próprio (N95-7a a N95-7g, desde 22/12); `weakpoint_break` a confirmar no cliente (`spirit_separation` dispara desde o HK9); pergaminhos `underseal` e `truth` fora (o `EnchantInfo` do NA tem outro formato); raid para grupo depende do B5 (solo pelo caminho do B2).
 
 > Relato de 22/12 (raid do Dullahan): o cliente fechou em "Loading map 3_23" (`engine`, `0x4258ae57`). Causa: 55 MB de iluminação do mapa contra 48 MB que o motor reservava; corrigido no `engine.dll` da cópia (`patch_engine_hunk_size.py`, `3c230b31…`). Repetir a entrada N95-3/N95-4/N95-5 acima.
 > Segundo relato de 22/12: o mapa carregou; a câmera da cena de abertura ficou parada, sem a alma nem o gelo, e o cliente fechou quando o chefe nasceu (`client`, `0x38827fd6`). Causas: a câmera não tinha a animação da cena (lista de inclusão do `cutscene_cam.mdl`), os 34 efeitos da cena não tinham sido copiados (citados com barra invertida no script de eventos) e a espada do Dullahan pede 18 posições de rastro contra 12 do cliente. Corrigido nos arquivos da cópia (espada com 2 rastros; os dois golpes que usavam o terceiro usam o segundo). Conferir: a câmera se move durante a cena, a alma azul e o gelo aparecem, o Dullahan nasce e luta, e os rastros da espada aparecem nos golpes.
@@ -117,16 +117,18 @@ Pré-condição: cópia de laboratório com `client.dll` `3cd9d395…` (`patch_t
 Critério: passos 1 a 4 e 7 sem queda → o ajuste fica. Se fechar, mandar a hora; o relatório fica em `Documents`.
 Voltar atrás: `client.dll.2bf43576a380745d.pre-trailslots.bak` na pasta `bin` da cópia **e** o corte de rastros no conteúdo (os dois juntos: a espada original sem o ajuste fecha o cliente).
 
-### N95-3s — Dullahan: bomba das placas e separação da alma (relato de 22/12)
-Pré-condição: perfis e cópia com o item novo `sticky_bomb_dullahan` ("Soul Splitter") **e** o conteúdo do EP7 preparado em 22/12 (mapa `3_23`, roteiro e animações do Dullahan), aplicados juntos; `server.dll` com `npc_ghost`.
-- [ ] Bater até a fase de gelo (abaixo de 70 % de vida, ou 60 s depois da fase anterior) → uns 10 s depois as quatro placas acendem.
-- [ ] Pisar numa placa → som **e** a bomba "Soul Splitter" na subarma (1 por placa; a placa volta em 10 s), com ícone e modelo de bomba adesiva.
-- [ ] Arremessar na cabeça dele (o tronco alto e os ombros também valem) → a bomba gruda e explode; ele toca a separação da alma e a alma (`npc_ghost`) nasce perto. Anotar **quantas bombas** foram precisas.
-- [ ] Durante a separação → o dano nele sobe (o escudo de gelo sai); as placas não dão bomba.
-- [ ] Uns 85 s depois → animação de fusão, mensagem "Dullahan's soul has reunited…", a alma some, o escudo e as placas voltam. Repetir uma vez.
-- [ ] Matar a alma antes do tempo → a raid **não** termina; ele se recompõe no fim do tempo.
-- [ ] Abaixo de 30 % (última fase) → as placas somem, como no NA.
-Causa: a placa dava `spiritbomb`, item que o 1.69 não tem nem sabe transformar em arma; só o som tocava. A contagem de acertos do NA ("({0}/{1})"), a câmera da batalha da alma e os efeitos do escudo são da classe nativa e ficam fora: aqui uma quebra do ponto fraco basta.
+### N95-3s — Dullahan com a classe do NA: bomba, alma, escudo, selo e tempestade (HK9)
+Pré-condição: DLLs da cópia com o HK9 (`server.dll` da receita `0ac48470814c0ab7`) **e** o conteúdo do EP7 preparado em 23/12, aplicados juntos; perfis com o item `spiritbomb` ("Soul Splitter"). Cliente e servidor da mesma cópia.
+- [ ] Bater nele → ele troca de fase por vida (90 %, 80 %, 70 %, 30 % e 10 %), no máximo uma por segundo, e se levanta se estava caído.
+- [ ] Abaixo de 70 % (fase de gelo) → aparece a barra do escudo, que é uma parte da vida dele; as quatro placas acendem uns 10 s depois.
+- [ ] Pisar numa placa → som **e** a "Soul Splitter" na subarma (a placa volta em 10 s), com ícone e modelo do NA.
+- [ ] Arremessar no corpo ou na parede → a bomba **quica** uma vez. Arremessar na cabeça → explode, com a mensagem de contagem "You successfully hit Dullahan with a Soul Splitter. (1/1)". Anotar os números.
+- [ ] Depois do acerto → animação da alma saindo; uns 5 s depois a alma (`npc_ghost`) nasce num dos dois pontos do mapa e persegue quem mais bate nela.
+- [ ] A alma volta para a armadura → os dois fazem a fusão, a alma some, o escudo volta e a mira dos jogadores volta para ele. Repetir uma vez.
+- [ ] Selo de gelo (a cabeça de gelo no mapa) → quando ele vai até o selo, só ataca o selo; quebrado o selo, ele pega o escudo e volta aos jogadores.
+- [ ] Tempestade no meio da sala → ele atravessa os jogadores para chegar lá; almas saem da borda contra cada jogador; a câmera acompanha e depois volta.
+- [ ] Matar → a barra do escudo some; o objetivo bônus da separação da alma conta.
+Voltar atrás: `git revert` do HK9, preparar o EP7 de novo e reaplicar as DLLs (a bomba antiga e a classe nova não funcionam juntas).
 
 ### N95-7 — Batalhas livres de Donegal (comum às entradas N95-7a a N95-7g)
 Pré-condição: cópia do cliente aplicada com o conteúdo de 22/12 (`apply_lab_content_additions.py --apply`: modelos e armas dos kobolds do exército, dos sacerdotes e da Creta de gelo, arqueiros, golpes do Eviscerator e as cenas `maps/vcd/s3_ch2_ep3_*_start.vcd`); perfis republicados e `game` reiniciado (setores 17011–17071); personagem de nível 95 (painel → progressão).

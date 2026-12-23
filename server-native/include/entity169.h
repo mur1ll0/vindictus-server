@@ -108,6 +108,18 @@ inline void add_factory(Factory* factory, const char* name) {
     server::method<void(__fastcall*)(void*, void*, Factory*, const char*)>(dictionary, 0)(dictionary, nullptr, factory, name);
 }
 
+// Takes over a name that server.dll already creates with another class (patch_npc_entities.py lends one to the names of the
+// NA), or adds it. The entry of the global constructors that calls this comes after the one of that class.
+SERVER(402fdf10, unsigned short, __fastcall, (void* names, void*, const char* const* name));
+inline void take_factory(Factory* factory, const char* name) {
+    constexpr unsigned NAMES = 4, ENTRIES = 8, ENTRY = 0x10, VALUE = 0x0c;
+    constexpr unsigned short NONE = 0xffff;
+    void* dictionary = server_402ff040();
+    const unsigned short at = server_402fdf10(static_cast<unsigned char*>(dictionary) + NAMES, nullptr, &name);
+    if (at == NONE) add_factory(factory, name);
+    else server::field<Factory*>(server::field<void*>(dictionary, ENTRIES), at * ENTRY + VALUE) = factory;
+}
+
 // The last steps of every factory: name the object and hand over its networkable part.
 inline void* finish(void* object, const char* name) {
     server::method<void(__fastcall*)(void*, void*, const char*)>(object, POST_CONSTRUCTOR)(object, nullptr, name);

@@ -200,4 +200,4 @@ Pedido do operador (21/12): "só tem a fase do Dullahan, bem incompleta; falta t
 - **Hipótese:** BSP do NA carrega no motor 1.69 (mesma versão e mesmos lumps; props com material `heroes_pbs` podem ficar sem textura até a troca de shader).
 - Os spawns e pesos reconstruídos não serão iguais aos do NA.
 - A raid é para grupo: depende do multijogador do B5 (aceite no cliente pendente).
-- Sem a classe própria, os objetivos `weakpoint_break` e `spirit_separation` não disparam.
+- Classes próprias do Dullahan, da alma e da bomba desde o HK9 (`server-native/src/dullahan.cpp`, `spirit_bomb.cpp`): `spirit_separation` dispara; `weakpoint_break` falta confirmar no cliente.

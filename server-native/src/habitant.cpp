@@ -19,7 +19,6 @@ SERVER(400cfce0, bool, __fastcall, (void* entity, void*, int attachment, Vector*
 SERVER(408ef790, void, __cdecl, (const Vector* angles, Vector* forward));
 SERVER(401523e0, void*, __fastcall, (void* list, void*, void* after, const char* name, void*, void*, void*, void*));
 SERVER(402f9c30, void*, __cdecl, (void));                                       // Some player
-SERVER(402f9b80, void*, __cdecl, (int index));                                  // Player by number, from 1
 SERVER(402fb1f0, void, __cdecl, (const char* text, void*, void*));              // Message to everybody
 SERVER(401323f0, void, __cdecl, (void* edict));                                 // Kills the player
 SERVER(408268c0, void, __fastcall, (void* player, void*, float delay, const char* command, bool));
@@ -38,9 +37,8 @@ SERVER(40994755, int, __cdecl, (const char* a, const char* b));                 
 SERVER(401d3890, void*, __cdecl, (unsigned bytes));
 SERVER(40658280, void, __cdecl, (void* player, const Vector* direction, float mass, float up, float speed, const char* begin, const char* end));
 SERVER_DATA(40cb3740, unsigned char*);  // List of entities
-SERVER_DATA(40d6ee50, void*);           // Engine
 constexpr unsigned EDICT = 0x178, INVINCIBLE = 0x35a4;
-constexpr int CLIENT_COMMAND = 40, CLIENT_COMMAND_ALL = 41, FLY = 4, WALK = 2;
+constexpr int FLY = 4, WALK = 2;
 
 // Capture of players
 SERVER(4065d8b0, void*, __fastcall, (void* self, void*, void* owner, bool, bool));  // SnatchControllerNPC: constructor
@@ -55,8 +53,7 @@ constexpr const char* CLASS = "CNPC_Habitant";
 constexpr const char* NAME = "npc_habitant";
 constexpr const char* SHIELD = "effects/monster/S3_habitant/shield_habitant.efx";
 constexpr const char* HANGS[] = {"Attachment_Hang_00_Target", "Attachment_Hang_01_Target", "Attachment_Hang_02_Target", "Attachment_Hang_03_Target"};
-constexpr int LINES = 10;
-constexpr float LINE = 8000.0f, FALL = -400.0f, FAR_AWAY = 2100.0f, PHASE_LIFE = 0.3f, PROJECTILE_DISTANCE = 1251.0f, NEW_WAY = 200.0f, ARRIVAL = 50.0f;
+constexpr float FALL = -400.0f, FAR_AWAY = 2100.0f, PHASE_LIFE = 0.3f, PROJECTILE_DISTANCE = 1251.0f, NEW_WAY = 200.0f, ARRIVAL = 50.0f;
 constexpr Vector CLIMB_ANGLES = {0, 45, 0};
 constexpr unsigned NOBODY = 0xffffffff;
 
@@ -118,25 +115,8 @@ Table<SNATCH_SLOTS> capture_table;
 struct Command { unsigned char raw[0x40]; } commands[7];
 Habitant* alive_one;  // There is one in the whole battle; the commands of the map act on it.
 
-template <typename... Arguments>
-void tell_all(const char* format, Arguments... arguments) {
-    method<void(__cdecl*)(void*, const char*, ...)>(data_40d6ee50, CLIENT_COMMAND_ALL)(data_40d6ee50, format, arguments...);
-}
-
-void* player_at(int index) {
-    void* player = server_402f9b80(index);
-    return player && rope::is_player(player) ? player : nullptr;
-}
-
-bool is_dead(void* entity) { return field<char>(entity, LIFE) != 0; }
-
 void act(void* player, const char* action) {
     if (void* state = server_405380a0(player, nullptr)) server_407ef540(state, nullptr, action, 0, false);
-}
-
-int up(float value) {  // To the next whole number
-    const int below = server::whole(value);
-    return below + (value > static_cast<float>(below));
 }
 
 // --- Capture ---
@@ -327,10 +307,8 @@ void hit_cocoon(Habitant* self) {  // 180d36830
 void update_gauge(Habitant* self, int life, int most) {  // 180d388b0
     if (self->last_life == life && !self->redraw) return;
     if (self->redraw) self->redraw = false, self->last_line = -1;
-    int lines = up(static_cast<float>(most) / LINE);
-    if (lines > LINES) lines = LINES;
-    const int each = most / lines ? most / lines : 1;
-    const int line = up(static_cast<float>(life) / static_cast<float>(each));
+    const LifeLine shown = life_line(life, most);
+    const int line = shown.line;
     if (line != self->last_line) {
         self->cocoon = false;
         for (int i = 0; i < self->line_count; ++i) {
@@ -346,7 +324,7 @@ void update_gauge(Habitant* self, int life, int most) {  // 180d388b0
         show_layers(self);
     }
     if (life < 1) self->cocoon = false;
-    tell_all("cocoon_gauge_update %d %d", life % each ? life % each : each, each);
+    tell_all("cocoon_gauge_update %d %d", shown.life, shown.each);
     self->last_life = life;
 }
 
@@ -457,10 +435,8 @@ int __fastcall select_schedule(Habitant* self, void*) {
 }
 
 int any_of_three() {
-    static unsigned seed = 1;
-    seed = seed * 0x343fd + 0x269ec3;
     const int choices[] = {act_normal, act_right, act_left};
-    return choices[(seed >> 16) % 3];
+    return choices[any_of(3)];
 }
 
 void __fastcall start_task(Habitant* self, void*, const int* task) {
@@ -585,11 +561,6 @@ int __fastcall take_damage(Habitant* self, void*, void* damage) {
 }
 
 const char* __cdecl class_name() { return CLASS; }
-const char* __fastcall ai_class_name(void*, void*) { return mind.owner(); }
-bool __fastcall schedules_loaded(void*, void*) { return mind.loaded; }
-int __fastcall last_event(void*, void*) { return mind.last_event; }
-void* __fastcall id_space(void*, void*) { return mind.space(); }
-const char* __fastcall slot_name(void*, void*, int id) { return mind.slot_name(id); }
 
 void* make_capture(Habitant* self) {
     auto* capture = static_cast<Capture*>(server_401d3890(sizeof(Capture)));
@@ -714,12 +685,8 @@ SLOT(40a3a0e0, void, __cdecl, (void)) {
     table.set(START_TASK, start_task);
     table.set(RUN_TASK, run_task);
     table.set(TRANSLATE_SCHEDULE, translate_schedule);
-    table.set(AI_CLASS_NAME, ai_class_name);
-    table.set(SCHEDULES_LOADED, schedules_loaded);
     table.set(INTERRUPTS, choose_interrupts);
-    table.set(LAST_EVENT, last_event);
-    table.set(TASK_NAME, slot_name);
-    table.set(ID_SPACE, id_space);
+    MindSlots<mind>::put(table);
     capture_table.copy(&data_40bd92ac);
     capture_table.set(SNATCH_EVENT, capture_event);
     capture_table.set(SNATCH_TAKEN, captured);

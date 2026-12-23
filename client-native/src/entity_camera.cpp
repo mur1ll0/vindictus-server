@@ -1,5 +1,6 @@
-// Camera held by two points of an entity: the camera manager of the NA client has it (180a57170 turns it on, 180a4ce30
-// places it, inside C_CameraManager::Update) and the 1.69 one does not. The Abomination, the Eochaid and the Neit of the
+// Camera held by two points of an entity, as the camera manager of the NA client does (180a57170 turns it on, 180a4ce30
+// places it, inside C_CameraManager::Update). The 1.69 also has one of its own, 3855aa40, that only the command
+// cc_camera_to_entity_attachment_on uses: the Dullahan of our server asks for that one. The Abomination, the Eochaid and the Neit of the
 // NA use it, each with its own command.
 //
 // The other one, of AE_CL_ENABLE_CAM_REGULAR_DIST, stays by the player at a distance and looks at the monster: kind 12 of

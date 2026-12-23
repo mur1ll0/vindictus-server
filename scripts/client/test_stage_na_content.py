@@ -251,7 +251,7 @@ class VariationTest(unittest.TestCase):
 
 class StageTest(unittest.TestCase):
     def setUp(self):
-        # the scene files the real content names (N95-7) and the raid's rewrites (dullahan_fixes.py) are not in
+        # the scene files the real content names (N95-7) are not in
         # these small NA trees
         without = unittest.mock.patch.dict(snc.CONTENTS['s3-ep7-donegal-dullahan'], {'files': (), 'fixes': {}})
         without.start()

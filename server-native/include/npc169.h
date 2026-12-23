@@ -18,7 +18,7 @@ enum Slot : int {
     TOUCH = 117, TELEPORT = 130, IS_ACTIVITY_FINISHED = 248, SELECT_SEQUENCE = 250, ANIM_EVENT = 264, THINK = 461, SELECT_SCHEDULE = 468,
     START_TASK = 472, RUN_TASK = 474, TRANSLATE_SCHEDULE = 486, AI_CLASS_NAME = 489, SCHEDULES_LOADED = 490, INTERRUPTS = 491,
     LAST_EVENT = 492, TASK_NAME = 649, AUTO_MOVEMENT = 638, START_FACING = 688, ID_SPACE = 702, TASK_COMPLETE = 756, CHANGE_MODE = 761, PLAY_ACTIVITY = 771,
-    TAKE_DAMAGE = 67, IS_NPC = 82, SET_PARENT = 37,
+    TAKE_DAMAGE = 67, HURT = 69, SET_ENEMY = 531, IS_NPC = 82, SET_PARENT = 37,
 };
 
 // Fields.
@@ -85,6 +85,35 @@ Answer ask(void* object, int slot, Arguments... arguments) {
     return method<Answer(__fastcall*)(void*, void*, Arguments...)>(object, slot)(object, nullptr, arguments...);
 }
 
+SERVER(402f9b80, void*, __cdecl, (int index));                                   // Player by number, from 1
+SERVER_DATA(40d6ee50, void*);                                                    // Engine
+constexpr int CLIENT_COMMAND_ALL = 41;
+
+inline bool is_dead(void* entity) { return field<char>(entity, LIFE) != 0; }
+inline void* player_at(int index) {
+    void* player = server_402f9b80(index);
+    return player && rope::is_player(player) ? player : nullptr;
+}
+template <typename... Arguments>
+void tell_all(const char* format, Arguments... arguments) {
+    method<void(__cdecl*)(void*, const char*, ...)>(data_40d6ee50, CLIENT_COMMAND_ALL)(data_40d6ee50, format, arguments...);
+}
+
+inline int up(float value) {  // To the next whole number
+    const int below = server::whole(value);
+    return below + (value > static_cast<float>(below));
+}
+// The window CocoonGauge shows the life line by line: 8000 in each, ten lines at most.
+struct LifeLine { int line, life, each; };
+inline LifeLine life_line(int life, int most) {
+    constexpr int MOST_LINES = 10;
+    constexpr float LINE = 8000.0f;
+    int lines = up(static_cast<float>(most) / LINE);
+    if (lines > MOST_LINES) lines = MOST_LINES;
+    const int each = lines > 0 && most / lines ? most / lines : 1;
+    return {up(static_cast<float>(life) / static_cast<float>(each)), life % each ? life % each : each, each};
+}
+
 struct Named { const char* name; int id; };
 struct Number { const char* name; int* id; };  // The number is given when the class registers.
 
@@ -140,6 +169,23 @@ class Mind {
     unsigned char space_[0x4c] = {}, slots_[0x18] = {};
 };
 
+// The slots every class with a mind of its own changes.
+template <Mind& mind>
+struct MindSlots {
+    static const char* __fastcall owner(void*, void*) { return mind.owner(); }
+    static bool __fastcall loaded(void*, void*) { return mind.loaded; }
+    static int __fastcall last_event(void*, void*) { return mind.last_event; }
+    static void* __fastcall space(void*, void*) { return mind.space(); }
+    static const char* __fastcall slot_name(void*, void*, int id) { return mind.slot_name(id); }
+    static void put(entity::Table<SLOTS>& own) {
+        own.set(AI_CLASS_NAME, owner);
+        own.set(SCHEDULES_LOADED, loaded);
+        own.set(LAST_EVENT, last_event);
+        own.set(ID_SPACE, space);
+        own.set(TASK_NAME, slot_name);
+    }
+};
+
 inline int hidden(void* self, unsigned at) {  // The life is kept scrambled: {pointer to the value, pointer to the key}.
     return static_cast<int>(*field<unsigned*>(self, at) ^ *field<unsigned char*>(self, at + 4) * 0x01010101u);
 }
@@ -153,6 +199,12 @@ inline void set_health(void* self, int value) {
     if (sent == value) return;
     ask(self, STATE_CHANGED, &sent);
     sent = value;
+}
+
+inline int any_of(int count) {
+    static unsigned seed = 1;
+    seed = seed * 0x343fd + 0x269ec3;
+    return static_cast<int>((seed >> 16 & 0x7fff) % static_cast<unsigned>(count));
 }
 
 inline void complete_task(void* self) { ask(self, TASK_COMPLETE, 0); }

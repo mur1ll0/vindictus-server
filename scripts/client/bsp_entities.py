@@ -8,7 +8,7 @@ class's actor block with the class name changed and writes the grown entity lump
 every other lump (and the absolute offsets inside the game lump) stays where it was.
 
 with_sub_weapon changes the item a map's supply boxes give (N95: the NA raids' items the 1.69 has no weapon
-or no boss class for, eochaid_fixes.py and dullahan_fixes.py), the same way.
+or no boss class for, eochaid_fixes.py), the same way.
 """
 from __future__ import annotations
 
