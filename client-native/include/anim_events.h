@@ -50,7 +50,7 @@ class Words {
         }
         return negative ? -value : value;
     }
-    int integer(int at) const { return static_cast<int>(number(at)); }
+    int integer(int at) const { return client::whole(number(at)); }
 
   private:
     static constexpr int MOST = 12, LONGEST = 128;

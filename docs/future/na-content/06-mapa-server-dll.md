@@ -174,6 +174,8 @@ Também no cliente: `C_HookAnchorProp` (C `180eea4e0`, sem campo) e os comandos 
 
 ## 4. Abominação (`npc_habitant`)
 
+**Servidor escrito (HK5):** `server-native/src/habitant.cpp`, `trigger_aggro.cpp` e `event_queue.cpp`, sobre a base comum `include/npc169.h` (monstro novo com agendas, tarefas e condições próprias, para reusar nos outros chefes). Ficaram de fora o tipo `0x6e` e a gravação em `+0x550` ao nascer, de sentido não provado.
+
 ### 4.1 Servidor: `CNPC_Habitant`
 
 Base `CHeroes_AI_BaseActor` (existe; tabela `40b20b74`, 856 posições no 1.69 contra 962 no NA). Tabela principal S `1813fdf68`. Registro da IA: S `180d377a0`.
@@ -236,7 +238,7 @@ As ações `HangIdle` e `HangAttack` são dados (`common_state_etc.txt`) e falta
 | `title_habitant_rope_bell`, `title_habitant_rope_move` | `1800b2930` → `180d3a400`, `1800b2970` → `180d3a450` | contam `habitant_rope_bell` e `habitant_rope_move` para título |
 | `eventqueue_clear` | `180042100` → `180602490` | esvazia a fila de eventos do mapa (`180493b50`) |
 
-Nenhum existe no 1.69. Os três últimos são os mais simples. Para `eventqueue_clear`, a função de esvaziar a fila no 1.69 **não foi encontrada** por pareamento: é um laço curto sobre a fila global.
+Nenhum existe no 1.69. Os três últimos são os mais simples. Para `eventqueue_clear`, o 1.69 só esvazia a fila ao carregar um jogo salvo (começo de `40130c10`); o nosso repete esse laço (fila `40cadc90`, primeiro evento em `+0x30`, memória `40d24cb0`).
 
 ### 4.4 `func_move_shuttle` e `trigger_aggro`
 

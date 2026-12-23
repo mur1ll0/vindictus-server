@@ -59,7 +59,7 @@ As conversas estão prontas para montar (transcrições em `resource/story_repla
 | Cook | `3_20i`, `3_20j` | pronta (HK3) |
 | Sixeye | `3_20d`, `3_20j` | pronta (HK3) |
 | Furymace | `3_20j`, `3_20k` | pronta (HK3) |
-| Raid da Abominação | `3_21` | `npc_habitant` e o puxão direto do gancho |
+| Raid da Abominação | `3_21` | servidor pronto (HK5); faltam o cliente (medidor, câmera, minijogo), as animações de pendurado e o puxão direto do gancho |
 
 O setor da raid está em `ep6-setores-em-espera.json` (mesmo formato do `stage_additions.json`) e é rascunho.
 

@@ -4683,3 +4683,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: BB-6 e BB-7.
 - Commits: este.
 - Pendente / próxima ação: classe nativa da Abominação (`CNPC_Habitant`) sobre uma base comum que sirva depois a Furymace, Dullahan, Eochaid, Morbus, Ghost e DeathFreeze.
+
+## 2026-12-23 — HK5 / Abominação, lado do servidor
+- Feito: `server-native/include/npc169.h` (base comum de monstro do NA sobre `CNPC_NormalMonster`: agendas, tarefas, condições, atividades e eventos próprios lidos pelo leitor do 1.69), `habitant.h/.cpp` (`npc_habitant`: fases por linha de vida, casulo com medidor e redução de dano, alvo forçado, ataque alto/longe, minijogo de quem é pendurado, volta de quem cai, sete comandos do mapa `3_21`), `trigger_aggro.cpp` e `event_queue.cpp` (`eventqueue_clear`).
+- Verificação: testes em C++ do servidor 483 e do cliente (342 classes de rede) sem erro; `test_build_client_version` 12. DLLs do laboratório: client `45a682358a6cb49f`, server `9ed89d6d730ff2fc`; receita v4 client `41d5f80b3ef54bc8`, server `9ed89d6d730ff2fc`.
+- Cliente: ainda não há como testar (a fase `3_21` não está ligada).
+- Commits: este.
+- Pendente / próxima ação: lado do cliente da Abominação (medidor, câmera, minijogo), animações `HangIdle`/`HangAttack`, gancho direto ao chefe, setor 16100; depois eventos da lista 4b, transformação e interlúdio.

@@ -28,6 +28,11 @@ inline void copy(void* to, const void* from, unsigned bytes) {
     __movsb(static_cast<unsigned char*>(to), static_cast<const unsigned char*>(from), bytes);
 }
 
+// Whole part of a number, without the run-time library the cast may call.
+inline int whole(float value) {
+    __asm cvttss2si eax, value
+}
+
 // Field of a client structure whose full layout is not known yet.
 template <typename T>
 inline T& field(void* object, unsigned offset) {

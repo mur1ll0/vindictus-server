@@ -2,6 +2,7 @@
 // looks the new network classes and factories up and creates one entity of each with a stand-in for the engine.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -94,7 +95,7 @@ static const unsigned char* property(const Table* table, const char* name) {
     return nullptr;
 }
 
-static void rope() {
+static void rope_weapon() {
     const Table* sent = table_of("CWeaponLinkrope");
     check(sent && !std::strcmp(sent->name, "DT_WeaponLinkrope") && sent->count == 6, "network table of the rope");
     for (const char* name : {"baseclass", "m_hasNextAnchor", "m_isUseable", "m_isCancelEnable", "m_isDirect", "m_isAimDuring"}) check(property(sent, name) != nullptr, name);
@@ -286,6 +287,8 @@ static void journey() {
     check(run == 1 && !std::strcmp(status_given, "revive_invincible_habitant_raid"), "who falls takes no damage");
 }
 
+#include "habitant.h"
+
 int main(int argc, char** argv) {
     if (argc != 3) return 2;
     SetUnhandledExceptionFilter(report);
@@ -333,9 +336,11 @@ int main(int argc, char** argv) {
     conditions();
     count += 4, wrong += anim_events::check(dll - 0x40000000, 0x40168440, 0x40d6c1fc, 0x40868520, 0x72c / 4);
     std::fflush(stdout);
-    rope();
+    rope_weapon();
     std::fflush(stdout);
     journey();
+    std::fflush(stdout);
+    abomination();
     std::printf("%d checks, %d wrong\n", count, wrong);
     return wrong != 0;
 }
