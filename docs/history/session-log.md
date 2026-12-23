@@ -4646,3 +4646,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Verificação: `refresh` exit 0 (256 s), `apply` exit 0; lidos de volta 5 títulos, 56 histórias e 22 batalhas do EP4 ao EP7 no banco do cliente; `game` saudável, 0 avisos; Python 18 OK. Logs `.cache/verification/ep46/pub-*.log`.
 - Cliente: BB-4 e BB-5 de `docs/client-tests/BB-berbhe.md`, pendentes.
 - Pendente / próxima ação: sessão de cliente do operador; gerar de novo o rascunho da versão 8; gancho, Abominação e transformação quando o fonte do `server.dll` ficar pronto.
+
+## 2026-12-23 — CS2 / mapa do gancho, da Abominação e da transformação (server.dll e client.dll)
+- Feito: `docs/future/na-content/06-mapa-server-dll.md` (classes, tabelas virtuais, tabelas de rede, comandos, condições e eventos dos três recursos, com o par no 1.69 ou a falta dele; chefes com substituto; ordem do que escrever). Números finais do `server.dll` em `docs/client-source.md`. Nenhum recurso implementado e nada aplicado no laboratório.
+- Verificação: posições virtuais e pares do documento conferidos por programa contra `.cache/server-source` e `.cache/client-source` (0 divergências); `compare.py --server` por endereço e por nome; suíte `client_source` 17 OK no servidor e 17 OK no cliente (1 pulado, só do servidor). Logs em `.cache/verification/server-source`.
+- Cliente: não necessário.
+- Commits: `abc78e1` (fonte e ferramentas) e o commit deste registro.
+- Pendente / próxima ação: a sessão de conteúdo decide a ordem de implementação (seção 7 do documento 06); provar primeiro uma classe de rede nova nas duas DLLs (`hook_anchor_prop`).

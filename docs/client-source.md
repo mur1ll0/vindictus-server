@@ -70,6 +70,9 @@ Feito em 23/12/2026 com as mesmas ferramentas e o mesmo formato, em pastas próp
 | Instruções em texto / como `DB` | 3.644.608 / 39.288 | 3.119.013 / 4.645 |
 | Funções com nome | 31.151 de 77.609 | 24.792 de 103.531 |
 | Funções pareadas | 17.371 | 17.371 |
+| Funções descompiladas (falhas) | 77.050 (0) | 101.421 (0) |
+
+Dos pares, 4.001 têm constantes ou textos diferentes (`.cache/server-source/rules.tsv`). Conferência independente: nas tabelas virtuais de `CHeroesPlayer`, `CHeroes_AI_BaseActor`, `CWeaponHookshot` e `CBaseTrigger`, 1.458 pares e nenhum fora de ordem; de 54 comandos presentes nas duas DLLs, 17 pareados, todos certos. O erro do pareamento é faltar, não trocar.
 
 Todo comando das seções acima aceita `--server` (ou `SOURCE_MODULE=server` no ambiente); `analyze.ps1` e `export.ps1` aceitam `-Module server`. Sem isso vale o cliente.
 ```powershell
