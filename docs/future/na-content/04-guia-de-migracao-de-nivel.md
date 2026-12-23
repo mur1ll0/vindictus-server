@@ -82,6 +82,8 @@ Cada peça diz o que é dado do NA, o que é escrito à mão e onde fica.
   - marcadores `trig_equalquest*`: a fase que tem variação `_equal` termina num mapa com esses marcadores;
   - atores e cenas (`actor_<chefe>`), modelos de objeto que citam uma classe, comandos (`creta_group_wake`, `ammo_linkrope_change_infinite`), céu (variações dia/noite do mesmo mapa);
   - a ordem da história em `ChainBattleInfo` do NA.
+- Ferramenta: `py -3.13 scripts/client/stage_map.py digest <mapa.bsp>` resume salas, pontos, portas e saídas; `stage_map.py check <regex da fase>` confere os setores escritos contra o mapa. `same_as` num setor reaproveita mapa e entidades de outro (fase da história e batalha livre).
+- Comandos, armas e entidades do mapa que o 1.69 não tem: conferir antes de desenhar as salas (`05-recursos-nativos.md`).
 - Regras que evitam fase travada: contar para a porta só os monstros do caminho (os de emboscada, que pulam de cima, não contam); conferir por *script* que todo nome usado (gatilho, ponto, alvo de saída) existe no lump do BSP preparado; todo `TemplateName` tem `MonsterInfo` e classe no `server.dll` do laboratório; o alvo do objetivo principal (`kill npc_x y`) é igual ao `TemplateName` do chefe; nenhum `SectorID` repete.
 - Faixa de IDs usada: `17011`–`17071` (EP7: 170 + fase + mapa). Manter o padrão `<episódio><fase><mapa>` na faixa nova.
 - Escrever no documento do conteúdo a tabela fase → mapas com o que é pista e o que é escolha; o operador compara com o que lembra do NA.
@@ -168,6 +170,7 @@ py -3.13 scripts/client/apply_lab_content_additions.py --client-copy .cache/play
 | Cliente fecha ao entrar num prédio da cidade nova | `cc_change_town_state` com nome que o 1.69 não conhece | reescrever o estado no lump | `town_states_as_169` |
 | "Global memory allocation failure" numa fase | texturas do NA sem compressão esgotam os 4 GB do cliente 32 bits | padrão DXT, lado ≤ 2048 | `texture_standard.py` |
 | Região desenhada mas apagada no quadro | lista de regiões fixa no `client.dll` | lista nova | `patch_quest_districts.py` |
+| Batalhas novas de uma região não aparecem no quadro depois de aumentar a lista | a cópia já tinha a lista curta e o remendo a dava por feita | a lista antiga é trocada no mesmo lugar (`OLDER`) | `patch_quest_districts.py` |
 | Quadro sem regiões numa cidade nova | seletor de listas só conhece os códigos 0/2/3 | tratar a cidade nova como Colhen | `patch_town_routing.py` |
 | Servidor recusa todos os perfis depois de ligar a camada | objetivo de fase `_equal` sem `QuestInfo` | deixar as `_equal` de fora | `stage_imports.py` |
 | Nomes em coreano ou quadradinhos | o 1.69 já tinha a chave, em coreano; o texto do NA só entrava em chave ausente | substituir linha com Hangul | `na_text.py`, conteúdo `na-text-repair` |
@@ -200,6 +203,9 @@ py -3.13 scripts/client/apply_lab_content_additions.py --client-copy .cache/play
 | A história principal parava no `S3E03_M01` para todos | O roteiro do próprio 1.69 manda para uma fase B que não existe no arquivo; os três seguintes estão em coreano | Roteiros do EP3 refeitos pelo gerador, com os setores de história do 1.69 | `story_lines.py` (`KEPT`) |
 | Progressão do painel até o 95 parava no começo da Temporada 2 | As 47 missões da Temporada 2 têm `QuestInfo.Level` 99 (sem nível real; abrem no 70) | O plano usa o nível da dificuldade mais baixa quando o `Level` é 99 | `src/domain/progression_plan.rs` |
 | `game` recusaria o perfil com as histórias (pego no teste) | `If` sem `Else` no meio de uma conversa | `take_item_silent` | `story_lines.py` |
+| As três passagens sorteadas de um mapa abrem todas depois da luta | o 1.69 religa os `trigger_sector_move` quando ninguém luta; o NA manda `combat_status_update_trigger_disable` antes | comando do NA no `server.dll` | `patch_na_map_commands.py` |
+| Mapa do NA pede um comando, arma ou entidade que o 1.69 não tem | o recurso é nativo, das DLLs do NA | implementar o recurso; se for grande, a fase espera (não trocar por teleporte nem por regra própria) | `05-recursos-nativos.md` |
+| "No room for another section header" ao remendar o `client.dll` | o cabeçalho do arquivo está cheio | pôr o código no fim da última seção | `patch_na_map_commands.py` |
 
 ## 8. O que muda na faixa do nível 100
 

@@ -27,8 +27,9 @@ from prepare_lab_client import PreparationError, reject_original  # noqa: E402
 
 SECTION = b'.hqds\0\0\0'
 ORIGINAL = (30, 31, 32, 33)
-DISTRICTS = (30, 31, 32, 33, 34, 36)  # 34 Rohorran Prairie (S3 EP5), 36 Donegal (S3 EP7, the NA board movie's
-# MC_Area36, N95-4); 35 (downtown Berbhe, S3 EP6) has no content here
+DISTRICTS = (30, 31, 32, 33, 34, 35, 36)  # 34 Rohorran Prairie (S3 EP5), 35 Berbhe (S3 EP6) and 36 Donegal (S3 EP7):
+# the NA board movie's MC_Area35 and MC_Area36 (N95-4)
+OLDER = ((30, 31, 32, 33, 34, 36),)  # lists of before: such a copy gets the new list in the same section
 # `mov edx, [esp+0xc]; mov dword [edx], COUNT; mov eax, ARRAY; ret` of the two Season 3 lists.
 SITES = {0x3826E0EA: 0x38B45344, 0x3826E131: 0x38B45388}
 HEAD = bytes.fromhex('8b54240cc702')
@@ -43,6 +44,19 @@ def plan(data: bytes, districts: tuple[int, ...] = DISTRICTS) -> tuple[bytes, di
     section = next((s for s in image.sections() if s[0] == SECTION), None)
     if section is not None:
         array = image.base + section[2]
+        found = struct.unpack_from('<I', image.data, image.offset(min(SITES)) + len(HEAD))[0]
+        listed = struct.unpack_from(f'<{min(found, 16)}i', image.data, section[4])
+        if listed != districts and listed in OLDER:
+            struct.pack_into(f'<{len(districts)}i', image.data, section[4], *districts)
+            if section[1] == 4 * len(listed):  # still the section's only content
+                index = next(i for i, s in enumerate(image.sections()) if s[0] == SECTION)
+                struct.pack_into('<I', image.data, image.table + 40 * index + 8, 4 * len(districts))
+            for va in SITES:
+                o = image.offset(va)
+                if bytes(image.data[o:o + 16]) != site_bytes(len(listed), array):
+                    raise PreparationError('The .hqds section exists but a district site differs; restore the backup.')
+                image.data[o:o + 16] = site_bytes(len(districts), array)
+            return bytes(image.data), {'array': hex(array), 'districts': list(districts), 'was': list(listed)}, False
         for va in SITES:
             o = image.offset(va)
             if bytes(image.data[o:o + 16]) != site_bytes(len(districts), array):
@@ -78,7 +92,8 @@ def patch(client_copy: Path, apply: bool = False) -> dict:
     dll = reject_original(client_copy / 'bin' / 'client.dll')
     data = dll.read_bytes()
     patched, report, already = plan(data)
-    backup = dll.with_name(f'client.dll.{digest(data)[:16]}.pre-districts.bak')
+    kind = 'pre-districtlist' if 'was' in report else 'pre-districts'  # pre-districts is always the 1.69 list
+    backup = dll.with_name(f'client.dll.{digest(data)[:16]}.{kind}.bak')
     result = {'mode': 'apply' if apply else 'dry-run', 'dll': str(dll), 'before_sha256': digest(data),
               'after_sha256': digest(patched), 'already_patched': already, 'backup': str(backup), **report}
     if apply and not already:

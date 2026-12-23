@@ -333,9 +333,10 @@ class StageTest(unittest.TestCase):
                          {'maps/3_23/3_23.bsp', 'materials/dullahan/wall.vmt', 'materials/dullahan/wall.vtf'})
         self.assertEqual(manifest['missing'], [])
 
-    def test_item_only_content_by_path_globs_and_script_needles(self):
-        # the Abomination gear (N95-6b): weapon models and the armour folder by glob, no monster, map or shared
-        # script; player_costume.txt merges by the armour's model folder, the weapon scripts by the content's needles
+    def test_gear_by_path_globs_and_only_the_named_maps(self):
+        # the Abomination gear (N95-6b): weapon models and the armour folder by glob, neither the raid's map (3_21, it
+        # waits for the hook) nor the monster of the same folder name; player_costume.txt merges by the armour's model
+        # folder, the other scripts by the content's needles
         root = Path(tempfile.mkdtemp())
         na, lab, out = root / 'na', root / 'lab', root / 'out'
         files = {
@@ -358,7 +359,8 @@ class StageTest(unittest.TestCase):
         self.assertEqual({f['path'] for f in manifest['files']},
                          {'models/weapon/greatsword/greatsword_s3_ep6.mdl', 'models/armor/eochaid/pc_male_eochaid_upper.mdl'})
         merges = {m['path']: m['needles'] for m in manifest['merge']}
-        self.assertEqual(merges, {'scripts/weapon_greatsword.txt': ['s3_ep6'],
+        needles = list(snc.CONTENTS['s3-ep6-berbhe-abominacao']['needles'])
+        self.assertEqual(merges, {'scripts/npc_variations.txt': needles, 'scripts/weapon_greatsword.txt': needles,
                                   'scripts/player_costume.txt': ['models/armor/eochaid/']})
 
     def test_unknown_content_is_refused(self):

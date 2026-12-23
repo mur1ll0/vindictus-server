@@ -52,7 +52,16 @@ class LabCopyTest(unittest.TestCase):
         self.assertEqual(struct.unpack_from(f'<{len(qd.DISTRICTS)}i', image.data, image.offset(array)), qd.DISTRICTS)
         self.assertEqual(qd.DISTRICTS[:4], qd.ORIGINAL)
         self.assertIn(34, qd.DISTRICTS)
+        self.assertIn(35, qd.DISTRICTS)
         self.assertIn(36, qd.DISTRICTS)
+
+    def test_a_copy_with_the_older_list_ends_like_a_new_one(self):
+        for older in qd.OLDER:
+            before = qd.plan(self.data, older)[0]
+            after, report, already = qd.plan(before)
+            self.assertFalse(already)
+            self.assertEqual(report['was'], list(older))
+            self.assertEqual(after, self.patched)
 
     def test_patched_copy_is_recognized_and_bad_input_refused(self):
         again, _, already = qd.plan(self.patched)

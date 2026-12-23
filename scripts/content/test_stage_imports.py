@@ -203,6 +203,24 @@ class WrittenTest(unittest.TestCase):
         rows = si.written_rows(base_db(), {**SPEC, 'sectors': [sector]})
         self.assertEqual((len(rows['Entity']), rows['Sectors'][0][6:8]), (5, (6, 18)))
 
+    def test_a_sector_takes_the_map_and_the_entities_of_another(self):
+        story = {'quest': 'quest_story', 'sequence': 2, 'sector': 60701, 'same_as': 17100, '_doc': 'story'}
+        first, copy = si.shared_sectors([SPEC['sectors'][0], story])
+        self.assertEqual(copy, {**first, **{k: v for k, v in story.items() if k != 'same_as'}})
+        rows = si.written_rows(base_db(), {**SPEC, 'sectors': [first, copy]})
+        self.assertEqual(rows['Sectors'][1][:4], ('quest_story', 2, 60701, first['bsp']))
+        by_sector = lambda s: [r[1:] for r in rows['EntityAttribute'] if (r[0] - si.ENTITY_BASE) // 1000 == s]
+        self.assertEqual(by_sector(60701), by_sector(17100))
+
+    def test_a_sector_takes_the_entities_of_a_169_one(self):
+        story = {'quest': 'quest_story', 'sequence': 1, 'sector': 60702, 'bsp': '3_15', 'same_as': 14100}
+        self.assertEqual(si.shared_sectors([story]), [story])  # not of the file: left for written_rows
+        rows = si.written_rows(base_db(), {**SPEC, 'sectors': [story]})
+        first = si.ENTITY_BASE + 60702 * 1000
+        self.assertEqual((rows['Entity'], rows['EntityAttribute']), ([(first, 60702)], [(first, 'classname', 'trigger_once')]))
+        with self.assertRaises(si.StageImportError):
+            si.written_rows(base_db(), {**SPEC, 'sectors': [{**story, 'same_as': 14999}]})
+
     def test_rooms_refuse_unreadable_spawns_and_unknown_groups(self):
         for bad in ({'rooms': [{'trigger': 't', 'spawns': ['spawn_point_1 npc_morbus 2']}]},
                     {'rooms': [{'trigger': 't', 'spawns': ['spawn_point_1 npc_morbus normal 1/2']}]},

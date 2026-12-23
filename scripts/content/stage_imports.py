@@ -22,6 +22,10 @@ free battles (sectors 11001-11004): each room is a BSP trigger that enables its 
   clear     the sector's `clear` group whose counter gets one Add per spawner of the room, boss included
 and `clear` maps each group to the outputs of its math_counter (doors and locks that open).
 
+`same_as` gives a sector the map and the entities of another one: a story quest goes through the maps of its free
+battle (1.69: 60111 is 11001's map), and its raid is the raid's sector (60151 is 11100's). The other sector is one of
+this file, or one the 1.69 has.
+
 Conversion (docs/future/na-content/00-metodo-e-bloqueios.md, section 7): target columns only (the NA
 value where the NA has the column, else the column's most common value); text/int booleans in the
 target's form; a Feature naming a token the 1.69 FeatureMatrix lacks becomes the content's feature
@@ -238,8 +242,18 @@ def sector_entities(sector: dict) -> list[list[list[str]]]:
     return out
 
 
+def shared_sectors(sectors: list[dict]) -> list[dict]:
+    """The sectors with `same_as` filled in from the other sector of the file; one of the 1.69 stays for `written_rows`."""
+    known = {s.get('sector'): s for s in sectors if 'same_as' not in s}
+    own = ('quest', 'sequence', 'sector', '_doc')
+    return [{**{k: v for k, v in known[s['same_as']].items() if k not in own}, **{k: v for k, v in s.items() if k != 'same_as'}}
+            if s.get('same_as') in known else s for s in sectors]
+
+
 def load_spec(path: Path = SPEC) -> dict:
     spec = json.loads(path.read_text(encoding='utf-8')) if path.is_file() else {}
+    if spec.get('sectors'):
+        spec['sectors'] = shared_sectors(spec['sectors'])
     for content in spec.get('contents', []):
         if not SLUG.match(str(content.get('slug'))) or not IDENT.match(str(content.get('feature'))):
             raise StageImportError('A content needs a slug and a feature name')
@@ -720,7 +734,15 @@ def written_rows(db: sqlite3.Connection, spec: dict, schema: str = 'main', added
                 values = {'QuestID': sector['quest'], 'Feature': None, **group}
                 out['SectorGroupInfo'].append(tuple(values.get(c) for c in cols))
         if 'Entity' in have:
-            for i, entity in enumerate(sector_entities(sector)):
+            entities = sector_entities(sector)
+            if 'same_as' in sector:
+                entities = [[list(a) for a in db.execute(f'SELECT Name, Value FROM {schema}.[EntityAttribute] WHERE EntityID=? '
+                                                         'ORDER BY rowid', (row[0],))]
+                            for row in db.execute(f'SELECT ID FROM {schema}.[Entity] WHERE SectorID=? ORDER BY ID',
+                                                  (sector['same_as'],))]
+                if not entities:
+                    raise StageImportError(f'Sector {sector["sector"]}: there is no sector {sector["same_as"]}')
+            for i, entity in enumerate(entities):
                 identifier = ENTITY_BASE + sector['sector'] * 1000 + i
                 out['Entity'].append((identifier, sector['sector']))
                 out['EntityAttribute'] += [(identifier, name, value) for name, value in entity]

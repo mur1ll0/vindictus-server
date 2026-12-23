@@ -6,7 +6,7 @@ Pasta criada em 09/11/2026 a pedido do operador. Cada documento cobre um conteú
 - A análise pedida do nível 95 está em [01-nivel-95-dullahan.md](01-nivel-95-dullahan.md).
 - O estudo de viabilidade da cidade de Berbhe, da história S3E04–S3E07 e das fases está em [02-berbhe-cidade-e-historia.md](02-berbhe-cidade-e-historia.md).
 - A meta atual do operador (22/12/2026: todas as batalhas até o nível 95; nível 100 e 105 registrados para depois) e a ordem de trabalho estão em [03-meta-ate-o-nivel-95.md](03-meta-ate-o-nivel-95.md).
-- O passo a passo de uma faixa de nível, com as conferências e os defeitos já pagos no nível 95 (base da próxima faixa e da futura skill), está em [04-guia-de-migracao-de-nivel.md](04-guia-de-migracao-de-nivel.md).
+- O passo a passo de uma faixa de nível, com as conferências e os defeitos já pagos no nível 95 (base da próxima faixa e da futura skill), está em [04-guia-de-migracao-de-nivel.md](04-guia-de-migracao-de-nivel.md). Os recursos nativos que o 1.69 não tem (gancho, Abominação) e o que espera por eles: [05-recursos-nativos.md](05-recursos-nativos.md).
 - Os sistemas do NA que o 1.69 não lê (349 tabelas) estão em [sistemas-tabelas-do-na.md](sistemas-tabelas-do-na.md).
 - Classes novas (o NA tem 28) não entram aqui: seguem [../new-classes.md](../new-classes.md), [../miri-class-port.md](../miri-class-port.md) e a skill `new-class-port`.
 - Os demais documentos são gerados por `scripts/reverse/na_content_inventory.py` a partir do catálogo `scripts/reverse/na_content_catalog.py`; para atualizar, rode o script de novo.

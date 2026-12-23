@@ -4609,3 +4609,11 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: entrada BB-4 em `docs/client-tests/BB-berbhe.md`.
 - Commits: ver o commit desta entrada.
 - Pendente / próxima ação: operador refaz a progressão da MiriLab até o 95 no painel e joga o BB-4; rascunho da versão 8 do cliente segue desatualizado.
+
+## 2026-12-23 — N95-8a/8b/8c: batalhas do EP4, do EP5, Rock e Doctor; comandos de mapa do NA
+- Feito: `stage_additions.json` com 14 setores do EP4/EP5 próprios ou por `same_as` (novo em `stage_imports.py`: fase da história reaproveita mapa e entidades da batalha livre) e 4 do EP6 (`3_20e`/`f`/`g`), monstros, drops e `Feature` S3EP6; `stage_map.py` (resumo e conferência de setores contra o BSP); `patch_na_map_commands.py` (salto `cc_jumpable_set*` nas duas DLLs, `combat_status_update_trigger_disable`/`_reset` no `server.dll`); região 35 em `patch_quest_districts.py`, que também atualiza uma cópia com a lista antiga; receita v4 com os hashes novos; `stage_na_content.py` traz mapas, monstros e golpes de Rock e Doctor.
+- Correção do operador: as passagens que substituíam o gancho nos mapas do EP6 foram retiradas antes de publicar; recurso ausente se implementa. Inventário em `docs/future/na-content/05-recursos-nativos.md`; setores à espera em `ep6-setores-em-espera.json`. O gancho também falta em duas batalhas já publicadas do EP7 (`3_22g`, `3_22g_night`).
+- Verificação: `stage_map.py check` 24 setores ok; Python: imports 25, additions 16, story_lines 10, stage_na_content 25, stage_map 4, map_commands 8 (código emulado sobre as DLLs reais), districts 4, npc_entities 6, trail_slots 9, town_routing 7, apply 16+16, receita v4 (passo das DLLs) 1. Logs em `.cache/verification/n95-8c/`. Nada publicado nem jogado.
+- Cliente: BB-5 em `docs/client-tests/BB-berbhe.md`.
+- Commits: ver o commit desta entrada.
+- Pendente / próxima ação: títulos, histórias menores e interlúdio; publicar no laboratório.

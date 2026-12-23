@@ -66,14 +66,19 @@ CONTENTS = {
                                    # NA files rewritten for the substitute class (path -> function; None = as it is)
                                    'fixes': {eochaid_fixes.MAP_HARD: eochaid_fixes.supply_map}},
     # Abomination gear only (N95-6b, 2026-12-21): its weapons and shields (`*_s3_ep6` models) and its plate, cloth
-    # armour and outfits (models/armor/eochaid, the NA's name for the S3 chapter 2 armour); no monster, map or quest.
-    's3-ep6-berbhe-abominacao': {'keywords': (), 'maps': (), 'needles': ('s3_ep6',), 'shared': False,
-                                 'globs': ('models/weapon/*_s3_ep6*', 'materials/models/weapon/*_s3_ep6*',
+    # armour and outfits (models/armor/eochaid, the NA's name for the S3 chapter 2 armour).
+    # N95-8c (2026-12-23): the battles of the Rock and of the Doctor and their maps; the other maps of the caves
+    # wait for the hook (docs/future/na-content/05-recursos-nativos.md).
+    's3-ep6-berbhe-abominacao': {'keywords': (), 'maps': ('3_20e', '3_20e_*', '3_20f', '3_20f_*', '3_20g', '3_20g_*'),
+                                 'needles': ('s3_ep6', 'kobold3', 'morbus_rock', 'morbus_attack_punch_rock',
+                                             'morbus_attack_rolling', 'morbus_attack_spin_rock', 'morbus_attack_jumping', 'morbus_attack_2combo_rock'),
+                                 'globs': ('models/weapon/_monster/hammer/hammer_kobold3_*',
+                                           'models/weapon/*_s3_ep6*', 'materials/models/weapon/*_s3_ep6*',
                                            'models/armor/eochaid/*', 'materials/models/armor/eochaid/*'),
                                  'scripts': tuple(f'scripts/weapon_{w}.txt' for w in WEAPON_SCRIPTS) + ('scripts/shields.txt',
                                                                                                       'scripts/player_costume.txt'),
                                  'script_needles': {'scripts/player_costume.txt': ('models/armor/eochaid/',)},
-                                 'text': ('habitant', 's3ep6_mountain')},
+                                 'text': ('habitant', 's3ep6_mountain', 's3_ep6', 'quest_set_35', 'quest_set_level_35')},
     's3-ep7-donegal-dullahan': {'keywords': ('dullahan', 'deathfreeze', 's3_chapter2_ep3', 's3_ch2_ep3'),
                                 'maps': ('3_22?', '3_22?_*', '3_22h_mboss', '3_23', '3_23_ending'),
                                 # icepillar: the pillars Duvanak summons (N95-7)

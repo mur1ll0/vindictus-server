@@ -123,7 +123,7 @@ Resultado: pendente.
 
 ## BB-4 — História da Temporada 3, do EP3 ao EP7 (Colhen, Rocheste e Berbhe)
 
-**O que mudou (22/12/2026):** 54 histórias do NA com as falas em inglês do NA (`scripts/content/story_lines.py`): EP3 (o roteiro do 1.69 parava no primeiro capítulo), EP4 e EP5 em Colhen e Rocheste, EP6 e EP7 em Berbhe. As batalhas do EP4, do EP5 e do EP6 ainda não existem no laboratório: a história passa por cima delas e a cena seguinte aparece na cidade, em fundo preto. As do EP7 (as sete de Donegal e a raid do Dullahan) são pedidas de verdade. O teste do servidor joga tudo até o fim; **no cliente nada foi visto ainda**.
+**O que mudou (22/12/2026):** 54 histórias do NA com as falas em inglês do NA (`scripts/content/story_lines.py`): EP3 (o roteiro do 1.69 parava no primeiro capítulo), EP4 e EP5 em Colhen e Rocheste, EP6 e EP7 em Berbhe. As batalhas do EP4 e do EP5 e duas do EP6 chegaram em 23/12 (BB-5); as que faltam no EP6 a história pula, e a cena seguinte aparece na cidade, em fundo preto. As do EP7 (as sete de Donegal e a raid do Dullahan) são pedidas de verdade. O teste do servidor joga tudo até o fim; **no cliente nada foi visto ainda**.
 
 Pré-condição: jogo fechado durante a aplicação; `game` saudável; personagem deslogada para a progressão.
 
@@ -148,5 +148,27 @@ Pré-condição: jogo fechado durante a aplicação; `game` saudável; personage
 Limites conhecidos: em algumas fases do EP5 e do EP6 o objetivo cita um item ou uma batalha que ainda não existe (basta falar com o NPC); a Seanna segue também na estalagem de Colhen; sem as falas de fundo por classe do EP4 (o NA as retirou).
 
 Relato: nome da história e objetivo que estava na tela, o que apareceu, captura se possível e a hora.
+
+Resultado: pendente.
+
+## BB-5 — Batalhas do EP4, do EP5 e as duas primeiras do EP6
+
+**O que mudou (23/12/2026):** as batalhas do EP4 (Wooden Elf e as quatro da história), do EP5 (Morbus e as quatro da história) e, do EP6, as do Rock e do Doctor passam a existir, com os mapas do NA. Salas, monstros e quantidades são **reconstrução** (o NA não traz essa tabela). As outras seis batalhas do EP6 e a raid da Abominação esperam o gancho, que o 1.69 não tem (`docs/future/na-content/05-recursos-nativos.md`): a história ainda passa por cima delas.
+
+Pré-condição: conteúdo aplicado com o jogo fechado; `game` saudável; personagem com a história a partir do EP3 concluído (preparo do BB-4).
+
+1. Barco → quadro da Temporada 3 → região do EP4: entrar na batalha do Wooden Elf (três mapas).
+2. Região do EP5: batalha do Morbus (três mapas).
+3. História do EP4 e do EP5: aceitar e concluir as batalhas pedidas.
+4. Região de Berbhe (35): batalhas do Rock (`3_20e` → `3_20g`) e do Doctor (`3_20f` → `3_20g`).
+
+- [ ] A região 35 aparece acesa no quadro, com as duas batalhas, nome e imagem.
+- [ ] Cada mapa carrega; ao limpar uma sala, a saída abre; a passagem leva ao mapa seguinte.
+- [ ] `3_20e`, `3_20f`, `3_20g`: só **uma** das três salas sorteadas abre, também depois de acabar a luta.
+- [ ] O chefe nasce no último mapa, usa os golpes, e a missão termina quando ele morre.
+- [ ] Os itens caem de monstros e do chefe.
+- [ ] A história avança depois de cada batalha pedida.
+
+Relato: nome da batalha, mapa (ou captura), sala em que parou e a hora.
 
 Resultado: pendente.

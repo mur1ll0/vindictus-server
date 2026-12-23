@@ -17,6 +17,10 @@
   "S3EP5_X1": {
    "from": "3.09.00",
    "to": "3.04.01"
+  },
+  "S3EP5": {
+   "from": "3.09.00",
+   "to": "3.04.01"
   }
  },
  "level_exp": {
@@ -39,7 +43,7 @@
   },
   {
    "slug": "s3-ep6-berbhe-abominacao",
-   "quests": "(?!)",
+   "quests": "^quest_s3_ep6_(rock|doctor)_free_battle$",
    "feature": "S3EP6_X1",
    "items": "^((dualsword|dualspear|longsword|longhammer|smallshield|largeshield|staff|scythe|pillar|blaster|bow|crossgun|dualblade|greatsword|battleglaive|longblade|phantomdagger|bastardsword)_habitant|(head|upper|lower|hand|foot)_habitant_male|habitant_(head|upper|lower|hand|foot)_(male|female)_craft|avatar_habitant_(head|upper|lower|hand|foot)_(male|female)_craft|combine_\\w+_lv90_habitant(_\\d_\\d)?|sealed_power_habitant|etc_habitant_\\w+|s3ep6_mountain(_int)?_rare_belt)$",
    "counterpart": [
@@ -79,7 +83,27 @@
      "AppearQuestID": ""
     }
    },
-   "_doc": "Abomination (EP6) gear only, N95-6b (operator request of 2026-12-21: its weapons for every laboratory class, the 1.69 had only the Miri's draker_habitant): weapons and shields of the 18 laboratory weapon types, the plate armour (models/armor/eochaid), cloth armour and outfits, combine parts, materials and the belts crafted at Bryn. No quest (the raid needs CNPC_Habitant and Berbhe stays out, N95-0): the recipes show without a cleared quest and Ferghus sells the weapons, shields and plate armour."
+   "_doc": "Abomination (EP6) gear only, N95-6b (operator request of 2026-12-21: its weapons for every laboratory class, the 1.69 had only the Miri's draker_habitant): weapons and shields of the 18 laboratory weapon types, the plate armour (models/armor/eochaid), cloth armour and outfits, combine parts, materials and the belts crafted at Bryn. N95-8c (2026-12-23): the free battles of the Rock and of the Doctor, whose maps (3_20e, f, g) need nothing the 1.69 lacks but the commands of patch_na_map_commands.py. The other six free battles of the EP6 and its raid use the hook (weapon_linkrope, trigger_usable_hook, hook_anchor_prop) and wait for it (operator, 2026-12-23: implement the resource, no substitute): docs/future/na-content/05-recursos-nativos.md. Ferghus still sells the weapons, shields and plate armour.",
+   "monsters": [
+    [
+     "npc_kobold",
+     "army_footman"
+    ]
+   ],
+   "scale_from": [
+    "npc_lughlamhfada",
+    "general"
+   ],
+   "set": {
+    "QuestInfo": {
+     "quest_s3_ep6_rock_free_battle": {
+      "AutoReveal": "True"
+     },
+     "quest_s3_ep6_doctor_free_battle": {
+      "AutoReveal": "True"
+     }
+    }
+   }
   },
   {
    "slug": "s3-ep7-donegal-dullahan",
@@ -1615,6 +1639,1715 @@
      "command_lock_break_4,command,force_start_touch trig_lock_break_4,0,-1"
     ]
    }
+  },
+  {
+   "quest": "quest_s3_ep4_woodenelf_free_battle",
+   "sequence": 1,
+   "sector": 14011,
+   "bsp": "3_12",
+   "weight": 100,
+   "prop_items": [
+    6,
+    18
+   ],
+   "gold_total": 300,
+   "gold_per_prop": 11,
+   "_doc": "N95-8a, reconstruction (the client has no sectors), from the map of the 1.69: rooms, points and locks are its own. Locks 2, 3, 5 and 7 close the way ahead; lock 1 is left alone (its trigger moves the brush of lock 4).",
+   "rooms": [
+    {
+     "trigger": "trig_room_1",
+     "spawns": [
+      "spawn_point_room1_m3 npc_woodenelf archer 1",
+      "spawn_point_room1_m1 npc_woodenelf warrior 3",
+      "spawn_point_room1_m2 npc_spider colorful_small 2"
+     ]
+    },
+    {
+     "trigger": "trig_room_2",
+     "spawns": [
+      "spawn_point_room2_m1 npc_woodenelf warrior 3",
+      "spawn_point_room2_m2 npc_woodenelf archer 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_3_1",
+     "spawns": [
+      "spawn_point_room3_m1 npc_woodenelf shield_guard 1",
+      "spawn_point_room3_m2 npc_woodenelf warrior 2/1",
+      "spawn_point_room3_m3 npc_woodenelf mage 2/1"
+     ]
+    },
+    {
+     "trigger": "trig_room_4",
+     "outputs": [
+      "command1,command,force_start_touch trig_lock_2,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_room4_m1 npc_woodenelf warrior 2",
+      "spawn_point_room4_m2 npc_woodenelf fireboom 3"
+     ],
+     "clear": "room_4"
+    },
+    {
+     "trigger": "trig_room_4_1",
+     "spawns": [
+      "spawn_point_room4_m5 npc_woodenelf archer 2/1",
+      "spawn_point_room4_m7 npc_woodenelf warrior 2/1"
+     ],
+     "clear": "room_4"
+    },
+    {
+     "trigger": "trig_room_4_1",
+     "spawns": [
+      "spawn_point_room4_m6 npc_woodenelf archer 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_4_3",
+     "spawns": [
+      "spawn_point_room4_m3 npc_woodenelf mage 2/1",
+      "spawn_point_room4_m4 npc_woodenelf brave 1",
+      "spawn_point_room4_m8 npc_woodenelf warrior 2/1"
+     ],
+     "clear": "room_4"
+    },
+    {
+     "trigger": "trig_room_5",
+     "outputs": [
+      "command1,command,force_start_touch trig_lock_3,0,-1"
+     ],
+     "spawns": [],
+     "clear": "room_5",
+     "boss": {
+      "spawn": "spawn_point_room5_m2 npc_woodenelf archer_uniq 1",
+      "drop_item": 1
+     }
+    },
+    {
+     "trigger": "trig_room_5",
+     "spawns": [
+      "spawn_point_room5_m3 npc_woodenelf archer 1",
+      "spawn_point_room5_m6 npc_woodenelf warrior 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_5_1",
+     "spawns": [
+      "spawn_point_room5_m1 npc_woodenelf warrior 3",
+      "spawn_point_room5_m2 npc_woodenelf shield_guard 2"
+     ],
+     "clear": "room_5"
+    },
+    {
+     "trigger": "trig_room_5_2",
+     "spawns": [
+      "spawn_point_room5_m7 npc_woodenelf mage 2/1",
+      "spawn_point_room5_m4 npc_woodenelf archer 1",
+      "spawn_point_room5_m5 npc_woodenelf mage 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_6",
+     "outputs": [
+      "command1,command,force_start_touch trig_lock_5,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_room6_m1 npc_woodenelf berserker 1"
+     ],
+     "clear": "room_6"
+    },
+    {
+     "trigger": "trig_room_6",
+     "spawns": [
+      "spawn_point_room6_m4 npc_woodenelf archer 1",
+      "spawn_point_room6_m5 npc_woodenelf warrior 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_6_2",
+     "spawns": [
+      "spawn_point_room6_m2 npc_woodenelf archer 1",
+      "spawn_point_room6_m3 npc_woodenelf mage 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_7",
+     "outputs": [
+      "command1,command,force_start_touch trig_lock_7,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_room7_m2 npc_woodenelf warrior 2",
+      "spawn_point_room7_m1 npc_woodenelf shield_guard 2"
+     ],
+     "clear": "room_7"
+    },
+    {
+     "trigger": "trig_room_7_1",
+     "outputs": [
+      "bgm_s3_woodenelf,PlaySound,,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_room7_m6 npc_woodenelf archer 1",
+      "spawn_point_room7_m3 npc_woodenelf berserker 1",
+      "spawn_point_room7_m4 npc_woodenelf warrior 1"
+     ],
+     "boss": {
+      "spawn": "spawn_point_room7_m7 npc_gnoll ancient_wolf 1",
+      "drop_item": 1,
+      "outputs": [
+       "bgm_s3_woodenelf,StopSound,1,0,1"
+      ]
+     }
+    },
+    {
+     "trigger": "trig_room_7_2",
+     "spawns": [
+      "spawn_point_room7_m5 npc_woodenelf archer 1"
+     ]
+    }
+   ],
+   "clear": {
+    "room_4": [
+     "command1,command,force_start_touch trig_lock_break_2,0,-1"
+    ],
+    "room_5": [
+     "command1,command,force_start_touch trig_lock_break_3,0,-1"
+    ],
+    "room_6": [
+     "command1,command,force_start_touch trig_lock_break_5,0,-1"
+    ],
+    "room_7": [
+     "command1,command,force_start_touch trig_lock_break_7,0,-1"
+    ]
+   }
+  },
+  {
+   "quest": "quest_s3_ep4_woodenelf_free_battle",
+   "sequence": 2,
+   "sector": 14012,
+   "bsp": "3_13",
+   "weight": 100,
+   "prop_items": [
+    6,
+    18
+   ],
+   "gold_total": 300,
+   "gold_per_prop": 11,
+   "_doc": "N95-8a, reconstruction (the client has no sectors), from the map of the 1.69: rooms, points and locks are its own. Thantanus waits where the map has the points of what he calls (unique_summon_zacco) and lock d. The points around the lift that jump, and the ground floor of the shaft, are not counted.",
+   "rooms": [
+    {
+     "trigger": "trig_room_1",
+     "outputs": [
+      "command1,command,force_start_touch trig_lock_f,0,-1"
+     ]
+    },
+    {
+     "trigger": "trig_room_1_1",
+     "spawns": [
+      "spawn_point_room1_m1 npc_woodenelf warrior 3"
+     ],
+     "clear": "room_1"
+    },
+    {
+     "trigger": "trig_room_1_1",
+     "spawns": [
+      "spawn_point_room1_m4 npc_woodenelf archer 1",
+      "spawn_point_room1_m3 npc_woodenelf warrior 1",
+      "spawn_point_room1_m2 npc_woodenelf mage 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_2",
+     "outputs": [
+      "command1,command,force_start_touch trig_lock_a,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_room2_m1 npc_woodenelf warrior 3",
+      "spawn_point_room2_m5 npc_woodenelf shield_guard 2"
+     ],
+     "clear": "room_2"
+    },
+    {
+     "trigger": "trig_room_2_1",
+     "spawns": [
+      "spawn_point_room2_m2 npc_woodenelf archer 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_2_2",
+     "spawns": [
+      "spawn_point_room2_m3 npc_woodenelf warrior 1",
+      "spawn_point_room2_m4 npc_woodenelf mage 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_3",
+     "outputs": [
+      "command1,command,force_start_touch trig_lock_b,0,-1"
+     ]
+    },
+    {
+     "trigger": "trig_room_3_1",
+     "spawns": [
+      "spawn_point_room3_m2 npc_woodenelf warrior 2",
+      "spawn_point_room3_m3 npc_woodenelf mage 2"
+     ],
+     "clear": "room_3"
+    },
+    {
+     "trigger": "trig_room_3_1",
+     "spawns": [
+      "spawn_point_room3_m1 npc_woodenelf archer 1",
+      "spawn_point_room3_m8 npc_woodenelf warrior 1",
+      "spawn_point_room3_m7 npc_woodenelf mage 1",
+      "spawn_point_room3_m6 npc_woodenelf archer 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_4",
+     "spawns": [
+      "spawn_point_room4_m2 npc_woodenelf archer 1",
+      "spawn_point_room4_m4 npc_woodenelf warrior 1",
+      "spawn_point_room4_m1 npc_woodenelf mage 1",
+      "spawn_point_room4_m3 npc_woodenelf archer 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_4_1",
+     "spawns": [
+      "spawn_point_room4_m5 npc_woodenelf archer 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_5",
+     "spawns": [
+      "spawn_point_room5_m5 npc_woodenelf archer 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_5_1",
+     "outputs": [
+      "command1,command,force_start_touch trig_lock_d,0,-1",
+      "teleport2,Enable,0,0,-1",
+      "bgm_s3_woodenelf,PlaySound,,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_room5_m1 npc_woodenelf warrior 2",
+      "spawn_point_room5_m2 npc_woodenelf warrior 3"
+     ],
+     "clear": "room_5",
+     "boss": {
+      "spawn": "spawn_point_room5_m2 npc_woodenelf mage_named 1",
+      "drop_item": 1,
+      "outputs": [
+       "bgm_s3_woodenelf,StopSound,1,0,1"
+      ]
+     }
+    },
+    {
+     "trigger": "trig_room_5_1",
+     "spawns": [
+      "spawn_point_room5_m4 npc_woodenelf warrior 1",
+      "spawn_point_room5_m3 npc_woodenelf mage 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_6",
+     "spawns": [
+      "spawn_point_room6_m2 npc_woodenelf warrior 3",
+      "spawn_point_room6_m1 npc_woodenelf brave 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_6_4",
+     "spawns": [
+      "spawn_point_room6_m4 npc_creta guardian 2"
+     ]
+    },
+    {
+     "trigger": "trig_room_6_2",
+     "outputs": [
+      "command1,command,force_start_touch trig_lock_e,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_room6_m3 npc_woodenelf shield_guard 2",
+      "spawn_point_room6_m12 npc_woodenelf warrior 2"
+     ],
+     "clear": "room_6"
+    },
+    {
+     "trigger": "trig_room_6_2",
+     "spawns": [
+      "spawn_point_room6_m7 npc_woodenelf archer 1",
+      "spawn_point_room6_m6 npc_woodenelf warrior 1",
+      "spawn_point_room6_m5 npc_woodenelf mage 1",
+      "spawn_point_room6_m8 npc_woodenelf archer 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_6_3",
+     "spawns": [
+      "spawn_point_room6_m9 npc_woodenelf brave 1"
+     ],
+     "clear": "room_6"
+    },
+    {
+     "trigger": "trig_room_6_3",
+     "spawns": [
+      "spawn_point_room6_m11 npc_woodenelf archer 1",
+      "spawn_point_room6_m10 npc_woodenelf warrior 1"
+     ]
+    }
+   ],
+   "clear": {
+    "room_1": [
+     "command1,command,force_start_touch trig_lock_break_f,0,-1"
+    ],
+    "room_2": [
+     "command1,command,force_start_touch trig_lock_break_a,0,-1"
+    ],
+    "room_3": [
+     "command1,command,force_start_touch trig_lock_break_b,0,-1"
+    ],
+    "room_5": [
+     "command1,command,force_start_touch trig_lock_break_d,0,-1"
+    ],
+    "room_6": [
+     "command1,command,force_start_touch trig_lock_break_e,0,-1"
+    ]
+   }
+  },
+  {
+   "quest": "quest_s3_ep4_woodenelf_free_battle",
+   "sequence": 3,
+   "sector": 14013,
+   "bsp": "3_14",
+   "weight": 100,
+   "prop_items": [
+    6,
+    18
+   ],
+   "gold_total": 300,
+   "gold_per_prop": 11,
+   "_doc": "N95-8a, reconstruction (the client has no sectors), from the map of the 1.69: rooms, points and locks are its own. trig_boss follows the map's own scene (trig_capitan_start). Stone Cretas are not counted: the 1.69 has no creta_group_wake, the command of the map's creta_wake.",
+   "rooms": [
+    {
+     "trigger": "trig_room_1",
+     "outputs": [
+      "command1,command,force_start_touch trig_lock,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_room1_m1 npc_woodenelf warrior 2",
+      "spawn_point_room1_m2 npc_woodenelf warrior 2",
+      "spawn_point_room1_m3 npc_woodenelf fireboom 2"
+     ],
+     "clear": "room_2"
+    },
+    {
+     "trigger": "trig_room_2",
+     "spawns": [
+      "spawn_point_room2_m2 npc_woodenelf warrior 2",
+      "spawn_point_room2_m3 npc_woodenelf shield_guard 2",
+      "spawn_point_room2_m5 npc_woodenelf warrior 2",
+      "spawn_point_room2_m4 npc_woodenelf mage 2",
+      "spawn_point_room2_m1 npc_woodenelf warrior 2/1",
+      "spawn_point_room2_m6 npc_woodenelf shield_guard 1"
+     ],
+     "clear": "room_2"
+    },
+    {
+     "trigger": "trig_room_3",
+     "outputs": [
+      "command1,command,force_start_touch trig_lock_b,0,-1"
+     ]
+    },
+    {
+     "trigger": "trig_room_3_1",
+     "spawns": [
+      "spawn_point_room3_m2 npc_woodenelf warrior 4"
+     ],
+     "clear": "room_3"
+    },
+    {
+     "trigger": "trig_room_3_2",
+     "spawns": [
+      "spawn_point_room3_m3 npc_woodenelf archer 2",
+      "spawn_point_room3_m1 npc_woodenelf shield_guard 2"
+     ],
+     "clear": "room_3",
+     "boss": {
+      "spawn": "spawn_point_room3_m3 npc_woodenelf warrior_uniq 1",
+      "drop_item": 1
+     }
+    },
+    {
+     "trigger": "trig_room_4",
+     "spawns": [
+      "spawn_point_room4_m1 npc_woodenelf warrior 2",
+      "spawn_point_room4_m3 npc_woodenelf mage 2",
+      "spawn_point_room4_m4 npc_woodenelf warrior 2/1",
+      "spawn_point_room4_m2 npc_woodenelf brave 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_5",
+     "outputs": [
+      "command1,command,force_start_touch trig_lock_c,0,-1"
+     ]
+    },
+    {
+     "trigger": "trig_room_5_2",
+     "spawns": [
+      "spawn_point_room5_m3 npc_woodenelf warrior 2/1",
+      "spawn_point_room5_m1 npc_woodenelf mage 2/1",
+      "spawn_point_room5_m2 npc_grimreaper cursed_ghost 1",
+      "spawn_point_room5_m4 npc_woodenelf warrior 2"
+     ],
+     "clear": "room_5"
+    },
+    {
+     "trigger": "trig_room_5_1",
+     "spawns": [
+      "spawn_point_room5_m7 npc_woodenelf fireboom 2"
+     ],
+     "clear": "room_5"
+    },
+    {
+     "trigger": "trig_room_5_1",
+     "spawns": [
+      "spawn_point_room5_m6 npc_woodenelf archer 1",
+      "spawn_point_room5_m5 npc_woodenelf warrior 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_6_4",
+     "outputs": [
+      "command1,command,force_start_touch trig_lock_e,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_room6_m1 npc_woodenelf mist 2/1",
+      "spawn_point_room6_m10 npc_woodenelf warrior 3",
+      "spawn_point_room6_m12 npc_woodenelf berserker 1"
+     ],
+     "clear": "room_6"
+    },
+    {
+     "trigger": "trig_room_6_4",
+     "spawns": [
+      "spawn_point_room6_m2 npc_woodenelf archer 1",
+      "spawn_point_room6_m3 npc_woodenelf warrior 1",
+      "spawn_point_room6_m4 npc_woodenelf archer 1",
+      "spawn_point_room6_m5 npc_woodenelf mage 1",
+      "spawn_point_room6_m6 npc_woodenelf archer 1",
+      "spawn_point_room6_m7 npc_woodenelf warrior 1",
+      "spawn_point_room6_m8 npc_woodenelf archer 1",
+      "spawn_point_room6_m9 npc_woodenelf mage 1",
+      "spawn_point_room6_m11 npc_creta guardian 3"
+     ]
+    },
+    {
+     "trigger": "trig_boss",
+     "outputs": [
+      "bgm_s3_woodenelf,PlaySound,,0,-1"
+     ],
+     "boss": {
+      "spawn": "spawn_point_room7_m1 npc_creta capitan 1",
+      "drop_item": 3,
+      "outputs": [
+       "bgm_s3_woodenelf,StopSound,1,0,1"
+      ]
+     }
+    }
+   ],
+   "clear": {
+    "room_2": [
+     "command1,command,force_start_touch trig_lock_break,0,-1"
+    ],
+    "room_3": [
+     "command1,command,force_start_touch trig_lock_break_b,0,-1"
+    ],
+    "room_5": [
+     "command1,command,force_start_touch trig_lock_break_c,0,-1"
+    ],
+    "room_6": [
+     "command1,command,force_start_touch trig_lock_break_e,0,-1"
+    ]
+   }
+  },
+  {
+   "quest": "quest_s3_ep4_01",
+   "sequence": 1,
+   "sector": 60411,
+   "bsp": "3_12",
+   "same_as": 14011
+  },
+  {
+   "quest": "quest_s3_ep4_02",
+   "sequence": 1,
+   "sector": 60421,
+   "bsp": "3_12",
+   "same_as": 14011
+  },
+  {
+   "quest": "quest_s3_ep4_02",
+   "sequence": 2,
+   "sector": 60422,
+   "bsp": "3_13",
+   "same_as": 14012
+  },
+  {
+   "quest": "quest_s3_ep4_03",
+   "sequence": 1,
+   "sector": 60431,
+   "bsp": "3_12",
+   "same_as": 14011
+  },
+  {
+   "quest": "quest_s3_ep4_03",
+   "sequence": 2,
+   "sector": 60432,
+   "bsp": "3_13",
+   "same_as": 14012
+  },
+  {
+   "quest": "quest_s3_ep4_03",
+   "sequence": 3,
+   "sector": 60433,
+   "bsp": "3_14",
+   "same_as": 14013
+  },
+  {
+   "quest": "quest_s3_ep5_morbus_free_battle",
+   "sequence": 1,
+   "sector": 15011,
+   "bsp": "3_16",
+   "weight": 100,
+   "prop_items": [
+    6,
+    18
+   ],
+   "gold_total": 300,
+   "gold_per_prop": 11,
+   "_doc": "N95-8b, reconstruction (the client has no sectors), from the map of the 1.69: rooms, points and locks are its own.",
+   "rooms": [
+    {
+     "trigger": "trig_room_1",
+     "outputs": [
+      "command1,command,force_start_touch trig_lock_1,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_room1_m2 npc_morbus normal 2",
+      "spawn_point_room1_m1 npc_gnoll infected 2",
+      "spawn_point_room1_m3 npc_morbus normal 2",
+      "spawn_point_room1_m5 npc_spider infected 3",
+      "spawn_point_room1_m4 npc_morbus normal 2"
+     ],
+     "clear": "room_1"
+    },
+    {
+     "trigger": "trig_room_2",
+     "outputs": [
+      "command1,command,force_start_touch trig_lock_3,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_room2_m2 npc_gnoll infected 3",
+      "spawn_point_room2_m3 npc_morbus normal 2",
+      "spawn_point_room2_m5 npc_attackdog infected 1",
+      "spawn_point_room2_m4 npc_gnoll infected_bow 2",
+      "spawn_point_room2_m1 npc_morbus normal 2"
+     ],
+     "clear": "room_2"
+    },
+    {
+     "trigger": "trig_room_3",
+     "outputs": [
+      "command1,command,force_start_touch trig_lock_2,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_room3_m4 npc_morbus normal 2",
+      "spawn_point_room3_m1 npc_gnoll infected 4",
+      "spawn_point_room3_m2 npc_gnoll infected_bow 2/1",
+      "spawn_point_room3_m3 npc_morbus agile 2"
+     ],
+     "clear": "room_3"
+    },
+    {
+     "trigger": "trig_room_4",
+     "outputs": [
+      "command1,command,force_start_touch trig_lock_4,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_room4_m3 npc_morbus normal 2",
+      "spawn_point_room4_m2 npc_gnoll infected 2",
+      "spawn_point_room4_m1 npc_spider infected 2"
+     ],
+     "clear": "room_4"
+    },
+    {
+     "trigger": "trig_room_4_2",
+     "spawns": [
+      "spawn_point_room4_m10 npc_gnoll infected_bow 2",
+      "spawn_point_room4_m8 npc_morbus agile 2",
+      "spawn_point_room4_m7 npc_morbus unstable 2",
+      "spawn_point_room4_m4 npc_morbus normal 2",
+      "spawn_point_room4_m11 npc_morbus normal 2",
+      "spawn_point_room4_m6 npc_gnoll infected 2",
+      "spawn_point_room4_m5 npc_spider infected 2",
+      "spawn_point_room4_m9 npc_gnoll infected_bow 2"
+     ],
+     "clear": "room_4"
+    },
+    {
+     "trigger": "trig_room_5",
+     "outputs": [
+      "bgm_s3_ch2,PlaySound,,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_room5_m1 npc_gnoll infected 2",
+      "spawn_point_room5_m2 npc_gnoll infected 2"
+     ],
+     "boss": {
+      "spawn": "spawn_point_room5_m2 npc_gnoll infected_elite 1",
+      "drop_item": 1,
+      "outputs": [
+       "bgm_s3_ch2,StopSound,1,0,1"
+      ]
+     }
+    }
+   ],
+   "clear": {
+    "room_1": [
+     "command1,command,force_start_touch trig_lock_break_1,0,-1"
+    ],
+    "room_2": [
+     "command1,command,force_start_touch trig_lock_break_3,0,-1"
+    ],
+    "room_3": [
+     "command1,command,force_start_touch trig_lock_break_2,0,-1"
+    ],
+    "room_4": [
+     "command1,command,force_start_touch trig_lock_break_4,0,-1"
+    ]
+   }
+  },
+  {
+   "quest": "quest_s3_ep5_morbus_free_battle",
+   "sequence": 2,
+   "sector": 15012,
+   "bsp": "3_17",
+   "weight": 100,
+   "prop_items": [
+    6,
+    18
+   ],
+   "gold_total": 300,
+   "gold_per_prop": 11,
+   "_doc": "N95-8b, reconstruction (the client has no sectors), from the map of the 1.69: rooms, points and locks are its own. The map draws one of three rooms, passages and halls (logic_case); each closes with its own lock or door, and every one has its monsters. Room 9 has no trig_room_9: its bridge and rubble triggers wake it.",
+   "rooms": [
+    {
+     "trigger": "trig_room_1_1",
+     "outputs": [
+      "command_1,command,force_start_touch trig_lock,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_room1_1 npc_morbus normal 1",
+      "spawn_point_room1_2 npc_morbus agile 1",
+      "spawn_point_room1_3 npc_morbus normal 1"
+     ],
+     "clear": "room_1"
+    },
+    {
+     "trigger": "trig_room_1_1",
+     "spawns": [
+      "spawn_point_room1_4 npc_morbus agile 1",
+      "spawn_point_room1_5 npc_pirate nemedian_female 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_4_1",
+     "spawns": [
+      "spawn_point_room4_1 npc_morbus normal 1",
+      "spawn_point_room4_2 npc_morbus agile 1",
+      "spawn_point_room4_3 npc_pirate nemedian_male 1",
+      "spawn_point_room4_5 npc_morbus unstable 1",
+      "spawn_point_room4_4 npc_morbus normal 1",
+      "spawn_point_room4_6 npc_morbus normal 1",
+      "spawn_point_room4_7 npc_morbus agile 1",
+      "spawn_point_room4_9 npc_pirate nemedian_male 1"
+     ],
+     "clear": "room_4"
+    },
+    {
+     "trigger": "trig_room_4_1",
+     "spawns": [
+      "spawn_point_room4_10 npc_morbus agile 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_2_1",
+     "spawns": [
+      "spawn_point_room2_1 npc_morbus normal 1",
+      "spawn_point_room2_2 npc_morbus agile 1",
+      "spawn_point_room2_3 npc_morbus unstable 1",
+      "spawn_point_room2_5 npc_morbus normal 1",
+      "spawn_point_room2_8 npc_morbus strong 1",
+      "spawn_point_room2_10 npc_morbus normal 1",
+      "spawn_point_room2_9 npc_morbus agile 1",
+      "spawn_point_room2_6 npc_morbus unstable 1"
+     ],
+     "clear": "room_2"
+    },
+    {
+     "trigger": "trig_room_2_1",
+     "spawns": [
+      "spawn_point_room2_4 npc_morbus agile 1",
+      "spawn_point_room2_11 npc_pirate nemedian_female 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_3_1",
+     "spawns": [
+      "spawn_point_room3_2 npc_morbus normal 1",
+      "spawn_point_room3_3 npc_pirate nemedian_male 1",
+      "spawn_point_room3_4 npc_pirate nemedian_female 1",
+      "spawn_point_room3_5 npc_morbus normal 1",
+      "spawn_point_room3_8 npc_morbus normal 1",
+      "spawn_point_room3_9 npc_pirate nemedian_male 1",
+      "spawn_point_room3_10 npc_pirate nemedian_female 1",
+      "spawn_point_room3_11 npc_morbus normal 1"
+     ],
+     "clear": "room_3"
+    },
+    {
+     "trigger": "trig_room_3_1",
+     "spawns": [
+      "spawn_point_room3_6 npc_morbus agile 1",
+      "spawn_point_room3_7 npc_pirate nemedian_female 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_5_1",
+     "outputs": [
+      "command_1,command,force_start_touch trig_lock_f,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_room5_2 npc_morbus normal 1",
+      "spawn_point_room5_1 npc_pirate nemedian_male 1"
+     ],
+     "clear": "way_5"
+    },
+    {
+     "trigger": "trig_room_5_2",
+     "spawns": [
+      "spawn_point_room5_3 npc_morbus unstable 1",
+      "spawn_point_room5_7 npc_morbus normal 1",
+      "spawn_point_room5_4 npc_morbus normal 1"
+     ],
+     "clear": "way_5"
+    },
+    {
+     "trigger": "trig_room_5_2",
+     "spawns": [
+      "spawn_point_room5_5 npc_morbus agile 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_5_3",
+     "spawns": [
+      "spawn_point_room5_6 npc_pirate nemedian_male 1"
+     ],
+     "clear": "way_5"
+    },
+    {
+     "trigger": "trig_room_5_4",
+     "spawns": [
+      "spawn_point_room5_10 npc_morbus unstable 1"
+     ],
+     "clear": "way_5"
+    },
+    {
+     "trigger": "trig_room_5_4",
+     "spawns": [
+      "spawn_point_room5_9 npc_pirate nemedian_female 1",
+      "spawn_point_room5_8 npc_morbus agile 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_6_1",
+     "outputs": [
+      "command_1,command,force_start_touch trig_lock_g,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_room6_2 npc_pirate nemedian_male 1",
+      "spawn_point_room6_1 npc_pirate nemedian_female 1",
+      "spawn_point_room6_3 npc_morbus normal 1",
+      "spawn_point_room6_4 npc_morbus agile 1"
+     ],
+     "clear": "way_6"
+    },
+    {
+     "trigger": "trig_room_6_1",
+     "spawns": [
+      "spawn_point_room6_5 npc_morbus agile 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_6_2",
+     "spawns": [
+      "spawn_point_room6_12 npc_pirate nemedian_male 1",
+      "spawn_point_room6_11 npc_pirate nemedian_female 1",
+      "spawn_point_room6_14 npc_morbus normal 1",
+      "spawn_point_room6_13 npc_morbus agile 1"
+     ],
+     "clear": "way_6"
+    },
+    {
+     "trigger": "trig_room_6_2",
+     "spawns": [
+      "spawn_point_room6_6 npc_pirate nemedian_female 1",
+      "spawn_point_room6_7 npc_morbus agile 1",
+      "spawn_point_room6_8 npc_pirate nemedian_female 1",
+      "spawn_point_room6_10 npc_morbus agile 1",
+      "spawn_point_room6_9 npc_pirate nemedian_female 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_7_1",
+     "outputs": [
+      "command_1,command,force_start_touch trig_lock_e,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_room7_2 npc_morbus normal 1",
+      "spawn_point_room7_1 npc_morbus agile 1",
+      "spawn_point_room7_4 npc_spider infected 1",
+      "spawn_point_room7_3 npc_morbus strong 1",
+      "spawn_point_room7_6 npc_morbus normal 1",
+      "spawn_point_room7_7 npc_morbus normal 1",
+      "spawn_point_room7_10 npc_morbus agile 1",
+      "spawn_point_room7_9 npc_spider infected 1"
+     ],
+     "clear": "way_7"
+    },
+    {
+     "trigger": "trig_room_10_1",
+     "spawns": [
+      "spawn_point_room10_1 npc_morbus normal 1",
+      "spawn_point_room10_4 npc_morbus agile 1",
+      "spawn_point_room10_3 npc_morbus unstable 1",
+      "spawn_point_room10_2 npc_morbus normal 1"
+     ],
+     "clear": "room_10"
+    },
+    {
+     "trigger": "trig_room_10_2",
+     "spawns": [
+      "spawn_point_room10_6 npc_pirate nemedian_female 1",
+      "spawn_point_room10_5 npc_morbus normal 1",
+      "spawn_point_room10_12 npc_morbus agile 1",
+      "spawn_point_room10_11 npc_morbus unstable 1",
+      "spawn_point_room10_9 npc_morbus normal 1",
+      "spawn_point_room10_10 npc_pirate nemedian_female 1",
+      "spawn_point_room10_13 npc_morbus normal 1",
+      "spawn_point_room10_14 npc_morbus agile 1"
+     ],
+     "clear": "room_10"
+    },
+    {
+     "trigger": "trig_room_10_2",
+     "spawns": [
+      "spawn_point_room10_7 npc_morbus agile 1",
+      "spawn_point_room10_8 npc_pirate nemedian_female 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_8_4",
+     "spawns": [
+      "spawn_point_room8_2 npc_morbus normal 1",
+      "spawn_point_room8_3 npc_morbus agile 1",
+      "spawn_point_room8_7 npc_pirate nemedian_male 1",
+      "spawn_point_room8_5 npc_pirate nemedian_female 1",
+      "spawn_point_room8_4 npc_morbus unstable 1",
+      "spawn_point_room8_1 npc_morbus normal 1"
+     ],
+     "clear": "room_8"
+    },
+    {
+     "trigger": "trig_room_8_1",
+     "spawns": [
+      "spawn_point_room8_6 npc_morbus normal 1"
+     ],
+     "clear": "room_8"
+    },
+    {
+     "trigger": "trig_room_8_1",
+     "spawns": [
+      "spawn_point_room8_8 npc_morbus agile 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_8_2",
+     "spawns": [
+      "spawn_point_room8_10 npc_morbus agile 1",
+      "spawn_point_room8_9 npc_pirate nemedian_male 1",
+      "spawn_point_room8_11 npc_pirate nemedian_female 1",
+      "spawn_point_room8_13 npc_morbus unstable 1",
+      "spawn_point_room8_12 npc_morbus normal 1"
+     ],
+     "clear": "room_8"
+    },
+    {
+     "trigger": "trig_room_8_3",
+     "spawns": [
+      "spawn_point_room8_15 npc_morbus normal 1",
+      "spawn_point_room8_16 npc_morbus agile 1",
+      "spawn_point_room8_14 npc_pirate nemedian_male 1"
+     ],
+     "clear": "room_8"
+    },
+    {
+     "trigger": "trig_room_8_3",
+     "spawns": [
+      "spawn_point_room8_17 npc_pirate nemedian_female 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_11_2",
+     "outputs": [
+      "command_1,command,force_start_touch trig_lock_w,0,-1",
+      "command_1,command,force_start_touch trig_lock_z,0,-1",
+      "command_1,command,force_start_touch trig_lock_x,0,-1",
+      "teleport2,Enable,0,0,-1",
+      "bgm_s3ep5_morbus,PlaySound,,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_room11_3 npc_morbus normal 1",
+      "spawn_point_room11_2 npc_morbus agile 1",
+      "spawn_point_room11_5 npc_pirate nemedian_male 1",
+      "spawn_point_room11_6 npc_morbus normal 1",
+      "spawn_point_room11_7 npc_morbus agile 1",
+      "spawn_point_room11_8 npc_morbus normal 1",
+      "spawn_point_room11_9 npc_morbus agile 1",
+      "spawn_point_room11_10 npc_pirate nemedian_male 1",
+      "spawn_point_room11_1 npc_morbus normal 1"
+     ],
+     "boss": {
+      "spawn": "spawn_point_room11_1 npc_morbus epidemia_uniq 1",
+      "drop_item": 1,
+      "outputs": [
+       "command_1,command,force_start_touch trig_lock_break_w,0,-1",
+       "command_1,command,force_start_touch trig_lock_break_z,0,-1",
+       "command_1,command,force_start_touch trig_lock_break_x,0,-1",
+       "bgm_s3ep5_morbus,StopSound,1,0,1"
+      ]
+     }
+    },
+    {
+     "trigger": "trig_way_5_1",
+     "spawns": [
+      "spawn_point_way_5_1 npc_attackdog infected 1",
+      "spawn_point_way_5_2 npc_morbus normal 1",
+      "spawn_point_way_5_3 npc_attackdog infected 1",
+      "spawn_point_way_5_4 npc_morbus normal 1"
+     ]
+    },
+    {
+     "trigger": "trig_bridge_random",
+     "spawns": [
+      "spawn_point_room9_2 npc_morbus normal 1",
+      "spawn_point_room9_1 npc_pirate nemedian_male 1",
+      "spawn_point_room9_5 npc_morbus agile 1",
+      "spawn_point_room9_4 npc_pirate nemedian_female 1",
+      "spawn_point_room9_3 npc_morbus normal 1"
+     ],
+     "clear": "room_9"
+    },
+    {
+     "trigger": "trig_room2_2_break",
+     "spawns": [
+      "spawn_point_room9_7 npc_morbus normal 1",
+      "spawn_point_room9_8 npc_morbus unstable 1",
+      "spawn_point_room9_9 npc_morbus agile 1",
+      "spawn_point_room9_13 npc_pirate nemedian_male 1",
+      "spawn_point_room9_12 npc_morbus strong 1",
+      "spawn_point_room9_11 npc_morbus normal 1",
+      "spawn_point_room9_10 npc_morbus unstable 1",
+      "spawn_point_room9_14 npc_morbus agile 1"
+     ],
+     "clear": "room_9"
+    },
+    {
+     "trigger": "trig_room2_2_break",
+     "spawns": [
+      "spawn_point_room9_6 npc_morbus agile 1"
+     ]
+    }
+   ],
+   "clear": {
+    "room_1": [
+     "command_1,command,force_start_touch trig_lock_break,0,-1"
+    ],
+    "room_4": [
+     "trig_door01,Enable,0,0,-1"
+    ],
+    "room_2": [
+     "trig_door02,Enable,0,0,-1"
+    ],
+    "room_3": [
+     "trig_door03,Enable,0,0,-1"
+    ],
+    "way_5": [
+     "command_1,command,force_start_touch trig_lock_break_f,0,-1"
+    ],
+    "way_6": [
+     "command_1,command,force_start_touch trig_lock_break_g,0,-1"
+    ],
+    "way_7": [
+     "command_1,command,force_start_touch trig_lock_break_e,0,-1"
+    ],
+    "room_10": [
+     "trig_door04,Enable,0,0,-1"
+    ],
+    "room_9": [
+     "trig_door05,Enable,0,0,-1"
+    ],
+    "room_8": [
+     "trig_door6,Enable,0,0,-1"
+    ]
+   }
+  },
+  {
+   "quest": "quest_s3_ep5_morbus_free_battle",
+   "sequence": 3,
+   "sector": 15013,
+   "bsp": "3_18",
+   "weight": 100,
+   "prop_items": [
+    6,
+    18
+   ],
+   "gold_total": 300,
+   "gold_per_prop": 11,
+   "_doc": "N95-8b, reconstruction (the client has no sectors), from the map of the 1.69: rooms, points and locks are its own. boss_spawn, trig_boss and lock e are the arena of Pestis, after the map's own scene (trig_pestis_start).",
+   "rooms": [
+    {
+     "trigger": "trig_room_1_1",
+     "outputs": [
+      "command_1,command,force_start_touch trig_lock,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_room1_2 npc_morbus normal 1",
+      "spawn_point_room1_1 npc_morbus agile 1"
+     ],
+     "clear": "room_1"
+    },
+    {
+     "trigger": "trig_room_1_2",
+     "spawns": [
+      "spawn_point_room1_5 npc_morbus normal 1",
+      "spawn_point_room1_6 npc_morbus normal 1",
+      "spawn_point_room1_4 npc_morbus agile 1"
+     ],
+     "clear": "room_1"
+    },
+    {
+     "trigger": "trig_room_1_2",
+     "spawns": [
+      "spawn_point_room1_3 npc_morbus agile 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_2_1",
+     "outputs": [
+      "command_1,command,force_start_touch trig_lock_a,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_room2_1 npc_morbus normal 1",
+      "spawn_point_room2_4 npc_morbus agile 1"
+     ],
+     "clear": "room_2"
+    },
+    {
+     "trigger": "trig_room_2_2",
+     "spawns": [
+      "spawn_point_room2_2 npc_pirate nemedian_male 1",
+      "spawn_point_room2_6 npc_morbus normal 1",
+      "spawn_point_room2_7 npc_morbus unstable 1",
+      "spawn_point_room2_8 npc_morbus normal 1",
+      "spawn_point_room2_11 npc_morbus agile 1",
+      "spawn_point_room2_9 npc_pirate nemedian_male 1",
+      "spawn_point_room2_10 npc_morbus normal 1",
+      "spawn_point_room2_12 npc_morbus unstable 1"
+     ],
+     "clear": "room_2"
+    },
+    {
+     "trigger": "trig_room_3_1",
+     "outputs": [
+      "command_1,command,force_start_touch trig_lock_b,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_room3_3 npc_morbus normal 1"
+     ],
+     "clear": "room_3"
+    },
+    {
+     "trigger": "trig_room_3_4",
+     "spawns": [
+      "spawn_point_room3_14 npc_pirate nemedian_male 1",
+      "spawn_point_room3_16 npc_pirate nemedian_female 1",
+      "spawn_point_room3_15 npc_morbus agile 1"
+     ],
+     "clear": "room_3"
+    },
+    {
+     "trigger": "trig_room_3_4",
+     "spawns": [
+      "spawn_point_room3_9 npc_morbus agile 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_3_3",
+     "spawns": [
+      "spawn_point_room3_1 npc_morbus normal 1",
+      "spawn_point_room3_12 npc_morbus mini 1",
+      "spawn_point_room3_11 npc_morbus normal 1",
+      "spawn_point_room3_10 npc_pirate nemedian_male 1",
+      "spawn_point_room3_13 npc_pirate nemedian_female 1"
+     ],
+     "clear": "room_3"
+    },
+    {
+     "trigger": "trig_room_3_2",
+     "spawns": [
+      "spawn_point_room3_6 npc_morbus agile 1",
+      "spawn_point_room3_4 npc_morbus normal 1",
+      "spawn_point_room3_7 npc_morbus mini 1",
+      "spawn_point_room3_0 npc_morbus normal 1",
+      "spawn_point_room3_5 npc_pirate nemedian_male 1",
+      "spawn_point_room3_2 npc_pirate nemedian_female 1"
+     ],
+     "clear": "room_3"
+    },
+    {
+     "trigger": "trig_room_3_2",
+     "spawns": [
+      "spawn_point_room3_8 npc_pirate nemedian_female 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_4_2",
+     "outputs": [
+      "command_1,command,force_start_touch trig_lock_c,0,-1"
+     ]
+    },
+    {
+     "trigger": "trig_room_4_3",
+     "spawns": [
+      "spawn_point_room4_2 npc_morbus normal 1",
+      "spawn_point_room4_1 npc_morbus agile 1",
+      "spawn_point_room4_3 npc_morbus unstable 1",
+      "spawn_point_room4_12 npc_pirate nemedian_male 1",
+      "spawn_point_room4_11 npc_morbus normal 1",
+      "spawn_point_room4_13 npc_pirate nemedian_female 1"
+     ],
+     "clear": "room_4"
+    },
+    {
+     "trigger": "trig_room_4_1",
+     "spawns": [
+      "spawn_point_room4_4 npc_morbus mini 1",
+      "spawn_point_room4_18 npc_morbus normal 1",
+      "spawn_point_room4_8 npc_morbus agile 4",
+      "spawn_point_room4_7 npc_morbus unstable 1",
+      "spawn_point_room4_14 npc_pirate nemedian_male 1",
+      "spawn_point_room4_17 npc_morbus normal 1",
+      "spawn_point_room4_5 npc_pirate nemedian_female 1",
+      "spawn_point_room4_16 npc_morbus mini 1"
+     ],
+     "clear": "room_4",
+     "boss": {
+      "spawn": "spawn_point_room4_8 npc_morbus epidemia_named 1",
+      "drop_item": 1
+     }
+    },
+    {
+     "trigger": "trig_room_5_1",
+     "outputs": [
+      "command_1,command,force_start_touch trig_lock_d,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_room5_6 npc_morbus normal 1"
+     ],
+     "clear": "room_5"
+    },
+    {
+     "trigger": "trig_room_5_2",
+     "spawns": [
+      "spawn_point_room5_1 npc_pirate nemedian_male 1",
+      "spawn_point_room5_4 npc_morbus agile 1",
+      "spawn_point_room5_5 npc_morbus normal 3",
+      "spawn_point_room5_7 npc_pirate nemedian_female 1",
+      "spawn_point_room5_13 npc_morbus unstable 1",
+      "spawn_point_room5_12 npc_morbus normal 1",
+      "spawn_point_room5_3 npc_morbus strong 1",
+      "spawn_point_room5_22 npc_morbus normal 1"
+     ],
+     "clear": "room_5"
+    },
+    {
+     "trigger": "trig_room_5_3",
+     "spawns": [
+      "spawn_point_room5_14 npc_pirate nemedian_male 1",
+      "spawn_point_room5_16 npc_morbus agile 1",
+      "spawn_point_room5_18 npc_morbus normal 1",
+      "spawn_point_room5_15 npc_pirate nemedian_female 1",
+      "spawn_point_room5_17 npc_morbus unstable 1",
+      "spawn_point_room5_20 npc_morbus normal 1",
+      "spawn_point_room5_19 npc_morbus strong 1"
+     ],
+     "clear": "room_5"
+    },
+    {
+     "trigger": "trig_way_1_1",
+     "spawns": [
+      "spawn_point_room1_7 npc_morbus agile 1",
+      "spawn_point_room1_8 npc_pirate nemedian_female 1",
+      "spawn_point_room1_9 npc_morbus agile 1",
+      "spawn_point_way1_3 npc_worm sperma 1",
+      "spawn_point_way1_1 npc_worm sperma 1"
+     ]
+    },
+    {
+     "trigger": "trig_way_1_2",
+     "spawns": [
+      "spawn_point_way1_5 npc_worm sperma 1",
+      "spawn_point_way1_2 npc_worm sperma 1",
+      "spawn_point_way1_4 npc_worm sperma 1"
+     ]
+    },
+    {
+     "trigger": "trig_boss",
+     "outputs": [
+      "command_1,command,force_start_touch trig_lock_e,0,-1",
+      "teleport3,Enable,0,0,-1",
+      "bgm_s3ep5_morbus,PlaySound,,0,-1"
+     ],
+     "boss": {
+      "spawn": "boss_spawn npc_morbus pestis 1",
+      "drop_item": 3,
+      "outputs": [
+       "bgm_s3ep5_morbus,StopSound,1,0,1"
+      ]
+     }
+    }
+   ],
+   "clear": {
+    "room_1": [
+     "command_1,command,force_start_touch trig_lock_break,0,-1"
+    ],
+    "room_2": [
+     "command_1,command,force_start_touch trig_lock_break_a,0,-1"
+    ],
+    "room_3": [
+     "command_1,command,force_start_touch trig_lock_break_b,0,-1"
+    ],
+    "room_4": [
+     "command_1,command,force_start_touch trig_lock_break_c,0,-1"
+    ],
+    "room_5": [
+     "command_1,command,force_start_touch trig_lock_break_d,0,-1"
+    ]
+   }
+  },
+  {
+   "quest": "quest_s3_ep5_01",
+   "sequence": 1,
+   "sector": 60511,
+   "bsp": "3_16",
+   "same_as": 15011
+  },
+  {
+   "quest": "quest_s3_ep5_02",
+   "sequence": 1,
+   "sector": 60521,
+   "bsp": "3_16",
+   "same_as": 15011
+  },
+  {
+   "quest": "quest_s3_ep5_02",
+   "sequence": 2,
+   "sector": 60522,
+   "bsp": "3_17",
+   "same_as": 15012
+  },
+  {
+   "quest": "quest_s3_ep5_03",
+   "sequence": 1,
+   "sector": 60531,
+   "bsp": "3_16",
+   "same_as": 15011
+  },
+  {
+   "quest": "quest_s3_ep5_03",
+   "sequence": 2,
+   "sector": 60532,
+   "bsp": "3_17",
+   "same_as": 15012
+  },
+  {
+   "quest": "quest_s3_ep5_03",
+   "sequence": 3,
+   "sector": 60533,
+   "bsp": "3_18",
+   "same_as": 15013
+  },
+  {
+   "quest": "quest_s3_ep4_04",
+   "sequence": 1,
+   "sector": 60441,
+   "bsp": "3_15",
+   "same_as": 14100,
+   "_doc": "The Lugh raid's sector of the 1.69, as its 60151 is the Regina's."
+  },
+  {
+   "quest": "quest_s3_ep5_04",
+   "sequence": 1,
+   "sector": 60541,
+   "bsp": "3_19",
+   "same_as": 15100,
+   "_doc": "The Eochaid raid's sector, as the 1.69's 60151 is the Regina's."
+  },
+  {
+   "quest": "quest_s3_ep6_rock_free_battle",
+   "sequence": 1,
+   "sector": 16051,
+   "bsp": "3_20e",
+   "weight": 100,
+   "prop_items": [
+    6,
+    18
+   ],
+   "gold_total": 300,
+   "gold_per_prop": 11,
+   "_doc": "N95-8c, reconstruction (the client has no sectors), from the NA map: rooms, points, doors and locks are its own; which maps a battle uses is ours (docs/future/na-content). The map draws one of three rooms (trigger_sector_move); each has its own way out.",
+   "rooms": [
+    {
+     "trigger": "trig_room_1",
+     "outputs": [
+      "bgm_s3ep5_morbus,PlaySound,,0,-1"
+     ]
+    },
+    {
+     "trigger": "trig_room_1_1",
+     "spawns": [
+      "spawn_point_room1_m2 npc_morbus normal 2/1",
+      "spawn_point_room1_m1 npc_kobold army_footman 2/1",
+      "spawn_point_room1_m8 npc_morbus agile 2/1",
+      "spawn_point_room1_m9 npc_morbus normal 2/1"
+     ],
+     "clear": "room_1"
+    },
+    {
+     "trigger": "trig_room_1_1",
+     "spawns": [
+      "spawn_point_room1_m3 npc_morbus agile 1",
+      "spawn_point_room1_m4 npc_kobold army_footman 1",
+      "spawn_point_room1_m7 npc_morbus agile 1",
+      "spawn_point_room1_m5 npc_kobold army_footman 1",
+      "spawn_point_room1_m6 npc_morbus agile 1"
+     ]
+    },
+    {
+     "trigger": "trig_room_2",
+     "spawns": [
+      "spawn_point_room2_m1 npc_morbus normal 2/1",
+      "spawn_point_room2_m6 npc_morbus unstable 2/1",
+      "spawn_point_room2_m2 npc_spider infected 2/1",
+      "spawn_point_room2_m4 npc_morbus normal 2/1",
+      "spawn_point_room2_m3 npc_morbus normal 2/1",
+      "spawn_point_room2_m7 npc_morbus unstable 2/1",
+      "spawn_point_room2_m5 npc_spider infected 2/1",
+      "spawn_point_room2_m8 npc_morbus normal 2/1"
+     ],
+     "clear": "room_2"
+    },
+    {
+     "trigger": "trig_room_4",
+     "spawns": [
+      "spawn_point_room4_m3 npc_morbus normal 2/1",
+      "spawn_point_room4_m2 npc_morbus agile 2/1",
+      "spawn_point_room4_m1 npc_morbus strong 1",
+      "spawn_point_room4_m5 npc_kobold army_footman 2/1",
+      "spawn_point_room4_m4 npc_morbus normal 2/1"
+     ]
+    }
+   ],
+   "clear": {
+    "room_1": [
+     "trig_room1_door1,Enable,0,0,-1"
+    ],
+    "room_2": [
+     "trig_door2,Enable,0,0,-1"
+    ]
+   }
+  },
+  {
+   "quest": "quest_s3_ep6_rock_free_battle",
+   "sequence": 2,
+   "sector": 16052,
+   "bsp": "3_20g",
+   "weight": 100,
+   "prop_items": [
+    6,
+    18
+   ],
+   "gold_total": 300,
+   "gold_per_prop": 11,
+   "_doc": "N95-8c, reconstruction (the client has no sectors), from the NA map: rooms, points, doors and locks are its own; which maps a battle uses is ours (docs/future/na-content). Starts in room 1; the map draws one of three rooms; the boss waits at the mboss point of room 5.",
+   "rooms": [
+    {
+     "trigger": "trig_room_1",
+     "outputs": [
+      "bgm_s3ep5_morbus,PlaySound,,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_room1_m4 npc_morbus normal 2/1",
+      "spawn_point_room1_m5 npc_kobold army_footman 2/1",
+      "spawn_point_room1_m1 npc_morbus agile 2/1",
+      "spawn_point_room1_m2 npc_morbus normal 2/1",
+      "spawn_point_room1_m3 npc_morbus normal 2/1",
+      "spawn_point_room1_m6 npc_kobold army_footman 2/1",
+      "spawn_point_room1_m7 npc_morbus agile 2/1"
+     ],
+     "clear": "room_1"
+    },
+    {
+     "trigger": "trig_room_1",
+     "spawns": [
+      "spawn_point_room1_m8 npc_morbus normal 2/1"
+     ]
+    },
+    {
+     "trigger": "trig_room_2",
+     "spawns": [
+      "spawn_point_room2_m1 npc_morbus normal 2/1",
+      "spawn_point_room2_m6 npc_morbus unstable 2/1",
+      "spawn_point_room2_m2 npc_spider infected 2/1",
+      "spawn_point_room2_m4 npc_morbus normal 2/1",
+      "spawn_point_room2_m3 npc_morbus normal 2/1",
+      "spawn_point_room2_m7 npc_morbus unstable 2/1",
+      "spawn_point_room2_m5 npc_spider infected 2/1",
+      "spawn_point_room2_m8 npc_morbus normal 2/1"
+     ]
+    },
+    {
+     "trigger": "trig_room_4",
+     "spawns": [
+      "spawn_point_room4_m3 npc_morbus normal 2/1",
+      "spawn_point_room4_m2 npc_morbus agile 2/1",
+      "spawn_point_room4_m1 npc_morbus strong 1",
+      "spawn_point_room4_m5 npc_kobold army_footman 2/1",
+      "spawn_point_room4_m4 npc_morbus normal 2/1"
+     ]
+    },
+    {
+     "trigger": "trig_room_5",
+     "spawns": [
+      "spawn_point_room5_m7 npc_morbus normal 2/1",
+      "spawn_point_room5_m5 npc_kobold army_footman 2/1",
+      "spawn_point_room5_m4 npc_morbus unstable 2/1",
+      "spawn_point_room5_m6 npc_morbus agile 2/1",
+      "spawn_point_room5_m8 npc_morbus normal 2/1",
+      "spawn_point_room5_m9 npc_kobold army_footman 2/1",
+      "spawn_point_room5_m2 npc_morbus unstable 2/1",
+      "spawn_point_room5_m1 npc_morbus agile 2/1",
+      "spawn_point_room5_m3 npc_morbus normal 2/1"
+     ],
+     "boss": {
+      "spawn": "spawn_point_room5_mboss npc_morbus rock 1",
+      "drop_item": 3,
+      "outputs": [
+       "bgm_s3ep5_morbus,StopSound,1,0,1"
+      ]
+     }
+    }
+   ],
+   "clear": {
+    "room_1": [
+     "trig_room1_door1,Enable,0,0,-1"
+    ]
+   }
+  },
+  {
+   "quest": "quest_s3_ep6_doctor_free_battle",
+   "sequence": 1,
+   "sector": 16081,
+   "bsp": "3_20f",
+   "weight": 100,
+   "prop_items": [
+    6,
+    18
+   ],
+   "gold_total": 300,
+   "gold_per_prop": 11,
+   "_doc": "N95-8c, reconstruction (the client has no sectors), from the NA map: rooms, points, doors and locks are its own; which maps a battle uses is ours (docs/future/na-content). Starts in room 5; the map draws one of three rooms.",
+   "rooms": [
+    {
+     "trigger": "trig_room_5",
+     "outputs": [
+      "bgm_s3ep5_morbus,PlaySound,,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_room5_m5 npc_morbus normal 2/1",
+      "spawn_point_room5_m4 npc_kobold army_footman 2/1",
+      "spawn_point_room5_m6 npc_morbus unstable 2/1",
+      "spawn_point_room5_m2 npc_morbus agile 2/1",
+      "spawn_point_room5_m1 npc_morbus normal 2/1",
+      "spawn_point_room5_m3 npc_kobold army_footman 2/1",
+      "spawn_point_room5_m7 npc_morbus unstable 2/1",
+      "spawn_point_room5_m9 npc_morbus agile 2/1",
+      "spawn_point_room5_m8 npc_morbus normal 2/1"
+     ],
+     "clear": "room_5"
+    },
+    {
+     "trigger": "trig_room_2",
+     "spawns": [
+      "spawn_point_room2_m1 npc_morbus normal 2/1",
+      "spawn_point_room2_m6 npc_morbus unstable 2/1",
+      "spawn_point_room2_m2 npc_spider infected 2/1",
+      "spawn_point_room2_m4 npc_morbus normal 2/1",
+      "spawn_point_room2_m3 npc_morbus normal 2/1",
+      "spawn_point_room2_m7 npc_morbus unstable 2/1",
+      "spawn_point_room2_m5 npc_spider infected 2/1",
+      "spawn_point_room2_m8 npc_morbus normal 2/1"
+     ]
+    },
+    {
+     "trigger": "trig_room_4",
+     "spawns": [
+      "spawn_point_room4_m3 npc_morbus normal 2/1",
+      "spawn_point_room4_m2 npc_morbus agile 2/1",
+      "spawn_point_room4_m1 npc_morbus strong 1",
+      "spawn_point_room4_m5 npc_kobold army_footman 2/1",
+      "spawn_point_room4_m4 npc_morbus normal 2/1"
+     ]
+    },
+    {
+     "trigger": "trig_room_1",
+     "spawns": [
+      "spawn_point_room1_m8 npc_kobold army_footman 2/1"
+     ],
+     "clear": "room_1"
+    },
+    {
+     "trigger": "trig_room_1",
+     "spawns": [
+      "spawn_point_room1_m4 npc_morbus normal 2/1",
+      "spawn_point_room1_m5 npc_kobold army_footman 2/1",
+      "spawn_point_room1_m1 npc_morbus agile 2/1",
+      "spawn_point_room1_m2 npc_morbus normal 2/1",
+      "spawn_point_room1_m3 npc_morbus normal 2/1",
+      "spawn_point_room1_m7 npc_morbus agile 2/1",
+      "spawn_point_room1_m6 npc_morbus normal 2/1"
+     ]
+    }
+   ],
+   "clear": {
+    "room_5": [
+     "trig_room5_door1,Enable,0,0,-1"
+    ],
+    "room_1": [
+     "trig_room1_door1,Enable,0,0,-1"
+    ]
+   }
+  },
+  {
+   "quest": "quest_s3_ep6_doctor_free_battle",
+   "sequence": 2,
+   "sector": 16082,
+   "bsp": "3_20g",
+   "weight": 100,
+   "prop_items": [
+    6,
+    18
+   ],
+   "gold_total": 300,
+   "gold_per_prop": 11,
+   "_doc": "N95-8c, reconstruction (the client has no sectors), from the NA map: rooms, points, doors and locks are its own; which maps a battle uses is ours (docs/future/na-content). Starts in room 1; the map draws one of three rooms; the boss waits at the mboss point of room 5.",
+   "rooms": [
+    {
+     "trigger": "trig_room_1",
+     "outputs": [
+      "bgm_s3ep5_morbus,PlaySound,,0,-1"
+     ],
+     "spawns": [
+      "spawn_point_room1_m4 npc_morbus normal 2/1",
+      "spawn_point_room1_m5 npc_kobold army_footman 2/1",
+      "spawn_point_room1_m1 npc_morbus agile 2/1",
+      "spawn_point_room1_m2 npc_morbus normal 2/1",
+      "spawn_point_room1_m3 npc_morbus normal 2/1",
+      "spawn_point_room1_m6 npc_kobold army_footman 2/1",
+      "spawn_point_room1_m7 npc_morbus agile 2/1"
+     ],
+     "clear": "room_1"
+    },
+    {
+     "trigger": "trig_room_1",
+     "spawns": [
+      "spawn_point_room1_m8 npc_morbus normal 2/1"
+     ]
+    },
+    {
+     "trigger": "trig_room_2",
+     "spawns": [
+      "spawn_point_room2_m1 npc_morbus normal 2/1",
+      "spawn_point_room2_m6 npc_morbus unstable 2/1",
+      "spawn_point_room2_m2 npc_spider infected 2/1",
+      "spawn_point_room2_m4 npc_morbus normal 2/1",
+      "spawn_point_room2_m3 npc_morbus normal 2/1",
+      "spawn_point_room2_m7 npc_morbus unstable 2/1",
+      "spawn_point_room2_m5 npc_spider infected 2/1",
+      "spawn_point_room2_m8 npc_morbus normal 2/1"
+     ]
+    },
+    {
+     "trigger": "trig_room_4",
+     "spawns": [
+      "spawn_point_room4_m3 npc_morbus normal 2/1",
+      "spawn_point_room4_m2 npc_morbus agile 2/1",
+      "spawn_point_room4_m1 npc_morbus strong 1",
+      "spawn_point_room4_m5 npc_kobold army_footman 2/1",
+      "spawn_point_room4_m4 npc_morbus normal 2/1"
+     ]
+    },
+    {
+     "trigger": "trig_room_5",
+     "spawns": [
+      "spawn_point_room5_m7 npc_morbus normal 2/1",
+      "spawn_point_room5_m5 npc_kobold army_footman 2/1",
+      "spawn_point_room5_m4 npc_morbus unstable 2/1",
+      "spawn_point_room5_m6 npc_morbus agile 2/1",
+      "spawn_point_room5_m8 npc_morbus normal 2/1",
+      "spawn_point_room5_m9 npc_kobold army_footman 2/1",
+      "spawn_point_room5_m2 npc_morbus unstable 2/1",
+      "spawn_point_room5_m1 npc_morbus agile 2/1",
+      "spawn_point_room5_m3 npc_morbus normal 2/1"
+     ],
+     "boss": {
+      "spawn": "spawn_point_room5_mboss npc_kobold doctor 1",
+      "drop_item": 3,
+      "outputs": [
+       "bgm_s3ep5_morbus,StopSound,1,0,1"
+      ]
+     }
+    }
+   ],
+   "clear": {
+    "room_1": [
+     "trig_room1_door1,Enable,0,0,-1"
+    ]
+   }
   }
  ],
  "drops": [
@@ -1814,13 +3547,75 @@
    "_doc": "The common monsters of the same battles: the list of the 1.69 Season 3 warrior (768, npc_woodenelf warrior) as it is.",
    "template": 768,
    "keep": "^(skillenhance_|enhance_stone_|skin_|cloth_)"
+  },
+  {
+   "monsters": [
+    801,
+    808,
+    809,
+    814,
+    816,
+    829,
+    830
+   ],
+   "_doc": "The bosses of the EP4 and EP5 battles (level 80): the list of the 1.69 Season 3 level-80 bosses (790, the same as 778 and 782), whole.",
+   "template": 790,
+   "keep": "."
+  },
+  {
+   "monsters": [
+    802,
+    805,
+    806,
+    807,
+    810,
+    811,
+    812,
+    813,
+    817,
+    818,
+    819,
+    820,
+    821,
+    822,
+    826
+   ],
+   "_doc": "The common monsters of the EP4 and EP5 battles without a list: the one of the 1.69 Season 3 warrior (768).",
+   "template": 768,
+   "keep": "."
+  },
+  {
+   "monsters": [
+    823,
+    824
+   ],
+   "_doc": "The small ones of the same battles: the list of the small colorful spider (789).",
+   "template": 789,
+   "keep": "."
+  },
+  {
+   "monsters": [
+    903,
+    905
+   ],
+   "_doc": "The bosses of the EP6 battles (level 83): the list of the 1.69 Season 3 bosses (790).",
+   "template": 790,
+   "keep": "."
+  },
+  {
+   "monsters": [
+    901
+   ],
+   "_doc": "The common monsters of the EP6 battles: the list of the 1.69 Season 3 warrior (768).",
+   "template": 768,
+   "keep": "."
   }
  ],
  "feature_rows": [
   {
    "Feature": "S3EP6_X1",
    "template": "S3EP4_X1",
-   "_doc": "the Abomination gear (N95-6b; EP6 quests stay out)"
+   "_doc": "the Abomination gear (N95-6b)"
   },
   {
    "Feature": "S3EP7_X1",
@@ -1831,6 +3626,11 @@
    "Feature": "S3EP7",
    "template": "S3EP4_X1",
    "_doc": "the free battles of Donegal (N95-7), on since their sectors exist; the value of the EP4 raid, as S3EP7_X1"
+  },
+  {
+   "Feature": "S3EP6",
+   "template": "S3EP4_X1",
+   "_doc": "the free battles of the caves of Berbhe (N95-8c), on since their sectors exist"
   }
  ],
  "_doc_shops": "Ferghus sells the 19 level-95 Dullahan weapons and shields at the 1.69 Price of the Lugh weapons (350000 gold) until Combine Craft (B3 item 5) exists (operator decision of 2026-12-19); after the lab rows of lab_content_additions.json. N95-6b: the Abomination weapons, shields and plate armour at the same price (no raid drops their parts).",
@@ -2466,5 +4266,5 @@
    "Feature": "S3EP6_X1"
   }
  ],
- "_doc_features": "The client enables a feature only below its CurrentVer (EN-EU-X-GM 3.09.00): the board kept Rohorrain Plains closed with the Eochaid raid on S3EP5_X1 = 3.09.00 while the Lugh raid (S3EP4_X1 = 3.04.01) opened (N95-2a, 2026-12-19); the server takes <=. S3EP5_X1 and S3EP7_X1 take the EP4 raid value; S3EP5 (EP5 free battles, no sectors) stays as the 1.69 has it."
+ "_doc_features": "The client enables a feature only below its CurrentVer (EN-EU-X-GM 3.09.00): the board kept Rohorrain Plains closed with the Eochaid raid on S3EP5_X1 = 3.09.00 while the Lugh raid (S3EP4_X1 = 3.04.01) opened (N95-2a, 2026-12-19); the server takes <=. S3EP5_X1 and S3EP7_X1 take the EP4 raid value; S3EP5 (the free battles of Ben Chenner) and S3EP6 take it too since their sectors exist (N95-8, 2026-12-23)."
 }

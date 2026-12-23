@@ -1,0 +1,1161 @@
+[
+ {
+  "quest": "quest_s3_ep6_captain_free_battle",
+  "sequence": 1,
+  "sector": 16011,
+  "bsp": "3_20a",
+  "weight": 100,
+  "prop_items": [
+   6,
+   18
+  ],
+  "gold_total": 300,
+  "gold_per_prop": 11,
+  "_doc": "N95-8c, waiting for the hook. The crossing after lock 1 needs the hook.",
+  "rooms": [
+   {
+    "trigger": "trig_room_1",
+    "outputs": [
+     "bgm_s3ep5_morbus,PlaySound,,0,-1"
+    ],
+    "spawns": [
+     "spawn_point_room1_m1 npc_kobold army_footman 2/1",
+     "spawn_point_room1_m2 npc_goblin army_spearman 2/1"
+    ],
+    "clear": "room_1"
+   },
+   {
+    "trigger": "trig_room_1_1",
+    "spawns": [
+     "spawn_point_room1_m3 npc_kobold army_footman 2/1",
+     "spawn_point_room1_m4 npc_kobold army_footman 2/1",
+     "spawn_point_room1_m5 npc_goblin army_spearman 2/1",
+     "spawn_point_room1_m6 npc_kobold army_footman 2/1",
+     "spawn_point_room1_m7 npc_kobold army_footman 2/1",
+     "spawn_point_room1_m8 npc_goblin army_spearman 2/1"
+    ],
+    "clear": "room_1"
+   },
+   {
+    "trigger": "trig_room_3",
+    "spawns": [
+     "spawn_point_room3_m6 npc_goblin army_spearman 2/1",
+     "spawn_point_room3_m5 npc_kobold army_footman 2/1",
+     "spawn_point_room3_m4 npc_kobold army_bowman 2/1",
+     "spawn_point_room3_m3 npc_kobold army_footman 2/1",
+     "spawn_point_room3_m2 npc_goblin army_spearman 2/1",
+     "spawn_point_room3_m1 npc_kobold army_footman 2/1"
+    ],
+    "clear": "room_1"
+   },
+   {
+    "trigger": "trig_room_2_1",
+    "outputs": [
+     "command1,command,force_start_touch trig_lock_1,0,-1"
+    ],
+    "spawns": [
+     "spawn_point_room2_m2 npc_kobold army_footman 2/1",
+     "spawn_point_room2_m1 npc_goblin army_spearman 2/1",
+     "spawn_point_room2_m3 npc_goblin army_musketeer 2/1",
+     "spawn_point_room2_m4 npc_kobold army_footman 2/1",
+     "spawn_point_room2_m8 npc_kobold army_footman 2/1",
+     "spawn_point_room2_m5 npc_goblin army_spearman 2/1"
+    ],
+    "clear": "room_2"
+   },
+   {
+    "trigger": "trig_room_2_1",
+    "spawns": [
+     "spawn_point_room2_m6 npc_kobold army_bowman 1",
+     "spawn_point_room2_m7 npc_kobold army_footman 1"
+    ]
+   },
+   {
+    "trigger": "trig_room_4_1",
+    "spawns": [
+     "spawn_point_room4_m1 npc_goblin army_spearman 2/1",
+     "spawn_point_room4_m2 npc_priest premo 1",
+     "spawn_point_room4_m3 npc_kobold army_footman 2/1",
+     "spawn_point_room4_m4 npc_kobold army_bowman 2/1",
+     "spawn_point_room4_m5 npc_goblin army_spearman 2/1"
+    ],
+    "clear": "room_4"
+   }
+  ],
+  "clear": {
+   "room_1": [
+    "trig_door_1,Enable,0,0,-1"
+   ],
+   "room_2": [
+    "command1,command,force_start_touch trig_lock_break_1,0,-1"
+   ],
+   "room_4": [
+    "trig_door_2,Enable,0,0,-1"
+   ]
+  }
+ },
+ {
+  "quest": "quest_s3_ep6_captain_free_battle",
+  "sequence": 2,
+  "sector": 16012,
+  "bsp": "3_20b",
+  "weight": 100,
+  "prop_items": [
+   6,
+   18
+  ],
+  "gold_total": 300,
+  "gold_per_prop": 11,
+  "_doc": "N95-8c, waiting for the hook. Rooms, points, doors and locks of the map.",
+  "rooms": [
+   {
+    "trigger": "trig_room_1",
+    "outputs": [
+     "command1,command,force_start_touch trig_lock_1,0,-1",
+     "bgm_s3ep5_morbus,PlaySound,,0,-1"
+    ],
+    "spawns": [
+     "spawn_point_room1_m1 npc_kobold army_footman 2/1",
+     "spawn_point_room1_m2 npc_goblin army_spearman 2/1"
+    ],
+    "clear": "room_1"
+   },
+   {
+    "trigger": "trig_room_1",
+    "spawns": [
+     "spawn_point_room1_m5 npc_kobold army_bowman 1",
+     "spawn_point_room1_m6 npc_kobold army_footman 1"
+    ]
+   },
+   {
+    "trigger": "trig_room_1_1",
+    "spawns": [
+     "spawn_point_room1_m4 npc_goblin army_spearman 1",
+     "spawn_point_room1_m3 npc_kobold army_footman 2/1",
+     "spawn_point_room1_m8 npc_kobold army_footman 2/1"
+    ]
+   },
+   {
+    "trigger": "trig_room_1_2",
+    "spawns": [
+     "spawn_point_room1_m7 npc_kobold army_bowman 1",
+     "spawn_point_room1_m9 npc_goblin army_spearman 2/1",
+     "spawn_point_room1_m10 npc_kobold army_footman 2/1"
+    ]
+   },
+   {
+    "trigger": "trig_room_2_1",
+    "spawns": [
+     "spawn_point_room2_m3 npc_kobold army_footman 2/1",
+     "spawn_point_room2_m1 npc_goblin army_spearman 2/1",
+     "spawn_point_room2_m5 npc_goblin army_musketeer 2/1",
+     "spawn_point_room2_m6 npc_kobold army_footman 2/1",
+     "spawn_point_room2_m2 npc_kobold army_footman 2/1",
+     "spawn_point_room2_m4 npc_goblin army_spearman 2/1"
+    ],
+    "clear": "room_2"
+   },
+   {
+    "trigger": "trig_room_2_1",
+    "spawns": [
+     "spawn_point_room2_m8 npc_kobold army_bowman 1",
+     "spawn_point_room2_m7 npc_kobold army_footman 1"
+    ]
+   },
+   {
+    "trigger": "trig_room_3",
+    "spawns": [
+     "spawn_point_room3_m4 npc_goblin army_spearman 2/1",
+     "spawn_point_room3_m3 npc_kobold army_footman 2/1"
+    ],
+    "clear": "room_3"
+   },
+   {
+    "trigger": "trig_room_3_1",
+    "spawns": [
+     "spawn_point_room3_m1 npc_kobold army_bowman 2/1",
+     "spawn_point_room3_m2 npc_kobold army_footman 2/1"
+    ],
+    "clear": "room_3"
+   }
+  ],
+  "clear": {
+   "room_1": [
+    "command1,command,force_start_touch trig_lock_break_1,0,-1"
+   ],
+   "room_2": [
+    "trig_wall_move,Enable,0,0,-1"
+   ],
+   "room_3": [
+    "trig_door_close1,Enable,0,0,-1"
+   ]
+  }
+ },
+ {
+  "quest": "quest_s3_ep6_captain_free_battle",
+  "sequence": 3,
+  "sector": 16013,
+  "bsp": "3_20c",
+  "weight": 100,
+  "prop_items": [
+   6,
+   18
+  ],
+  "gold_total": 300,
+  "gold_per_prop": 11,
+  "_doc": "N95-8c, waiting for the hook. Rooms, points, doors and locks of the map.",
+  "rooms": [
+   {
+    "trigger": "trig_room_1",
+    "spawns": [
+     "spawn_point_room1_M1 npc_kobold army_footman 3",
+     "spawn_point_room1_M2 npc_kobold army_bowman 1",
+     "spawn_point_room1_M3 npc_kobold army_footman 1"
+    ]
+   },
+   {
+    "trigger": "trig_room_1_1",
+    "spawns": [
+     "spawn_point_room1_M4 npc_goblin army_spearman 2"
+    ]
+   },
+   {
+    "trigger": "trig_room_2",
+    "spawns": [
+     "spawn_point_room2_M1 npc_kobold army_footman 2",
+     "spawn_point_room2_M4 npc_goblin army_spearman 2",
+     "spawn_point_room2_M3 npc_goblin army_musketeer 2/1",
+     "spawn_point_room2_M2 npc_kobold army_footman 2/1"
+    ],
+    "clear": "room_2"
+   },
+   {
+    "trigger": "trig_room_2_1",
+    "spawns": [
+     "spawn_point_room2_d1 npc_kobold army_footman 4",
+     "spawn_point_room2_M5 npc_goblin army_spearman 2",
+     "spawn_point_room2_M7 npc_goblin army_musketeer 2",
+     "spawn_point_room2_M6 npc_kobold army_footman 2/1",
+     "spawn_point_room2_M8 npc_kobold army_footman 2"
+    ],
+    "clear": "room_2"
+   },
+   {
+    "trigger": "trig_room_3",
+    "outputs": [
+     "bgm_boss,PlaySound,,0,-1"
+    ],
+    "spawns": [
+     "spawn_point_room3_M2 npc_goblin army_spearman 2/1",
+     "spawn_point_room3_M1 npc_kobold army_footman 2/1",
+     "spawn_point_room3_M3 npc_kobold army_bowman 2/1",
+     "spawn_point_room3_M6 npc_kobold army_footman 2/1",
+     "spawn_point_room3_M7 npc_goblin army_spearman 2/1",
+     "spawn_point_room3_M5 npc_kobold army_footman 2/1",
+     "spawn_point_room3_M4 npc_kobold army_bowman 2/1",
+     "spawn_point_room3_M8 npc_kobold army_footman 2",
+     "spawn_point_room3_M9 npc_goblin army_spearman 2"
+    ],
+    "boss": {
+     "spawn": "spawn_point_boss npc_goblin captain 1",
+     "drop_item": 3,
+     "outputs": [
+      "bgm_boss,StopSound,1,0,1"
+     ]
+    }
+   }
+  ],
+  "clear": {
+   "room_2": [
+    "trigger_door1,Enable,0,0,-1",
+    "effect_blue,TurnOn,,0,-1",
+    "command_server,command,force_start_touch trig_lock_break,0,-1"
+   ]
+  }
+ },
+ {
+  "quest": "quest_s3_ep6_spearman_free_battle",
+  "sequence": 1,
+  "sector": 16021,
+  "bsp": "3_20d",
+  "weight": 100,
+  "prop_items": [
+   6,
+   18
+  ],
+  "gold_total": 300,
+  "gold_per_prop": 11,
+  "_doc": "N95-8c, waiting for the hook. The bridge falls when room 1 is empty (trig_room1_bridge has no logic of its own in the map).",
+  "rooms": [
+   {
+    "trigger": "trig_room_1",
+    "spawns": [
+     "spawn_point_room1_D2 npc_kobold army_footman 2/1",
+     "spawn_point_room1_D3 npc_kobold army_bowman 1",
+     "spawn_point_room1_D1 npc_goblin army_spearman 2/1",
+     "spawn_point_room1_D7 npc_kobold army_footman 2/1",
+     "spawn_point_room1_D5 npc_kobold army_footman 2/1",
+     "spawn_point_room1_D6 npc_goblin army_spearman 2/1",
+     "spawn_point_room1_D4 npc_kobold army_footman 2/1"
+    ]
+   },
+   {
+    "trigger": "trig_room_2",
+    "spawns": [
+     "spawn_point_room1_m5 npc_kobold army_footman 2/1",
+     "spawn_point_room1_m3 npc_goblin army_spearman 2/1",
+     "spawn_point_room1_m1 npc_goblin army_musketeer 2/1",
+     "spawn_point_room1_m6 npc_kobold army_footman 2/1",
+     "spawn_point_room1_m4 npc_kobold army_footman 2/1",
+     "spawn_point_room1_m2 npc_goblin army_spearman 2/1",
+     "spawn_point_room1_m7 npc_goblin army_musketeer 2/1"
+    ],
+    "clear": "room_1"
+   },
+   {
+    "trigger": "trig_room_3",
+    "spawns": [
+     "spawn_point_room2_m1 npc_goblin army_spearman 2/1",
+     "spawn_point_room2_m2 npc_kobold army_footman 2/1",
+     "spawn_point_room2_m4 npc_kobold army_bowman 2/1",
+     "spawn_point_room2_m3 npc_kobold army_footman 2/1"
+    ],
+    "clear": "room_2"
+   },
+   {
+    "trigger": "trig_room_3_1",
+    "spawns": [
+     "spawn_point_room2_m5 npc_goblin army_spearman 2/1",
+     "spawn_point_room2_m6 npc_kobold army_footman 2/1",
+     "spawn_point_room2_m7 npc_kobold army_bowman 2/1"
+    ],
+    "clear": "room_2"
+   },
+   {
+    "trigger": "trig_room_3_1",
+    "spawns": [
+     "spawn_point_room2_m8 npc_kobold army_bowman 1"
+    ]
+   }
+  ],
+  "clear": {
+   "room_1": [
+    "room1_bridge2,SetParent,,0.6,-1",
+    "room1_ladder1,Enable,,0,-1",
+    "room1_ladder2,Enable,,0,-1",
+    "trigger_upstair1,Enable,,0,-1",
+    "move_room1_bridge2,Close,,0,-1",
+    "portal1,Enable,,0,-1",
+    "sound_wood_bridge1,PlaySound,,0,-1",
+    "sound_wood_bridge1,StopSound,,1.5,-1"
+   ],
+   "room_2": [
+    "move_room4_2,Open,,1.5,-1"
+   ]
+  }
+ },
+ {
+  "quest": "quest_s3_ep6_spearman_free_battle",
+  "sequence": 2,
+  "sector": 16022,
+  "bsp": "3_20i",
+  "weight": 100,
+  "prop_items": [
+   6,
+   18
+  ],
+  "gold_total": 300,
+  "gold_per_prop": 11,
+  "_doc": "N95-8c, waiting for the hook. The crossing needs the hook.",
+  "rooms": [
+   {
+    "trigger": "trig_room_1",
+    "spawns": [
+     "spawn_point_room1_M2 npc_kobold army_footman 2",
+     "spawn_point_room1_M3 npc_goblin army_spearman 2",
+     "spawn_point_room1_M1 npc_kobold army_footman 2/1",
+     "spawn_point_room1_M7 npc_goblin army_musketeer 2/1",
+     "spawn_point_room1_M6 npc_kobold army_footman 2/1"
+    ],
+    "clear": "room_1"
+   },
+   {
+    "trigger": "trig_room_1",
+    "spawns": [
+     "spawn_point_room1_M5 npc_kobold army_bowman 1"
+    ]
+   },
+   {
+    "trigger": "trig_room_2",
+    "outputs": [
+     "bgm_boss,PlaySound,,0,-1"
+    ],
+    "spawns": [
+     "spawn_point_room2_M4 npc_priest premo 1",
+     "spawn_point_room2_M2 npc_kobold army_footman 2",
+     "spawn_point_room2_M3 npc_goblin army_spearman 2",
+     "spawn_point_room2_M1 npc_kobold army_bowman 2/1"
+    ],
+    "boss": {
+     "spawn": "spawn_point_boss npc_goblin infectee_spearman 1",
+     "drop_item": 3,
+     "outputs": [
+      "bgm_boss,StopSound,1,0,1"
+     ]
+    }
+   },
+   {
+    "trigger": "trig_box_random",
+    "spawns": [
+     "spawn_point_room1_M8 npc_kobold army_bursterman 2/1",
+     "spawn_point_room1_M9 npc_kobold army_bursterman 2/1"
+    ]
+   }
+  ],
+  "clear": {
+   "room_1": [
+    "command4,command,force_start_touch trig_room2_door1,0,-1"
+   ]
+  }
+ },
+ {
+  "quest": "quest_s3_ep6_special_forces_free_battle",
+  "sequence": 1,
+  "sector": 16031,
+  "bsp": "3_20h",
+  "weight": 100,
+  "prop_items": [
+   6,
+   18
+  ],
+  "gold_total": 300,
+  "gold_per_prop": 11,
+  "_doc": "N95-8c, waiting for the hook. The falls have hook anchors.",
+  "rooms": [
+   {
+    "trigger": "trig_room_1",
+    "outputs": [
+     "bgm_s3ep5_morbus,PlaySound,,0,-1"
+    ]
+   },
+   {
+    "trigger": "trig_room_1_1",
+    "spawns": [
+     "spawn_point_room1_m3 npc_kobold army_footman 2/1",
+     "spawn_point_room1_m4 npc_goblin army_spearman 2/1",
+     "spawn_point_room1_m5 npc_kobold army_footman 2/1",
+     "spawn_point_room1_m6 npc_kobold army_footman 2/1",
+     "spawn_point_room1_m9 npc_goblin army_spearman 2/1",
+     "spawn_point_room1_m8 npc_kobold army_footman 2/1",
+     "spawn_point_room1_m7 npc_kobold army_footman 2/1",
+     "spawn_point_room1_m2 npc_goblin army_spearman 2/1",
+     "spawn_point_room1_m1 npc_kobold army_footman 2/1"
+    ],
+    "clear": "room_1"
+   },
+   {
+    "trigger": "trig_room_1_1",
+    "spawns": [
+     "spawn_point_room1_m12 npc_kobold army_bowman 1",
+     "spawn_point_room1_m11 npc_kobold army_footman 1",
+     "spawn_point_room1_m10 npc_goblin army_spearman 1",
+     "spawn_point_room1_m14 npc_kobold army_bowman 1",
+     "spawn_point_room1_m13 npc_kobold army_footman 1",
+     "spawn_point_room1_m15 npc_goblin army_spearman 1"
+    ]
+   },
+   {
+    "trigger": "trig_room_2",
+    "spawns": [
+     "spawn_point_room2_m4 npc_goblin army_spearman 2/1",
+     "spawn_point_room2_m5 npc_kobold army_footman 2/1",
+     "spawn_point_room2_m2 npc_priest premo 1",
+     "spawn_point_room2_m6 npc_goblin army_musketeer 2/1",
+     "spawn_point_room2_m3 npc_goblin army_spearman 2/1"
+    ],
+    "clear": "room_2",
+    "boss": {
+     "spawn": "spawn_point_room2_m1 npc_priest manes_named 1",
+     "drop_item": 1
+    }
+   }
+  ],
+  "clear": {
+   "room_1": [
+    "trig_door_1,Enable,0,0,-1"
+   ],
+   "room_2": [
+    "stair_open,Enable,0,0,-1"
+   ]
+  }
+ },
+ {
+  "quest": "quest_s3_ep6_special_forces_free_battle",
+  "sequence": 2,
+  "sector": 16032,
+  "bsp": "3_20c",
+  "weight": 100,
+  "prop_items": [
+   6,
+   18
+  ],
+  "gold_total": 300,
+  "gold_per_prop": 11,
+  "_doc": "N95-8c, waiting for the hook. Rooms, points, doors and locks of the map.",
+  "rooms": [
+   {
+    "trigger": "trig_room_1",
+    "spawns": [
+     "spawn_point_room1_M1 npc_kobold army_footman 3",
+     "spawn_point_room1_M2 npc_kobold army_bowman 1",
+     "spawn_point_room1_M3 npc_kobold army_footman 1"
+    ]
+   },
+   {
+    "trigger": "trig_room_1_1",
+    "spawns": [
+     "spawn_point_room1_M4 npc_goblin army_spearman 2"
+    ]
+   },
+   {
+    "trigger": "trig_room_2",
+    "spawns": [
+     "spawn_point_room2_M1 npc_kobold army_footman 2",
+     "spawn_point_room2_M4 npc_goblin army_spearman 2",
+     "spawn_point_room2_M3 npc_goblin army_musketeer 2/1",
+     "spawn_point_room2_M2 npc_kobold army_footman 2/1"
+    ],
+    "clear": "room_2"
+   },
+   {
+    "trigger": "trig_room_2_1",
+    "spawns": [
+     "spawn_point_room2_d1 npc_kobold army_footman 4",
+     "spawn_point_room2_M5 npc_goblin army_spearman 2",
+     "spawn_point_room2_M7 npc_goblin army_musketeer 2",
+     "spawn_point_room2_M6 npc_kobold army_footman 2/1",
+     "spawn_point_room2_M8 npc_kobold army_footman 2"
+    ],
+    "clear": "room_2"
+   },
+   {
+    "trigger": "trig_room_3",
+    "outputs": [
+     "bgm_boss,PlaySound,,0,-1"
+    ],
+    "spawns": [
+     "spawn_point_room3_M2 npc_goblin army_spearman 2/1",
+     "spawn_point_room3_M1 npc_kobold army_footman 2/1",
+     "spawn_point_room3_M3 npc_kobold army_bowman 2/1",
+     "spawn_point_room3_M6 npc_kobold army_footman 2/1",
+     "spawn_point_room3_M7 npc_goblin army_spearman 2/1",
+     "spawn_point_room3_M5 npc_kobold army_footman 2/1",
+     "spawn_point_room3_M4 npc_kobold army_bowman 2/1",
+     "spawn_point_room3_M8 npc_kobold army_footman 2",
+     "spawn_point_room3_M9 npc_goblin army_spearman 2"
+    ],
+    "boss": {
+     "spawn": "spawn_point_boss npc_goblin special_forces 1",
+     "drop_item": 3,
+     "outputs": [
+      "bgm_boss,StopSound,1,0,1"
+     ]
+    }
+   }
+  ],
+  "clear": {
+   "room_2": [
+    "trigger_door1,Enable,0,0,-1",
+    "effect_blue,TurnOn,,0,-1",
+    "command_server,command,force_start_touch trig_lock_break,0,-1"
+   ]
+  }
+ },
+ {
+  "quest": "quest_s3_ep6_cook_free_battle",
+  "sequence": 1,
+  "sector": 16041,
+  "bsp": "3_20i",
+  "weight": 100,
+  "prop_items": [
+   6,
+   18
+  ],
+  "gold_total": 300,
+  "gold_per_prop": 11,
+  "_doc": "N95-8c, waiting for the hook. The crossing needs the hook.",
+  "rooms": [
+   {
+    "trigger": "trig_room_1",
+    "spawns": [
+     "spawn_point_room1_M2 npc_kobold army_footman 2",
+     "spawn_point_room1_M3 npc_goblin army_spearman 2",
+     "spawn_point_room1_M1 npc_kobold army_footman 2/1",
+     "spawn_point_room1_M7 npc_goblin army_musketeer 2/1",
+     "spawn_point_room1_M6 npc_kobold army_footman 2/1"
+    ],
+    "clear": "room_1"
+   },
+   {
+    "trigger": "trig_room_1",
+    "spawns": [
+     "spawn_point_room1_M5 npc_kobold army_bowman 1"
+    ]
+   },
+   {
+    "trigger": "trig_room_2",
+    "spawns": [
+     "spawn_point_room2_M4 npc_priest premo 1",
+     "spawn_point_room2_M2 npc_kobold army_footman 2",
+     "spawn_point_room2_M3 npc_goblin army_spearman 2",
+     "spawn_point_room2_M1 npc_kobold army_bowman 2/1"
+    ],
+    "clear": "room_2"
+   },
+   {
+    "trigger": "trig_box_random",
+    "spawns": [
+     "spawn_point_room1_M8 npc_kobold army_bursterman 2/1",
+     "spawn_point_room1_M9 npc_kobold army_bursterman 2/1"
+    ]
+   }
+  ],
+  "clear": {
+   "room_1": [
+    "command4,command,force_start_touch trig_room2_door1,0,-1"
+   ],
+   "room_2": [
+    "command4,command,force_start_touch trig_room2_door2,0,-1"
+   ]
+  }
+ },
+ {
+  "quest": "quest_s3_ep6_cook_free_battle",
+  "sequence": 2,
+  "sector": 16042,
+  "bsp": "3_20j",
+  "weight": 100,
+  "prop_items": [
+   6,
+   18
+  ],
+  "gold_total": 300,
+  "gold_per_prop": 11,
+  "_doc": "N95-8c, waiting for the hook. The way out climbs with the hook.",
+  "rooms": [
+   {
+    "trigger": "trig_room_1",
+    "spawns": [
+     "spawn_point_room1_M1 npc_goblin army_spearman 2/1"
+    ],
+    "clear": "room_1"
+   },
+   {
+    "trigger": "trig_room_2",
+    "spawns": [
+     "spawn_point_room1_M3 npc_goblin army_spearman 2/1",
+     "spawn_point_room1_M2 npc_kobold army_footman 2/1",
+     "spawn_point_room1_M4 npc_goblin army_musketeer 2"
+    ],
+    "clear": "room_1"
+   },
+   {
+    "trigger": "trig_room3",
+    "outputs": [
+     "command4,command,force_start_touch trig_lock_2,0,-1"
+    ],
+    "spawns": [
+     "spawn_point_room3_M1 npc_goblin army_spearman 2/1"
+    ],
+    "clear": "room_3"
+   },
+   {
+    "trigger": "trig_room3_1",
+    "spawns": [
+     "spawn_point_room3_M5 npc_kobold army_footman 3",
+     "spawn_point_room3_M4 npc_priest encanto 1",
+     "spawn_point_room3_M2 npc_kobold army_footman 2/1",
+     "spawn_point_room3_M3 npc_kobold army_bowman 2"
+    ],
+    "clear": "room_3"
+   },
+   {
+    "trigger": "trig_room4",
+    "outputs": [
+     "bgm_boss,PlaySound,,0,-1"
+    ],
+    "spawns": [
+     "spawn_point_room4_M3 npc_kobold army_footman 2/1",
+     "spawn_point_room4_M2 npc_goblin army_spearman 2/1",
+     "spawn_point_room4_M5 npc_kobold army_bowman 2/1",
+     "spawn_point_room4_M6 npc_kobold army_bowman 1",
+     "spawn_point_room4_M1 npc_kobold army_footman 1",
+     "spawn_point_room4_M4 npc_goblin army_spearman 1"
+    ],
+    "boss": {
+     "spawn": "spawn_point_boss npc_kobold cook 1",
+     "drop_item": 3,
+     "outputs": [
+      "bgm_boss,StopSound,1,0,1"
+     ]
+    }
+   },
+   {
+    "trigger": "trig_room1_door1",
+    "spawns": [
+     "spawn_point_room2_M1 npc_kobold army_footman 3",
+     "spawn_point_room2_M2 npc_kobold army_bowman 2"
+    ]
+   }
+  ],
+  "clear": {
+   "room_1": [
+    "command4,command,force_start_touch trig_room1_door1,0,-1"
+   ],
+   "room_3": [
+    "command4,command,force_start_touch trig_lock_break_2,0,-1"
+   ]
+  }
+ },
+ {
+  "quest": "quest_s3_ep6_sixeye_free_battle",
+  "sequence": 1,
+  "sector": 16061,
+  "bsp": "3_20d",
+  "weight": 100,
+  "prop_items": [
+   6,
+   18
+  ],
+  "gold_total": 300,
+  "gold_per_prop": 11,
+  "_doc": "N95-8c, waiting for the hook. The bridge falls when room 1 is empty (trig_room1_bridge has no logic of its own in the map).",
+  "rooms": [
+   {
+    "trigger": "trig_room_1",
+    "spawns": [
+     "spawn_point_room1_D2 npc_kobold army_footman 2/1",
+     "spawn_point_room1_D3 npc_kobold army_bowman 1",
+     "spawn_point_room1_D1 npc_goblin army_spearman 2/1",
+     "spawn_point_room1_D7 npc_kobold army_footman 2/1",
+     "spawn_point_room1_D5 npc_kobold army_footman 2/1",
+     "spawn_point_room1_D6 npc_goblin army_spearman 2/1",
+     "spawn_point_room1_D4 npc_kobold army_footman 2/1"
+    ]
+   },
+   {
+    "trigger": "trig_room_2",
+    "spawns": [
+     "spawn_point_room1_m5 npc_kobold army_footman 2/1",
+     "spawn_point_room1_m3 npc_goblin army_spearman 2/1",
+     "spawn_point_room1_m1 npc_goblin army_musketeer 2/1",
+     "spawn_point_room1_m6 npc_kobold army_footman 2/1",
+     "spawn_point_room1_m4 npc_kobold army_footman 2/1",
+     "spawn_point_room1_m2 npc_goblin army_spearman 2/1",
+     "spawn_point_room1_m7 npc_goblin army_musketeer 2/1"
+    ],
+    "clear": "room_1"
+   },
+   {
+    "trigger": "trig_room_3",
+    "spawns": [
+     "spawn_point_room2_m1 npc_goblin army_spearman 2/1",
+     "spawn_point_room2_m2 npc_kobold army_footman 2/1",
+     "spawn_point_room2_m4 npc_kobold army_bowman 2/1",
+     "spawn_point_room2_m3 npc_kobold army_footman 2/1"
+    ],
+    "clear": "room_2"
+   },
+   {
+    "trigger": "trig_room_3_1",
+    "spawns": [
+     "spawn_point_room2_m5 npc_goblin army_spearman 2/1",
+     "spawn_point_room2_m6 npc_kobold army_footman 2/1",
+     "spawn_point_room2_m7 npc_kobold army_bowman 2/1"
+    ],
+    "clear": "room_2"
+   },
+   {
+    "trigger": "trig_room_3_1",
+    "spawns": [
+     "spawn_point_room2_m8 npc_kobold army_bowman 1"
+    ]
+   }
+  ],
+  "clear": {
+   "room_1": [
+    "room1_bridge2,SetParent,,0.6,-1",
+    "room1_ladder1,Enable,,0,-1",
+    "room1_ladder2,Enable,,0,-1",
+    "trigger_upstair1,Enable,,0,-1",
+    "move_room1_bridge2,Close,,0,-1",
+    "portal1,Enable,,0,-1",
+    "sound_wood_bridge1,PlaySound,,0,-1",
+    "sound_wood_bridge1,StopSound,,1.5,-1"
+   ],
+   "room_2": [
+    "move_room4_2,Open,,1.5,-1"
+   ]
+  }
+ },
+ {
+  "quest": "quest_s3_ep6_sixeye_free_battle",
+  "sequence": 2,
+  "sector": 16062,
+  "bsp": "3_20j",
+  "weight": 100,
+  "prop_items": [
+   6,
+   18
+  ],
+  "gold_total": 300,
+  "gold_per_prop": 11,
+  "_doc": "N95-8c, waiting for the hook. The way out climbs with the hook.",
+  "rooms": [
+   {
+    "trigger": "trig_room_1",
+    "spawns": [
+     "spawn_point_room1_M1 npc_goblin army_spearman 2/1"
+    ],
+    "clear": "room_1"
+   },
+   {
+    "trigger": "trig_room_2",
+    "spawns": [
+     "spawn_point_room1_M3 npc_goblin army_spearman 2/1",
+     "spawn_point_room1_M2 npc_kobold army_footman 2/1",
+     "spawn_point_room1_M4 npc_goblin army_musketeer 2"
+    ],
+    "clear": "room_1"
+   },
+   {
+    "trigger": "trig_room3",
+    "outputs": [
+     "command4,command,force_start_touch trig_lock_2,0,-1"
+    ],
+    "spawns": [
+     "spawn_point_room3_M1 npc_goblin army_spearman 2/1"
+    ],
+    "clear": "room_3"
+   },
+   {
+    "trigger": "trig_room3_1",
+    "spawns": [
+     "spawn_point_room3_M5 npc_kobold army_footman 3",
+     "spawn_point_room3_M4 npc_priest encanto 1",
+     "spawn_point_room3_M2 npc_kobold army_footman 2/1",
+     "spawn_point_room3_M3 npc_kobold army_bowman 2"
+    ],
+    "clear": "room_3"
+   },
+   {
+    "trigger": "trig_room4",
+    "outputs": [
+     "bgm_boss,PlaySound,,0,-1"
+    ],
+    "spawns": [
+     "spawn_point_room4_M3 npc_kobold army_footman 2/1",
+     "spawn_point_room4_M2 npc_goblin army_spearman 2/1",
+     "spawn_point_room4_M5 npc_kobold army_bowman 2/1",
+     "spawn_point_room4_M6 npc_kobold army_bowman 1",
+     "spawn_point_room4_M1 npc_kobold army_footman 1",
+     "spawn_point_room4_M4 npc_goblin army_spearman 1"
+    ],
+    "boss": {
+     "spawn": "spawn_point_boss npc_ogre sixeye 1",
+     "drop_item": 3,
+     "outputs": [
+      "bgm_boss,StopSound,1,0,1"
+     ]
+    }
+   },
+   {
+    "trigger": "trig_room1_door1",
+    "spawns": [
+     "spawn_point_room2_M1 npc_kobold army_footman 3",
+     "spawn_point_room2_M2 npc_kobold army_bowman 2"
+    ]
+   }
+  ],
+  "clear": {
+   "room_1": [
+    "command4,command,force_start_touch trig_room1_door1,0,-1"
+   ],
+   "room_3": [
+    "command4,command,force_start_touch trig_lock_break_2,0,-1"
+   ]
+  }
+ },
+ {
+  "quest": "quest_s3_ep6_furymace_free_battle",
+  "sequence": 1,
+  "sector": 16071,
+  "bsp": "3_20j",
+  "weight": 100,
+  "prop_items": [
+   6,
+   18
+  ],
+  "gold_total": 300,
+  "gold_per_prop": 11,
+  "_doc": "N95-8c, waiting for the hook. The way out climbs with the hook.",
+  "rooms": [
+   {
+    "trigger": "trig_room_1",
+    "spawns": [
+     "spawn_point_room1_M1 npc_goblin army_spearman 2/1"
+    ],
+    "clear": "room_1"
+   },
+   {
+    "trigger": "trig_room_2",
+    "spawns": [
+     "spawn_point_room1_M3 npc_goblin army_spearman 2/1",
+     "spawn_point_room1_M2 npc_kobold army_footman 2/1",
+     "spawn_point_room1_M4 npc_goblin army_musketeer 2"
+    ],
+    "clear": "room_1"
+   },
+   {
+    "trigger": "trig_room3",
+    "outputs": [
+     "command4,command,force_start_touch trig_lock_2,0,-1"
+    ],
+    "spawns": [
+     "spawn_point_room3_M1 npc_goblin army_spearman 2/1"
+    ],
+    "clear": "room_3"
+   },
+   {
+    "trigger": "trig_room3_1",
+    "spawns": [
+     "spawn_point_room3_M5 npc_kobold army_footman 3",
+     "spawn_point_room3_M4 npc_priest encanto 1",
+     "spawn_point_room3_M2 npc_kobold army_footman 2/1",
+     "spawn_point_room3_M3 npc_kobold army_bowman 2"
+    ],
+    "clear": "room_3"
+   },
+   {
+    "trigger": "trig_room4",
+    "spawns": [
+     "spawn_point_room4_M3 npc_kobold army_footman 2/1",
+     "spawn_point_room4_M2 npc_goblin army_spearman 2/1",
+     "spawn_point_room4_M5 npc_kobold army_bowman 2/1"
+    ],
+    "clear": "room_4"
+   },
+   {
+    "trigger": "trig_room4",
+    "spawns": [
+     "spawn_point_room4_M6 npc_kobold army_bowman 1",
+     "spawn_point_room4_M1 npc_kobold army_footman 1",
+     "spawn_point_room4_M4 npc_goblin army_spearman 1"
+    ]
+   },
+   {
+    "trigger": "trig_room1_door1",
+    "spawns": [
+     "spawn_point_room2_M1 npc_kobold army_footman 3",
+     "spawn_point_room2_M2 npc_kobold army_bowman 2"
+    ]
+   }
+  ],
+  "clear": {
+   "room_1": [
+    "command4,command,force_start_touch trig_room1_door1,0,-1"
+   ],
+   "room_3": [
+    "command4,command,force_start_touch trig_lock_break_2,0,-1"
+   ],
+   "room_4": [
+    "command4,command,force_start_touch door_open_portal,0,-1"
+   ]
+  }
+ },
+ {
+  "quest": "quest_s3_ep6_furymace_free_battle",
+  "sequence": 2,
+  "sector": 16072,
+  "bsp": "3_20k",
+  "weight": 100,
+  "prop_items": [
+   6,
+   18
+  ],
+  "gold_total": 300,
+  "gold_per_prop": 11,
+  "_doc": "N95-8c, waiting for the hook. Rooms, points, doors and locks of the map.",
+  "rooms": [
+   {
+    "trigger": "trig_room_1",
+    "spawns": [
+     "spawn_point_room1_M1 npc_morbus normal 2/1",
+     "spawn_point_room1_M3 npc_kobold army_footman 2/1",
+     "spawn_point_room1_M2 npc_priest premo 1"
+    ],
+    "clear": "room_1"
+   },
+   {
+    "trigger": "trig_room_1",
+    "spawns": [
+     "spawn_point_room1_M6 npc_morbus agile 1",
+     "spawn_point_room1_M5 npc_kobold army_footman 1",
+     "spawn_point_room1_M4 npc_morbus agile 1"
+    ]
+   },
+   {
+    "trigger": "trig_room_2",
+    "spawns": [
+     "spawn_point_room1_M8 npc_morbus normal 2/1",
+     "spawn_point_room1_M7 npc_morbus agile 1",
+     "spawn_point_room1_M9 npc_goblin army_spearman 2/1"
+    ]
+   },
+   {
+    "trigger": "trig_room_3",
+    "spawns": [
+     "spawn_point_room2_m2 npc_morbus normal 2/1",
+     "spawn_point_room2_m1 npc_goblin army_spearman 2/1"
+    ],
+    "clear": "room_2"
+   },
+   {
+    "trigger": "trig_room_3_1",
+    "spawns": [
+     "spawn_point_room2_m4 npc_priest premo 2",
+     "spawn_point_room2_m3 npc_morbus agile 2/1",
+     "spawn_point_room2_m5 npc_kobold army_footman 2/1"
+    ],
+    "clear": "room_2"
+   },
+   {
+    "trigger": "trig_room_3_2",
+    "spawns": [
+     "spawn_point_room2_m6 npc_morbus unstable 2/1",
+     "spawn_point_room2_m7 npc_morbus normal 2/1"
+    ],
+    "clear": "room_2",
+    "boss": {
+     "spawn": "spawn_point_room2_m8 npc_priest manes_named 1",
+     "drop_item": 1
+    }
+   },
+   {
+    "trigger": "trig_boss",
+    "outputs": [
+     "bgm_boss2,PlaySound,,0,-1"
+    ],
+    "boss": {
+     "spawn": "spawn_point_room3_boss npc_ogre infectee_furymace 1",
+     "drop_item": 3,
+     "outputs": [
+      "bgm_boss2,StopSound,1,0,1"
+     ]
+    }
+   }
+  ],
+  "clear": {
+   "room_1": [
+    "command_04,command,force_start_touch trig_door_room1,0,-1"
+   ],
+   "room_2": [
+    "command_04,command,force_start_touch trig_bridge_boss,0,-1"
+   ]
+  }
+ },
+ {
+  "quest": "quest_s3_ep6_habitant",
+  "sequence": 1,
+  "sector": 16100,
+  "bsp": "3_21",
+  "weight": 100,
+  "_doc": "N95-8c, waiting for the hook. trig_boss follows the map's own scene. The bell, the climb and the phase on ropes need the hook and the Abomination's own class: the sector is a draft.",
+  "entities": [
+   [
+    [
+     "classname",
+     "trigger_once"
+    ],
+    [
+     "targetname",
+     "trig_boss"
+    ],
+    [
+     "StartDisabled",
+     "0"
+    ],
+    [
+     "OnStartTouch",
+     "npc_boss,Enable,0,0,-1"
+    ],
+    [
+     "OnStartTouch",
+     "bgm_boss,PlaySound,,0,-1"
+    ]
+   ],
+   [
+    [
+     "classname",
+     "npc_template_maker"
+    ],
+    [
+     "targetname",
+     "npc_boss"
+    ],
+    [
+     "StartDisabled",
+     "1"
+    ],
+    [
+     "TemplateName",
+     "npc_habitant general"
+    ],
+    [
+     "DestinationGroup",
+     "boss_spawn"
+    ],
+    [
+     "MaxNPCCount",
+     "1"
+    ],
+    [
+     "MaxLiveChildren",
+     "1"
+    ],
+    [
+     "SpawnFrequency",
+     "0.8"
+    ],
+    [
+     "SpawnElite",
+     "0"
+    ],
+    [
+     "GroupNumber",
+     "0"
+    ],
+    [
+     "RespawnTime",
+     "300"
+    ],
+    [
+     "WakeUpDistance",
+     "1000"
+    ],
+    [
+     "WakeUpHeight",
+     "-1"
+    ],
+    [
+     "DropItem",
+     "4"
+    ],
+    [
+     "OnAllSpawnedDead",
+     "bgm_boss,StopSound,1,0,1"
+    ]
+   ]
+  ]
+ }
+]

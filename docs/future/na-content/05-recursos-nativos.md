@@ -1,0 +1,64 @@
+# Recursos nativos do NA que o 1.69 não tem
+
+Regra do operador (23/12/2026): um recurso que falta é **implementado**. Não se troca por teleporte, regra própria ou simplificação. Conteúdo que depende de um recurso ausente fica fora do ar até ele existir. Este arquivo é a lista do que falta, com a evidência, e do que já foi trocado por um substituto antes desta regra.
+
+Evidência: `client.dll` e `server.dll` x64 do NA (`.cache/bin_x64`), mapas e scripts do NA. Endereços do NA são RVA.
+
+## 1. Feitos
+
+| Recurso | Mapas | Como é no NA | No 1.69 |
+|---|---|---|---|
+| `cc_jumpable_set_client`/`cc_jumpable_set` (pular o vão correndo) | `3_20k` | marca no jogador (cliente `0xae5a20`, servidor `0x6cb390`); a condição de salto aceita a marca (`0x22faf0`, `0x262310`) e a decolagem a apaga (`AE_PLAYER_JUMP_STATUS_SET`) | `patch_na_map_commands.py`, nas duas DLLs |
+| `combat_status_update_trigger_disable`/`_reset` (salas sorteadas) | `3_20e`, `3_20f`, `3_20g` | um byte do objeto de estado de combate (`0xb34d50`, `0xb34d70`), lido por `trigger_sector_move` (`0xd00ccd`) | `patch_na_map_commands.py`, no `server.dll`; sem ele as três passagens sorteadas reabrem juntas |
+
+`point_teleport` existe nas duas versões: não falta nada.
+
+## 2. Gancho (`linkrope`) — aberto
+
+A arma de gancho com corda: o jogador recebe `linkrope` num gatilho do mapa, mira numa âncora e é puxado, ou balança e sobe.
+
+- **Mapas que usam** (`trigger_usable_hook`): `3_20a`, `3_20d`, `3_20h`, `3_20i`, `3_20j`, `3_21` (19 gatilhos, raid da Abominação), `3_22g`, `3_22g_night`, `3_24`, `3_24_ending`, `3_26c`, `3_26e`, `3_26g_02` a `_04`, `4_02`, `hw_s3_5`, `hw_s3c`. Ou seja: EP6, EP7 e episódios seguintes.
+- **Servidor** (a maior parte): arma `CWeaponLinkrope`, entidades `trigger_usable_hook`, `hook_anchor_prop` (com a entrada `Inactive`), condições `As_Cond_Rope_Fire` e `COND_LINKROPE_ACTIVATED`, eventos `AE_ATTACH_ROPE`, `AE_REMOVE_ROPE`, `AE_ROPEDASH_MOVE_SCALE`, comandos `ammo_linkrope_change_infinite`/`_original`, `fire_rope`, `falling_rope_reset`, `battle_rope_move`, `rope_falling_invincible`, `update_battle_subweapon_sync` (`0x6d1040`), `rope_air_speed`.
+- **Cliente**: `C_WeaponLinkrope` e o desenho da corda (`m_RopeLength`, `m_ropeEndEntity`, `m_ropeMoveSeqIndex`, `m_ropeMovingZVelcity`, `m_ropeTargetHeight`), que chegam por uma tabela de rede (`DT_WeaponLinkrope`) presente nas duas DLLs.
+- **Dados**: `scripts/weapon_linkrope.txt`, `scripts/actionstate/common_state_rope.txt`, animações de corda por personagem.
+- **1.69**: tem as atividades do gancho antigo (`ACT_HEROES_*_HOOK_*`, subarma `hookshot`), não a arma, nem as entidades, nem a tabela de rede.
+
+Não cabe num remendo de bytes como os da seção 1: são classes novas nas duas DLLs, com tabela de rede. O caminho é o fonte em C++ das DLLs (`client-native/`, outra sessão). Essa conversão cobre hoje só o `client.dll`; o gancho e a Abominação precisam também do `server.dll`, do NA e do 1.69.
+
+## 3. Abominação (`npc_habitant`) — aberta
+
+Raid `quest_s3_ep6_habitant`, mapa `3_21`. Precisa do gancho e de:
+
+- classe `CNPC_Habitant`/`C_NPC_Habitant` com tabela de rede (`DT_NPC_HABITANT`), agenda própria (`SCHED/TASK/COND_*_HABITANT_*`), controle de agarrão (`SnatchControllerHabitant`);
+- minijogo e câmera: `cc_habitant_minigame_start`/`_end`, `cl_habitant_cam_on`/`_off`, `habitant_key_input`;
+- mapa: `func_move_shuttle` (6), `trigger_aggro` (4), `title_habitant_rope_bell`, `title_habitant_rope_move` (12), `habitant_cocoon_break` (5), `habitant_battle_prepare`, `eventqueue_clear` (`0x602490`).
+
+## 4. O que cada batalha do EP6 espera
+
+| Batalha | Mapas | Situação |
+|---|---|---|
+| Rock | `3_20e`, `3_20g` | pronta |
+| Doctor | `3_20f`, `3_20g` | pronta |
+| Special Forces | `3_20h`, `3_20c` | gancho no `3_20h` |
+| Captain | `3_20a`, `3_20b`, `3_20c` | gancho no `3_20a` |
+| Spearman | `3_20d`, `3_20i` | gancho |
+| Cook | `3_20i`, `3_20j` | gancho |
+| Sixeye | `3_20d`, `3_20j` | gancho |
+| Furymace | `3_20j`, `3_20k` | gancho no `3_20j` (o salto do `3_20k` já existe) |
+| Raid da Abominação | `3_21` | gancho e `npc_habitant` |
+
+Os setores das seis batalhas que esperam e da raid já estão montados em `ep6-setores-em-espera.json` (mesmo formato do `stage_additions.json`), à espera do recurso. Os da raid são rascunho.
+
+## 5. Substitutos postos antes desta regra
+
+Estão no jogo e **não são** o comportamento do NA:
+
+| Onde | O que foi feito no lugar | O que seria o do NA |
+|---|---|---|
+| Eochaid, Morbus, Dullahan, Ghost, Death Freeze, Priest, Worm | classe `CNPC_NormalMonster` (`patch_npc_entities.py`) | a classe própria de cada um |
+| Infecção do Eochaid | ponto fraco quebrado por lança ou bomba (`eochaid_fixes.py`) | o gancho (`hookshot`) chama uma função da classe do chefe |
+| Bomba de alma do Dullahan | item próprio da família `sticky_bomb`; sem contador de acertos nem câmera do mundo espiritual (`dullahan_fixes.py`) | `spiritbomb`, com a mecânica nativa |
+| Cannon (`3_22g`) e Arcbard (`3_22g_night`), EP7 | jogadas sem o gancho; o gatilho que entrega `linkrope` não entrega nada | travessia com o gancho |
+| Mapas do EP4 | falta `creta_group_wake`; as Cretas de pedra ficam fora da contagem das salas | o grupo acorda pelo comando |
+
+Além disso, **todo** setor é reconstrução: o cliente do NA não traz a tabela `Sectors`.
