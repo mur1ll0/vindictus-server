@@ -7,12 +7,13 @@
 namespace rope {
 
 struct Movement {
-    // The five the server sends (DT_HeroesPlayer), with the names of the NA.
+    // What the server sends (DT_HeroesPlayer), with the names of the NA.
     bool moving = false;            // m_isRopeMoving
     bool continuing = false;        // m_isRopeMoveContinueState
     int sequence = -1;              // m_ropeMoveSeqIndex
     float speed_z = 0;              // m_ropeMovingZVelcity
     float target_height = 0;        // m_ropeTargetHeight
+    int sheet = 0;                  // m_polymorphSheet, not of the rope: which character of the story he is (polymorph.h)
     // Kept by each side.
     int last_sequence = -1;
     float leftover = 0;

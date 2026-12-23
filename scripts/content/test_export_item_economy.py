@@ -25,6 +25,10 @@ class ItemEconomyExportTests(unittest.TestCase):
             db.execute("INSERT INTO SetItemInfo VALUES('synthetic',NULL,'set_a'),('synthetic',NULL,'set_b')")
             db.execute('CREATE TABLE HotSpringPotionInfo(ItemClass TEXT,StatusEffect TEXT,Level INT,UntilEffectSec INT,BathTimeSec INT,OverlapMinSec INT,AllAnnounce INT,ShowName INT)')
             db.execute("INSERT INTO HotSpringPotionInfo VALUES('hotspring_powder_rose','hotspring_powder_rose',1,30,1800,60,0,1)")
+            db.execute('CREATE TABLE StatusEffectGroupInfo(Type TEXT,Level INT,IDTag TEXT)')
+            db.execute("INSERT INTO StatusEffectGroupInfo VALUES('npc_roleplay_ceara01',1,'npc_polymorph'),('soup',1,'soup')")
+            db.execute('CREATE TABLE FoodInfo(ItemClass TEXT,StatusEffect TEXT,Level INT,DurationSec INT,Sharing INT)')
+            db.execute("INSERT INTO FoodInfo VALUES('polymorph_ceara_s3ex01','npc_roleplay_ceara01',1,604800,0),('cooking_soup','soup',1,1800,1)")
             columns = {r[1] for r in db.execute('PRAGMA table_info(ItemClassInfo)')}
             for column in ('TradeRestirction', 'Bind', 'TradeOnBind'):
                 if column not in columns:
@@ -60,6 +64,7 @@ class ItemEconomyExportTests(unittest.TestCase):
         self.assertEqual((c['sort_order'], c['level'], c['inventory_filter'], c['set_id']), ('100.02', 7, 'GOODS', 'set_a'))
         self.assertEqual(p['hot_spring'], [dict(item_class='hotspring_powder_rose', status_effect='hotspring_powder_rose', level=1,
                                                 bath_time_sec=1800, overlap_min_sec=60, all_announce=0)])
+        self.assertEqual(p['polymorphs'], [dict(item_class='polymorph_ceara_s3ex01', status_effect='npc_roleplay_ceara01', level=1, duration_sec=604800)])
         self.assertEqual(c['trade_restriction'], 'ACCOUNTONLY')
         self.assertEqual([(m['mail_type'], m['sender'], m['system'], m['returnable'], m['arrive_in'], m['fee_for_item_express']) for m in p['mail_types']],
                          [(2, None, False, True, 60, 5), (9, 'SYSTEM', True, False, 0, 0)])

@@ -64,6 +64,17 @@ def read_package(database, config):
                                    level=integer(r['Level']), bath_time_sec=integer(r['BathTimeSec']),
                                    overlap_min_sec=integer(r['OverlapMinSec']), all_announce=integer(r['AllAnnounce'])))
             if len(hot_spring) > 1000: raise ValueError('Hot spring row bound')
+        # FoodInfo of the items that put a character's sheet on (HK12): their status effect is an `npc_polymorph`.
+        names = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type IN ('table','view')")}
+        polymorphs = []
+        if {'FoodInfo', 'StatusEffectGroupInfo'} <= names:
+            forms = {(r['Type'], r['Level']) for r in db.execute("Select Type, Level From [StatusEffectGroupInfo] Where IDTag='npc_polymorph'")}
+            for r in db.execute('Select * From [FoodInfo]') if forms else ():
+                if (r['StatusEffect'], r['Level']) in forms:
+                    if any(p['item_class'] == r['ItemClass'] for p in polymorphs): raise ValueError('Repeated polymorph item')
+                    polymorphs.append(dict(item_class=plain(r['ItemClass']), status_effect=plain(r['StatusEffect']),
+                                           level=integer(r['Level']), duration_sec=integer(r['DurationSec'])))
+            if len(polymorphs) > 100: raise ValueError('Polymorph item bound')
         # AlchemistBoxInfo box classes: their inner consumables are not migrated (refused).
         boxes = sorted({text(r['BoxItemClass']) or '' for r in db.execute('Select * From [AlchemistBoxInfo]')})
         # ItemContents.mailTypeDict (MailTypeInfo ToDictionary by MailType: a repeated type throws).
@@ -131,7 +142,7 @@ def read_package(database, config):
     m = catalog['manifest']
     package = {'format_version': 4, 'source': 'heroesContents.item-economy', 'alchemist_boxes': boxes,
                'manifest': dict(database_sha256=m['database_sha256'], config_sha256=m['config_sha256'], class_rows=len(rows)),
-               'classes': rows, 'hot_spring': hot_spring, 'mail_types': mail_types,
+               'classes': rows, 'hot_spring': hot_spring, 'polymorphs': polymorphs, 'mail_types': mail_types,
                'marketplace': marketplace, 'events': events, 'event_templates': templates,
                'event_packs': collabs.check_packs({e['key'] for e in events}),
                'guild_levels': guild_levels, 'guild_level_bonuses': guild_bonuses,

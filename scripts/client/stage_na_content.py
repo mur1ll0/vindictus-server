@@ -180,6 +180,18 @@ CONTENTS['s3-story'] = {
     'text': tuple(f'heroes_npc_{npc}' for npc in STORY_NPCS) + tuple(f'heroes_storyline_default_{npc}_xml_' for npc in STORY_NPCS)
             + ('storyitem_s3e0', 'questitem_s3e0', 'heroes_npc_kiahn', 'heroes_storyline_default_blank_xml_',
                'gameui_heroes_storylinelist_stage_berbe')}
+# The interlude between EP6 and EP7, lived as Ceara (BB-9). What the transformation needs (HK12, polymorph.cpp of both
+# DLLs): the sheet and the appearances it names, the status effect, the item with its icons, and what the client says.
+CONTENTS['s3-interlude'] = {
+    'keywords': (), 'maps': (), 'needles': ('npc_ceara',), 'shared': False,
+    'files': ('scripts/change_csf_info.txt', 'csf/npc_ceara.csf', 'csf/npc_ceara_battle.csf'),
+    'globs': ('models/player/fiona/npc_ceara_*',),
+    'scripts': ('scripts/status_effect.txt', 'scripts/player_costume.txt'),
+    'script_needles': {'scripts/status_effect.txt': ('"npc_polymorph"',),
+                       'scripts/player_costume.txt': ('models/player/fiona/npc_ceara_',)},
+    'text': ('gameui_heroes_must_use_polymorph_item_outdoor', 'gameui_heroes_cannot_use_polymorph_item_npctalk',
+             'gameui_heroes_inventory_dialog_use_item_statustoggle', 'gameui_heroes_cannot_launch_ship_during_polymorph',
+             'heroes_npc_ceara', 'heroes_npc_swordwind')}
 # Regular content without files: the 1.69 lines left in Korean, in the NA English (stage_text_repair).
 TEXT_REPAIR = 'na-text-repair'
 CONTENTS[TEXT_REPAIR] = {'keywords': (), 'maps': (), 'needles': ()}

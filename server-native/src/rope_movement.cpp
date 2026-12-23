@@ -1,5 +1,6 @@
 // The player on the rope: network fields of DT_HeroesPlayer and movement (NA server 1806809f0, 1802a8570, 1806be4d0...).
 #include "../include/entity169.h"
+#include "../include/polymorph_player.h"
 #include "../include/rope_player.h"
 
 namespace {
@@ -38,7 +39,7 @@ SERVER(4010cb60, void, __fastcall, (void* entity, void*, int type, int collide))
 SERVER(40028310, void*, __fastcall, (void* player, void*));                  // Entity it is attached to
 SERVER(405380a0, void*, __fastcall, (void* player, void*));                  // State of the actions
 SERVER(407e3240, const char*, __fastcall, (void* action, void*));            // Name of an action
-SERVER(408b7df0, int, __cdecl, (const char* a, const char* b));              // Compares ignoring the case
+SERVER(40994755, int, __cdecl, (const char* a, const char* b));              // Compares ignoring the case
 
 namespace rope {
 
@@ -83,7 +84,7 @@ void settle(void* player) {
     void* state = server_405380a0(player, nullptr);
     void* action = state ? field<void*>(state, 4) : nullptr;
     const char* name = action ? server_407e3240(action, nullptr) : nullptr;
-    if (!name || (server_408b7df0(name, "BattleIdle") && server_408b7df0(name, "BattleRun") && server_408b7df0(name, "SprintRun"))) return;
+    if (!name || (server_40994755(name, "BattleIdle") && server_40994755(name, "BattleRun") && server_40994755(name, "SprintRun"))) return;
     if (reset_weapon(player)) return;
     if (!server_40028310(player, nullptr)) server_4010cb60(player, nullptr, WALKING, 0);
     server_40552570(player, nullptr, false);
@@ -102,8 +103,10 @@ SERVER(40143ed0, void, __fastcall, (void* table, void*, void* props, int count, 
 SERVER_DATA(40e1d25c, unsigned char);  // The properties of DT_HeroesPlayer
 SERVER_DATA(40e1bb84, unsigned char);  // Its table
 SERVER_DATA(40cf9e04, const char*);    // Its name
-constexpr int PROPS = 0x89, PROP_BYTES = 0x4c, ADDED = 5;
+constexpr int PROPS = 0x89, PROP_BYTES = 0x4c, ADDED = 6;
 static unsigned char props[PROPS + ADDED][PROP_BYTES];
+
+static void __cdecl send_sheet(const void*, const void* player, const void*, void* out, int, int) { *static_cast<int*>(out) = polymorph::sheet_number(player); }
 
 ORIGINAL(40536780, int, __cdecl, (void));
 REPLACE(40536780, int, __cdecl, (void)) {
@@ -117,6 +120,7 @@ REPLACE(40536780, int, __cdecl, (void)) {
     server_401442a0(added[2], "m_isRopeMoveContinueState", 0, 1, 1, UNSIGNED, reinterpret_cast<void*>(send<&rope::Movement::continuing>));
     server_40143f90(added[3], "m_ropeMovingZVelcity", 0, 4, 32, 0, 0.0f, NO_LIMIT, reinterpret_cast<void*>(send<&rope::Movement::speed_z>));
     server_40143f90(added[4], "m_ropeTargetHeight", 0, 4, 32, 0, 0.0f, NO_LIMIT, reinterpret_cast<void*>(send<&rope::Movement::target_height>));
+    server_401442a0(added[5], "m_polymorphSheet", 0, 4, 32, 0, reinterpret_cast<void*>(send_sheet));
     server_40143ed0(&data_40e1bb84, nullptr, props, PROPS + ADDED, data_40cf9e04);
     return answer;
 }
@@ -125,6 +129,7 @@ REPLACE(40536780, int, __cdecl, (void)) {
 ORIGINAL(4055c5d0, void*, __fastcall, (void* self, void*));
 REPLACE(4055c5d0, void*, __fastcall, (void* self, void*)) {
     players.forget(self);
+    polymorph::forget(self);
     return original_4055c5d0(self, nullptr);
 }
 

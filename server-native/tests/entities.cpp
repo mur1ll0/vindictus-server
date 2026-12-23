@@ -100,8 +100,8 @@ static void rope_weapon() {
     check(sent && !std::strcmp(sent->name, "DT_WeaponLinkrope") && sent->count == 6, "network table of the rope");
     for (const char* name : {"baseclass", "m_hasNextAnchor", "m_isUseable", "m_isCancelEnable", "m_isDirect", "m_isAimDuring"}) check(property(sent, name) != nullptr, name);
     const Table* player = table_of("CHeroesPlayer");
-    check(player && player->count == 0x8e, "network table of the player");
-    for (const char* name : {"m_isRopeMoving", "m_ropeMoveSeqIndex", "m_isRopeMoveContinueState", "m_ropeMovingZVelcity", "m_ropeTargetHeight"}) check(property(player, name) != nullptr, name);
+    check(player && player->count == 0x8f, "network table of the player");
+    for (const char* name : {"m_isRopeMoving", "m_ropeMoveSeqIndex", "m_isRopeMoveContinueState", "m_ropeMovingZVelcity", "m_ropeTargetHeight", "m_polymorphSheet"}) check(property(player, name) != nullptr, name);
 
     unsigned char* kinds = at<unsigned char*(__cdecl*)()>(0x40740320)();
     const int kind = at<int(__fastcall*)(void*, void*, const char*)>(0x400c9720)(kinds, nullptr, "AMMO_TYPE_LINKROPE");
@@ -296,6 +296,7 @@ static void journey() {
 #include "eochaid.h"
 #include "sky_arrow.h"
 #include "infected.h"
+#include "polymorph.h"
 
 int main(int argc, char** argv) {
     if (argc != 3) return 2;
@@ -362,6 +363,8 @@ int main(int argc, char** argv) {
     std::fflush(stdout);
     dragon_of_the_cliff();
     rubble_from_the_sky();
+    std::fflush(stdout);
+    polymorph_effect();
     std::fflush(stdout);
     infected_ones();
     cretas();

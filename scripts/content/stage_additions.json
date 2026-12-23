@@ -7,6 +7,7 @@
   "S3EP6_X1",
   "S3EP7",
   "S3EP7_X1",
+  "S3EX1",
   "Miri"
  ],
  "feature_values": {
@@ -348,6 +349,16 @@
     421065
    ],
    "_doc": "Items the Season 3 storylines give, take or ask for (BB-5, BB-6; scripts/content/story_lines.py). The storylines themselves are built by that script. `titles`: the rewards of S3E06_S06, M11, M07, S08 and S3E07_M09."
+  },
+  {
+   "slug": "s3-interlude",
+   "quests": "(?!)",
+   "feature": "S3EX1",
+   "items": "^polymorph_ceara_s3ex01$",
+   "status_effects": [
+    "npc_roleplay_ceara01"
+   ],
+   "_doc": "The interlude between EP6 and EP7, lived as Ceara (BB-9): the item that puts her form on and takes it off, and its status effect."
   }
  ],
  "status_effects": [
@@ -4976,6 +4987,11 @@
    "Feature": "S3EP6",
    "template": "S3EP4_X1",
    "_doc": "the free battles of the caves of Berbhe (N95-8c), on since their sectors exist"
+  },
+  {
+   "Feature": "S3EX1",
+   "template": "S3EP4_X1",
+   "_doc": "the interlude between EP6 and EP7 (BB-9)"
   }
  ],
  "_doc_shops": "Ferghus sells the 19 level-95 Dullahan weapons and shields at the 1.69 Price of the Lugh weapons (350000 gold) until Combine Craft (B3 item 5) exists (operator decision of 2026-12-19); after the lab rows of lab_content_additions.json. N95-6b: the Abomination weapons, shields and plate armour at the same price (no raid drops their parts).",

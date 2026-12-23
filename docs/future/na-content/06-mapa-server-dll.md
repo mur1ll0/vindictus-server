@@ -321,7 +321,15 @@ Sem par: `1806c4d50`, `1806c4e50`, `1806c4f20`, `1806c5d80`, `1806c6300`, `1806a
 | Usar o item (`polymorph_*`) e desfazer | `180f78810`, `1814db7c0` | `3834df40`, `38317060` |
 | Recusas (dentro de prédio, conversa, exército real, objeto) | `180d6c250`, `180ee6b30`, `18072ef50` | faltam |
 
-O arquivo da ficha tem de estar igual no cliente e no servidor. Exigir a forma para zarpar é regra do nosso servidor de jogo, não da DLL (hipótese: os textos de recusa estão só no cliente).
+**Escrita em 23/12/2026 (HK12)**: `client-native/include/polymorph.h` (leitor da ficha, igual nas duas DLLs), `server-native/src/polymorph.cpp` e `client-native/src/polymorph.cpp`. Diferenças de forma, com o mesmo resultado:
+
+- O NA avisa o cliente pela variável `cl_polymorph_playerclass` e por uma mensagem. Aqui o número da ficha é um campo de rede do jogador (`m_polymorphSheet`, junto dos cinco da corda); a variável não é necessária, porque o estado vive na DLL.
+- O retrato da janela do personagem do 1.69 é o modelo desenhado ao vivo (`img://_rt_CharacterDialog`): mostra a Ceara sem retrato próprio (`c_info_ceara.tga` não entra).
+- O estado tem `ServerSide` 2: acaba quando o personagem sai do jogo.
+- Ficam de fora só as recusas de coisas que o 1.69 não tem: exército real, encantamento público, registro de bilhete e objeto interativo.
+- O 1.69 `408b7df0` procura um texto **dentro** de outro; a comparação sem diferenciar maiúsculas é `40994755` (cliente `38a5dfc6`). O HK2 usava a primeira para reconhecer as animações de batalha; corrigido junto.
+
+O arquivo da ficha tem de estar igual no cliente e no servidor. Exigir a forma para zarpar é regra do nosso servidor de jogo, não da DLL (os textos de recusa não têm quem os use no cliente do NA).
 
 ## 6. Chefes que hoje usam `CNPC_NormalMonster`
 
@@ -359,7 +367,7 @@ Todos derivam de `CHeroes_AI_BaseActor`. "Além do comum" é o código próprio 
 | 8 | Câmera presa ao modelo, leitura de tecla, interfaces do casulo e do minijogo | cliente | arquivos de interface | médio |
 | 9 | `SnatchControllerHabitant`, `CNPC_Habitant` e `C_NPC_Habitant` | as duas | 2, 7 e 8 | grande (cerca de 13 KB) |
 | | **Libera** a raid da Abominação | | | |
-| 10 | Ficha, objeto global e tipo de estado `polymorph_csf` | servidor | nada | médio |
+| 10 | Ficha, objeto global e tipo de estado `polymorph_csf` (10 a 12 **feitos**, HK12) | servidor | nada | médio |
 | 11 | Desvios de classe, visual, atributos e nascimento | servidor | 10 | médio, muitos pontos |
 | 12 | Aplicar no cliente, usar o item, recusas | cliente | 10 | médio |
 | | **Libera** o interlúdio da Ceara (falta ainda o conteúdo da seção 3b do documento 05) | | | |

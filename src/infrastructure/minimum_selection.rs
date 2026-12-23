@@ -89,6 +89,10 @@ pub async fn select(
     if row.try_get::<bool, _>("dirty")? || row.try_get::<bool, _>("is_connected")? {
         return traced("flags", Err(MinimumError::Conflict));
     }
+    if let Some(shop) = assets.cash_shop.as_ref() {
+        let contents = &shop.customize().status_effects;
+        super::minimum_status_effect::log_in(&mut tx, contents, cid).await?;
+    }
     // StatManager.CalculateBaseStat on load: the stored stats are a copy of the class stats of the
     // level plus the character's and the account's acquired titles, so another character of the
     // account acquiring a title changes them (C4 MI7: Murael and Tsuko were refused after DeliaLab

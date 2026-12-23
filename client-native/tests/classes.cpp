@@ -185,6 +185,7 @@ static int rope(unsigned char* dll, const Class* found) {
 #include "bone_scale.h"
 #include "texture_transition.h"
 #include "player_look.h"
+#include "polymorph.h"
 
 int main(int argc, char** argv) {
     if (argc != 3) return 2;
@@ -211,6 +212,7 @@ int main(int argc, char** argv) {
     wrong += bone_scale(dll);
     wrong += texture_transition(dll);
     wrong += player_look(dll);
+    wrong += polymorph_player(dll);
     std::printf("%d network classes, %d wrong\n", classes, wrong);
     return wrong != 0;
 }

@@ -1,5 +1,6 @@
 // The local player on the rope: network fields of DT_HeroesPlayer, predicted movement and camera (NA client 180aae..., 180ac4210).
 #include "../include/network169.h"
+#include "../include/polymorph_player.h"
 #include "../include/rope_movement.h"
 
 namespace {
@@ -30,7 +31,7 @@ CLIENT(380bcb00, void, __cdecl, (void* prop, const char* name, int offset, int s
 CLIENT(380bcb50, void, __cdecl, (void* prop, const char* name, int offset, int size, int flags, void* proxy));  // whole number
 CLIENT_DATA(38e80afc, unsigned char);  // The properties of DT_HeroesPlayer
 CLIENT_DATA(38e7ec5c, RecvTable);
-constexpr int PROPS = 0x87, PROP_BYTES = 0x3c, ADDED = 5;
+constexpr int PROPS = 0x87, PROP_BYTES = 0x3c, ADDED = 6;
 static unsigned char props[PROPS + ADDED][PROP_BYTES];
 
 ORIGINAL(386ffd90, int, __cdecl, (void));
@@ -43,6 +44,7 @@ REPLACE(386ffd90, int, __cdecl, (void)) {
     client_380bcb50(added[2], "m_isRopeMoveContinueState", 0, 1, 0, reinterpret_cast<void*>(receive<&rope::Movement::continuing>));
     client_380bcb00(added[3], "m_ropeMovingZVelcity", 0, 4, 0, reinterpret_cast<void*>(receive<&rope::Movement::speed_z>));
     client_380bcb00(added[4], "m_ropeTargetHeight", 0, 4, 0, reinterpret_cast<void*>(receive<&rope::Movement::target_height>));
+    client_380bcb50(added[5], "m_polymorphSheet", 0, 4, 0, reinterpret_cast<void*>(receive<&rope::Movement::sheet>));
     client_380bc7d0(&data_38e7ec5c, nullptr, props, PROPS + ADDED, "DT_HeroesPlayer");
     return answer;
 }
@@ -51,6 +53,7 @@ REPLACE(386ffd90, int, __cdecl, (void)) {
 ORIGINAL(38704200, void*, __fastcall, (void* self, void*));
 REPLACE(38704200, void*, __fastcall, (void* self, void*)) {
     players.forget(self);
+    polymorph::forget(self);
     return original_38704200(self, nullptr);
 }
 

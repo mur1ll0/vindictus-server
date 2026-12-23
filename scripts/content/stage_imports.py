@@ -74,6 +74,7 @@ KEYS = {
     'TitleGoalInfo': ('ID',),
     'TitleStatInfo': ('TitleID', 'Stat'),
     'StatusEffectGroupInfo': ('Type', 'Level'),  # what the blows of its monsters give (content `status_effects`)
+    'FoodInfo': ('ItemClass',),  # the status effect an item gives to who uses it (the transformation of S3EX01)
 }
 ITEM_TABLES = ('ItemClassInfo', 'EquipItemInfo')
 # Craft rows of a content's items (N95-6b): Combine Craft (the item and its parts), the craft-shop recipes
@@ -373,6 +374,9 @@ def select(na: sqlite3.Connection, base: sqlite3.Connection, content: dict, era_
         out['EquipItemInfo'] = (cols, _first_per_key(cols, [r for r in cursor.fetchall() if r[cols.index('ItemClass')] in chosen],
                                                      KEYS['EquipItemInfo'], era))
         out.update(set_rows(na, chosen, era))
+        cols, rows = _na_rows(na, 'FoodInfo', 'ItemClass', chosen)
+        if rows:
+            out['FoodInfo'] = (cols, rows)
         if content.get('crafts'):
             out.update(craft_rows(na, base, chosen, era))
     return out

@@ -434,6 +434,35 @@ pub async fn use_item(
                 Some((change, use_journal)),
             ));
         }
+        if let Some(form) = economy.polymorph(&class) {
+            // The transformation (NA, S3EX01): on, or off when it is on. The item stays.
+            let contents = &assets
+                .cash_shop
+                .as_ref()
+                .ok_or_else(fail)?
+                .customize()
+                .status_effects;
+            if !super::minimum_status_effect::remove(&mut tx, contents, cid, &form.status_effect)
+                .await?
+                && !super::minimum_status_effect::add(
+                    &mut tx,
+                    contents,
+                    cid,
+                    &form.status_effect,
+                    form.level,
+                    Some(form.duration_sec),
+                )
+                .await?
+            {
+                return Err(fail());
+            }
+            let packets = vec![
+                use_ok(&class)?,
+                super::minimum_status_effect::updated_packet(&mut tx, contents, cid).await?,
+            ];
+            tx.commit().await?;
+            return Ok((Outcome::Applied(packets), None));
+        }
         if let Some(suffix) = class.strip_prefix("questscroll2_") {
             // QuestImpl.GiveQuest($"quest_{suffix}", reveal): the item is not consumed.
             let packets =

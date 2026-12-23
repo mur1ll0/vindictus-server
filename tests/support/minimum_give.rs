@@ -158,6 +158,11 @@ fn assets_market(
     } else {
         Vec::new()
     };
+    let polymorphs: Vec<Value> = if scroll_class.starts_with("polymorph_") {
+        vec![json!({"item_class":scroll_class,"status_effect":"npc_roleplay_ceara01","level":1,"duration_sec":604800})]
+    } else {
+        Vec::new()
+    };
     // A pet_create_ row-3 class is the item of pet type 518 (ItemContents pet tables).
     let pets = scroll_class
         .starts_with("pet_create_")
@@ -176,7 +181,7 @@ fn assets_market(
         let feature = |k: &str, v: Option<&str>| json!({"key":k,"value":v});
         marketplace = json!({"features":[feature("CurrentVer",Some("3.09.00")),feature("MoneyLimitToTradeItem",Some("100000000")),feature("TradeRegisterFee",Some("300")),feature("UseTradePriceLimit",Some("2.02.03")),feature("UseTradePriceLimitPercentage",Some("200")),feature("PremiumTradeTicket",Some("2.02.15")),feature("ItemPriceInfoInItemSlot",Some("1")),feature("ItemPriceInfoInService",None),feature("LevelLimitToTradeItem",Some("11=dye_.*|life_potion_plus_cash_lvl1"))],"trade_limits":[{"item_class":scroll_class,"max_limit_value":700}]});
     }
-    let economy = json!({"format_version":4,"source":"heroesContents.item-economy","alchemist_boxes":[],"manifest":{"database_sha256":"a".repeat(64),"config_sha256":"b".repeat(64),"class_rows":rows.len()},"classes":rows,"hot_spring":hot_spring,"pets":pets,"mail_types":mail_types,"marketplace":marketplace});
+    let economy = json!({"format_version":4,"source":"heroesContents.item-economy","alchemist_boxes":[],"manifest":{"database_sha256":"a".repeat(64),"config_sha256":"b".repeat(64),"class_rows":rows.len()},"classes":rows,"hot_spring":hot_spring,"polymorphs":polymorphs,"pets":pets,"mail_types":mail_types,"marketplace":marketplace});
     Assets::from_parts(Parts {
         initializer: super::fiona_inventory_delivery::profile(false),
         catalog: item_catalog::read_package(serde_json::to_vec(&catalog).unwrap().as_slice())
@@ -7759,6 +7764,115 @@ async fn minimum_hot_spring_potion_sets_the_channel_buff_and_gives_its_effect() 
     assert_eq!(stored, 1);
     // A class without a buff in the town gives nothing.
     assert!(effect("hotspring_powder_honey").await.is_empty());
+    cleanup_game_pool(a, p, s).await;
+}
+/// HK12: the item of the interlude puts Ceara's form on and takes it off, is never spent, and the
+/// form (DeleteOnLogOut) is gone at the next entry into the game.
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL"]
+async fn minimum_use_puts_a_form_on_and_off_and_keeps_the_item() {
+    use vindictus_server::{
+        domain::character_stats::Arithmetic,
+        infrastructure::{
+            cash_shop, character_lobby::QueryConfig, minimum_item_logs, minimum_selection,
+            minimum_use,
+        },
+        protocol::inventory::{Kind, Message, UseItem, decode},
+    };
+    let (a, p, s) = isolated_game_pool().await;
+    minimum_character::setup(&p).await;
+    minimum_character::initialize(&p).await.unwrap();
+    let owner = super::initial_inventory::key();
+    let class = "polymorph_ceara_s3ex01";
+    let form = "npc_roleplay_ceara01";
+    let profile = json!({"format_version":7,"source":"heroesContents.cash-shop","daily_items":[],"without_contents":[],"value_products":[],
+        "status_effects":[{"type":form,"level":1,"abs_level":1,"id_tag":"npc_polymorph","duration":-1,"combat_count":-1,"kind":"DeleteOnLogOut","stat_adder":[]}],
+        "database_sha256":"a".repeat(64),"config_sha256":"b".repeat(64),"localized_sha256":"c".repeat(64),"names":[null,null,null,null],
+        "root_category":105,"categories":[null,"CASHITEM",null,null],"default_price":500,"prices":[],
+        "customize_items":[],"customize_prices":[],"customize_coupons":[],"customize_colors":[],"tir_ignored":[],"class_restrictions":[2047,2047,2047,2047],
+        "features":[{"key":"LanguageTag","value":"en-EU"}]});
+    let assets = assets_with_classes(0, 1, 0, None, class, 1)
+        .with_cash_shop(
+            cash_shop::Profile::read(serde_json::to_vec(&profile).unwrap().as_slice()).unwrap(),
+        )
+        .unwrap();
+    minimum_give::lab_grant(&p, &assets, Some(1), class, 1, 9)
+        .await
+        .unwrap()
+        .unwrap();
+    let select = || async {
+        let config = QueryConfig {
+            max_free: 5,
+            care_clock: None,
+        };
+        minimum_selection::select(&p, &owner, &assets, 0, config, Arithmetic::FrameworkX64)
+            .await
+            .unwrap()
+    };
+    let items = || async {
+        sqlx::query_as::<_, (i64, i32)>(
+            "SELECT id,count FROM game_items WHERE item_class_utf16=$1",
+        )
+        .bind(utf16(class))
+        .fetch_one(&p)
+        .await
+        .unwrap()
+    };
+    let stored = || async {
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM game_status_effects WHERE cid=1")
+            .fetch_one(&p)
+            .await
+            .unwrap()
+    };
+    select().await;
+    let before = items().await;
+    let used = || async {
+        let log = minimum_item_logs::Context {
+            flags: minimum_item_logs::flags(&assets).unwrap(),
+            civil_offset_seconds: 0,
+        };
+        let request = UseItem {
+            item_id: before.0,
+            target_item_id: -1,
+        };
+        let outcome = minimum_use::use_item(
+            &p,
+            &owner,
+            &assets,
+            1,
+            request,
+            log,
+            growth(),
+            &[],
+            Vec::new(),
+        );
+        let minimum_use::Outcome::Applied(packets) = outcome.await.unwrap() else {
+            panic!("the item applies");
+        };
+        assert_eq!(packets[0].category, Kind::UseInventoryItemOk.category());
+        match decode(
+            Kind::StatusEffectUpdated,
+            &packets[1].body,
+            DEFAULT_MAX_BODY,
+        ) {
+            Ok(Some(Message::StatusEffectUpdated(m))) => m.status_effects.unwrap(),
+            _ => panic!("the effects are announced"),
+        }
+    };
+    let on = used().await;
+    assert_eq!(on.len(), 1);
+    let effect = on[0].as_ref().unwrap();
+    assert_eq!((effect.kind.as_deref(), effect.level), (Some(form), 1));
+    assert!((604_790..=604_800).contains(&effect.remain_time));
+    assert!(used().await.is_empty());
+    assert_eq!(used().await.len(), 1);
+    assert_eq!((items().await, stored().await), (before, 1));
+    sqlx::query("UPDATE game_character_info SET is_connected=false WHERE id=1")
+        .execute(&p)
+        .await
+        .unwrap();
+    select().await;
+    assert_eq!(stored().await, 0);
     cleanup_game_pool(a, p, s).await;
 }
 /// B4.3b: the panel's item and cash changes use the game's planner, keep the audit in the

@@ -4738,3 +4738,11 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: N95-2d, N95-3s, N95-3t e BB-4 a BB-8 pendentes no operador.
 - Commits: este.
 - Pendente / próxima ação: transformação em NPC (HK12) e o interlúdio `S3EX01`.
+
+## 2026-12-23 — HK12: transformação em NPC (Ceara), como no NA
+- Feito: C++ das duas DLLs (`client-native/src/polymorph.cpp`, `server-native/src/polymorph.cpp`, campo de rede `m_polymorphSheet` nas classes de `rope_movement`): visual, nome, nível, atributos, habilidades, atalhos, voz e recusas da ficha `csf`; conteúdo novo `s3-interlude` (item `polymorph_ceara_s3ex01`, estado `npc_roleplay_ceara01`, ficha e modelos, textos; tabela `FoodInfo` em `stage_imports.py`); `item-economy` com a lista `polymorphs`; Rust: usar o item liga e desliga a forma sem gastá-lo, e estados `DeleteOnLogOut` valem até sair do jogo (`minimum_use.rs`, `minimum_status_effect.rs`, `minimum_selection.rs`).
+- Corrigido no caminho: a comparação de nomes do HK2 usava `408b7df0`, que procura um texto dentro do outro; agora `40994755`. A classe do jogador é escolhida em `4055a270`, porque `4055a190` já é alterada por `patch_class_routing.py`.
+- Verificação: C++ do servidor 761 verificações, 0 erros; do cliente 342 classes de rede, 0 erros; Python 77 testes OK; PostgreSQL 21 testes focados OK; preparação do conteúdo com `audit_monsters.py` vazio (o NA também não tem `glint.vmt`). DLLs: `client.dll` `dda1d514347af9a3`, `server.dll` `3f840101d936a303`. Logs em `.cache/verification/hk12`.
+- Cliente: BB-9 (novo) em `docs/client-tests/BB-berbhe.md`; nada disto foi visto no cliente real.
+- Commits: este.
+- Pendente / próxima ação: interlúdio `S3EX01` (BB-10) e publicar os dois juntos no laboratório.

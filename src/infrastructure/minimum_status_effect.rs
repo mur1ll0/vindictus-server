@@ -78,7 +78,7 @@ async fn load_dropping(
             other = true;
             continue;
         };
-        if !matches!(info.kind, Kind::UseExpireTime | Kind::UseRemainTime) {
+        if info.kind == Kind::Client {
             dropped.push(row_id);
             dropped_infos.push(info.clone());
             continue;
@@ -113,6 +113,26 @@ async fn load_dropping(
             .await?;
     }
     Ok((active, other, dropped_infos))
+}
+
+/// A DeleteOnLogOut effect lives as long as its session. Its row is there for the operations
+/// of that session (battle entry, expiry); the next entry into the game finds none.
+pub(super) async fn log_in(
+    tx: &mut Transaction<'_, Postgres>,
+    contents: &Contents,
+    cid: i64,
+) -> Result<(), MinimumError> {
+    let names: Vec<Vec<u8>> = contents
+        .infos()
+        .filter(|i| i.kind == Kind::DeleteOnLogOut)
+        .map(|i| utf16(&i.type_name))
+        .collect();
+    sqlx::query("DELETE FROM game_status_effects WHERE cid=$1 AND type_utf16=ANY($2)")
+        .bind(cid)
+        .bind(&names)
+        .execute(&mut **tx)
+        .await?;
+    Ok(())
 }
 
 /// Time until the next stored effect expires (the RemoveScheduleID of its ExpireTime).
@@ -197,10 +217,6 @@ pub(super) async fn add(
     // StatusEffectData.New: a non-positive duration other than -1 fails.
     if duration <= 0 && duration != -1 {
         return Ok(false);
-    }
-    // DeleteOnLogOut effects have no row and live only in the session (not migrated).
-    if info.kind == Kind::DeleteOnLogOut {
-        return Err(fail());
     }
     if !removed.is_empty() {
         sqlx::query("DELETE FROM game_status_effects WHERE cid=$1 AND row_id=ANY($2)")

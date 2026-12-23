@@ -256,3 +256,26 @@ Limite conhecido: sem música própria (o arquivo não está na nossa extração
 Relato: em que momento (cena, casulo, gancho, agarrão, fim), captura e a hora. Se o jogo cair, diga só o último momento visto.
 
 Resultado: pendente.
+
+## BB-9 — Transformação na Ceara
+
+**O que mudou (HK12, 23/12/2026):** o item `Transformation: Ceara` existe e troca o personagem pela Ceara, como no NA: visual, nome, guilda, nível 90, atributos, habilidades e atalhos dela. É o que a história entre o EP6 e o EP7 pede.
+
+Pré-condição: nenhuma batalha em andamento. O item vem da história (BB-10); para testar só isto, entregue `polymorph_ceara_s3ex01` pelo painel.
+
+1. Na rua de Colhen, abrir a aba dos itens de história e usar o item.
+2. Abrir a janela do personagem, a de habilidades e olhar a barra de atalhos.
+3. Entrar num prédio e tentar usar o item; depois conversar com um NPC e tentar de novo.
+4. Usar o item outra vez na rua e responder à pergunta.
+5. Transformar de novo, sair para a tela de personagens e voltar.
+
+- [ ] Vira a Ceara (rosto, cabelo, armadura, espada e escudo) e aparece o ícone do estado.
+- [ ] Sobre a cabeça e na janela: `Ceara`, `Crimson Blades`, nível 90; a imagem da janela é a dela.
+- [ ] Atalhos: três golpes da Fiona e a poção; na cidade, o menu de um prédio só deixa sair.
+- [ ] Dentro do prédio e na conversa, o item é recusado com aviso.
+- [ ] A segunda vez pergunta se quer desfazer; o personagem volta inteiro (visual, atalhos, habilidades) e o item continua lá.
+- [ ] Depois de trocar de personagem, volta sem a forma.
+
+Relato: o passo, uma captura e a hora. Se algo ficar da Ceara depois de desfazer, diga o quê.
+
+Resultado: pendente.

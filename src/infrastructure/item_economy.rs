@@ -98,6 +98,9 @@ struct Export {
     alchemist_boxes: Vec<PrivateText>,
     #[serde(default)]
     hot_spring: Vec<HotSpringPotion>,
+    /// The items that put a character's sheet on (absent from exports before the interlude).
+    #[serde(default)]
+    polymorphs: Vec<Polymorph>,
     /// ItemContents pet dictionaries (absent from exports without PetInfo).
     #[serde(default)]
     pets: Option<crate::domain::pet::Export>,
@@ -260,6 +263,16 @@ pub struct HotSpringPotion {
     pub overlap_min_sec: i32,
     pub all_announce: i32,
 }
+/// FoodInfo row of an item whose status effect is an `npc_polymorph`: using it puts the form
+/// on, using it again takes it off, and it is never spent (NA item description).
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Polymorph {
+    pub item_class: String,
+    pub status_effect: String,
+    pub level: i32,
+    pub duration_sec: i32,
+}
 /// One ItemClassInfo row; the effective row is chosen by the catalog's source_index.
 pub struct EconomyClass {
     item_class: Option<LegacyBytes<1024, true>>,
@@ -296,6 +309,7 @@ pub struct Profile {
     /// AlchemistBoxInfo.BoxItemClass (UTF-16LE).
     alchemist_boxes: Vec<Vec<u8>>,
     hot_spring: Vec<HotSpringPotion>,
+    polymorphs: Vec<Polymorph>,
     pets: Option<crate::domain::pet::Export>,
     mail_types: Vec<crate::domain::mail::MailTypeInfo>,
     marketplace: Option<Marketplace>,
@@ -452,6 +466,17 @@ impl Profile {
         {
             return Err(MinimumError::Conflict);
         }
+        if export.polymorphs.len() > 100
+            || export.polymorphs.iter().enumerate().any(|(i, p)| {
+                p.item_class.len() > 50
+                    || p.status_effect.len() > 50
+                    || export.polymorphs[..i]
+                        .iter()
+                        .any(|o| o.item_class == p.item_class)
+            })
+        {
+            return Err(MinimumError::Conflict);
+        }
         if export.mail_types.len() > 256
             || export.mail_types.iter().enumerate().any(|(i, m)| {
                 !(0..=255).contains(&m.mail_type)
@@ -503,6 +528,7 @@ impl Profile {
             classes,
             alchemist_boxes,
             hot_spring: export.hot_spring,
+            polymorphs: export.polymorphs,
             pets: export.pets,
             mail_types: export.mail_types,
             marketplace,
@@ -560,6 +586,10 @@ impl Profile {
     /// ItemContents.GetHotSpringPotionInfo.
     pub fn hot_spring(&self, class: &str) -> Option<&HotSpringPotion> {
         self.hot_spring.iter().find(|h| h.item_class == class)
+    }
+    /// The form an item puts on.
+    pub fn polymorph(&self, class: &str) -> Option<&Polymorph> {
+        self.polymorphs.iter().find(|p| p.item_class == class)
     }
     /// ItemContents.GetHotSpringStatusEffectList: the distinct StatusEffect values in order.
     pub fn hot_spring_effects(&self) -> Vec<&str> {

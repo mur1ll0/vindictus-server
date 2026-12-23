@@ -7216,6 +7216,7 @@ impl Connection {
                                     send(stream, sender, packet.category, &packet.body).await?;
                                 }
                                 tracing::info!("minimum item use saved and synchronized");
+                                self.schedule_effects(runtime, pool).await;
                             }
                             Ok(super::minimum_use::Outcome::AppliedWithSummary(packets)) => {
                                 for packet in &packets {
