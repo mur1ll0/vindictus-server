@@ -34,6 +34,9 @@ class StageContentManifestTest(unittest.TestCase):
         self.assertEqual([(m[0], m[2]) for m in a.content_merges(assets)], [('scripts/npc_variations.txt', ('dullahan', 'npc_ghost'))])
         self.assertEqual(a.class_asset_files(assets), [])  # content is not a class layer
 
+    def test_merges_are_found_whatever_the_case_of_the_name(self):
+        self.assertEqual(a.by_lower_name({'pc_delia_motion_ex_seqGroup.txt': [1]}), {'pc_delia_motion_ex_seqgroup.txt': [1]})
+
     def test_replacements_of_169_files(self):
         import hashlib
         assets = self.manifest()

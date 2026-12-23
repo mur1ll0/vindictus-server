@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <initializer_list>
+#include "../../client-native/tests/anim_events.h"
 
 static unsigned char* dll;
 template <typename T> static T at(unsigned address) { return reinterpret_cast<T>(dll + address - 0x40000000); }
@@ -330,6 +331,7 @@ int main(int argc, char** argv) {
     }
     std::fflush(stdout);
     conditions();
+    count += 4, wrong += anim_events::check(dll - 0x40000000, 0x40168440, 0x40d6c1fc, 0x40868520, 0x72c / 4);
     std::fflush(stdout);
     rope();
     std::fflush(stdout);

@@ -495,6 +495,11 @@ def original_pack(plain: bytes, path: str, client_copy: Path) -> Path:
     return found[0]
 
 
+def by_lower_name(merges: dict) -> dict:
+    """The merges of a pack by lower-case file name: the 1.69 spells `pc_delia_motion_ex_seqGroup.txt`."""
+    return {name.lower(): found for name, found in merges.items()}
+
+
 def merge_packs(plain: bytes, merges: list, client_copy: Path) -> dict[Path, dict[str, list]]:
     """The 1.69 pack holding each merged script, from the original index: pack path -> file -> merges."""
     packs: dict[Path, dict[str, list]] = {}
@@ -873,13 +878,13 @@ def apply_hfs(client_copy: Path, items: list[dict], keystream: Path, apply_chang
         raise PreparationError(f'{pack.name} has no {name}.')
 
     for path in sorted(set(merged) | set(injected) | set(fixed) | ({scripts} if by_file else set())):
-        pending = dict(merged.get(path, {}))
+        pending = by_lower_name(merged.get(path, {}))
         fixes = dict(fixed.get(path, {}))
         pack = []
         for e in hfs.read_pack(source[path], ks):
             comp = e.name.endswith('.comp')
             file_name = e.name[:-5] if comp else e.name
-            sources = pending.pop(file_name, [])
+            sources = pending.pop(file_name.lower(), [])
             rows = by_file.pop(e.name, None) if path == scripts else None
             fix = fixes.pop(file_name.lower(), None)
             if fix:

@@ -65,15 +65,22 @@ O setor da raid está em `ep6-setores-em-espera.json` (mesmo formato do `stage_a
 
 ### 4b. Eventos de animação e comandos que o 1.69 não conhece
 
-O preparador retira do roteiro o evento que nenhuma das DLLs do 1.69 tem (`stripped_events` do manifesto). O golpe funciona, o detalhe some. **A implementar:**
+O preparador retira do roteiro o evento que nenhuma das DLLs do 1.69 tem (`stripped_events` do manifesto). O golpe funciona, o detalhe some. Os que faltam entram em `client-native/include/anim_events.h` (tabela das duas DLLs) com o tratamento em `anim_events.cpp` de cada lado; o preparador lê os nomes dali.
+
+**Feitos (HK4):** `AE_WEAPON_ENABLE_ATTACK_POINTS`, `AE_WEAPON_DISABLE_ATTACK_POINTS` (Glodarmor, Johanus, Icebound) e `AE_WEAPON_PLAY_SEQUENCE` (goblins, Furymace, sacerdotes, Dullahan).
+
+**A implementar:**
 
 | Evento | Onde |
 |---|---|
-| `AE_HEROES_CLEAR_TARGETS` | Doctor, Sixeye e Furymace (EP6) |
+| `AE_OGRE_SET_ABSORB_DAMAGE`, `AE_OGRE_ABSORB_DAMAGE_EXPLOSION` | Furymace: a fase em que absorve dano (condições, agenda e campos de rede do `CNPC_Ogre` do NA) |
+| `AE_NPC_FIND_TELEPORT_PLAYER_AND_MARK`, `AE_NPC_TELEPORT_TO_MARK_PLAYER` | fantasma (EP7) |
 | `AE_CL_TEXTURE_TRANSITION` | Sixeye e Furymace |
 | `AE_SCALE_BONE_ONCE`, `AE_SCALE_BONE_ONCE_ONLY`, `AE_LOCK_SEQUENCE_MOVE_AXIS` | Rock, Morbus, sacerdotes, EP7 |
 | `AE_CL_ENABLE_EFFECT`, `AE_CL_DISABLE_CAM_REGULAR_DIST`, `AE_SET_LOSE_DAMAGE_AFTER_SEQUENCE`, `AE_WEAKPOINT_EVENT` | EP7 |
 | `AE_DEATHFREEZE_*`, `AE_DULLAHAN_*`, `AE_GHOST_MOVE_TO_DULLAHAN` | classes próprias do EP7 (seção 5) |
+
+`AE_HEROES_CLEAR_TARGETS` e `AE_MODIFY_HITBOX_ATTACK_GROUP` (sem sufixo) também não existem nas DLLs do NA: não há o que trazer.
 
 Comandos de mapa ainda sem par: `creta_group_wake` (`3_22d`, `3_22e`, `3_22f` e as noturnas, EP4) e `cc_set_sub_weapon_time` (`3_19_ex`).
 

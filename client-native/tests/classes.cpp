@@ -8,6 +8,7 @@
 #include <initializer_list>
 #include <string>
 #include <vector>
+#include "anim_events.h"
 
 struct Table { unsigned char* props; int count; void* decoder; const char* name; };
 struct Class { void* create; void* create_event; const char* name; Table* table; Class* next; int id; };
@@ -198,6 +199,7 @@ int main(int argc, char** argv) {
              std::strcmp(*reinterpret_cast<char**>(found->table->props), "baseclass") ||
              std::strcmp((*reinterpret_cast<Table**>(found->table->props + 0x28))->name, "DT_BaseAnimating");
     wrong += conditions(dll);
+    wrong += anim_events::check(dll - 0x38000000, 0x380c0860, 0x38d3e140, 0x3881f820, 0x698 / 4);
     image = dll;
     wrong += rope(dll, weapon);
     std::printf("%d network classes, %d wrong\n", classes, wrong);

@@ -4676,3 +4676,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: BB-7 em `docs/client-tests/BB-berbhe.md`.
 - Commits: este.
 - Pendente / próxima ação: publicar no laboratório; BB-6 e BB-7 com o operador; depois os eventos da lista 4b, a Abominação e a transformação.
+
+## 2026-12-23 — HK3 publicado; HK4 / eventos de arma dos monstros do NA
+- Feito: publicação do gancho, das batalhas do EP6 e dos golpes (Docker, exportações, cliente, DLLs). A simulação parou num arquivo que o 1.69 grafa `_seqGroup.txt`; `apply_lab_content_additions.py` passou a procurar sem diferença de maiúsculas. HK4: `AE_WEAPON_ENABLE_ATTACK_POINTS`, `AE_WEAPON_DISABLE_ATTACK_POINTS` e `AE_WEAPON_PLAY_SEQUENCE` nas duas DLLs (`anim_events.h/.cpp`), sobre as funções de ponto e de sequência que o 1.69 já tem. O leitor do 1.69 descarta com aviso o evento que não conhece.
+- Verificação: `private_story` (Fiona e Miri do EP3 ao fim do EP7, ganhando as seis batalhas novas); testes em C++ do servidor 451 e do cliente 0 erros; `test_build_client_version` 12, `test_stage_na_content` 25, `test_apply_lab_content_additions` 17. DLLs do laboratório: client `385c928598d672de`, server `c8af7d7cb3a0c7ae`.
+- Cliente: BB-6 e BB-7.
+- Commits: este.
+- Pendente / próxima ação: classe nativa da Abominação (`CNPC_Habitant`) sobre uma base comum que sirva depois a Furymace, Dullahan, Eochaid, Morbus, Ghost e DeathFreeze.

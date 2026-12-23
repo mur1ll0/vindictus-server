@@ -218,6 +218,7 @@ Pré-condição: a do BB-6, já aprovado no passo 1 dele.
 - [ ] Goblins, kobolds e sacerdotes aparecem com arma, acertam, disparam e fazem som.
 - [ ] Cada chefe usa golpes variados e a missão termina quando ele morre.
 - [ ] Itens da história: Blighted Shade e Small Light Shade (monstros do Captain), Murky Antidote e Large Ale Cask (Cook), Cult Leader's Cloth (sacerdote Manus ou Captain), as três partes do artefato (Captain, Special Forces, Sixeye). A conversa os recolhe.
+- [ ] Armas dos goblins, do Furymace e dos sacerdotes se mexem com o golpe; no EP7, os golpes de arma do Johanus, do Glodarmor e do Icebound ferem (HK4).
 - [ ] Rock rola, salta e golpeia; a Creta de gelo dispara; os kobolds ferem.
 
 Limites conhecidos: detalhes de efeito de alguns golpes (troca de textura do Furymace, por exemplo) ainda não existem (`05-recursos-nativos.md`, 4b).

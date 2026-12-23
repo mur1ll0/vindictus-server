@@ -225,6 +225,8 @@ def town_maps_as_169(data: bytes, staged: set[str]) -> bytes:
 
 EVENT_BLOCK = re.compile(rb'^[ \t]*"[^"\r\n]*"[ \t]*\r?\n[ \t]*\{[^{}]*?"event"[ \t]+"(AE_[A-Z0-9_]+)[^{}]*?\}[ \t]*(?:\r?\n|$)', re.M)
 EVENT_COMMENT = re.compile(rb'^[ \t]*//[^\r\n]*__AEE__[^\r\n]*"(AE_[A-Z0-9_]+)[^\r\n]*(?:\r?\n|$)', re.M)
+OUR_EVENTS = Path(__file__).resolve().parents[2] / 'client-native/include/anim_events.h'
+OUR_EVENT = re.compile(rb'\{"(AE_[A-Z0-9_]+)"')
 AE_NAME = re.compile(rb'(AE_[A-Z0-9_]{2,64})\x00')
 LUMP_TEXDATA_STRINGS = 43
 LUMP_GAME = 35
@@ -239,8 +241,8 @@ class StageError(ValueError):
 
 
 def known_events(bins: list[Path]) -> set[str]:
-    """`AE_*` names the 1.69 DLLs carry (the event tables of client.dll and server.dll)."""
-    out = set()
+    """`AE_*` names the 1.69 DLLs carry (the event tables of client.dll and server.dll) and the ones our C++ adds."""
+    out = {m.group(1).decode() for m in OUR_EVENT.finditer(OUR_EVENTS.read_bytes())}
     for path in bins:
         if path.is_file():
             out |= {m.group(1).decode() for m in AE_NAME.finditer(path.read_bytes())}

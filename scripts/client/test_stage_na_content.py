@@ -92,7 +92,10 @@ class EventTest(unittest.TestCase):
     def test_known_events_come_from_dll_strings(self):
         path = Path(tempfile.mkdtemp()) / 'server.dll'
         path.write_bytes(b'MZ\0\0AE_CL_PLAY_EFFECT\0junk AE_SNATCH_EVENT\0AE_partial')
-        self.assertEqual(snc.known_events([path, path.with_name('missing.dll')]), {'AE_CL_PLAY_EFFECT', 'AE_SNATCH_EVENT'})
+        known = snc.known_events([path, path.with_name('missing.dll')])
+        ours = {e for e in known if e.startswith('AE_WEAPON_')}  # client-native/include/anim_events.h
+        self.assertIn('AE_WEAPON_PLAY_SEQUENCE', ours)
+        self.assertEqual(known - ours, {'AE_CL_PLAY_EFFECT', 'AE_SNATCH_EVENT'})
 
 
 class BspTest(unittest.TestCase):
