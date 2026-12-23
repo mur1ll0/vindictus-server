@@ -158,12 +158,28 @@ class BerbheNpcTest(unittest.TestCase):
     def test_the_forge_sells_and_repairs_and_the_shops_are_the_chosen_ones(self):
         shops = {npc: [e[2] for e in nsa.walk(nsa.berbhe_npc(npc)) if e[0] == 'open_shop'] for npc in nsa.BERBHE_NPCS}
         self.assertEqual({k: v for k, v in shops.items() if v},
-                         {'JORNIN': ['TUREN_SHOP'], 'CAITHLEANN': ['EMMA_ADV_SHOP'], 'ROMU': ['ARTHYEN_SHOP']})
+                         {'JORNIN': ['TUREN_SHOP'], 'CAITHLEANN': ['EMMA_ADV_SHOP'], 'ROMU': ['ARTHYEN_SHOP'],
+                          # the empty town's forge, inn and store sell the same
+                          'BERBHE_BLACKSMITH': ['TUREN_SHOP'], 'BERBHE_INN': ['EMMA_ADV_SHOP'], 'BERBHE_STORE': ['ARTHYEN_SHOP']})
         flat = list(nsa.walk(nsa.berbhe_npc('JORNIN')))
         self.assertEqual([nsa.attr(e, 'id') for e in flat if e[0] in ('ask_repair', 'do_repair')],
                          ['ASK_REPAIR_jornin', 'DO_REPAIR_jornin'])
         self.assertEqual([e[2] for e in flat if e[0] == 'exe_console'], ['max_durability_repair'])
         self.assertIn('do_repair_fail', [nsa.attr(e, 'command') for e in flat if e[0] == 'Talk'])
+        empty = list(nsa.walk(nsa.berbhe_npc('BERBHE_BLACKSMITH')))
+        self.assertIn('do_repair', [e[0] for e in empty])
+        self.assertNotIn('exe_console', [e[0] for e in empty])  # nobody there restores the durability
+
+    def test_the_strange_eye_answers_inside_the_battle(self):
+        blank = n('DefaultPhase', children=[n('Talk', {'id': 'BLANK', 'location': 'dev', 'command': 'greeting'}),
+                                            n('ButtonSet', {'id': 'blank_default'})])
+        defaults = [{'path': nsa.EYE_PATH, 'tree': blank}, {'path': 'f', 'tree': ferry()}]
+        self.assertEqual(nsa.apply(defaults)[-1], nsa.EYE_PATH)
+        tree = defaults[0]['tree']
+        self.assertEqual({nsa.attr(t, 'location') for t in tree[3] if t[0] == 'Talk'}, {'dev', 'colhen.3_16_sample'})
+        self.assertEqual([nsa.attr(t, 'id') for t in tree[3] if t[0] == 'ButtonSet'], ['blank_default', 'blank_eye_default'])
+        self.assertIn('select_story', [nsa.attr(e, 'command') for e in nsa.walk(tree) if e[0] == 'Button'])
+        self.assertEqual({e[2] for e in nsa.walk(tree) if e[0] == 'button_set'}, {'blank_eye_default', 'endtalk'})
 
 
 if __name__ == '__main__':

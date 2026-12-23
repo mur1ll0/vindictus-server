@@ -22,6 +22,26 @@ def movie():
     return b'GFX\x09' + struct.pack('<I', 8 + len(body)) + body
 
 
+class StoryStageTest(unittest.TestCase):
+    def movie(self, place='Morvan'):
+        pool = b'\0'.join((g.STORY_STAGE_KEY + place).encode() if i == 0 else place.encode() for i in range(2)) + b'\0'
+        code = b'\x88' + struct.pack('<HH', len(pool) + 2, 2) + pool
+        code += b'\x96\x09\x00\x08\x00\x08\x01\x07\x02\x00\x00\x00\x42'  # push key, place, 2; InitArray
+        code += b'\x96\x05\x00\x07\x01\x00\x00\x00\x42\x3c\x00'  # push 1; InitArray; DefineLocal; End
+        body = bytes((0x08, 0x00)) + struct.pack('<HH', 0, 1) + tag(12, code) + tag(0, b'')
+        return b'GFX\x09' + struct.pack('<I', 8 + len(body)) + body
+
+    def test_a_place_goes_before_another_and_is_counted(self):
+        out = g.with_story_stage(self.movie(), 'Berbe', 'Morvan')
+        self.assertEqual(struct.unpack_from('<I', out, 4)[0], len(out))
+        entry = b'\x00' + (g.STORY_STAGE_KEY + 'Berbe').encode() + b'\0\x00Berbe\0\x07\x02\0\0\0\x42'
+        self.assertIn(entry + b'\x96\x09\x00\x08\x00\x08\x01', out)
+        self.assertIn(b'\x96\x05\x00\x07\x02\x00\x00\x00\x42\x3c', out)
+        self.assertIsNone(g.with_story_stage(out, 'Berbe', 'Morvan'))
+        with self.assertRaises(g.GfxError):
+            g.with_story_stage(self.movie('Colhen'), 'Berbe', 'Morvan')
+
+
 class GfxPatchTest(unittest.TestCase):
     def test_a_class_frame_copies_the_donor_onto_a_new_atlas(self):
         src = movie()

@@ -640,12 +640,15 @@ MIRI_FIXES = {UI_ELEMENTS: lambda data, read: ui_elements_with_classes(data),
               GRID_DIALOG: lambda data, read: grid_dialog_with_classes(data),
               CREATION_SCENE: lambda data, read: creation_scene_with_classes(data)}
 ORIGINAL_FIXES = {**DELIA_FIXES, **MIRI_FIXES}
+STORY_LIST = 'scaleform/storylinelist.gfx'
 # 1.69 files the NA stage content needs changed (stage layer, class_layers.STAGE_VERSIONS, and the lab copy
 # with the stage marker): the Eochaid on the substitute class (eochaid_fixes.py, N95 2026-12-21).
 STAGE_FIXES = {eochaid_fixes.VARIATIONS: lambda data, read: eochaid_fixes.variations(data),
                eochaid_fixes.MOTION: lambda data, read: eochaid_fixes.motion(data),
                eochaid_fixes.COMMON_MOTION: lambda data, read: eochaid_fixes.common_motion(data),
-               eochaid_fixes.MAP: lambda data, read: eochaid_fixes.supply_map(data)}
+               eochaid_fixes.MAP: lambda data, read: eochaid_fixes.supply_map(data),
+               # Berbhe among the places of the story list, as in the NA's movie
+               STORY_LIST: lambda data, read: gfx_patch.with_story_stage(data, 'Berbe', 'Morvan')}
 
 
 def layer_fixes(classes: tuple[str, ...] | None, class_files: list, stage: bool = False) -> dict:

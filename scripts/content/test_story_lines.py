@@ -147,8 +147,12 @@ class StagingTest(unittest.TestCase):
             for phase, spec in scene['phases'].items():
                 if spec.get('seq'):
                     sl.steps(spec['seq'])
-                self.assertLessEqual({m[0] for m in spec.get('moves', ())} | set(spec.get('closes', ())), set(sl.PRESENCE))
+                hidden = set(sl.PRESENCE) | {line for line, s in sl.SCENES.items() if s.get('hidden')}
+                self.assertLessEqual({m[0] for m in spec.get('moves', ())} | set(spec.get('closes', ())) | set(spec.get('starts', ())), hidden)
+                for move, to in spec.get('moves', ()):
+                    self.assertIn(to, sl.PRESENCE[move][1], line)
         started = {e for scene in sl.SCENES.values() for e in scene['ends']}
+        started |= {e for scene in sl.SCENES.values() for spec in scene['phases'].values() for e in spec.get('starts', ())}
         self.assertEqual(set(sl.SCENES) - started, {'S3E03_M01_Intro'})  # started by the 1.69 (S3E02_M07_Braha)
 
     def test_the_knights_come_in_the_phases_of_the_na(self):
@@ -156,6 +160,25 @@ class StagingTest(unittest.TestCase):
         tree = sl.presence_tree(phases)
         self.assertEqual([(nsa.attr(p, 'id'), len(p[3])) for p in tree[3]], [('A', 6), ('C', 4), ('D', 1), ('E', 0)])
         self.assertIn(('ENOK', 'berbe.temple'), {(nsa.attr(e, 'id'), nsa.attr(e, 'location')) for e in found(tree, 'DeleteNpc')})
+
+    def test_berbhe_is_empty_until_the_story_gets_there(self):
+        _, phases = sl.PRESENCE['S3E06_Goodbye_Berbhe']
+        town = set(sl.RESIDENTS) | set(sl.HOUSES) | {'RESHAU_STORE'}
+        there = {phase: town - set(gone) for phase, gone in phases.items()}
+        self.assertEqual(there['A'], set(sl.HOUSES))
+        self.assertEqual(there['B'], {'CAITHLEANN', 'BERBHE_BLACKSMITH', 'BERBHE_STORE', 'BERBHE_TEMPLE'})
+        self.assertEqual((there['C'], there['D']), (set(sl.RESIDENTS), set(sl.RESIDENTS)))
+        moved = set(sl.RESIDENTS) - {'RESHAU'} | {'RESHAU_STORE'}
+        self.assertEqual((there['E'], there['F']), (moved | {'BERBHE_TEMPLE'}, moved))
+
+    def test_the_eye_talks_only_where_it_is(self):
+        phases = sl.SCENES['S3E05_S01_Bryn_Support']['phases']
+        self.assertEqual({(spec['talk'], spec['at']) for spec in phases.values()}, {('BLANK', 'colhen.3_16_sample')})
+
+    def test_lechaud_answers_where_he_moved_to(self):
+        moved = [(line, phase) for line, scene in sl.SCENES.items() for phase, spec in scene['phases'].items() if 'moved' in spec]
+        self.assertEqual(moved, [('S3E06_S01_W_Expectation', 'A'), ('S3E06_S03_Reshau_Belief', 'C'), ('S3E06_S06_Fury_Gone', 'A'),
+                                 ('S3E06_S06_Fury_Gone', 'B')])
 
 
 if __name__ == '__main__':

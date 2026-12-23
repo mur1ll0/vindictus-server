@@ -122,6 +122,9 @@ Cada peça diz o que é dado do NA, o que é escrito à mão e onde fica.
   - NPC sem roteiro padrão não pode abrir conversa: usar outro do mesmo prédio (`ALIAS`, `talk`/`from`). NPC pode estar escondido por uma história antiga em aberto (`DeleteNpc`): dar um segundo (`also`).
   - `If` encerra a cadeia de comandos e exige `Else`; para tirar um item sem travar, `take_item_silent`.
   - Presença de NPC por progresso: história oculta aberta no login (`PRESENCE`), com os nomes e fases do NA.
+  - Moradores de uma cidade nova também dependem da história (`S3E06_Goodbye_Berbhe`): antes dela, um NPC sem nome por prédio (`BERBHE_*`) responde, vende e conserta. A progressão do painel abre essas histórias ocultas antes de mudar a fase delas (`StoryPlan.login_given`).
+  - "Prédio" dentro de uma fase (o brilho do `3_16`): entidades do mapa ligadas no setor, NPC `BLANK` e o lugar escrito **duas vezes**, no roteiro padrão e no `Talk` da história (`at`).
+  - Lista de histórias "por local": lugar novo entra na matriz do `StoryLineList.gfx` (`gfx_patch.with_story_stage`); títulos de recompensa, em `titles` do `stage_additions.json`.
   - Prova: `tests/private_story.rs` joga tudo no motor do servidor (duas classes) e falha se alguém faltar no prédio, se uma fase não avançar ou se sobrar item.
 
 ## 4. Aplicar, nesta ordem
@@ -203,6 +206,8 @@ py -3.13 scripts/client/apply_lab_content_additions.py --client-copy .cache/play
 | A história principal parava no `S3E03_M01` para todos | O roteiro do próprio 1.69 manda para uma fase B que não existe no arquivo; os três seguintes estão em coreano | Roteiros do EP3 refeitos pelo gerador, com os setores de história do 1.69 | `story_lines.py` (`KEPT`) |
 | Progressão do painel até o 95 parava no começo da Temporada 2 | As 47 missões da Temporada 2 têm `QuestInfo.Level` 99 (sem nível real; abrem no 70) | O plano usa o nível da dificuldade mais baixa quando o `Level` é 99 | `src/domain/progression_plan.rs` |
 | `game` recusaria o perfil com as histórias (pego no teste) | `If` sem `Else` no meio de uma conversa | `take_item_silent` | `story_lines.py` |
+| Conversa aberta dentro da fase só diz a fala padrão e não entrega o item da história | o `Talk` da história sem lugar vale só no prédio padrão do NPC (`dev`, no `BLANK`) | `location` no `Talk` | `story_lines.py` (`at`) |
+| Exportar os roteiros passou de 1 para mais de 4 minutos | cada conexão marcava as classes de milhares de itens sem índice (22 s; são 11 conexões) | índice temporário durante a marcação (4 s), mesmo resultado | `class_imports._class_base` |
 | As três passagens sorteadas de um mapa abrem todas depois da luta | o 1.69 religa os `trigger_sector_move` quando ninguém luta; o NA manda `combat_status_update_trigger_disable` antes | comando do NA no `server.dll` | `patch_na_map_commands.py` |
 | Mapa do NA pede um comando, arma ou entidade que o 1.69 não tem | o recurso é nativo, das DLLs do NA | implementar o recurso; se for grande, a fase espera (não trocar por teleporte nem por regra própria) | `05-recursos-nativos.md` |
 | "No room for another section header" ao remendar o `client.dll` | o cabeçalho do arquivo está cheio | pôr o código no fim da última seção | `patch_na_map_commands.py` |

@@ -161,14 +161,17 @@ CONTENTS['lab-berbhe-town'] = {
 # portraits and names, and the icons of the story items (`s3-story` in stage_additions.json). The lines themselves
 # come with the built storylines.
 STORY_NPCS = ('gertrud', 'enok', 'spinos', 'deathfreeze', 'furymace', 'harkish', 'johanus', 'sixeye', 'soldier_ex',
-              'ice_crystal', 'gremlin_kid', 'berbhe_temple', 'blawin_berbe', 'reshau')
+              'ice_crystal', 'gremlin_kid', 'berbhe_temple', 'berbhe_blacksmith', 'berbhe_inn', 'berbhe_store', 'blawin_berbe',
+              'reshau', '3_16_sample')
 CONTENTS['s3-story'] = {
-    'keywords': (), 'maps': (), 'needles': STORY_NPCS, 'shared': False, 'scripts': ('scripts/npc_talk_menu.txt',),
+    'keywords': (), 'maps': (), 'needles': STORY_NPCS, 'shared': False,
+    'scripts': ('scripts/npc_talk_menu.txt', 'scripts/page_menu.txt'),
     'globs': tuple(f'scaleform/{folder}/{prefix}{name}.{ext}' for name in STORY_NPCS
                    for folder, prefix, ext in (('npc_portrait', '', 'dds'), ('npc_small_portrait', '', 'tga'),
                                                ('client_portrait', 'quest_client_', 'tga'))),
     'text': tuple(f'heroes_npc_{npc}' for npc in STORY_NPCS) + tuple(f'heroes_storyline_default_{npc}_xml_' for npc in STORY_NPCS)
-            + ('storyitem_s3e0', 'questitem_s3e0', 'heroes_npc_kiahn')}
+            + ('storyitem_s3e0', 'questitem_s3e0', 'heroes_npc_kiahn', 'heroes_storyline_default_blank_xml_',
+               'gameui_heroes_storylinelist_stage_berbe')}
 # Regular content without files: the 1.69 lines left in Korean, in the NA English (stage_text_repair).
 TEXT_REPAIR = 'na-text-repair'
 CONTENTS[TEXT_REPAIR] = {'keywords': (), 'maps': (), 'needles': ()}

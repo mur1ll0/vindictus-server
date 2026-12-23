@@ -259,8 +259,15 @@
    "slug": "s3-story",
    "quests": "(?!)",
    "feature": "S3EP6_X1",
-   "items": "^(storyitem|questitem)_s3e0[67]_\\w+$",
-   "_doc": "Items the Season 3 storylines give, take or ask for (BB-5, BB-6; scripts/content/story_lines.py). The storylines themselves are built by that script."
+   "items": "^(storyitem|questitem)_s3e0[567]_\\w+$",
+   "titles": [
+    420991,
+    420992,
+    420993,
+    420994,
+    421065
+   ],
+   "_doc": "Items the Season 3 storylines give, take or ask for (BB-5, BB-6; scripts/content/story_lines.py). The storylines themselves are built by that script. `titles`: the rewards of S3E06_S06, M11, M07, S08 and S3E07_M09."
   }
  ],
  "part_molds": [
@@ -2971,7 +2978,50 @@
    "sequence": 1,
    "sector": 60521,
    "bsp": "3_16",
-   "same_as": 15011
+   "same_as": 15011,
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_multiple"
+     ],
+     [
+      "targetname",
+      "trigger_npc_3_16"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OncePerPlayer",
+      "0"
+     ]
+    ],
+    [
+     [
+      "classname",
+      "env_effect_executor"
+     ],
+     [
+      "targetname",
+      "effect_npc_3_16"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "EFXFilename",
+      "effects/toggle_effect.efx"
+     ],
+     [
+      "origin",
+      "-533 349 266"
+     ]
+    ]
+   ],
+   "_doc": "The shining ground of S3E05_S01_Bryn: the map's own trigger opens colhen.3_16_sample; the effect it switches is not in the map (the 1.69's crypts write theirs in the sector too, sector 6300)."
   },
   {
    "quest": "quest_s3_ep5_02",

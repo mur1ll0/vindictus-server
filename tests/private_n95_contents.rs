@@ -3,7 +3,9 @@
 use vindictus_server::infrastructure::npc_scripts::Profile;
 
 fn profile() -> Profile {
-    let file = std::fs::File::open(".cache/private-content/npc-scripts.json").unwrap();
+    let path = std::env::var("STORY_PROFILE")
+        .unwrap_or_else(|_| ".cache/private-content/npc-scripts.json".to_owned());
+    let file = std::fs::File::open(path).unwrap();
     Profile::read(file).unwrap()
 }
 
@@ -55,6 +57,32 @@ fn private_export_has_the_dullahan_raid_and_the_free_battles() {
     assert_eq!(dullahan.identifier, 976);
     // The free battles of Donegal (N95-7), which the story of EP7 asks for (BB-6).
     assert!(mission.builder("quest_s3_ep7_saw_free_battle").is_some());
+}
+
+/// The battles of EP4, EP5 and EP6 whose rooms are ours (stage_additions.json, N95-8a to 8c).
+#[test]
+#[ignore = "requires the private export .cache/private-content/npc-scripts.json"]
+fn private_export_has_the_battles_of_episodes_4_to_6() {
+    let p = profile();
+    let mission = p.mission.as_ref().unwrap();
+    for quest in [
+        "quest_s3_ep4_01",
+        "quest_s3_ep4_02",
+        "quest_s3_ep4_03",
+        "quest_s3_ep4_04",
+        "quest_s3_ep5_01",
+        "quest_s3_ep5_02",
+        "quest_s3_ep5_03",
+        "quest_s3_ep5_04",
+        "quest_s3_ep5_morbus_free_battle",
+        "quest_s3_ep6_rock_free_battle",
+        "quest_s3_ep6_doctor_free_battle",
+    ] {
+        assert!(mission.builder(quest).is_some(), "{quest}");
+        mission
+            .check_supported(quest, 1)
+            .unwrap_or_else(|e| panic!("{quest}: {e:?}"));
+    }
 }
 
 #[test]

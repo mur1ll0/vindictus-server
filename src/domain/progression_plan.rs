@@ -164,6 +164,11 @@ pub struct StoryPlan {
     /// `change_phase` of the completed storylines, in walk order: applied to storylines the
     /// character has open (not to the completed ones).
     pub phase_changes: Vec<(String, String)>,
+    /// Storylines of `phase_changes` the login gives by itself: opened before the changes, or a
+    /// character that has not logged in since the content got them would stay at their first
+    /// phase (S3E06_Goodbye_Berbhe: a town left empty for good). The panel does not list them.
+    #[serde(skip)]
+    pub login_given: Vec<String>,
 }
 
 /// The main story a character of `level` would have played, given the cleared quests.
@@ -228,6 +233,16 @@ pub fn story_plan(
         }
         queue.extend(line.links.starts.iter().map(String::as_str));
     }
+    let mut given: Vec<String> = Vec::new();
+    for (id, _) in &out.phase_changes {
+        let by_login = by_id
+            .get(id.as_str())
+            .is_some_and(|l| l.allowed && (1..=level).contains(&l.auto_give_level));
+        if by_login && !out.complete.contains(id) && !out.open.contains(id) {
+            add(&mut given, id);
+        }
+    }
+    out.login_given = given;
     out
 }
 
@@ -360,8 +375,15 @@ mod tests {
             (plan.titles, plan.skills),
             (vec![7], vec!["skill_a".to_owned()])
         );
+        assert!(plan.login_given.is_empty());
         // Below the root's AutoGiveLevel nothing starts.
         assert_eq!(story_plan(0, &lines, &cleared), StoryPlan::default());
+        // A line the login gives at level 1 and a completed storyline moves is opened first.
+        let mut town = lines;
+        town[4] = line("side", false, 1, &side);
+        let unstarted = links(&["second"], &["q1"], &[]);
+        town[0] = line("first", true, 1, &unstarted);
+        assert_eq!(story_plan(20, &town, &cleared).login_given, ["side"]);
     }
 
     #[test]

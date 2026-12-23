@@ -637,6 +637,16 @@ def na_restrictions(imported_path: Path, table: str = 'ItemClassInfo', key: str 
         return dict(na.execute(f'SELECT [{key}], ClassRestriction FROM [{table}]'))
 
 
+def _class_base(db: sqlite3.Connection, table: str, key: str, bits: dict) -> None:
+    """temp._class_base_<table>: the original rows with the class bits. The index lives for the updates only
+    (thousands of items, 13 s per connection without it); dropped, no reader sees another row order."""
+    db.execute(f'CREATE TEMP TABLE [_class_base_{table}] AS SELECT * FROM main.[{table}]')
+    db.execute(f'CREATE INDEX temp.[_class_base_key] ON [_class_base_{table}]([{key}])')
+    db.executemany(f'UPDATE temp.[_class_base_{table}] SET ClassRestriction = ClassRestriction | ? WHERE [{key}]=?',
+                   [(bit, value) for value, bit in bits.items()])
+    db.execute('DROP INDEX temp.[_class_base_key]')
+
+
 def install_server(db: sqlite3.Connection, paths: list[Path], remap: dict | None = None) -> dict:
     """TEMP tables in front of the server content: temp._imported_<table> (rows after the original ones)
     and temp._class_base_ItemClassInfo (the original rows with the class bits); content_additions.install
@@ -680,18 +690,12 @@ def install_server(db: sqlite3.Connection, paths: list[Path], remap: dict | None
                            [values[c] for c in cols])
         imported_rows.setdefault(table, [])
     if bits:
-        db.execute('CREATE TEMP TABLE [_class_base_ItemClassInfo] AS SELECT * FROM main.[ItemClassInfo]')
-        db.executemany('UPDATE temp.[_class_base_ItemClassInfo] SET ClassRestriction = ClassRestriction | ? WHERE ItemClass=?',
-                       [(bit, item) for item, bit in bits.items()])
+        _class_base(db, 'ItemClassInfo', 'ItemClass', bits)
     if skill_bits:
-        db.execute('CREATE TEMP TABLE [_class_base_SkillInfo] AS SELECT * FROM main.[SkillInfo]')
-        db.executemany('UPDATE temp.[_class_base_SkillInfo] SET ClassRestriction = ClassRestriction | ? WHERE SkillID=?',
-                       [(bit, skill) for skill, bit in skill_bits.items()])
+        _class_base(db, 'SkillInfo', 'SkillID', skill_bits)
     for table, key in SHARED_TABLES.items():
         if row_bits[table]:
-            db.execute(f'CREATE TEMP TABLE [_class_base_{table}] AS SELECT * FROM main.[{table}]')
-            db.executemany(f'UPDATE temp.[_class_base_{table}] SET ClassRestriction = ClassRestriction | ? WHERE [{key}]=?',
-                           [(bit, row) for row, bit in row_bits[table].items()])
+            _class_base(db, table, key, row_bits[table])
             if table not in imported_rows:
                 db.execute(f'CREATE TEMP VIEW [{table}] AS SELECT * FROM temp.[_class_base_{table}]')
     from content_additions import TABLES as ITEM_EDITOR_TABLES  # noqa: PLC0415 (circular at import time)

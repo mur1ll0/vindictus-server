@@ -69,6 +69,7 @@ KEYS = {
     'MonsterInfo': ('Identifier', 'Class', 'Variation', 'Difficulty'),
     'ItemClassInfo': ('ItemClass',),
     'EquipItemInfo': ('ItemClass',),
+    'TitleInfo': ('ID',),  # the titles a storyline gives (content `titles`)
 }
 ITEM_TABLES = ('ItemClassInfo', 'EquipItemInfo')
 # Craft rows of a content's items (N95-6b): Combine Craft (the item and its parts), the craft-shop recipes
@@ -97,7 +98,7 @@ KEYS.update(SET_KEYS)
 # stack. Written for the imported parts from the 1.69 part named by the content's `part_mold` (variable_stat_rows).
 KEYS['VariableStatInfo'] = ('ItemClass',)
 # Tables whose rows a laboratory layer may already have (class imports): presence is read through the views.
-LAYERED_TABLES = ITEM_TABLES + tuple(CRAFT_KEYS) + tuple(SET_KEYS) + ('VariableStatInfo',)
+LAYERED_TABLES = ITEM_TABLES + tuple(CRAFT_KEYS) + tuple(SET_KEYS) + ('VariableStatInfo', 'TitleInfo')
 # 1.69 column -> NA column, where the two name the same value differently.
 RENAMED = {'CombineCraftInfo': {f'PartsGroupIcon{i}': f'PartsBaseItemClass{i}' for i in range(1, 6)}}
 # Columns numbered by the target at conversion (the NA numbers collide with the 1.69's).
@@ -332,6 +333,12 @@ def select(na: sqlite3.Connection, base: sqlite3.Connection, content: dict, era_
     wanted = [r for r in cursor.fetchall() if (r[cols.index('Class')], r[cols.index('Variation')]) in monsters
               or (r[cols.index('Class')], None) in monsters]
     out['MonsterInfo'] = (cols, _first_per_key(cols, wanted, KEYS['MonsterInfo'], era))
+    if content.get('titles'):
+        cursor = na.execute(f'SELECT * FROM TitleInfo WHERE ID IN ({",".join("?" * len(content["titles"]))})', content['titles'])
+        cols = [c[0] for c in cursor.description]
+        out['TitleInfo'] = (cols, cursor.fetchall())
+        if len(out['TitleInfo'][1]) != len(content['titles']):
+            raise StageImportError(f'{content["slug"]}: the NA lacks some of its titles')
     if content.get('items'):
         # Items of the content the laboratory classes can use, in a category the 1.69 knows (or one the content
         # maps to a 1.69 category, `category_map`).
@@ -659,6 +666,8 @@ def converted(db: sqlite3.Connection, imported: sqlite3.Connection, table: str, 
             if trade_pairs:
                 out['TradeCategory'], out['TradeCategorySub'] = trade_pair(
                     out.get('Category'), out.get('TradeCategory'), out.get('TradeCategorySub'), trade_pairs)
+        if table == 'TitleInfo':
+            out['ClassRestriction'] = class_mask(values.get('ClassRestriction'))
         if table == 'EquipItemInfo' and out.get('ItemClass') in combined:
             out.update({c: 0 for c in COMBINE_STATS if c in out})
             out.update({c: None for c in COMBINE_TYPES if c in out})
@@ -875,7 +884,7 @@ def apply_client(db: sqlite3.Connection, original: sqlite3.Connection | None, pa
     report = {}
     if original is not None:
         import class_imports  # noqa: PLC0415 (it restores and refills its own tables, FeatureMatrix among them)
-        for table in (t for t in TABLES if t not in class_imports.TABLES):
+        for table in (t for t in TABLES if t not in class_imports.TABLES and t not in class_imports.SHARED_TABLES):
             if columns(db, table) and columns(original, table):
                 cols = columns(db, table)
                 db.execute(f'DELETE FROM main.[{table}]')

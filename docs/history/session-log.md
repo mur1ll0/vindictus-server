@@ -4625,3 +4625,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: não necessário (nenhuma DLL do laboratório foi alterada).
 - Commits: ver o commit desta entrada.
 - Pendente / próxima ação: escolher em `rules.tsv` a primeira regra a escrever em `client-native/src`; a trilha do roteiro não muda.
+
+## 2026-12-23 — BB-7 títulos, histórias menores e lista de Berbhe
+- Feito: cinco títulos das histórias (`stage_additions.json` `titles`, `TitleInfo` em `stage_imports.py`); `S3E05_S01_Bryn_Support` (conversa no brilho do `3_16`, `BLANK` em `colhen.3_16_sample`); `S3E06_Goodbye_Berbhe` (Berbhe vazia até o EP6, NPC sem nome por prédio, Lechaud na loja no EP7); entrada Berbe no `StoryLineList.gfx`; a progressão do painel abre as histórias ocultas antes de mudar a fase (`StoryPlan.login_given`); índice temporário em `class_imports._class_base` (abertura do conteúdo de 22 s para 4 s, conteúdo idêntico).
+- Achado: `Talk` de história sem `location` vale só no prédio padrão do NPC; o olho não entregava a amostra (pego pelo teste). Transformação em NPC é o terceiro recurso nativo que falta (interlúdio `S3EX01`).
+- Verificação: `private_story` 1/1 (EP3 ao EP7, duas classes), `private_n95_contents` 5/5, `progression_plan` 4/4, Python 80 + 67; logs em `.cache/verification/ep46`. A gravação do painel no PostgreSQL não tem teste próprio.
+- Cliente: BB-4 de `docs/client-tests/BB-berbhe.md` (itens novos de 23/12), pendente.
+- Pendente / próxima ação: publicar na cópia de laboratório e no Docker; depois gancho, Abominação e transformação com o fonte do `server.dll`.

@@ -13,6 +13,8 @@ Evidência: `client.dll` e `server.dll` x64 do NA (`.cache/bin_x64`), mapas e sc
 
 `point_teleport` existe nas duas versões: não falta nada.
 
+Fora das DLLs, também em 23/12: o lugar "Berbhe" na lista de histórias (`gfx_patch.with_story_stage`), os cinco títulos das histórias (`stage_additions.json`, `titles`), Berbhe vazia até o EP6 (`S3E06_Goodbye_Berbhe`) e o olho estranho da batalha `quest_s3_ep5_02` (`S3E05_S01_Bryn_Support`; o "prédio dentro da fase" `colhen.3_16_sample` usa o mecanismo que as criptas de Malina já tinham).
+
 ## 2. Gancho (`linkrope`) — aberto
 
 A arma de gancho com corda: o jogador recebe `linkrope` num gatilho do mapa, mira numa âncora e é puxado, ou balança e sobe.
@@ -23,7 +25,7 @@ A arma de gancho com corda: o jogador recebe `linkrope` num gatilho do mapa, mir
 - **Dados**: `scripts/weapon_linkrope.txt`, `scripts/actionstate/common_state_rope.txt`, animações de corda por personagem.
 - **1.69**: tem as atividades do gancho antigo (`ACT_HEROES_*_HOOK_*`, subarma `hookshot`), não a arma, nem as entidades, nem a tabela de rede.
 
-Não cabe num remendo de bytes como os da seção 1: são classes novas nas duas DLLs, com tabela de rede. O caminho é o fonte em C++ das DLLs (`client-native/`, outra sessão). Essa conversão cobre hoje só o `client.dll`; o gancho e a Abominação precisam também do `server.dll`, do NA e do 1.69.
+Não cabe num remendo de bytes como os da seção 1: são classes novas nas duas DLLs, com tabela de rede. O caminho é o fonte em C++ das DLLs (`client-native/`, outra sessão). A conversão do `client.dll` (NA e 1.69) terminou em 23/12 (`docs/client-source.md`). O gancho, a Abominação e a transformação precisam também do `server.dll`, do NA e do 1.69, que ainda não foi analisado.
 
 ## 3. Abominação (`npc_habitant`) — aberta
 
@@ -32,6 +34,18 @@ Raid `quest_s3_ep6_habitant`, mapa `3_21`. Precisa do gancho e de:
 - classe `CNPC_Habitant`/`C_NPC_Habitant` com tabela de rede (`DT_NPC_HABITANT`), agenda própria (`SCHED/TASK/COND_*_HABITANT_*`), controle de agarrão (`SnatchControllerHabitant`);
 - minijogo e câmera: `cc_habitant_minigame_start`/`_end`, `cl_habitant_cam_on`/`_off`, `habitant_key_input`;
 - mapa: `func_move_shuttle` (6), `trigger_aggro` (4), `title_habitant_rope_bell`, `title_habitant_rope_move` (12), `habitant_cocoon_break` (5), `habitant_battle_prepare`, `eventqueue_clear` (`0x602490`).
+
+## 3b. Transformação em NPC (Ceara) — aberta
+
+O interlúdio entre o EP6 e o EP7 (`S3EX01_M00` a `M08`, 9 batalhas `quest_s3_ex01_training` a `quest_s3_ex09_end`) é vivido pela Ceara. O próprio texto do NA diz que as batalhas 1 a 8 só abrem **transformado**.
+
+- **Dados do NA**: item `polymorph_ceara_s3ex01` (guardado no baú de itens de história; usar de novo desfaz), que em `FoodInfo` dá o estado `npc_roleplay_ceara01` por 7 dias; `StoryLineInfo.RPStatus` = `CEARA` nas histórias `M01` a `M07`; `scripts/status_effect.txt` `npc_polymorph` (tipo `polymorph_csf`).
+- **Cliente**: troca a classe desenhada do jogador (`cl_polymorph_playerclass`, `npc_polymorph`) e recusa transformar dentro de prédio ou numa conversa, zarpar sem a forma certa, exército real, batalha rápida.
+- **Servidor da fase** (`server.dll`): tipo de estado `polymorph_csf` e a mesma variável de classe.
+- **1.69**: nada disso existe (nenhum texto `polymorph` nas duas DLLs).
+- **Também falta**: `npc_mankind ceara_ex01` (chefe da batalha 8), o título 421047 e os setores das 9 batalhas (os mapas são os antigos; candidatos `*_return`, `3_14_ex`, `3_15_ending`, `3_19_ex`).
+
+As conversas estão prontas para montar (transcrições em `resource/story_replay/english/MainStream_S3/S3EX01_*`); até lá o `S3E06_M11` continua ligando direto no `S3E07_M01`.
 
 ## 4. O que cada batalha do EP6 espera
 

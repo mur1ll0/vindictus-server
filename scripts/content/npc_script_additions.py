@@ -217,7 +217,33 @@ BERBHE_NPCS = {
              'chat': (6, 7, 8, 9), 'buttons': (('1_BTN', 'story'), ('2_BTN', 'chat'), ('3_BTN', 'end'))},
     'RONAUN_BERBE': {'location': 'berbe.inn', 'greeting': (1, 2), 'regreeting': (2,), 'take_fail': (3,), 'give_fail': (4,),
                      'chat': (6,), 'buttons': (('1_BTN', 'story'), ('2_BTN', 'chat'), ('3_BTN', 'end'))},
+    # The empty town (story_lines.PRESENCE): each building answers for itself until its people show up, and the forge,
+    # the inn and the store still sell. Lechaud at the store, after he leaves the temple (EP7).
+    'BERBHE_BLACKSMITH': {'location': 'berbe.bs', 'greeting': (1,), 'regreeting': (2,), 'take_fail': (2,), 'give_fail': (2,),
+                          'chat': (3, 4),
+                          'buttons': (('1_BTN', ('shop', 'TUREN_SHOP', (6,))), ('2_BTN', 'repair'), ('3_BTN', 'story'),
+                                      ('4_BTN', 'chat'), ('TALK_BERBHE_BLACKSMITH_10_BTN', 'end')),
+                          'repair': {'fail': 5, 'ask': 'TALK_BERBHE_BLACKSMITH_ASK_REPAIR_1', 'all': 'TALK_BERBHE_BLACKSMITH_8_BTN',
+                                     'done': 9, 'end': 'TALK_BERBHE_BLACKSMITH_10_BTN'}},
+    'BERBHE_INN': {'location': 'berbe.inn', 'greeting': (1,), 'regreeting': (2,), 'take_fail': (2,), 'give_fail': (2,),
+                   'chat': (3, 4, 5, 6),
+                   'buttons': (('1_BTN', 'story'), ('2_BTN', ('shop', 'EMMA_ADV_SHOP', (7,))), ('3_BTN', 'chat'),
+                               ('4_BTN', 'end'))},
+    'BERBHE_STORE': {'location': 'berbe.store', 'greeting': (1,), 'regreeting': (2,), 'take_fail': (2,), 'give_fail': (2,),
+                     'chat': (3,), 'buttons': (('1_BTN', 'story'), ('2_BTN', ('shop', 'ARTHYEN_SHOP', (4,))), ('3_BTN', 'chat'),
+                                               ('4_BTN', 'end'))},
+    'BERBHE_TEMPLE': {'location': 'berbe.temple', 'greeting': (1,), 'regreeting': (2,), 'take_fail': (2,), 'give_fail': (2,),
+                      'chat': (3, 4, 5), 'buttons': (('1_BTN', 'story'), ('2_BTN', 'chat'), ('3_BTN', 'end'))},
+    'RESHAU_STORE': {'location': 'berbe.store', 'greeting': (1, 2), 'regreeting': (2,), 'take_fail': (4,), 'give_fail': (3,),
+                     'chat': (5, 6, 7, 8), 'buttons': (('1_BTN', 'story'), ('2_BTN', 'chat'), ('3_BTN', 'end'))},
 }
+
+# The strange eye of Lochlann Plains (EP5): the map 3_16 opens the building `colhen.3_16_sample` where the ground shines
+# (its own trigger, on in the story's second battle: stage_additions.json, sector 60521), as the 1.69's crypts do
+# (`morvan.13a_captain`). The sample itself comes from S3E05_S01_Bryn_Support (story_lines.py).
+EYE_NPC, EYE_LOCATION, EYE_PATH, EYE_SET = 'BLANK', 'colhen.3_16_sample', 'Default\\Default_Blank', 'blank_eye_default'
+EYE = {'location': EYE_LOCATION, 'greeting': (4,), 'regreeting': (5,), 'take_fail': (2,), 'give_fail': (3,), 'chat': (1,),
+       'buttons': (('1_BTN', 'story'), ('2_BTN', 'end'))}
 
 
 def berbhe_path(npc: str) -> str:
@@ -250,6 +276,10 @@ def berbhe_npc(npc: str, spec: dict | None = None) -> list:
             buttons.append(node('Button', {'caption': key(caption), 'command': 'endtalk'}))
         elif action == 'repair':
             repair = spec['repair']
+            restore = [node('Button', {'caption': key(repair['restore'])}, children=[
+                node('Condition', children=[node('feature', text='MaxDurabilityRepair')]),
+                node('Do', children=[line(repair['restore_ask']), node('button_set', text=f'{low}_durepair')])])
+            ] if 'restore' in repair else []
             talks.append(talk('do_repair_fail', [lines((repair['fail'],)), end()]))
             buttons.append(node('Button', {'caption': key(caption)}, children=[node('Do', children=[
                 node('open', text='inventory'),
@@ -258,17 +288,16 @@ def berbhe_npc(npc: str, spec: dict | None = None) -> list:
                 node('ButtonSet', children=[
                     node('Button', {'caption': key(repair['all'])}, children=[node('Do', children=[
                         node('do_repair', {'id': f'DO_REPAIR_{low}'}), line(repair['done']), default()])]),
-                    node('Button', {'caption': key(repair['restore'])}, children=[
-                        node('Condition', children=[node('feature', text='MaxDurabilityRepair')]),
-                        node('Do', children=[line(repair['restore_ask']), node('button_set', text=f'{low}_durepair')])]),
+                    *restore,
                     node('Button', {'caption': key(repair['end']), 'command': 'endtalk'})])])]))
-            sets.append(node('ButtonSet', {'id': f'{low}_durepair'}, children=[
-                node('Button', {'caption': key(repair['restore_do'])}, children=[
-                    node('Do', children=[node('talk', text=key(repair['restore_talk'])),
-                                         node('exe_console', text='max_durability_repair')]),
-                    node('DoRandom', children=[node('talk', text=key(repair['restore_done']))]),
-                    default()]),
-                node('Button', {'caption': key(repair['end']), 'command': 'endtalk'})]))
+            if restore:
+                sets.append(node('ButtonSet', {'id': f'{low}_durepair'}, children=[
+                    node('Button', {'caption': key(repair['restore_do'])}, children=[
+                        node('Do', children=[node('talk', text=key(repair['restore_talk'])),
+                                             node('exe_console', text='max_durability_repair')]),
+                        node('DoRandom', children=[node('talk', text=key(repair['restore_done']))]),
+                        default()]),
+                    node('Button', {'caption': key(repair['end']), 'command': 'endtalk'})]))
         else:
             _, shop, said = action
             command = f'trade_{low}'
@@ -287,6 +316,16 @@ def script_keys(tree: list) -> set[str]:
             if name in ('caption', 'telepathy', 'arg1') and value.startswith('HEROES_'):
                 out.add(value)
     return out
+
+
+def eye() -> list:
+    """The eye's talks and button set. The 1.69's BLANK script has one group of talks per place (`dev`,
+    `morvan.13d_comes`) and its own `blank_default`, which leaves a crypt of Malina: this place gets another set."""
+    def renamed(element: list) -> list:
+        name, attributes, text, children, *rest = element
+        own = lambda value: EYE_SET if value == 'blank_default' else value  # noqa: E731
+        return [name, [[k, own(v)] for k, v in attributes], own(text), [renamed(c) for c in children], *rest]
+    return renamed(berbhe_npc(EYE_NPC, EYE))[3]
 
 
 def apply(defaults: list[dict]) -> list[str]:
@@ -308,4 +347,11 @@ def apply(defaults: list[dict]) -> list[str]:
         if clash:
             raise AdditionError(f'The content already has the button sets {sorted(clash)}.')
         defaults.append({'feature': '', 'path': path, 'tree': tree})
-    return [found[0]['path']] + [path for _, path, _ in added]
+    changed = [found[0]['path']] + [path for _, path, _ in added]
+    blank = [entry for entry in defaults if entry['path'] == EYE_PATH]
+    if blank:
+        if EYE_LOCATION in {attr(c, 'location') for c in blank[0]['tree'][3]}:
+            raise AdditionError(f'The content already has a script at {EYE_LOCATION}.')
+        blank[0]['tree'] = [*blank[0]['tree'][:3], blank[0]['tree'][3] + eye(), *blank[0]['tree'][4:]]
+        changed.append(EYE_PATH)
+    return changed

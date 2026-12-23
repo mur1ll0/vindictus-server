@@ -256,7 +256,7 @@ async fn apply_story(
         .execute(&mut **tx)
         .await?;
     }
-    for id in &story.open {
+    for id in story.open.iter().chain(&story.login_given) {
         let Some(line) = npc.scripts.story_line(id) else {
             continue;
         };

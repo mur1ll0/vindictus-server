@@ -134,12 +134,15 @@ Pré-condição: jogo fechado durante a aplicação; `game` saudável; personage
 5. EP6: barqueiro de Colhen → Berbhe → **loja geral** → estalagem, e seguir (forja, templo, loja).
 6. EP7: estalagem → forja → loja → templo. No `S3E07_M03` a história pede a batalha do Eviscerator; depois Duvanak, Conall Cernach, Erkanbald, Cardante, Johanus e o Dullahan, cada uma seguida de uma conversa em Berbhe.
 
-- [ ] A lista de histórias mostra a história do EP4 com nome e objetivo em inglês; no EP6, a de Berbhe também aparece (**hipótese**: o 1.69 não conhece `Stage` = Berbe; se sumir da lista, relatar, os NPCs devem abrir a conversa mesmo assim).
+- [ ] A lista de histórias mostra a história do EP4 com nome e objetivo em inglês; no EP6, a de Berbhe também aparece. Em "por local", há um grupo **Berbhe** (23/12: entrada do NA posta no `StoryLineList.gfx` do 1.69).
 - [ ] O NPC da vez tem o marcador de história e a opção "Story" lista a história certa.
 - [ ] As falas trocam de nome e retrato com quem fala (Brynn, Muir, Ceara, Gertrude, Lechaud…). Quem não tem retrato no NA (Lugh, cavaleiros) fala só com o nome.
 - [ ] Nenhuma fala aparece como nome de chave (`HEROES_STORYLINE_…`) nem em coreano.
 - [ ] No fim de cada história chega a recompensa e a seguinte aparece.
-- [ ] Berbhe, antes do EP7: Gertrude, Ruderek, Ronaun, Ceara, Meer, Brynn e Enok **não** estão nos prédios; o templo tem o Lechaud.
+- [ ] **Berbhe vazia antes do EP6** (23/12): forja, estalagem, loja e templo sem moradores; o prédio responde ("No one seems to be here…"), vende e conserta. A Culann aparece na estalagem no meio do `S3E06_M01`; no fim dele chegam todos. No fim do `S3E07_M01` o Lechaud sai do templo para a loja.
+- [ ] `S3E05_S01` (Brynn): no primeiro mapa da batalha `quest_s3_ep5_02` há um brilho no chão; ao pisar, abre a conversa do olho estranho e a história entrega a amostra, que a Brynn recolhe na volta. Ao sair do brilho a conversa fecha.
+- [ ] Títulos ao concluir: `S3E06_S06` Eternally Lost, `S3E06_M07` Silent But Deadly, `S3E06_M11` Forgotten, `S3E06_S08` Miracle Maker, `S3E07_M09` Falling Apart; aparecem na lista de títulos com nome em inglês.
+- [ ] Berbhe, antes do EP7: Gertrude, Ruderek, Ronaun, Ceara, Meer, Brynn e Enok **não** estão nos prédios; o templo tem o Lechaud (depois do `S3E06_M01`).
 - [ ] Gertrude aparece na loja no `S3E06_M04`; Ruderek e Ronaun na estalagem no `S3E07_M03`; Meer, Brynn (forja) e Enok (templo) no `M04`; Ceara (loja) no `M06`.
 - [ ] Vencer a batalha pedida avança a história ao voltar a Berbhe.
 - [ ] Paralelas: "20 pedaços" dos Deathfrost caem nas batalhas de Donegal (`S3E07_S02`); no fim do `S3E06_S06` a conversa com o Lechaud só fecha depois de falar com os outros cinco.

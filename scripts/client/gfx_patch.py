@@ -385,6 +385,49 @@ def with_root_actions(movie: bytes, anchor: str, code: bytes) -> bytes | None:
     raise GfxError(f'No root action block names {anchor}.')
 
 
+
+# The story list's groups by place (scaleform/StoryLineList.gfx, `StoryGroup_Stage`): one pair (value of
+# StoryLineInfo.Stage, text key) per place, built last first in the movie's root code. The NA's list has
+# Berbhe between Crescent Moon Island and Malina; without it her stories fall in the list's error group.
+STORY_STAGE_KEY = 'GameUI_Heroes_StoryLineList_Stage_'
+
+
+def with_story_stage(movie: bytes, stage: str, before: str) -> bytes | None:
+    """The movie with the place `stage` in the story list, pushed right before `before`; None when it is there."""
+    data, compressed, first = _open(movie)
+    own = STORY_STAGE_KEY.encode() + stage.encode('latin-1') + b'\0'
+    for tag, start, body, length in _tags(data, first, len(data)):
+        code = data[body:body + length]
+        if tag != DO_ACTION or STORY_STAGE_KEY.encode() + before.encode('latin-1') + b'\0' not in code:
+            continue
+        if own in code:
+            return None
+        if code[:1] != b'\x88':
+            raise GfxError('The action block does not start with its constant pool.')
+        pool = code[5:3 + struct.unpack_from('<H', code, 1)[0]].split(b'\0')
+
+        def pushed(name: str) -> bytes:
+            index = pool.index(name.encode('latin-1'))
+            return bytes((8, index)) if index < 256 else b'\x09' + struct.pack('<H', index)
+
+        two, init_array, new_array = b'\x07' + struct.pack('<i', 2), b'\x42', b'\x42\x3c'
+        operands = pushed(STORY_STAGE_KEY + before) + pushed(before) + two
+        anchor = As2.PUSH.to_bytes(1, 'little') + struct.pack('<H', len(operands)) + operands + init_array
+        if code.count(anchor) != 1:
+            raise GfxError(f'The story list has no place {before}.')
+        at = code.index(anchor)
+        end = code.index(new_array, at)  # the list's own InitArray, after its count
+        count = end - 4
+        number = struct.unpack_from('<i', code, count)[0]
+        if code[count - 4:count] != b'\x96\x05\x00\x07' or not 0 < number < 256:
+            raise GfxError('The count of the story list is not where it was.')
+        entry = As2().push(STORY_STAGE_KEY + stage, stage, 2).op(0x42).assemble()
+        # Root code: no function body or jump spans the insertion (checked: every length and branch before or after it).
+        block = code[:at] + entry + code[at:count] + struct.pack('<i', number + 1) + code[end:]
+        return _close(bytearray(data[:start] + _tag(DO_ACTION, block) + data[body + length:]), compressed)
+    raise GfxError(f'No root action block names the place {before}.')
+
+
 class Reg(int):
     """A register operand of Push."""
 

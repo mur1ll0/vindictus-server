@@ -54,14 +54,13 @@ BLACK = 'black.jpg'
 FEATURES = {'S3EP5': 'S3EP5_X1', 'S3EP6': 'S3EP6_X1'}
 
 # The laboratory's NPC for one the 1.69 has no default script for: same building, always there.
-ALIAS = {
-    'BERBHE_STORE': 'ROMU', 'BERBHE_INN': 'CAITHLEANN', 'BERBHE_BLACKSMITH': 'JORNIN', 'BERBHE_TEMPLE': 'RESHAU',
-    'CICHOL': 'SEREUHA_TEMPLE',
-}
+ALIAS = {'CICHOL': 'SEREUHA_TEMPLE'}
 
 # Lines in the order of the story. `ends`: what the last talk starts, after StoryLineSkipGroupInfo; the last main line
 # of EP6 leads to EP7, since the interlude between them (S3EX01) has no battles here.
 # also (another NPC who opens the same talk), stage ((story sector, NPC there)), clear (the battle, where the NA's StoryGoalInfo has a talk instead).
+# at (building of the talk, for an NPC with several: BLANK's own is `dev`), starts (hidden lines the talk opens),
+# moved ((NPC, seq of its own lines, seq of the phase's): where the NPC went later).
 # Phase fields: talk (NPC), seq, main (speaker of a line whose key names none), sector (the same for `S` lines),
 # extra ({NPC: seq}: other NPCs with a line in that phase), item ((class, count, line said without it)).
 SCENES: dict[str, dict] = {
@@ -117,24 +116,29 @@ SCENES: dict[str, dict] = {
         'B': {'seq': 'S1@KNIGHT S2-S18', 'sector': 'SEREUHA'},
         'D': {'seq': 'S1-S14 S15@QUESTION S16-S20 S21@RESHAU S22-S27', 'sector': 'SEREUHA'}}},
     'S3E05_S01_Bryn': {'ends': [], 'phases': {
-        'B': {'seq': '1', 'item': ('storyitem_s3e05_e01_sample', 1, '2')},
-        'C': {'seq': '1-13', 'item': ('questitem_s3e05_e01_erg', 1, '14')}}},
+        'A': {'starts': ['S3E05_S01_Bryn_Support']},
+        'B': {'seq': '-storyitem_s3e05_e01_sample 1', 'item': ('storyitem_s3e05_e01_sample', 1, '2'), 'closes': ['S3E05_S01_Bryn_Support']},
+        'C': {'seq': '1 -questitem_s3e05_e01_erg 2-13', 'item': ('questitem_s3e05_e01_erg', 1, '14')}}},
+    # the shining ground of the first map of the second battle (npc_script_additions.EYE): the dagger takes the sample
+    'S3E05_S01_Bryn_Support': {'ends': [], 'hidden': True, 'phases': {
+        'A': {'talk': 'BLANK', 'at': additions.EYE_LOCATION, 'seq': '1 +storyitem_s3e05_e01_sample'},
+        'B': {'talk': 'BLANK', 'at': additions.EYE_LOCATION, 'seq': '1', 'stays': True}}},
     # EP6, Berbhe
     'S3E06_M01_Intro': {'ends': ['S3E06_M02_Test'], 'phases': {
         'A': {'main': 'BLANK', 'seq': '6 7 8 2 3 4 9 10 11',
               'extra': {'BERBHE_BLACKSMITH': '1@BLANK 2', 'BERBHE_INN': '1@BLANK 2', 'BERBHE_TEMPLE': '1@BLANK 2'}},
-        'B': {'main': 'BLANK'},
-        'B4': {'seq': '1-5 6@SEREUHA 7 8@SEREUHA 9-18'}}},
+        'B': {'main': 'BLANK', 'moves': [('S3E06_Goodbye_Berbhe', 'B')]},
+        'B4': {'seq': '1-5 6@SEREUHA 7 8@SEREUHA 9-18', 'moves': [('S3E06_Goodbye_Berbhe', 'C')]}}},
     'S3E06_M02_Test': {'ends': ['S3E06_M03_Vanish'], 'phases': {
         'A': {'seq': '1-18 19@SEREUHA 20-25 26@JORNIN'},
         'C': {'seq': '1 4 5 6 +storyitem_s3e06_remu_temp'},
-        'D': {'seq': '-storyitem_s3e06_remu_temp 1-25'}}},
+        'D': {'seq': '-storyitem_s3e06_remu_temp 1-25', 'moves': [('S3E06_Goodbye_Berbhe', 'D')]}}},
     'S3E06_M03_Vanish': {'ends': ['S3E06_M04_Truth'], 'phases': {
         'A': {'seq': '1 38 39 3-37'}, 'E': {'seq': 'S1 S2', 'sector': 'HARKISH'}}},
     'S3E06_M04_Truth': {'ends': ['S3E06_M05_Doubt'], 'phases': {
         'B': {'seq': 'S1-S9', 'sector': 'GERTRUD'},
         'C': {'closes': ['S3E06_Goodbye_Gertrud']},
-        'D': {'extra': {'GERTRUD': '1@BLANK'}}}},
+        'D': {'extra': {'GERTRUD': '1@BLANK'}, 'moves': [('S3E06_Goodbye_Berbhe', 'C')]}}},
     'S3E06_M05_Doubt': {'ends': ['S3E06_M06_Leak'], 'phases': {
         'A': {'seq': '1-17 18@MACHINA 19', 'extra': {'GERTRUD': '1@BLANK'}},
         'C': {'seq': '1-13 14@MACHINA 15 16@MACHINA'},
@@ -150,10 +154,12 @@ SCENES: dict[str, dict] = {
     'S3E06_M09_Trust': {'ends': ['S3E06_M10_Will'], 'phases': {'B': {'seq': 'S1-S9 S11-S13', 'sector': 'SIXEYE'}}},
     'S3E06_M10_Will': {'ends': ['S3E06_M11_End'], 'phases': {
         'C': {'seq': 'S1-S7 +storyitem_s3e06_perfectshade S8', 'sector': 'GERTRUD'},
-        'D': {'seq': '-storyitem_s3e06_perfectshade 1-3 +storyitem_s3e06_lemu_perfect'}}},
+        'D': {'seq': '-storyitem_s3e06_perfectshade 1-3 +storyitem_s3e06_lemu_perfect',
+              'moves': [('S3E06_Goodbye_Berbhe', 'D')]}}},
     'S3E06_M11_End': {'ends': ['S3E06_S04_Romu_Request', 'S3E06_S06_Fury_Gone', 'S3E06_S08_Habitant', 'S3E07_M01_Intro'],
                       'phases': {'A': {'seq': '1-3 -storyitem_s3e06_lemu_perfect 4-13'}}},
     'S3E06_S01_W_Expectation': {'ends': [], 'phases': {
+        'A': {'moved': ('RESHAU_STORE', None, '1-11')},
         'C': {'seq': '1-19'}, 'D': {'seq': '1-11', 'item': ('questitem_s3e06_manes', 1, '12')}}},
     'S3E06_S02_Caithlean_Request': {'ends': [], 'phases': {
         'D': {'seq': 'S1@BLANK S2 S3', 'sector': 'CAITHLEANN'}, 'F': {'seq': 'S1-S4', 'sector': 'CAITHLEANN'},
@@ -162,25 +168,27 @@ SCENES: dict[str, dict] = {
     'S3E06_S03_Reshau_Belief': {'ends': [], 'phases': {
         'A': {'seq': '1 2 3@RESHAU 4@RESHAU 5 6@RESHAU 7-11 12@RESHAU 13-31 32@RESHAU 33'},
         'B': {'seq': '1 2', 'extra': {'MACHINA': '1', 'REMU': '1'}, 'item': ('questitem_s3e06_cichol_1', 1, '3')},
-        'C': {'seq': '1-3 4@BLANK 5'}}},
+        'C': {'seq': '1-3 4@BLANK 5', 'moved': ('RESHAU_STORE', '1-7', '4@BLANK 5')}}},
     'S3E06_S04_Romu_Request': {'ends': ['S3E06_S05_Remu_Doll'], 'phases': {
         'A': {'seq': '1 2 13 4-7 14 9-12'}, 'B': {'seq': '1-8', 'item': ('questitem_s3e06_lightshade', 1, '9')}}},
     'S3E06_S05_Remu_Doll': {'ends': [], 'phases': {
         'A': {'main': 'REMU', 'extra': {'CAITHLEANN': '1', 'JORNIN': '1 2', 'MACHINA': '1', 'RESHAU': '1 2', 'ROMU': '1 2'}},
         'C': {'seq': 'S1@BLANK S2-S5', 'sector': 'REMU'}}},
     'S3E06_S06_Fury_Gone': {'ends': [], 'phases': {
-        'B': {'talk': 'RESHAU', 'seq': '1-3', 'visit': ('CAITHLEANN', 'GERTRUD', 'JORNIN', 'MACHINA', 'ROMU'), 'before': '4-6'}}},
+        'A': {'moved': ('RESHAU_STORE', '1', '3-9')},
+        'B': {'talk': 'RESHAU', 'seq': '1-3', 'moved': ('RESHAU_STORE', None, '1-3'), 'visit': ('CAITHLEANN', 'GERTRUD', 'JORNIN', 'MACHINA', 'ROMU'), 'before': '4-6'}}},
     'S3E06_S08_Habitant': {'ends': [], 'phases': {'B': {'seq': '1-11 13'}, 'D': {'seq': '2-10'}}},
     # EP7, Berbhe and Donegal
     'S3E07_M01_Intro': {'ends': ['S3E07_M02_Inside'], 'phases': {
         # Ceara sleeps at the inn (her own NPC is in Colhen)
         'A': {'talk': 'CAITHLEANN', 'from': 'CEARA'},
-        'D': {'seq': '4 2 3'}, 'E': {'seq': '1-17'}}},
+        'D': {'seq': '4 2 3'}, 'E': {'seq': '1-17', 'moves': [('S3E06_Goodbye_Berbhe', 'E')]}}},
     'S3E07_M02_Inside': {'ends': ['S3E07_M03_GoOut'], 'phases': {
         'A': {'seq': '1-8'},
         'D': {'seq': 'S1-S16', 'sector': 'RUDEREK', 'moves': [('S3E07_Goodbye_Berbhe_Knights', 'C')]}}},
     'S3E07_M03_GoOut': {'ends': ['S3E07_M04_Reunion'], 'phases': {
-        'A': {'seq': '1-9 23 11-22'}, 'C': {'moves': [('S3E07_Goodbye_Berbhe_Knights', 'D')]}}},
+        'A': {'seq': '1-9 23 11-22'}, 'C': {'moves': [('S3E07_Goodbye_Berbhe_Knights', 'D'),
+                                                      ('S3E06_Goodbye_Berbhe', 'F')]}}},
     'S3E07_M04_Reunion': {'ends': ['S3E07_S02_Crystal_Eternal', 'S3E07_M05_Ice'], 'phases': {
         'B': {'seq': '25 1 2 26 4 27 28@BRYN_BERBE 29 30@BRYN_BERBE 7-24'},
         'B1': {'seq': '22 1 23 24 2 25@BRYN_BERBE 3 4 6@BRYN_BERBE 7@BRYN_BERBE 8-21'},
@@ -223,7 +231,16 @@ HANGUL = re.compile('[\u1100-\u11ff\u3130-\u318f\uac00-\ud7a3]')
 # Hidden lines that keep an NPC out of Berbhe until the story brings it (the NA's own names and phases; as the 1.69's
 # S3E00_GoodByeMeer): opened at login, moved by the scenes above. Line -> (feature, phase -> absent NPCs).
 KNIGHTS = ('RUDEREK_BERBE', 'RONAUN_BERBE', 'CEARA_BERBE', 'MEER_BERBE', 'BRYN_BERBE', 'ENOK')
+# Berbhe is empty until the story gets there: the buildings answer (`BERBHE_*`, "(No one seems to be here.)"), then the
+# inn, then everybody. In EP7 Lechaud leaves the temple for the store (the goals of three EP6 side stories say so), and
+# the temple is empty until Enok takes it. D is a phase of the NA whose difference from C the client does not show.
+RESIDENTS = ('JORNIN', 'MACHINA', 'CAITHLEANN', 'ROMU', 'REMU', 'RESHAU')
+HOUSES = ('BERBHE_BLACKSMITH', 'BERBHE_INN', 'BERBHE_STORE', 'BERBHE_TEMPLE')
 PRESENCE = {
+    'S3E06_Goodbye_Berbhe': ('S3EP6_X1', {
+        'A': (*RESIDENTS, 'RESHAU_STORE'), 'B': (*(r for r in RESIDENTS if r != 'CAITHLEANN'), 'RESHAU_STORE', 'BERBHE_INN'),
+        'C': (*HOUSES, 'RESHAU_STORE'), 'D': (*HOUSES, 'RESHAU_STORE'),
+        'E': ('RESHAU', *(h for h in HOUSES if h != 'BERBHE_TEMPLE')), 'F': ('RESHAU', *HOUSES)}),
     'S3E06_Goodbye_Gertrud': ('S3EP6_X1', {'A': ('GERTRUD',)}),
     'S3E07_Goodbye_Berbhe_Knights': ('S3EP7', {'A': KNIGHTS, 'C': ('CEARA_BERBE', 'MEER_BERBE', 'BRYN_BERBE', 'ENOK'),
                                                'D': ('CEARA_BERBE',), 'E': ()}),
@@ -275,6 +292,10 @@ def goal_key(tokens: dict[str, str], line: str, phase: str) -> str:
     if numbers:
         return f'{prefix}{numbers[-1]}'
     return f'GAMEUI_HEROES_STORY_{line.upper()}_{phase}_PHASETEXT'
+
+
+# phases the NA has no goal text for (a hidden line: nobody reads it): the line's first goal
+NO_GOAL = {'S3E05_S01_Bryn_Support': ('B',)}
 
 
 STEP = re.compile(r'(?P<give>\+[\w]+)|(?P<take>-[a-z]\w+)|(?P<s>S?)(?P<a>\d+)(?:-S?(?P<b>\d+))?(?:@(?P<who>\w+))?')
@@ -404,11 +425,14 @@ def line_tree(line: str, goals: list[dict], tokens: dict[str, str], playable: se
     def ending(phase: str, leave: str = 'endtalk') -> list:
         spec = staged.get(phase, {})
         out = []
+        if spec.get('stays'):
+            return [NODE('button_set', text=leave)]
         nxt = following[phase]
         if nxt and clears[nxt]:
             out.append(script.command('give_quest', clears[nxt]))
         out += [script.command('change_phase', other, target) for other, target in spec.get('moves', ()) if other in present]
         out += [script.command('complete_storyline', other) for other in spec.get('closes', ()) if other in present]
+        out += [script.command('start_storyline', other) for other in spec.get('starts', ()) if other in present]
         if nxt:
             out.append(NODE('goto_phase', text=nxt))
         else:
@@ -423,7 +447,7 @@ def line_tree(line: str, goals: list[dict], tokens: dict[str, str], playable: se
 
     for position, phase in enumerate(order):
         spec = staged.get(phase, {})
-        element = NODE('Phase', {'id': phase}, children=[NODE('Goal', text=goal_key(tokens, line, phase))])
+        element = NODE('Phase', {'id': phase}, children=[NODE('Goal', text=goal_key(tokens, line, phase if phase not in NO_GOAL.get(line, ()) else kept[0]))])
         phases[phase] = element
         if clears[phase]:
             after = following[phase]
@@ -446,7 +470,7 @@ def line_tree(line: str, goals: list[dict], tokens: dict[str, str], playable: se
         if not any(i[0] == 'say' for i in items):
             raise StoryError(f'{line} {phase}: no lines for {source}')
         scenes = any(s[0] == 'line' and s[1] for s in steps(spec['seq'])) if spec.get('seq') else source not in lines
-        reveal = phase == kept[0] or any(g['Command'] == 'Reveal' for g in by_phase[phase])
+        reveal = not scene.get('hidden') and (phase == kept[0] or any(g['Command'] == 'Reveal' for g in by_phase[phase]))
         black = spec.get('black', scenes)
         gate = spec.get('item') if (line, phase) not in ungated else None
         if spec.get('item') and not any(g['Command'] == 'has_item' for g in by_phase[phase]):
@@ -462,18 +486,23 @@ def line_tree(line: str, goals: list[dict], tokens: dict[str, str], playable: se
             there = spec['stage'][1]
             element[3].append(NODE('StorySectorTalk', {'id': there}, children=[
                 script.conversation(there, items, ending(phase, 'return'), reveal)]))
-        body = script.conversation(npc, items, ending(phase), reveal, black)
-        if 'visit' in spec:
-            body = NODE('Do', children=[visited(spec['visit'], body, script.conversation(
-                npc, resolve(lines, spec['before'], source, main, None), [NODE('button_set', text='endtalk')]))])
-        elif gate:
-            item, count, without = gate
-            said = resolve(lines, without, source, main, None) if without else resolve(lines, spec['seq'], source, main, None)[:1]
-            refusal = script.conversation(npc, said, [NODE('button_set', text='endtalk')])
-            body = NODE('Do', children=[NODE('If', children=[
-                NODE('Condition', children=[NODE('has_item', text=f'{item},{count}')]),
-                NODE('Then', children=body[3]), NODE('Else', children=refusal[3])])])
-        element[3].append(NODE('Talk', {'id': npc}, children=[body]))
+        speakers = [(npc, items)]
+        if 'moved' in spec:
+            there, own, rest = spec['moved']
+            speakers.append((there, (resolve(lines, own, there, main, None) if own else []) + resolve(lines, rest, source, main, None)))
+        for who, said_there in speakers:
+            body = script.conversation(who, said_there, ending(phase), reveal, black)
+            if 'visit' in spec:
+                body = NODE('Do', children=[visited(spec['visit'], body, script.conversation(
+                    who, resolve(lines, spec['before'], source, main, None), [NODE('button_set', text='endtalk')]))])
+            elif gate:
+                item, count, without = gate
+                said = resolve(lines, without, source, main, None) if without else resolve(lines, spec['seq'], source, main, None)[:1]
+                refusal = script.conversation(who, said, [NODE('button_set', text='endtalk')])
+                body = NODE('Do', children=[NODE('If', children=[
+                    NODE('Condition', children=[NODE('has_item', text=f'{item},{count}')]),
+                    NODE('Then', children=body[3]), NODE('Else', children=refusal[3])])])
+            element[3].append(NODE('Talk', {'id': who, **({'location': spec['at']} if 'at' in spec else {})}, children=[body]))
         if 'also' in spec:
             element[3].append(NODE('Talk', {'id': spec['also']}, children=[
                 script.conversation(spec['also'], items, ending(phase), reveal, black)]))

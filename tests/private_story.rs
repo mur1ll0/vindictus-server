@@ -13,6 +13,9 @@ use vindictus_server::infrastructure::npc_scripts::Profile;
 const MADE: [&str; 5] = ["S3E03_M", "S3E04", "S3E05", "S3E06", "S3E07"];
 const FIRST: &str = "S3E03_M01_Intro";
 const LAST: &str = "S3E07_M09_End";
+const BRYN: &str = "S3E05_S01_Bryn";
+const BRYN_SUPPORT: &str = "S3E05_S01_Bryn_Support";
+const SAMPLE: &str = "storyitem_s3e05_e01_sample";
 
 struct Hero<'a> {
     class: i32,
@@ -229,6 +232,18 @@ fn play(
                 }
             }
         }
+        if state.progress == before && open.story_line == BRYN && id == "B" {
+            // the shining ground of the battle (the building colhen.3_16_sample of its map)
+            assert!(building_has(
+                p,
+                &state.progress,
+                "colhen.3_16_sample",
+                "BLANK"
+            ));
+            converse(p, hero, state, "colhen.3_16_sample", "BLANK", BRYN_SUPPORT);
+            assert_eq!(hero.item_count(SAMPLE), 1);
+            continue;
+        }
         if state.progress == before {
             // the phase asks for an item: without it the character stays where it was
             let item = asked
@@ -295,7 +310,12 @@ fn arrive_at_episode_3(p: &Profile, class: i32, state: &mut StoryState) {
     let all = story_plan(95, &facts, &|q| {
         p.mission.as_ref().unwrap().builder(q).is_some()
     });
-    assert!(all.open.iter().any(|l| l == "S3E04_M01_Intro"));
+    assert!(all.open.iter().any(|l| l == "S3E06_M03_Vanish"));
+    // and Berbhe already has its people, even if the character never logged in with these lines
+    let berbhe = "S3E06_Goodbye_Berbhe";
+    assert!(all.login_given.iter().any(|l| l == berbhe));
+    let last = all.phase_changes.iter().rev().find(|(l, _)| l == berbhe);
+    assert_eq!(last.map(|(_, phase)| phase.as_str()), Some("D"));
 }
 
 #[test]
@@ -324,11 +344,25 @@ fn a_character_plays_the_story_from_episode_3_to_the_end_of_episode_7() {
             ("berbe.inn", "RONAUN_BERBE"),
             ("berbe.temple", "ENOK"),
             ("berbe.store", "GERTRUD"),
+            // and its people only show up in EP6: the buildings answer
+            ("berbe.bs", "JORNIN"),
+            ("berbe.inn", "CAITHLEANN"),
+            ("berbe.store", "ROMU"),
+            ("berbe.temple", "RESHAU"),
+            ("berbe.store", "RESHAU_STORE"),
         ] {
             assert!(
                 !building_has(&p, &state.progress, building, npc),
                 "{npc} is already in Berbhe"
             );
+        }
+        for (building, npc) in [
+            ("berbe.bs", "BERBHE_BLACKSMITH"),
+            ("berbe.inn", "BERBHE_INN"),
+            ("berbe.store", "BERBHE_STORE"),
+            ("berbe.temple", "BERBHE_TEMPLE"),
+        ] {
+            assert!(building_has(&p, &state.progress, building, npc), "{npc}");
         }
         arrive_at_episode_3(&p, class, &mut state);
         let battles = play(&p, &mut hero, &mut state, &asked);
@@ -341,24 +375,49 @@ fn a_character_plays_the_story_from_episode_3_to_the_end_of_episode_7() {
         let made: Vec<&str> = lines(&p.scripts);
         assert!(done.contains(LAST));
         let open: Vec<&&str> = made.iter().filter(|l| !done.contains(**l)).collect();
-        // the hidden line of the knights ends at its last phase, where everybody is in town
-        assert_eq!(open, [&"S3E07_Goodbye_Berbhe_Knights"]);
+        // the hidden lines of the town end at their last phase, where everybody is there
+        assert_eq!(
+            open,
+            [&"S3E06_Goodbye_Berbhe", &"S3E07_Goodbye_Berbhe_Knights"]
+        );
         for (building, npc) in [
             ("berbe.inn", "RONAUN_BERBE"),
             ("berbe.temple", "ENOK"),
             ("berbe.store", "CEARA_BERBE"),
             ("berbe.store", "GERTRUD"),
+            ("berbe.bs", "JORNIN"),
+            ("berbe.inn", "CAITHLEANN"),
+            ("berbe.store", "ROMU"),
+            // Lechaud leaves the temple to Enok
+            ("berbe.store", "RESHAU_STORE"),
         ] {
             assert!(
                 building_has(&p, &state.progress, building, npc),
                 "{npc} is missing in Berbhe"
             );
         }
+        for (building, npc) in [
+            ("berbe.bs", "BERBHE_BLACKSMITH"),
+            ("berbe.temple", "BERBHE_TEMPLE"),
+            ("berbe.temple", "RESHAU"),
+        ] {
+            assert!(!building_has(&p, &state.progress, building, npc), "{npc}");
+        }
         let main: Vec<&str> = battles.iter().map(String::as_str).collect();
         for quest in [
             "quest_s3_ep3_01",
             "quest_s3_ep3_02",
             "quest_s3_ep1_01",
+            "quest_s3_ep4_01",
+            "quest_s3_ep4_02",
+            "quest_s3_ep4_03",
+            "quest_s3_ep4_04",
+            "quest_s3_ep5_01",
+            "quest_s3_ep5_02",
+            "quest_s3_ep5_03",
+            "quest_s3_ep5_04",
+            "quest_s3_ep6_rock_free_battle",
+            "quest_s3_ep6_doctor_free_battle",
             "quest_s3_ep7_saw_free_battle",
             "quest_s3_ep7_dubanak_free_battle",
             "quest_s3_ep7_creta_ice_free_battle",
