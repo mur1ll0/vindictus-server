@@ -1,0 +1,285 @@
+"""Replaces functions of the 1.69 client.dll by C++ of ours: `native.py --in <client.dll> --out <client.dll>`.
+
+Compiles client-native/src/*.cpp for x86 and links the objects into a new section of the given DLL (the original or one
+already patched by scripts/client). A function defined with REPLACE(address, ...) takes the place of the one at that
+address: the original entry becomes a jump. Names ending in an address resolve to it, so the C++ calls the client's
+functions and uses its variables; ORIGINAL(address, ...) is a private copy of the body being replaced, assembled from
+the generated source. Any entry whose bytes are no longer the original ones is refused: another patch owns it.
+"""
+import argparse
+import hashlib
+import json
+import re
+import struct
+import subprocess
+import tempfile
+from collections import defaultdict
+from pathlib import Path
+
+import coff
+import masm
+from link import PIECE
+from pe import Image, reloc_blocks
+from toolchain import DLLS, LOW_PRIORITY, ROOT, WORK, msvc
+
+SOURCES = ROOT / "client-native"
+SECTION = b".hsrc"
+FLAGS = 0xE0000060  # Code and data, read, write, execute: one section holds everything.
+NAME = re.compile(r"^[_@]?(?:(replace|original)_|\w*?_?)([0-9a-f]{8})(?:@\d+)?$")
+BASE = 0x38000000
+
+
+class NativeError(RuntimeError):
+    pass
+
+
+def compile_sources(sources, out):
+    """x86 objects of our C++; no CRT start-up, exceptions, RTTI or stack cookies, which the client does not provide."""
+    cl = msvc() / "x86" / "cl.exe"
+    include = msvc().parents[1] / "include"
+    objects = []
+    for source in sources:
+        obj = out / (source.stem + ".obj")
+        run = subprocess.run([str(cl), "/nologo", "/c", "/O2", "/Oi", "/Oy-", "/W4", "/WX", "/GS-", "/GR-", "/EHs-c-", "/Zl", "/Gy", "/Zc:threadSafeInit-",
+                              "/arch:SSE2", "/fp:precise", "/std:c++20", f"/I{SOURCES / 'include'}", f"/I{include}", f"/Fo{obj}", str(source)],
+                             capture_output=True, text=True, errors="replace", creationflags=LOW_PRIORITY)
+        if run.returncode:
+            raise NativeError(f"{source.name}:\n{run.stdout}{run.stderr}")
+        objects.append(obj)
+    return objects
+
+
+def library_names():
+    """{name: rva} of the runtime functions Ghidra recognised in the client (memcpy, _ftol2_sse...), when unique."""
+    found = defaultdict(set)
+    for line in (WORK / "v169" / "export" / "functions.tsv").read_text("utf-8").splitlines():
+        rva, name, namespace, thunk, *_ = line.split("\t")
+        if namespace == "Global" and not thunk:
+            found[name.lstrip("_")].add(int(rva, 16))
+    return {n: next(iter(r)) for n, r in found.items() if len(r) == 1}
+
+
+def make_room(data, image):
+    """Header space for one more section: when the table is full, the PE header slides over the unused DOS stub."""
+    end = image.table + 40 * (len(image.sections) + 1)
+    first = min(s.raw for s in image.sections if s.rawsize)
+    if end <= min(first, image.headers_size):
+        return
+    size = image.table + 40 * len(image.sections) - image.pe
+    if 0x40 + size + 40 > min(first, image.headers_size):
+        raise NativeError("no header space for another section")
+    block = bytes(data[image.pe:image.pe + size])
+    data[0x40:image.pe + size] = bytes(image.pe + size - 0x40)
+    data[0x40:0x40 + size] = block
+    struct.pack_into("<I", data, 60, 0x40)
+
+
+class Builder:
+    def __init__(self, target):
+        self.image = Image(target)
+        if self.image.x64 or self.image.base != BASE:
+            raise NativeError("only the 1.69 client.dll is patched; the NA one is a reference")
+        if any(s.name == SECTION.decode() for s in self.image.sections):
+            raise NativeError(f"the DLL already has {SECTION.decode()}: start from the copy before it")
+        self.source = Image.load(DLLS["v169"])
+        last = self.image.sections[-1]
+        self.start = -(-last.end // self.image.section_align) * self.image.section_align
+        self.body = bytearray()
+        self.relocs, self.replaced, self.pieces = [], {}, []
+        self.copies, self.library = {}, None
+
+    def add(self, data, size, align=16):
+        self.body += bytes(-len(self.body) % align)
+        rva = self.start + len(self.body)
+        self.body += data + bytes(size - len(data))
+        return rva
+
+    def load(self, path):
+        machine, sections, symbols = coff.read(Path(path).read_bytes())
+        if machine != 0x14C:
+            raise NativeError(f"{path}: not an x86 object")
+        place, dropped = {}, set()
+        for i, s in enumerate(sections, 1):
+            if s.name.startswith((".debug", ".drectve", ".chks64", ".llvm")) or not s.size:
+                dropped.add(i)
+            elif s.name.startswith((".CRT", ".tls", ".xdata")):
+                raise NativeError(f"{path}: section {s.name} needs run-time support the client lacks (global constructor, TLS or exception)")
+            else:
+                place[i] = self.add(s.data, s.size)
+        public = {}
+        for sym in symbols:
+            if sym and sym.section in place and sym.storage == 2:
+                public[sym.name] = place[sym.section] + sym.value
+                m = NAME.match(sym.name)
+                if m and m[1] == "replace":
+                    self.check_convention(sym.name)
+                    rva = int(m[2], 16) - BASE
+                    if rva in self.replaced:
+                        raise NativeError(f"{m[2]} replaced twice")
+                    self.replaced[rva] = public[sym.name]
+        self.pieces.append((Path(path).name, sections, symbols, place))
+        return public
+
+    @staticmethod
+    def objects(rva):
+        """Objects that may hold a function: its own file first, then all of them (merged entries)."""
+        folder = WORK / "v169" / "obj"
+        group = f"text/text_{BASE + (rva & ~0xFFFF):08x}"
+        for line in (WORK / "v169" / "names.tsv").read_text("utf-8").splitlines():
+            f = line.split("\t")
+            if f[0] == f"{rva:x}":
+                group = f[3] or group
+        likely = folder / f"{group}.obj"
+        if likely.exists():
+            yield likely
+        yield from (p for p in folder.rglob("*.obj") if p != likely)
+
+    def original(self, rva):
+        """Copy of an original function in the new section, taken from its generated object."""
+        if rva in self.copies:
+            return self.copies[rva]
+        layout = json.loads((WORK / "v169" / "layout.json").read_text("utf-8"))
+        if rva in layout["fixed"]:
+            raise NativeError(f"{BASE + rva:08x} depends on its address and cannot be copied")
+        wanted = f"f_{BASE + rva:08x}"
+        for path in self.objects(rva):
+            raw = path.read_bytes()
+            if wanted.encode() not in raw:
+                continue
+            _, sections, symbols = coff.read(raw)
+            index = next((i for i, s in enumerate(sections, 1) if s.name == wanted), None)
+            if index is None:
+                continue
+            place = {i: int(PIECE.match(s.name)[1], 16) - BASE for i, s in enumerate(sections, 1) if PIECE.match(s.name)}
+            section = sections[index - 1]
+            place[index] = self.copies[rva] = self.add(section.data, section.size)
+            keep = [s if i == index else s._replace(relocs=[]) for i, s in enumerate(sections, 1)]
+            self.pieces.append((path.name, keep, symbols, place))
+            return self.copies[rva]
+        raise NativeError(f"no function starts at {BASE + rva:08x} in the generated source")
+
+    def check_convention(self, name):
+        """The declared convention must pop what the client's function pops, or the stack breaks at the first call."""
+        m = NAME.match(name)
+        size = re.search(r"@(\d+)$", name)
+        if not m or name.startswith("data_", 1):
+            return
+        declared = 0 if not size else int(size[1]) if name[0] == "_" else max(int(size[1]) - 8, 0)
+        rva = int(m[2], 16) - BASE
+        for insn in masm.decoder(False).disasm(self.source.read(rva, 0x4000), rva):
+            if insn.mnemonic == "int3":
+                return  # Ends in a jump: nothing to compare with.
+            if insn.mnemonic == "ret":
+                popped = insn.operands[0].imm if insn.operands else 0
+                if popped != declared:
+                    raise NativeError(f"{name}: the client's function pops {popped} bytes and this declaration pops {declared}; "
+                                      "use __cdecl for 0, __stdcall or __fastcall (this, unused, ...) otherwise")
+                return
+
+    def resolve(self, name, public):
+        if name in public:
+            return public[name]
+        if name == "__ImageBase":
+            return 0
+        m = NAME.match(name)
+        if m:
+            if self.source.section_at(int(m[2], 16) - BASE) == self.source.section(".text"):
+                self.check_convention(name)
+            rva = int(m[2], 16) - BASE
+            if not 0 < rva < self.source.sections[-1].end:
+                raise NativeError(f"{name}: the address is outside the client")
+            return self.original(rva) if m[1] == "original" else rva
+        if self.library is None:
+            self.library = library_names()
+        bare = re.sub(r"@\d+$", "", name).lstrip("_@")
+        if bare in self.library:
+            return self.library[bare]
+        raise NativeError(f"undefined symbol {name}: name it with its address or avoid the run-time library")
+
+    def link(self, public):
+        done = 0
+        while done < len(self.pieces):  # Copies of originals join the list while it is walked.
+            label, sections, symbols, place = self.pieces[done]
+            done += 1
+            for i, s in enumerate(sections, 1):
+                if i not in place:
+                    continue
+                for r in s.relocs:
+                    sym, at = symbols[r.symbol], place[i] + r.at
+                    target = place[sym.section] + sym.value if sym.section in place else self.resolve(sym.name, public)
+                    where = at - self.start
+                    value, = struct.unpack_from("<I", self.body, where)
+                    if r.kind == 6:  # DIR32
+                        value += BASE + target
+                        self.relocs.append(at)
+                    elif r.kind == 20:  # REL32
+                        value += target - (at + 4)
+                    else:
+                        raise NativeError(f"{label}: relocation type {r.kind} not supported")
+                    struct.pack_into("<I", self.body, where, value & 0xFFFFFFFF)
+
+    def finish(self):
+        image = self.image
+        sites = set(image.relocations())
+        text = self.source.section(".text")
+        data = bytearray(image.data)
+        for rva in sorted(self.replaced):
+            if not text.rva <= rva < text.end:
+                raise NativeError(f"{BASE + rva:08x} is not code of the client")
+            if image.read(rva, 16) != self.source.read(rva, 16):
+                raise NativeError(f"the function at {BASE + rva:08x} was already changed by another patch")
+            at = image.offset(rva)
+            data[at:at + 5] = b"\xE9" + struct.pack("<i", self.replaced[rva] - (rva + 5))
+            sites -= set(range(rva - 3, rva + 5))  # The loader must not rebase bytes of the jump.
+        table = reloc_blocks(sites | set(self.relocs), 3)
+        table_rva = self.add(table, len(table))
+        size = len(self.body)
+        align = image.file_align
+        tail = max(s.raw + s.rawsize for s in image.sections)
+        del data[tail:]  # The signature no longer holds.
+        make_room(data, image)
+        moved = Image(data)
+        raw = -(-tail // align) * align
+        data += bytes(raw - len(data)) + self.body + bytes(-size % align)
+        struct.pack_into("<8sIIIIIIHHI", data, moved.table + 40 * len(moved.sections), SECTION, size, self.start, -(-size // align) * align, raw, 0, 0, 0, 0, FLAGS)
+        struct.pack_into("<H", data, moved.pe + 6, len(moved.sections) + 1)
+        struct.pack_into("<I", data, moved.opt + 56, -(-(self.start + size) // image.section_align) * image.section_align)
+        struct.pack_into("<I", data, moved.opt + 64, 0)  # The loader ignores the checksum of a DLL like this.
+        struct.pack_into("<II", data, moved.dirs_at + 8 * 4, 0, 0)
+        struct.pack_into("<II", data, moved.dirs_at + 8 * 5, table_rva, len(table))
+        return bytes(data)
+
+
+def apply(target, sources):
+    """(patched bytes, {replaced address: new address})."""
+    builder = Builder(target)
+    public = {}
+    with tempfile.TemporaryDirectory(prefix="native-") as tmp:
+        for obj in compile_sources(sources, Path(tmp)):
+            public |= builder.load(obj)
+        if not builder.replaced:
+            raise NativeError("no source defines a REPLACE")
+        builder.link(public)
+    return builder.finish(), {f"{BASE + a:08x}": f"{BASE + b:08x}" for a, b in sorted(builder.replaced.items())}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--in", dest="source", type=Path, default=DLLS["v169"], help="DLL to patch (default: the original 1.69)")
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("sources", nargs="*", type=Path, help="default: client-native/src/*.cpp")
+    args = parser.parse_args()
+    if args.out.resolve() in {p.resolve() for p in (*DLLS.values(), args.source)}:
+        parser.error("--out must not overwrite the input or a reference DLL")
+    before = args.source.read_bytes()
+    after, replaced = apply(before, args.sources or sorted((SOURCES / "src").glob("*.cpp")))
+    args.out.write_bytes(after)
+    digest = lambda raw: hashlib.sha256(raw).hexdigest()
+    print(json.dumps({"before_sha256": digest(before), "after_sha256": digest(after), "replaced": replaced}, indent=1))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except NativeError as error:
+        raise SystemExit(f"native: {error}")

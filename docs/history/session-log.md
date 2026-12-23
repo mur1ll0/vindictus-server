@@ -4617,3 +4617,11 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: BB-5 em `docs/client-tests/BB-berbhe.md`.
 - Commits: ver o commit desta entrada.
 - Pendente / próxima ação: títulos, histórias menores e interlúdio; publicar no laboratório.
+
+## 2026-12-23 — CS1: fonte recuperado das client.dll do NA e do 1.69
+- Feito: `scripts/reverse/client_source/` (Ghidra completo das duas DLLs a pedido do operador; `gen_asm.py`/`link.py` geram assembly MASM por classe e refazem a DLL; `split_c.py` pseudo-C por classe; `match.py`/`compare.py` pares e diferenças NA × 1.69; `native.py` + `client-native/` trocam função do 1.69 por C++). Fonte recuperado só em `.cache/client-source`; projetos do Ghidra em `..\Tools\ghidra-work\client-source`. Guia: `docs/client-source.md`.
+- Verificação: `link.py na --verify` e `link.py v169 --verify` IDENTICAL (`0be9bfa584761111`, `b284ba719047556b`); edição de uma instrução muda só 1 byte da DLL; 15 testes Python, com C++ executado dentro da DLL original e da de laboratório (processo de 32 bits, sem DllMain); 15.784 funções pareadas, 3.860 pares com diferença. Logs em `.cache/verification/client-source/`.
+- Achado: nomes RTTI do NA são embaralhados; o par no 1.69 é que os nomeia. O par de `0x38828180` mostra direto o limite de 12 → 18 rastros já conhecido.
+- Cliente: não necessário (nenhuma DLL do laboratório foi alterada).
+- Commits: ver o commit desta entrada.
+- Pendente / próxima ação: escolher em `rules.tsv` a primeira regra a escrever em `client-native/src`; a trilha do roteiro não muda.

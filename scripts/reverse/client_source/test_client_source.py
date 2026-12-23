@@ -1,0 +1,147 @@
+"""Tests of the client source tools. `py -3.13 -m unittest discover -s scripts/reverse/client_source`.
+
+The parts that need the proprietary DLLs or their generated source skip without them; a skip is not evidence.
+"""
+import os
+import struct
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+import masm
+import native
+from match import constant
+from pe import Image, reloc_blocks
+from shapes import Shapes
+from toolchain import DLLS, ROOT, WORK, msvc
+
+LAB = ROOT / ".cache" / "play-client" / "bin" / "client.dll"
+SOURCE = WORK / "v169" / "layout.json"
+KITS = Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / "Windows Kits" / "10"
+
+
+class FormatTest(unittest.TestCase):
+    def line(self, code, x64=False, symbols=None):
+        insn = next(masm.decoder(x64).disasm(bytes.fromhex(code), 0x1000))
+        return masm.line(insn, symbols or {})
+
+    def test_numbers_never_start_with_a_letter(self):
+        self.assertEqual([masm.number(v) for v in (0, 9, 10, 0xFF, -16)], ["0", "9", "0ah", "0ffh", "-10h"])
+
+    def test_relocated_fields_become_symbols(self):
+        self.assertEqual(self.line("8b0d00a0c838", symbols={0x38C8A000: "D_38c8a000"}), "mov ecx, DWORD PTR [D_38c8a000]")
+        self.assertEqual(self.line("6800a0c838", symbols={0x38C8A000: "D_38c8a000"}), "push OFFSET D_38c8a000")
+
+    def test_rip_relative_uses_the_symbol(self):
+        self.assertEqual(self.line("488b0510000000", True, {0x1017: "D_1"}), "mov rax, QWORD PTR [D_1]")
+
+    def test_x87_and_sign_extension(self):
+        self.assertEqual(self.line("dec1"), "faddp st(1), st(0)")
+        self.assertEqual(self.line("48c7c0ffffffff", True), "mov rax, -1")
+
+    def test_shapes_keep_the_size_class_of_the_fields(self):
+        md, text = masm.decoder(False), "add esp, 8"
+        short, long = (next(md.disasm(bytes.fromhex(c), 0)) for c in ("83c408", "81c408000000"))
+        self.assertNotEqual(masm.shape(short, text), masm.shape(long, text))
+
+    def test_ml_tells_which_encodings_it_reproduces(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            shapes = Shapes(Path(tmp, "s.json"), False)
+            shapes.learn({"good": ("mov eax, 5", bytes.fromhex("b805000000")), "other": ("mov edi, edi", bytes.fromhex("89ff")),
+                          "bad": ("mov eax, nonsense nonsense", b"\0")})
+            self.assertEqual(shapes.known, {"good": True, "other": False, "bad": False})
+
+    def test_float_immediate_equals_float_in_memory(self):
+        self.assertEqual(constant(0x3F800000), ("f", 1.0))
+        self.assertEqual(constant(0x1234), ("k", 0x1234))
+
+    def test_relocation_blocks(self):
+        self.assertEqual(reloc_blocks([0x1004, 0x2000, 0x1001], 3), struct.pack("<IIHHIIHH", 0x1000, 12, 0x3001, 0x3004, 0x2000, 12, 0x3000, 0))
+
+
+@unittest.skipUnless(all(p.exists() for p in DLLS.values()), "needs the original DLLs")
+class ReferenceTest(unittest.TestCase):
+    def test_relocation_sites_survive_encoding(self):
+        for path in DLLS.values():
+            image = Image.load(path)
+            sites = image.relocations()
+            self.assertEqual(len(reloc_blocks(sites, 10 if image.x64 else 3)), image.dirs[5][1])
+
+    def test_the_rebuilt_dlls_equal_the_originals(self):
+        for dll, path in DLLS.items():
+            built = WORK / dll / "client.dll"
+            if not built.exists():
+                self.skipTest(f"run link.py {dll} first")
+            self.assertEqual(built.read_bytes(), path.read_bytes(), dll)
+
+
+@unittest.skipUnless(SOURCE.exists() and DLLS["v169"].exists(), "needs the generated 1.69 source")
+class NativeTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory(prefix="native-test-")
+        cls.addClassCleanup(cls.tmp.cleanup)
+        cls.dir = Path(cls.tmp.name)
+        tests = ROOT / "client-native" / "tests"
+        cls.source = tests / "envelope.cpp"
+        tools = msvc().parents[1]
+        version = sorted(p.name for p in (KITS / "Include").iterdir() if (p / "ucrt").exists())[-1]
+        include = [tools / "include", *(KITS / "Include" / version / k for k in ("ucrt", "um", "shared"))]
+        library = [tools / "lib" / "x86", *(KITS / "Lib" / version / k / "x86" for k in ("ucrt", "um"))]
+        cls.harness = cls.dir / "harness.exe"
+        run = subprocess.run([str(msvc() / "x86" / "cl.exe"), "/nologo", "/O2", "/EHsc", "/std:c++20", *(f"/I{i}" for i in include), f"/Fo{cls.dir}\\",
+                              f"/Fe{cls.harness}", str(tests / "harness.cpp"), "/link", *(f"/LIBPATH:{p}" for p in library)],
+                             capture_output=True, text=True, errors="replace")
+        if run.returncode:
+            raise AssertionError(run.stdout + run.stderr)
+
+    def check(self, target, name):
+        after, replaced = native.apply(target, [self.source])
+        self.assertEqual(sorted(replaced), ["380fc3c0", "386edd20"])
+        original, patched = self.dir / f"{name}-before.dll", self.dir / f"{name}-after.dll"
+        original.write_bytes(DLLS["v169"].read_bytes())
+        patched.write_bytes(after)
+        run = subprocess.run([str(self.harness), str(original), str(patched)], capture_output=True, text=True, timeout=60)
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        self.assertRegex(run.stdout, r"\b\d{4,} comparisons, 0 wrong")
+        return after
+
+    def test_replacements_run_on_the_original(self):
+        after = Image(self.check(DLLS["v169"].read_bytes(), "original"))
+        self.assertEqual(after.sections[-1].name, ".hsrc")
+
+    @unittest.skipUnless(LAB.exists(), "needs the laboratory copy")
+    def test_replacements_run_on_the_laboratory_dll_whose_header_is_full(self):
+        before = LAB.read_bytes()
+        image, after = Image(before), Image(self.check(before, "lab"))
+        self.assertEqual([s[:6] for s in after.sections[:-1]], [s[:6] for s in image.sections])
+        for s in image.sections:  # Only the two entries change.
+            old, new = image.read(s.rva, s.rawsize), after.read(s.rva, s.rawsize)
+            changed = {s.rva + i for i in range(0, len(old), 4096) if old[i:i + 4096] != new[i:i + 4096]}
+            self.assertLessEqual(changed, {0xFC000, 0x6ED000}, s.name)
+
+    def test_refuses_a_function_another_patch_changed(self):
+        data = bytearray(DLLS["v169"].read_bytes())
+        data[Image(data).offset(0xFC3C0)] ^= 1
+        with self.assertRaisesRegex(native.NativeError, "already changed"):
+            native.apply(bytes(data), [self.source])
+
+    def test_refuses_a_convention_that_would_break_the_stack(self):
+        bad = self.dir / "convention.cpp"
+        bad.write_text('#include "client169.h"\nREPLACE(380fc3c0, float, __cdecl, (float, float, float, float)) { return 0; }\n', "ascii")
+        with self.assertRaisesRegex(native.NativeError, "pops 16 bytes and this declaration pops 0"):
+            native.apply(DLLS["v169"].read_bytes(), [bad])
+
+    def test_refuses_undefined_names_and_a_second_application(self):
+        bad = self.dir / "bad.cpp"
+        bad.write_text('#include "client169.h"\nextern "C" int nothing(int);\nREPLACE(380fc3c0, int, __stdcall, (int a, int, int, int)) { return nothing(a) + 1; }\n', "ascii")
+        with self.assertRaisesRegex(native.NativeError, "undefined symbol _nothing"):
+            native.apply(DLLS["v169"].read_bytes(), [bad])
+        once, _ = native.apply(DLLS["v169"].read_bytes(), [self.source])
+        with self.assertRaisesRegex(native.NativeError, "already has .hsrc"):
+            native.apply(once, [self.source])
+
+
+if __name__ == "__main__":
+    unittest.main()
