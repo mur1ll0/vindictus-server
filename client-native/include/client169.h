@@ -18,7 +18,15 @@
 #define CLIENT(address, result, convention, arguments) extern "C" result convention client_##address arguments
 #define CLIENT_DATA(address, type) extern "C" type data_##address
 
+extern "C" void __movsb(unsigned char*, const unsigned char*, unsigned int);
+#pragma intrinsic(__movsb)
+
 namespace client {
+
+// There is no run-time library to call: a loop the compiler would turn into memcpy uses this.
+inline void copy(void* to, const void* from, unsigned bytes) {
+    __movsb(static_cast<unsigned char*>(to), static_cast<const unsigned char*>(from), bytes);
+}
 
 // Field of a client structure whose full layout is not known yet.
 template <typename T>

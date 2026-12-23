@@ -270,6 +270,15 @@
    "_doc": "Items the Season 3 storylines give, take or ask for (BB-5, BB-6; scripts/content/story_lines.py). The storylines themselves are built by that script. `titles`: the rewards of S3E06_S06, M11, M07, S08 and S3E07_M09."
   }
  ],
+ "status_effects": [
+  {
+   "Type": "revive_invincible_habitant_raid",
+   "template": "revive_invincible_normal",
+   "set": {"IDTag": "revive_invincible_habitant_raid", "Duration": 3, "RemoveOnDeath": 1, "InfecteePropagation": 0, "ToolTipState": 1, "IconType": null,
+    "NameLocalizedText": "Heroes_Status_Name_revive_invincible_habitant_raid_1", "DescLocalizedText": "Heroes_Status_Desc_revive_invincible_habitant_raid_1", "StartEFX": null},
+   "_doc": "HK2: the maps with the rope hook give it to who falls (rope_falling_invincible, NA StatusEffectGroupInfo)"
+  }
+ ],
  "part_molds": [
   {
    "parts": "^combine_\\w+_lv90_lughlamhfada_\\d_\\d$",

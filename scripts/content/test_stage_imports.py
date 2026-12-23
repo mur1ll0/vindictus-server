@@ -168,6 +168,18 @@ class BuildTest(unittest.TestCase):
 
 
 class WrittenTest(unittest.TestCase):
+    def test_a_status_effect_of_the_na_comes_from_a_169_one(self):
+        db = base_db()
+        db.executescript('''CREATE TABLE StatusEffectGroupInfo (Type TEXT, Level INT, Duration INT, Effect1 TEXT);
+                            INSERT INTO StatusEffectGroupInfo VALUES ('revive', 1, 5, 'invincible'), ('other', 1, 9, NULL);''')
+        spec = {'status_effects': [{'Type': 'fall', 'template': 'revive', 'set': {'Duration': 3}}]}
+        rows = si.written_rows(db, spec)['StatusEffectGroupInfo']
+        self.assertEqual(rows, [('fall', 1, 3, 'invincible')])
+        db.executemany('INSERT INTO StatusEffectGroupInfo VALUES (?,?,?,?)', rows)
+        self.assertNotIn('StatusEffectGroupInfo', si.written_rows(db, spec))  # already there
+        with self.assertRaisesRegex(si.StageImportError, 'no template'):
+            si.written_rows(db, {'status_effects': [{'Type': 'fall', 'template': 'none', 'set': {}}]})
+
     def test_sectors_entities_features_and_drops(self):
         db = base_db()
         rows = si.written_rows(db, SPEC)

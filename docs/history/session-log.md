@@ -4660,3 +4660,11 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: conexão com a classe nova ainda não testada; entra no roteiro junto com o gancho.
 - Commits: este.
 - Pendente / próxima ação: HK2, o gancho (condições, movimento, arma, gatilho).
+
+## 2026-12-23 — HK2 / gancho de travessia (linkrope)
+- Feito: arma `weapon_linkrope`/`CWeaponLinkrope`, `trigger_usable_hook`, condições 0x48/0x49 e `As_Cond` 0x7a–0x7c, movimento na corda, munição 8, comandos (`falling_rope_reset`, `rope_falling_invincible`, `cc_show/clear_rope_hitbox_effect`, `ammo_linkrope_change_*`, `set_linkrope_thresoldangle`) em C++ nas duas DLLs; dados `s3-linkrope` (`rope_motion.py`, `stage_linkrope.py`: 23 arquivos novos, 77 com inserções, 6 fusões), item `linkrope`, efeito de estado `revive_invincible_habitant_raid` (`status_effects` em `stage_additions.json`). `patch_native.py` leva o C++ à receita (v4: client `b4bf2b16…`, server `6a76ebe2…`; laboratório: client `de9c20b7…`).
+- Diferença do NA: o servidor marca a âncora com parte -1 e o cliente do NA lê o que vem antes da primeira caixa do modelo; aqui -1 vale a primeira caixa.
+- Verificação: servidor 332 classes, 447 checagens, 0 erradas, com travessia simulada; cliente 342 classes, 0 erradas, com a arma simulada; `test_client_source` 7+7; Python: `test_patch_native` 4, `test_build_client_version` 12, `test_stage_linkrope` 12, `test_rope_motion` 8, `test_apply_lab_content_additions` 16, `test_stage_imports` 26, `test_content_additions` 16, `test_class_imports` 13.
+- Cliente: BB-6 em `docs/client-tests/BB-berbhe.md`, pendente (nada aplicado na cópia ainda).
+- Commits: este.
+- Pendente / próxima ação: as seis batalhas do EP6 e a travessia do `3_22g` com o gancho; depois a Abominação.

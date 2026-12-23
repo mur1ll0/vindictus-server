@@ -76,13 +76,14 @@ DLL_RESULTS = {
     1: {'client.dll': '57ea793688bcf97f', 'server.dll': 'd7727e182f6cdec1', 'engine.dll': '60c3f4aaf3da6b0a'},
     2: {'client.dll': 'bb6852295cff9642', 'server.dll': '651527214e9356a1', 'engine.dll': 'c4e97a77bd8b2c28'},
     3: {'client.dll': '59b60e7a1fd5cc74', 'server.dll': 'c5b976ab8efa490b', 'engine.dll': 'df6c70d2d66f52ed'},
-    4: {'client.dll': '06998a3c488c4265', 'server.dll': '01113fb1e46fb79a', 'engine.dll': '3c230b3151905e4f'},
+    4: {'client.dll': 'b4bf2b16dd139e64', 'server.dll': '6a76ebe2b6e95953', 'engine.dll': '3c230b3151905e4f'},
 }
 # Stage results of before a step was added at the end of a chain, or of before patch_npc_entities.py got another
 # entity (it patches again from its own backup): only the missing step runs over them.
 STAGE_INPUTS = ({**DLL_RESULTS[4], 'client.dll': '2e524d6df1ae82c4'},  # before patch_trail_slots.py (22/12/2026)
                 {**DLL_RESULTS[4], 'server.dll': 'ac80b5eb7c5d8051'},  # before npc_worm (22/12/2026)
-                {**DLL_RESULTS[4], 'client.dll': '60147208b92b9753', 'server.dll': '8fc201fce4cf1001'})  # before region 35 and patch_na_map_commands.py (23/12/2026)
+                {**DLL_RESULTS[4], 'client.dll': '60147208b92b9753', 'server.dll': '8fc201fce4cf1001'},  # before region 35 and patch_na_map_commands.py (23/12/2026)
+                {**DLL_RESULTS[4], 'client.dll': '06998a3c488c4265', 'server.dll': '01113fb1e46fb79a'})  # before our C++, patch_native.py (23/12/2026)
 
 
 def matches(path: str, globs: tuple[str, ...]) -> bool:
@@ -195,7 +196,18 @@ def patch_dlls(out: Path, version: int, classes: tuple[str, ...]) -> dict:
 
 
 def stage_dll_steps(out: Path) -> list[tuple[str, str, dict]]:
-    """The DLL steps of a stage layer (v4), at the end of the three chains: the Season 3 regions of the board, the
+    """The DLL steps of a stage layer (v4): the patches (stage_dll_patches) and, over them, our C++ (patch_native.py)."""
+    import patch_native
+    try:
+        patch_native.undo(out)  # a tree that has it already: the patches run on the DLLs they know
+        steps = stage_dll_patches(out)
+        return steps + [(dll, 'patch_native.py', patch_native.patch(out, dll, True)) for dll in patch_native.DLLS]
+    except patch_native.NativePatchError as error:
+        raise PreparationError(str(error)) from error
+
+
+def stage_dll_patches(out: Path) -> list[tuple[str, str, dict]]:
+    """The patches of a stage layer, at the end of the three chains: the Season 3 regions of the board, the
     18 weapon-trail slots of the NA's monster weapons, the commands the NA maps run (client.dll and server.dll,
     there before the entities, whose own backup must give the DLL again), the NA entities on a substitute class and the engine's map
     memory (the NA map 3_23 does not fit the 1.69's 48 MB). Each leaves a patched DLL as it is."""

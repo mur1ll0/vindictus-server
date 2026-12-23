@@ -73,6 +73,8 @@ class RulesTest(unittest.TestCase):
                    'engine.dll': lab / f"engine.dll.{v3['engine.dll']}.pre-hunksize.bak"}
         if not all(p.is_file() for p in sources.values()):
             self.skipTest('no laboratory copy with the v3 DLL backups')
+        if not (recipe.ROOT / '.cache/private-assets/native').is_dir():
+            self.skipTest('no linked C++ (patch_native.py --pack)')
         with tempfile.TemporaryDirectory(dir=recipe.ROOT / '.cache') as tmp:
             tree = Path(tmp)
             (tree / 'bin').mkdir()
@@ -90,7 +92,7 @@ class RulesTest(unittest.TestCase):
             (tree / 'bin/client.dll').write_bytes(districts.plan(sources['client.dll'].read_bytes(), districts.OLDER[0])[0])
             self.assertTrue(recipe.dll_sha(tree, 'client.dll').startswith(recipe.STAGE_INPUTS[0]['client.dll']))
             raised = recipe.refresh_dlls(tree, 4)
-            self.assertEqual([s.get('already_patched') for s in raised['client.dll'][:-1]], [False, False, False])
+            self.assertEqual([s.get('already_patched') for s in raised['client.dll'][:-1]], [False] * 4)
             self.assertTrue(raised['client.dll'][-1]['result_sha256'].startswith(recipe.DLL_RESULTS[4]['client.dll']))
             # A tree of before npc_worm: the command goes under the entities, which are put again over it.
             import patch_npc_entities as npc
@@ -100,7 +102,7 @@ class RulesTest(unittest.TestCase):
             self.assertTrue(recipe.dll_sha(tree, 'server.dll').startswith(recipe.STAGE_INPUTS[1]['server.dll']))
             raised = recipe.refresh_dlls(tree, 4)
             self.assertEqual([(s['script'], s.get('already_patched')) for s in raised['server.dll'][:-1]],
-                             [('patch_na_map_commands.py', False), ('patch_npc_entities.py', False)])
+                             [('patch_na_map_commands.py', False), ('patch_npc_entities.py', False), ('patch_native.py', False)])
             self.assertTrue(raised['server.dll'][-1]['result_sha256'].startswith(recipe.DLL_RESULTS[4]['server.dll']))
             # A DLL from an older class routing (a tree synced back to a version published before the
             # patch changed) is rebuilt from the seed's backups of before the routing.
@@ -118,8 +120,8 @@ class RulesTest(unittest.TestCase):
             self.assertEqual({dll: steps[-1]['result_sha256'][:16] for dll, steps in rebuilt.items()}, recipe.DLL_RESULTS[4])
             self.assertEqual([s['script'] for s in rebuilt['client.dll'][:-1]],
                              ['patch_class_routing.py', 'patch_client_launcher_login.py', 'patch_quest_districts.py',
-                              'patch_trail_slots.py', 'patch_na_map_commands.py'])
-            self.assertEqual([s['script'] for s in rebuilt['server.dll'][:-1]], ['patch_class_routing.py', 'patch_na_map_commands.py', 'patch_npc_entities.py'])
+                              'patch_trail_slots.py', 'patch_na_map_commands.py', 'patch_native.py'])
+            self.assertEqual([s['script'] for s in rebuilt['server.dll'][:-1]], ['patch_class_routing.py', 'patch_na_map_commands.py', 'patch_npc_entities.py', 'patch_native.py'])
             # The tree back at the class layer: the stage DLLs are not its input, so they are rebuilt too.
             self.assertEqual({dll: steps[-1]['result_sha256'][:16] for dll, steps in recipe.refresh_dlls(tree, 3).items()}, v3)
 

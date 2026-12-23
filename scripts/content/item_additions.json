@@ -1,5 +1,5 @@
 {
-  "_comment": "Laboratory items added on top of heroesContents (server exports, through content_additions.connect) and the client copy (scripts/client/apply_lab_content_additions.py: heroes.db3 rows, English text packs, player_costume.txt entries and packs of the files in .cache/private-assets/<assets>, which are never versioned). Each item copies every row of its template in content_additions.TABLES, with ItemClass replaced and the 'set' columns changed. Item editor (docs/future/item-editor.md, section 3): fiona_inner_fringe uses the unused inner armor entry 16 (fiona_inner_fringe.mdl) and its existing icon (cut 1); fiona_inner_zero adds entry 9100 with a model supplied by the operator (MDL version 48, the 1.69 models are 44). sticky_bomb_dullahan (N95, operator report of 2026-12-22) is the NA's spiritbomb, the bomb the plates of the map 3_23 give, under a name the 1.69 has a weapon for (scripts/client/dullahan_fixes.py); its icon comes with the content s3-ep7-donegal-dullahan.",
+  "_comment": "Laboratory items added on top of heroesContents (server exports, through content_additions.connect) and the client copy (scripts/client/apply_lab_content_additions.py: heroes.db3 rows, English text packs, player_costume.txt entries and packs of the files in .cache/private-assets/<assets>, which are never versioned). Each item copies every row of its template in content_additions.TABLES, with ItemClass replaced and the 'set' columns changed. Item editor (docs/future/item-editor.md, section 3): fiona_inner_fringe uses the unused inner armor entry 16 (fiona_inner_fringe.mdl) and its existing icon (cut 1); fiona_inner_zero adds entry 9100 with a model supplied by the operator (MDL version 48, the 1.69 models are 44). sticky_bomb_dullahan (N95, operator report of 2026-12-22) is the NA's spiritbomb, the bomb the plates of the map 3_23 give, under a name the 1.69 has a weapon for (scripts/client/dullahan_fixes.py); its icon comes with the content s3-ep7-donegal-dullahan. linkrope (HK2) is the NA's rope hook, given by the maps of S3 EP6; the weapon is our C++ (server-native/src/linkrope.cpp) and its files come with the content s3-linkrope.",
   "items": [
     {
       "ItemClass": "fiona_inner_fringe",
@@ -54,6 +54,17 @@
       "text": {
         "name": "Soul Splitter",
         "desc": "You can split Dullahan's soul again. Use it by throwing it at Dullahan's head."
+      }
+    },
+    {
+      "ItemClass": "linkrope",
+      "template": "hookshot_eochaid_normal",
+      "set": {
+        "ItemClassInfo": {"Icon": "hookshot_linkrope", "MaxStack": 9999, "QuickSlotMaxStack": 10, "Indestructible": 1, "TradeRestirction": "DEFAULT"}
+      },
+      "text": {
+        "name": "Traversal Chain Hook",
+        "desc": "A secondary weapon you can use to hang in specific locations with the hook at the end of the chain. Use the hook to travel long distances quickly. With the right timing, you can perform consecutive swings."
       }
     }
   ]

@@ -55,6 +55,8 @@ A função que marca uma `COND_*` no 1.69 é a `40838440`. Os números do NA **n
 
 ## 3. Gancho (`linkrope`)
 
+**Feito (HK2, 23/12/2026):** arma, gatilho, condições, movimento, munição e comandos em `server-native/src/{linkrope,usable_hook,rope_conditions,rope_movement}.cpp` e `client-native/src/{linkrope,rope_conditions,rope_movement}.cpp`; animações, tabelas de ação, som, item e textos no pacote `s3-linkrope` (`scripts/client/stage_linkrope.py`). Onde o 1.69 não tem espaço no objeto do jogador, os campos ficam numa tabela ao lado (`rope_movement.h`). Falta, só para a raid da Abominação: puxar direto para um membro do chefe (`target_class`, `RopeDashToTarget`, `AE_ROPEDASH_MOVE_SCALE`).
+
 ### 3.1 Como funciona no NA
 
 1. O jogador recebe a subarma `linkrope`. Dentro de um `trigger_usable_hook`, o gatilho escolhe a cada instante o alvo: uma âncora do mapa (`hook_anchor_prop`) ou, no modo direto, um NPC vivo do grupo `target_class`. Achou: liga `COND_LINKROPE_ACTIVATED` (mirar) ou `COND_LINKROPE_DIRECT_ACTIVATED` (sem mirar).

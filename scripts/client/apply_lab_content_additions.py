@@ -385,8 +385,10 @@ def content_asset_files(assets: Path = ASSETS, tests: frozenset[str] = frozenset
     return manifest_files(content_manifests(assets, tests), CONTENT_PREFIXES, 'content')
 
 
-# the board movie of a content, and the cutscene camera with its scenes' animations (stage_na_content.py)
-CONTENT_REPLACE_PREFIXES = ('scaleform/', 'models/editor/cutscene_cam.mdl')
+# the board movie of a content, the cutscene camera with its scenes' animations (stage_na_content.py), and the
+# player motion models and scripts with the rope hook's insertions (stage_linkrope.py)
+CONTENT_REPLACE_PREFIXES = ('scaleform/', 'models/editor/cutscene_cam.mdl', 'models/player/_anim/',
+                            'models/npc/s3_actor/pc_actor_motion_', 'scripts/actionstate/player_action_state_')
 
 
 def content_replacements(assets: Path = ASSETS, tests: frozenset[str] = frozenset()) -> list[tuple[str, Path, str]]:
@@ -673,8 +675,10 @@ def fixed_packs(plain: bytes, client_copy: Path, fixes: dict = ORIGINAL_FIXES) -
 # Class scripts in a folder the 1.69 already has go into the 1.69's own (last) pack of that folder: the
 # client did not read them from a new part of the folder (C4 MI6: no key of the Miri's action-state,
 # expression or keyword scripts reached memory, while her new folders and the merged scripts load).
-# The Draker's chain material (M7f) joins the 1.69's cable pack the same way, for the same doubt.
-INJECTED_PREFIXES = ('scripts/', 'materials/cable/')
+# The Draker's chain material (M7f) joins the 1.69's cable pack the same way, for the same doubt; so do the
+# event script and the chain sounds of the rope hook (stage_linkrope.py).
+INJECTED_PREFIXES = ('scripts/', 'materials/cable/', 'models/player/_anim/commonmotion_rope.txt',
+                     'sound/action/action_chain_move_')
 
 
 def injected_packs(plain: bytes, files: list[tuple[str, Path, str]], client_copy: Path,

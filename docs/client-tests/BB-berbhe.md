@@ -175,3 +175,26 @@ Pré-condição: conteúdo aplicado com o jogo fechado; `game` saudável; person
 Relato: nome da batalha, mapa (ou captura), sala em que parou e a hora.
 
 Resultado: pendente.
+
+## BB-6 — Gancho de travessia (Traversal Chain Hook)
+
+**O que mudou (HK2, 23/12/2026):** o 1.69 ganhou, em C++ nas duas DLLs, a arma secundária que o EP6 do NA usa para atravessar vãos. O mapa a entrega; não vai para o inventário.
+
+Pré-condição: conteúdo e DLLs aplicados com o jogo fechado; as batalhas do BB-7 publicadas.
+
+1. **Primeiro, uma batalha comum** (qualquer uma do EP4). O cliente e o servidor conferem a lista de classes ao conectar: se a batalha carrega, as classes novas foram aceitas.
+2. Entrar numa batalha com vão e ganchos no alto (`3_20a`).
+3. Chegar à beira olhando para o gancho e usar a tecla da arma secundária.
+
+- [ ] A batalha comum do passo 1 carrega e termina como antes.
+- [ ] Ao entrar na área do vão, a arma secundária passa a ser a corrente, com o ícone dela.
+- [ ] Olhando para o gancho, um brilho aparece nele; de costas, some.
+- [ ] A corrente é lançada, prende, e a personagem é levada até o outro lado, sem atravessar o chão.
+- [ ] Com um segundo gancho à frente, usar de novo no ar emenda o balanço.
+- [ ] Quem cai volta para antes do vão, sem morrer.
+- [ ] As outras armas secundárias (lança, bomba, gancho comum) seguem iguais.
+- [ ] Repetir com outra classe (cada uma tem a sua animação) e com a Miri.
+
+Relato: classe, mapa, em que ponto (brilho, lançamento, balanço, chegada) e a hora. Se o jogo cair ou a batalha do passo 1 não carregar, pare e diga só isso.
+
+Resultado: pendente.

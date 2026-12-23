@@ -128,9 +128,9 @@ def class_mask(expression: str | None) -> int:
 QUEST_TABLES = {'QuestInfo': 'ID', 'QuestDifficultyInfo': 'QuestID', 'QuestGoalInfo': 'QuestID'}
 STAT_COLUMNS = ('HP1', 'HP2', 'HP3', 'HP4', 'HP5', 'ATK', 'DEF')
 LAB_REGIONS = ('EN-EU', 'EN-EU-X-GM')
-# Written tables (stage_additions.json); the client has none of them but FeatureMatrix and LevelUpExpInfo.
+# Written tables (stage_additions.json); the client has none of them but the last three.
 WRITTEN = ('Sectors', 'SectorGroupInfo', 'Entity', 'EntityAttribute', 'MonsterDropItemInfo', 'FeatureMatrix',
-           'LevelUpExpInfo')
+           'LevelUpExpInfo', 'StatusEffectGroupInfo')
 TABLES = tuple(KEYS) + WRITTEN
 # Entity IDs of written sectors: ENTITY_BASE + SectorID * 1000 + position (the 1.69 tops at 25,598,990).
 ENTITY_BASE = 900_000_000
@@ -262,6 +262,10 @@ def load_spec(path: Path = SPEC) -> dict:
     for row in spec.get('feature_rows', []):
         if not (IDENT.match(str(row.get('Feature'))) and IDENT.match(str(row.get('template')))):
             raise StageImportError('A FeatureMatrix row needs Feature and template')
+    for row in spec.get('status_effects', []):
+        if not (IDENT.match(str(row.get('Type'))) and IDENT.match(str(row.get('template'))) and isinstance(row.get('set'), dict)
+                and 'Type' not in row['set']):
+            raise StageImportError('A status effect needs Type, template and set')
     for sector in spec.get('sectors', []):
         if not (IDENT.match(str(sector.get('quest'))) and type(sector.get('sector')) is int and 0 < sector['sector'] < 1_000_000
                 and re.fullmatch(r'[a-z0-9_]{1,32}', str(sector.get('bsp')))
@@ -726,6 +730,16 @@ def written_rows(db: sqlite3.Connection, spec: dict, schema: str = 'main', added
             out['FeatureMatrix'].append(tuple(row['Feature'] if c == 'Feature' else (v if on else None)
                                               for c, v in zip(cols, template)))
             present.add(row['Feature'])
+    if 'StatusEffectGroupInfo' in have:
+        cols = columns(db, 'StatusEffectGroupInfo', schema)
+        for row in spec.get('status_effects', []):
+            rows = db.execute(f'SELECT * FROM {schema}.[StatusEffectGroupInfo] WHERE Type=?', (row['template'],)).fetchall()
+            if not rows or not set(row['set']) <= set(cols):
+                raise StageImportError(f"StatusEffectGroupInfo has no template {row['template']} or no column of {row['Type']}")
+            if db.execute(f'SELECT 1 FROM {schema}.[StatusEffectGroupInfo] WHERE Type=?', (row['Type'],)).fetchone():
+                continue
+            changes = {'Type': row['Type'], **row['set']}
+            out['StatusEffectGroupInfo'] += [tuple(changes.get(c, v) for c, v in zip(cols, values)) for values in rows]
     for sector in spec.get('sectors', []):
         if 'Sectors' in have:
             cols = columns(db, 'Sectors', schema)

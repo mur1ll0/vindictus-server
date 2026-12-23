@@ -3,7 +3,11 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <initializer_list>
+#include <string>
+#include <vector>
 
 struct Table { unsigned char* props; int count; void* decoder; const char* name; };
 struct Class { void* create; void* create_event; const char* name; Table* table; Class* next; int id; };
@@ -14,6 +18,168 @@ static LONG WINAPI report(EXCEPTION_POINTERS* e) {
     return EXCEPTION_EXECUTE_HANDLER;
 }
 
+// Conditions of the rope hook: numbers of the names and what each one turns off, as server.dll answers.
+static int conditions(unsigned char* dll) {
+    auto look = [](unsigned char* map, const char* name) {
+        struct { const char* name; int id; } entry = {name, 0};
+        using Less = bool(__cdecl*)(const void*, const void*);
+        const Less less = *reinterpret_cast<Less*>(map);
+        for (int i = 0; i < *reinterpret_cast<unsigned short*>(map + 0x12); ++i) {
+            const auto* found = *reinterpret_cast<unsigned char**>(map + 4) + i * 16 + 8;
+            if (!less(found, &entry) && !less(&entry, found)) return *reinterpret_cast<const int*>(found + 4);
+        }
+        return -1;
+    };
+    auto* state = static_cast<unsigned char*>(std::calloc(1, 0x1b00));
+    *reinterpret_cast<unsigned short*>(state + 0x1968) = *reinterpret_cast<unsigned short*>(state + 0x196c) = 0xffff;
+    reinterpret_cast<void(__fastcall*)(void*, void*)>(dll + 0x89dc10)(state, nullptr);
+    const auto* masks = *reinterpret_cast<unsigned (**)[3]>(state + 0x1944);
+    auto off = [&](int on, int other) { return masks[on][other >> 5] >> (other & 31) & 1; };
+    int wrong = *reinterpret_cast<int*>(state + 0x1950) != 0x4a;
+    wrong += look(state + 0x1958, "COND_LINKROPE_ACTIVATED") != 0x48 || look(state + 0x1958, "COND_LINKROPE_DIRECT_ACTIVATED") != 0x49;
+    for (int on : {0x1c, 0x23, 0x48, 0x49})
+        for (int other : {0x05, 0x1c, 0x22, 0x23, 0x48, 0x49}) wrong += off(on, other) != unsigned(other != 0x05 && other != on);
+    auto* names = dll + 0xfab1d8;
+    if (!*reinterpret_cast<unsigned short*>(names + 0x12)) reinterpret_cast<int(__cdecl*)()>(dll + 0x7f33c0)();
+    wrong += look(names, "As_Cond_Subweapon_Use_Continue") != 0x7a || look(names, "AS_Cond_Subweapon_Use_Cancel") != 0x7b || look(names, "As_Cond_Rope_Fire") != 0x7c;
+    if (wrong) std::printf("conditions of the rope: %d wrong\n", wrong);
+    return wrong;
+}
+
+// The rope hook in the hands of a player: the functions of the client it asks are answered here.
+static unsigned char* image;
+static void* rope_player;
+static unsigned char* rope_weapon;
+static std::vector<std::string> said;
+static std::vector<int> raised, conditions_on;
+static int ammunition = 1, marked = -2;
+static float looked;
+static std::vector<std::string> arguments;
+static float eyes[3] = {0, 135, 0};
+
+static void answer(unsigned address, void* with) {
+    unsigned char* at = image + (address - 0x38000000);
+    DWORD old;
+    VirtualProtect(at, 5, PAGE_EXECUTE_READWRITE, &old);
+    at[0] = 0xe9;
+    *reinterpret_cast<int*>(at + 1) = int(static_cast<unsigned char*>(with) - at - 5);
+}
+template <typename F> static F method(void* object, int slot) { return reinterpret_cast<F>((*static_cast<void***>(object))[slot]); }
+static void* __fastcall the_player(void*, void*) { return rope_player; }
+static void* __cdecl local_player() { return rope_player; }
+static bool __fastcall yes(void*, void*) { return true; }
+static float* __fastcall angles(void*, void*) { return eyes; }
+static void __fastcall raise(void*, void*, int condition) { raised.push_back(condition); }
+static int __fastcall sequence(void*, void*, const char* name) { return std::strcmp(name, "chain_move_begin_b") ? 5 : 71; }
+static void __fastcall nothing(void*, void*) {}
+static void __fastcall nothing_1(void*, void*, int) {}
+static void __fastcall look(void*, void*, float yaw) { looked = yaw; }
+static bool __fastcall set_condition(void*, void*, int condition, int) { conditions_on.push_back(condition); return true; }
+static void __fastcall clear_condition(void*, void*, int condition) { std::erase(conditions_on, condition); }
+static void __fastcall to_server(void*, void*, const char* text, int) { said.push_back(text); }
+static int __fastcall count(void*, void*) { return int(arguments.size()); }
+static const char* __fastcall word(void*, void*, int i) { return arguments[i].c_str(); }
+static int __fastcall place(void*, void*) { return 1; }
+static const char* rope_name = "weapon_linkrope";
+static const char* __fastcall name_of(void*, void*) { return rope_name; }
+static void* __fastcall weapon_at(void*, void*, int) { return rope_weapon; }
+static int __fastcall left(void*, void*, int) { return ammunition; }
+static bool __cdecl allowed(void*, int) { return true; }
+static void* __cdecl entity_at(int entity) { return entity == 10 ? rope_player : nullptr; }
+static void* __cdecl same(void* object, int, void*, void*, int) { return object; }
+static bool __fastcall is_marked(void*, void*, void*, int part) { return marked == part; }
+static void __fastcall do_mark(void*, void*, void*, int part) { marked = part; }
+static void __fastcall do_clear(void*, void*) { marked = -2; }
+
+struct Command { void** table; Command* next; bool registered; const char* name; };
+static void run(unsigned char* dll, const char* name) {
+    // Commands wait in a list until the engine takes them: the name is a field of the base.
+    for (Command* c = *reinterpret_cast<Command**>(dll + 0xfcb4fc); c; c = c->next)
+        if (c->name && !std::strcmp(c->name, name)) return reinterpret_cast<void(__cdecl*)()>(reinterpret_cast<void**>(c)[6])();
+    std::printf("no command %s\n", name);
+}
+
+static int rope(unsigned char* dll, const Class* found) {
+    int wrong = 0;
+    auto check = [&](bool right, const char* what) { if (!right) ++wrong, std::printf("rope: %s\n", what); };
+    if (!found) return std::printf("no CWeaponLinkrope\n"), 1;
+    const char* sent[] = {"baseclass", "m_hasNextAnchor", "m_isUseable", "m_isCancelEnable", "m_isDirect", "m_isAimDuring"};
+    check(!std::strcmp(found->table->name, "DT_WeaponLinkrope") && found->table->count == 6, "network table");
+    for (int i = 0; i < 6 && i < found->table->count; ++i) check(!std::strcmp(*reinterpret_cast<char**>(found->table->props + i * 0x3c), sent[i]), sent[i]);
+    check(!std::strcmp((*reinterpret_cast<Table**>(found->table->props + 0x28))->name, "DT_WeaponHookshot"), "base of the table");
+
+    auto* kinds = reinterpret_cast<unsigned char*(__cdecl*)()>(dll + 0x78a040)();
+    const int kind = reinterpret_cast<int(__fastcall*)(void*, void*, const char*)>(dll + 0x98f0)(kinds, nullptr, "AMMO_TYPE_LINKROPE");
+    auto carried = [&] { return reinterpret_cast<int(__fastcall*)(void*, void*, int)>(dll + 0x9d30)(kinds, nullptr, kind); };
+    check(kind == 8 && carried() == 1, "ammunition");
+    run(dll, "ammo_linkrope_change_infinite"), check(carried() == -2, "ammunition that never ends");
+    run(dll, "ammo_linkrope_change_original"), check(carried() == 1, "ammunition as it was");
+
+    answer(0x38821710, reinterpret_cast<void*>(nothing));  // The object of the base asks the engine for its parts.
+    void* names = reinterpret_cast<void*(__cdecl*)()>(dll + 0xa30d0)();
+    auto* weapon = rope_weapon = static_cast<unsigned char*>(method<void*(__fastcall*)(void*, void*, const char*)>(names, 3)(names, nullptr, "weapon_linkrope"));
+    if (!weapon) return std::printf("no weapon\n"), wrong + 1;
+    check(!std::strcmp(method<const char*(__cdecl*)()>(weapon, 13)(), "CWeaponLinkrope") && !std::strcmp(method<const char*(__cdecl*)()>(weapon, 16)(), "C_WeaponLinkrope"), "names");
+    check(method<const Class*(__cdecl*)()>(weapon + 8, 2)() == found, "network class of the weapon");
+    check(method<float(__fastcall*)(void*, void*)>(weapon, 449)(weapon, nullptr) == 2000, "speed in the air");
+
+    static void* player_methods[512];
+    static void* states[64];
+    static void* engine_methods[128];
+    static void** engine = engine_methods;
+    static unsigned char player[0x8000], animation[0x2000];
+    rope_player = player;
+    *reinterpret_cast<void**>(player) = player_methods;
+    player_methods[133] = reinterpret_cast<void*>(yes), player_methods[10] = reinterpret_cast<void*>(angles);
+    *reinterpret_cast<void***>(animation + 0x94) = states;
+    *reinterpret_cast<void**>(player + 0x187c) = animation + 0x94;
+    states[13] = reinterpret_cast<void*>(set_condition), states[15] = reinterpret_cast<void*>(clear_condition), states[35] = reinterpret_cast<void*>(look);
+    engine_methods[6] = reinterpret_cast<void*>(to_server), engine_methods[31] = reinterpret_cast<void*>(count), engine_methods[32] = reinterpret_cast<void*>(word);
+    *reinterpret_cast<void**>(dll + 0xcd2f0c) = &engine;
+    void* table[457];
+    std::memcpy(table, *reinterpret_cast<void**>(weapon), sizeof(table));
+    table[401] = reinterpret_cast<void*>(the_player);
+    *reinterpret_cast<void**>(weapon) = table;
+    answer(0x38886da0, reinterpret_cast<void*>(raise)), answer(0x38024ba0, reinterpret_cast<void*>(sequence)), answer(0x3881fff0, reinterpret_cast<void*>(nothing_1));
+    answer(0x38820650, reinterpret_cast<void*>(nothing)), answer(0x3800b3e0, reinterpret_cast<void*>(the_player)), answer(0x38887bd0, reinterpret_cast<void*>(place));
+    answer(0x38887be0, reinterpret_cast<void*>(name_of)), answer(0x3800fc50, reinterpret_cast<void*>(weapon_at)), answer(0x38010050, reinterpret_cast<void*>(left));
+    answer(0x387ab880, reinterpret_cast<void*>(allowed)), answer(0x38063690, reinterpret_cast<void*>(local_player)), answer(0x38054ef0, reinterpret_cast<void*>(entity_at));
+    answer(0x38a29316, reinterpret_cast<void*>(same)), answer(0x38729370, reinterpret_cast<void*>(is_marked)), answer(0x38729d50, reinterpret_cast<void*>(do_mark));
+    answer(0x38729a10, reinterpret_cast<void*>(do_clear));
+
+    bool* flags = reinterpret_cast<bool*>(weapon + 0xe68);  // next, useable, cancel, direct, during
+    enum { NEXT, USEABLE, CANCEL, DIRECT, DURING };
+    auto event = [&](const char* text) { method<void(__fastcall*)(void*, void*, const char*)>(weapon, 429)(weapon, nullptr, text); };
+    event("setcond_continue"), event("setcond_cancel");
+    check(raised.empty(), "nothing to continue or to cancel");
+    flags[NEXT] = flags[CANCEL] = true, event("setcond_continue"), event("setcond_cancel");
+    check(raised == std::vector<int>{0x7a, 0x7b}, "continue and cancel");
+    *reinterpret_cast<int*>(player + 0x760) = 71;
+    method<void(__fastcall*)(void*, void*, int)>(weapon, 249)(weapon, nullptr, 0);
+    event("fallen"), check(said.empty(), "the first fall of a pull does not count");
+    event("fallen"), check(said == std::vector<std::string>{"falling_rope_reset"}, "the player fell");
+    method<void(__fastcall*)(void*, void*)>(weapon, 412)(weapon, nullptr), check(looked == 135, "looks ahead");
+    flags[DURING] = true, method<void(__fastcall*)(void*, void*)>(weapon, 450)(weapon, nullptr);
+    check(!flags[NEXT] && !flags[DURING], "the rope was thrown");
+
+    auto choose = [&] {
+        conditions_on.clear();
+        reinterpret_cast<void(__fastcall*)(void*, void*)>(dll + 0x894fe0)(animation, nullptr);
+        return conditions_on.empty() ? -1 : conditions_on.back();
+    };
+    check(choose() == 0x23, "no anchor to use");
+    flags[USEABLE] = true, check(choose() == 0x48, "an anchor to use");
+    flags[DIRECT] = true, check(choose() == 0x49, "an anchor to use at once");
+    ammunition = 0, check(choose() == 0x23, "without ammunition");
+    ammunition = 1, rope_name = "weapon_javelin", check(choose() == 0x1e, "other weapons");
+
+    arguments = {"cc_show_rope_hitbox_effect", "10", "-1"}, run(dll, "cc_show_rope_hitbox_effect"), check(marked == 0, "mark on the anchor");
+    arguments[2] = "3", run(dll, "cc_show_rope_hitbox_effect"), check(marked == 3, "mark on a part");
+    arguments[1] = "11", arguments[2] = "4", run(dll, "cc_show_rope_hitbox_effect"), check(marked == 3, "an entity that is gone");
+    run(dll, "cc_clear_rope_hitbox_effect"), check(marked == -2, "mark taken away");
+    return wrong;
+}
+
 int main(int argc, char** argv) {
     if (argc != 3) return 2;
     SetUnhandledExceptionFilter(report);
@@ -21,15 +187,19 @@ int main(int argc, char** argv) {
     auto* dll = reinterpret_cast<unsigned char*>(LoadLibraryA(argv[1]));
     if (!dll) return std::printf("load failed: %lu\n", GetLastError()), 3;
     int classes = 0, wrong = 0;
-    Class* found = nullptr;
+    Class *found = nullptr, *weapon = nullptr;
     for (Class* c = *reinterpret_cast<Class**>(dll + 0xcd3710); c; c = c->next) {
         ++classes;
         wrong += !c->create && !c->create_event;
         if (!std::strcmp(c->name, "CHookAnchorProp")) found = c;
+        if (!std::strcmp(c->name, "CWeaponLinkrope")) weapon = c;
     }
     wrong += !found || std::strcmp(found->table->name, "DT_CHookAnchorProp") || found->table->count != 1 ||
              std::strcmp(*reinterpret_cast<char**>(found->table->props), "baseclass") ||
              std::strcmp((*reinterpret_cast<Table**>(found->table->props + 0x28))->name, "DT_BaseAnimating");
+    wrong += conditions(dll);
+    image = dll;
+    wrong += rope(dll, weapon);
     std::printf("%d network classes, %d wrong\n", classes, wrong);
     return wrong != 0;
 }
