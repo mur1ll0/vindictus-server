@@ -14,6 +14,11 @@
 
 /// QuestSet of test, PvP and event boards (999 and above).
 pub const SPECIAL_QUEST_SET: i32 = 999;
+/// QuestInfo.Level of every Season 2 quest (QuestSet 20-24): no level at all, since the table goes to
+/// 100 and their difficulties open at 70. Such a quest counts at its lowest open difficulty; taken as
+/// a level, no character ever got past the first Season 2 storyline and the story of Season 3 stayed
+/// out of reach.
+pub const UNSET_QUEST_LEVEL: i32 = 99;
 
 /// What the content says about one quest.
 #[derive(Clone, Debug)]
@@ -63,6 +68,15 @@ pub fn plan(level: i32, facts: &[QuestFacts]) -> Plan {
         let Some(quest_level) = f.level else {
             out.skipped.push(skip(f, "no_mission"));
             continue;
+        };
+        let quest_level = if quest_level == UNSET_QUEST_LEVEL {
+            f.difficulties
+                .iter()
+                .map(|(_, min)| *min)
+                .min()
+                .unwrap_or(quest_level)
+        } else {
+            quest_level
         };
         if quest_level > level {
             continue;
@@ -220,6 +234,23 @@ pub fn story_plan(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn season_2_quests_count_at_the_level_their_difficulty_opens() {
+        let mut season2 = quest("season2", UNSET_QUEST_LEVEL, 70);
+        season2.difficulties = vec![(1, 70), (3, 70)];
+        let facts = [season2, quest("season3", 75, 75)];
+        let ids = |level| {
+            plan(level, &facts)
+                .quests
+                .iter()
+                .map(|q| (q.id.clone(), q.level))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(ids(69), []);
+        assert_eq!(ids(70), [("season2".to_owned(), 70)]);
+        assert_eq!(ids(90).len(), 2);
+    }
 
     fn quest(id: &str, level: i32, min: i32) -> QuestFacts {
         QuestFacts {

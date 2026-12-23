@@ -1,0 +1,162 @@
+import sqlite3
+import tempfile
+import unittest
+from pathlib import Path
+
+import npc_script_additions as nsa
+import story_lines as sl
+
+INFO = """CREATE TABLE StoryLineInfo (ID INT, StoryLineID TEXT, StoryLineName TEXT, XmlPath TEXT, Npc TEXT, Category TEXT, Stage TEXT,
+    RewardGold INT, RewardExp INT, RewardAp INT, RewardTitle INT, RewardItem TEXT, RewardItemCount INT, RewardSkill TEXT,
+    RewardSkillRank INT, AutoGiveLevelCondition TEXT, ClassRestriction TEXT, AutoProcess TEXT, AutoReveal TEXT, Season INT,
+    Episode TEXT, Feature TEXT);
+    CREATE TABLE StoryGoalInfo (StoryLine TEXT, Phase TEXT, Character TEXT, [Group] INT, Type TEXT, Command TEXT, Arg TEXT, Desc TEXT);"""
+
+
+def key(line, rest):
+    return f'HEROES_STORYLINE_{line.upper()}_XML_PHASE_{rest}'
+
+
+def goal(line, phase, kind, command='', arg='', desc=''):
+    return {'StoryLine': line, 'Phase': phase, 'Character': '', 'Group': 0, 'Type': kind, 'Command': command, 'Arg': arg, 'Desc': desc}
+
+
+def found(tree, name):
+    return [e for e in nsa.walk(tree) if e[0] == name]
+
+
+class StepsTest(unittest.TestCase):
+    def test_ranges_speakers_scenes_and_items(self):
+        self.assertEqual(sl.steps('1-3 S4@LUGH +item_a -item_b'),
+                         [('line', False, 1, None), ('line', False, 2, None), ('line', False, 3, None), ('line', True, 4, 'LUGH'),
+                          ('give', 'item_a'), ('take', 'item_b')])
+        self.assertEqual([s[2] for s in sl.steps('S1-S3')], [1, 2, 3])
+        for bad in ('3-1', 'x', '1,2'):
+            with self.assertRaises(sl.StoryError):
+                sl.steps(bad)
+
+
+class KeyTest(unittest.TestCase):
+    def test_an_npc_name_may_end_in_a_digit_and_the_scene_after_a_battle_has_none(self):
+        tokens = {key('S3E04_M04', 'A_TALK_GERENS1_10'): 'a', key('S3E04_M04', 'A_TALK_GERENS1_11_BTN'): 'b',
+                  key('S3E04_M04', 'A_TALK_GERENS1_6_BLAWIN'): 'c', key('S3E04_M04', 'A_2_MEER_HUMAN'): 'd',
+                  key('S3E04_M04', 'A_GOAL_1'): 'e', key('S3E04_M04', 'A1_TALK_BRYN_1'): 'other phase'}
+        lines = sl.phase_lines(tokens, 'S3E04_M04', 'A')
+        self.assertEqual({n: {i: t for i, (_, t) in v.items()} for n, v in lines.items()},
+                         {'GERENS1': {10: '', 11: 'BTN', 6: 'BLAWIN'}, None: {2: 'MEER_HUMAN'}})
+
+    def test_the_goal_is_the_last_revision_in_english_else_the_phase_text(self):
+        tokens = {key('L', 'A_GOAL_1'): 'old', key('L', 'A_GOAL_2'): 'new', key('L', 'B_GOAL_1'): '\ub300\ud654'}
+        self.assertEqual(sl.goal_key(tokens, 'L', 'A'), key('L', 'A_GOAL_2'))
+        self.assertEqual(sl.goal_key(tokens, 'L', 'B'), 'GAMEUI_HEROES_STORY_L_B_PHASETEXT')
+
+
+class LineTest(unittest.TestCase):
+    """S3E07_S05_Gunfiring: a talk, a battle and a talk, with no staging of its own."""
+    LINE = 'S3E07_S05_Gunfiring'
+
+    def setUp(self):
+        self.goals = [goal(self.LINE, 'A', 'PhaseText'), goal(self.LINE, 'A', 'Action', 'talk_to', 'GERTRUD'),
+                      goal(self.LINE, 'A', 'Result', 'Reveal'),
+                      goal(self.LINE, 'B', 'PhaseText'), goal(self.LINE, 'B', 'Action', 'QuestClear', 'quest_x'),
+                      goal(self.LINE, 'B', 'Result', 'Proceed'),
+                      goal(self.LINE, 'C', 'PhaseText'), goal(self.LINE, 'C', 'Action', 'talk_to', 'REMU'),
+                      goal(self.LINE, 'C', 'Result', 'Complete')]
+        k = lambda rest: key(self.LINE, rest)
+        self.tokens = {k('A_TALK_GERTRUD_1'): 'a', k('A_TALK_GERTRUD_2_ROMU'): 'b', k('A_TALK_GERTRUD_3_BTN'): 'c',
+                       k('A_TALK_GERTRUD_4'): 'd', k('A_GOAL_1'): 'g', k('B_GOAL_1'): 'g', k('C_GOAL_1'): 'g', k('C_TALK_REMU_1'): 'e'}
+
+    def tree(self, playable):
+        return sl.line_tree(self.LINE, self.goals, self.tokens, playable, {self.LINE})
+
+    def test_a_playable_battle_is_given_waited_for_and_leads_on(self):
+        tree, client, skipped = self.tree({'quest_x'})
+        self.assertEqual((skipped, client), ([], self.goals))
+        self.assertEqual([nsa.attr(p, 'id') for p in tree[3]], ['A', 'B', 'C'])
+        do = found(tree[3][0], 'Do')[0][3]
+        self.assertEqual([(e[0], e[2]) for e in do],
+                         [('talk', key(self.LINE, 'A_TALK_GERTRUD_1')), ('reveal_storyline', ''), ('change_npc', 'ROMU'),
+                          ('talk', key(self.LINE, 'A_TALK_GERTRUD_2_ROMU')), ('ButtonSet', '')])
+        # what follows the button is inside it, and Gertrud speaks again
+        inner = found(do[-1], 'Do')[0][3]
+        self.assertEqual([(e[0], e[2]) for e in inner],
+                         [('change_npc', 'GERTRUD'), ('talk', key(self.LINE, 'A_TALK_GERTRUD_4')), ('give_quest', ''),
+                          ('goto_phase', 'B'), ('button_set', 'endtalk')])
+        event = found(tree[3][1], 'OnEvent')[0]
+        self.assertEqual([(e[0], e[2]) for e in event[3]], [('QuestCleared', 'quest_x'), ('goto_phase', 'C')])
+        self.assertEqual([e[0] for e in found(tree[3][2], 'Do')[0][3]], ['talk', 'complete_storyline', 'button_set'])
+
+    def test_a_battle_nobody_can_play_is_stepped_over_but_stays_in_the_script(self):
+        tree, client, skipped = self.tree(set())
+        self.assertEqual(skipped, ['quest_x'])
+        self.assertEqual([nsa.attr(p, 'id') for p in tree[3]], ['A', 'C', 'B'])  # the panel's plan still sees the battle
+        self.assertEqual([e[2] for e in found(tree[3][0], 'goto_phase')], ['C'])
+        self.assertEqual(found(tree, 'give_quest'), [])
+        self.assertEqual({g['Phase'] for g in client}, {'A', 'C'})
+
+    def test_command_ids_are_unique_in_a_line(self):
+        ids = [nsa.attr(e, 'id') for e in nsa.walk(self.tree({'quest_x'})[0]) if e[0] in
+               ('give_quest', 'complete_storyline', 'reveal_storyline', 'start_storyline')]
+        self.assertEqual(len(ids), len(set(ids)))
+
+
+class LayerTest(unittest.TestCase):
+    ROW = {'StoryLineID': 'S3E04_M01_Intro', 'StoryLineName': 'N', 'XmlPath': 'X', 'Npc': 'MARREC', 'Category': 'MainStream_S3',
+           'Stage': 'Colhen', 'RewardGold': 1, 'RewardExp': 2, 'RewardAp': 0, 'RewardTitle': 0, 'RewardItem': None, 'RewardItemCount': 0,
+           'RewardSkill': None, 'RewardSkillRank': 0, 'AutoGiveLevel': -1, 'ClassRestriction': 4095, 'AutoProcess': 'True',
+           'AutoReveal': 'True', 'Season': 3, 'Episode': 'S3EP4', 'Feature': 'S3EP4'}
+    DATA = {'lines': [{'info': ROW, 'tree': [], 'kept': False}, {'info': {**ROW, 'StoryLineID': 'S3E03_M01_Intro'}, 'tree': [], 'kept': True}],
+            'goals': [goal('S3E04_M01_Intro', 'A', 'PhaseText'), goal('S3E03_M01_Intro', 'B', 'PhaseText')],
+            'drops': [('S3E07_S02', 'B', None, '^npc', 'item', 20, 100, 50)]}
+
+    def database(self):
+        db = sqlite3.connect(':memory:')
+        db.execute(f'CREATE TABLE StoryLineInfo ({",".join(self.ROW)})')
+        for name, feature in (('S3E03_M01_Intro', 'S3EP3'), ('S3E04_M01_Intro', 'Disable'), ('Other', None)):
+            row = {**self.ROW, 'StoryLineID': name, 'Feature': feature, 'RewardGold': 57000, 'AutoReveal': 1, 'AutoProcess': 1}
+            db.execute(f'INSERT INTO StoryLineInfo VALUES ({",".join("?" * len(row))})', list(row.values()))
+        db.executescript("""CREATE TABLE StoryLineDropItemInfo (ID INT, StoryLineID, Phase, QuestID, ObjectType, ObjectRegex, ItemClass, Amount,
+                                Probability, MaxTry, Feature);
+                            INSERT INTO StoryLineDropItemInfo (ID, StoryLineID) VALUES (398, 'Old');
+                            CREATE TABLE StoryGoalInfo (StoryLine, Phase, Character, [Group], Type, Command, Arg, Desc);
+                            INSERT INTO StoryGoalInfo (StoryLine, Phase) VALUES ('S3E03_M01_Intro', 'old'), ('Other', 'A');""")
+        return db
+
+    def test_the_server_sees_the_rows_and_the_file_keeps_its_own(self):
+        db = self.database()
+        self.assertEqual(sl.install_server(db, self.DATA), {'StoryLineInfo': 1, 'StoryLineDropItemInfo': 1})
+        rows = {r[0]: r[1:] for r in db.execute('SELECT StoryLineID, Feature, RewardGold, AutoReveal FROM StoryLineInfo')}
+        self.assertEqual(rows, {'S3E03_M01_Intro': ('S3EP3', 57000, 1), 'Other': (None, 57000, 1), 'S3E04_M01_Intro': ('S3EP4', 1, 1)})
+        self.assertEqual(db.execute('SELECT ID, ObjectType, Amount FROM StoryLineDropItemInfo WHERE ID > 398').fetchall(), [(399, 'evilcore', 20)])
+        self.assertEqual(db.execute("SELECT Feature FROM main.StoryLineInfo WHERE StoryLineID='S3E04_M01_Intro'").fetchone(), ('Disable',))
+
+    def test_the_client_copy_is_the_same_after_a_second_run(self):
+        db = self.database()
+        first = sl.apply_client(db, self.DATA)
+        state = [db.execute(f'SELECT * FROM {t} ORDER BY 1').fetchall() for t in ('StoryLineInfo', 'StoryGoalInfo')]
+        self.assertEqual(sl.apply_client(db, self.DATA), first)
+        self.assertEqual(state, [db.execute(f'SELECT * FROM {t} ORDER BY 1').fetchall() for t in ('StoryLineInfo', 'StoryGoalInfo')])
+        self.assertEqual(db.execute('SELECT StoryLine, Phase FROM StoryGoalInfo ORDER BY 1').fetchall(),
+                         [('Other', 'A'), ('S3E03_M01_Intro', 'B'), ('S3E04_M01_Intro', 'A')])
+
+
+class StagingTest(unittest.TestCase):
+    def test_every_line_that_is_started_exists_and_every_npc_has_a_script(self):
+        for line, scene in sl.SCENES.items():
+            self.assertLessEqual(set(scene['ends']), set(sl.SCENES), line)
+            for phase, spec in scene['phases'].items():
+                if spec.get('seq'):
+                    sl.steps(spec['seq'])
+                self.assertLessEqual({m[0] for m in spec.get('moves', ())} | set(spec.get('closes', ())), set(sl.PRESENCE))
+        started = {e for scene in sl.SCENES.values() for e in scene['ends']}
+        self.assertEqual(set(sl.SCENES) - started, {'S3E03_M01_Intro'})  # started by the 1.69 (S3E02_M07_Braha)
+
+    def test_the_knights_come_in_the_phases_of_the_na(self):
+        feature, phases = sl.PRESENCE['S3E07_Goodbye_Berbhe_Knights']
+        tree = sl.presence_tree(phases)
+        self.assertEqual([(nsa.attr(p, 'id'), len(p[3])) for p in tree[3]], [('A', 6), ('C', 4), ('D', 1), ('E', 0)])
+        self.assertIn(('ENOK', 'berbe.temple'), {(nsa.attr(e, 'id'), nsa.attr(e, 'location')) for e in found(tree, 'DeleteNpc')})
+
+
+if __name__ == '__main__':
+    unittest.main()

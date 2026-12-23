@@ -72,7 +72,7 @@ Resultado (21/12/2026, 23:28): **parcial** — o barqueiro levou a Berbhe e o ma
 
 **O que mudou (22/12/2026):** na cópia de laboratório, o mapa preparado de novo (materiais do piso, estado da estalagem), os blocos dos NPCs de Berbhe (`scripts/npc_talk_menu.txt`), 28 retratos, o mapa da cidade (`maps/townmap`), os cais (`scripts/lobby_data.txt`) e o `client.dll` com o quadro de missões. **No servidor**, roteiro padrão para 11 NPCs (`scripts/content/npc_script_additions.py`): Jornin e Machina (forja), Caithleann (estalagem), Romu e Remu (loja), a Torre do Sino, e Ruderek, Ceara, Meer, Brynn e Ronaun. As falas são as do NA.
 
-Escolhas nossas (o NA não traz o roteiro de servidor): a forja vende e conserta como a de Malina (`TUREN_SHOP`), a loja vende como a de Rocheste (`ARTHYEN_SHOP`), a "Traveler's Shop" da estalagem é a loja de viagem de Malina (`EMMA_ADV_SHOP`); Ruderek, Ceara, Meer, Brynn e Ronaun ficam em Berbhe desde o começo (no NA aparecem conforme a história); o quadro de missões e os cais são os de Colhen.
+Escolhas nossas (o NA não traz o roteiro de servidor): a forja vende e conserta como a de Malina (`TUREN_SHOP`), a loja vende como a de Rocheste (`ARTHYEN_SHOP`), a "Traveler's Shop" da estalagem é a loja de viagem de Malina (`EMMA_ADV_SHOP`); Ruderek, Ceara, Meer, Brynn e Ronaun ficavam em Berbhe desde o começo (**mudou em 22/12 com o BB-4: agora chegam com a história, no EP7**); o quadro de missões e os cais são os de Colhen.
 
 Pré-condição: jogo fechado antes de abrir; `game` saudável; a `MiriLab` está em Berbhe (entra direto na cidade).
 
@@ -86,7 +86,7 @@ Pré-condição: jogo fechado antes de abrir; `game` saudável; a `MiriLab` est�
 
 - [ ] Chão, paredes e placas com textura (sem *wireframe* branco). Relatar onde sobrar.
 - [ ] O mapa da cidade mostra Berbhe.
-- [ ] Cada prédio mostra a lista dos seus NPCs com nome e retrato: forja (Jornin, Machina, Meer, Brynn), loja (Romu, Remu, Ceara), torre do sino, estalagem (Caithleann, Ruderek, Ronaun).
+- [ ] Cada prédio mostra a lista dos seus NPCs com nome e retrato: forja (Jornin, Machina), loja (Romu, Remu), torre do sino, estalagem (Caithleann), templo (Lechaud). Os da Ordem e a Gertrude só depois, pela história (BB-4).
 - [ ] A conversa abre com texto (não o nome da chave) e os botões respondem: "Chitchat" troca a fala, "Story" abre a lista (vazia é esperado), "End Conversation" fecha.
 - [ ] Jornin: "Trade" abre a loja; "Repair" pergunta o preço e conserta.
 - [ ] Entrar na estalagem **não fecha o cliente**; a câmera e a saída funcionam. Se fechar, parar e relatar a hora.
@@ -118,5 +118,35 @@ Pré-condição: jogo fechado durante a aplicação; conteúdos `na-text-repair`
 Limites conhecidos: cerca de 34 mil linhas estão em coreano também no NA (conteúdo que nunca saiu no ocidente) e continuam assim; 33 linhas ficaram de fora porque o NA mudou os campos que o jogo preenche; parte das descrições de itens antigos é só "0", como está no texto oficial do NA; alguns números das descrições são os do NA e podem diferir do efeito no 1.69.
 
 Relato: para cada item, "ok" ou captura de tela do texto errado, dizendo em que janela apareceu.
+
+Resultado: pendente.
+
+## BB-4 — História da Temporada 3, do EP3 ao EP7 (Colhen, Rocheste e Berbhe)
+
+**O que mudou (22/12/2026):** 54 histórias do NA com as falas em inglês do NA (`scripts/content/story_lines.py`): EP3 (o roteiro do 1.69 parava no primeiro capítulo), EP4 e EP5 em Colhen e Rocheste, EP6 e EP7 em Berbhe. As batalhas do EP4, do EP5 e do EP6 ainda não existem no laboratório: a história passa por cima delas e a cena seguinte aparece na cidade, em fundo preto. As do EP7 (as sete de Donegal e a raid do Dullahan) são pedidas de verdade. O teste do servidor joga tudo até o fim; **no cliente nada foi visto ainda**.
+
+Pré-condição: jogo fechado durante a aplicação; `game` saudável; personagem deslogada para a progressão.
+
+1. Painel → Personagens → MiriLab → progressão → **"até o nível 95" outra vez** (mesmo nível é aceito). Ela conclui a história até o fim do EP3 e abre o `S3E04_M01`.
+2. Entrar com a personagem e abrir a lista de histórias.
+3. Colhen, laboratório de magia: falar com a Brynn (história "S3E04", primeira conversa). Seguir os objetivos do EP4: posto dos mercenários, mendigo e catedral em Rocheste, estalagem.
+4. EP5: posto, catedral, dormitório de Rocheste (Blawynn), estalagem (Seanna).
+5. EP6: barqueiro de Colhen → Berbhe → **loja geral** → estalagem, e seguir (forja, templo, loja).
+6. EP7: estalagem → forja → loja → templo. No `S3E07_M03` a história pede a batalha do Eviscerator; depois Duvanak, Conall Cernach, Erkanbald, Cardante, Johanus e o Dullahan, cada uma seguida de uma conversa em Berbhe.
+
+- [ ] A lista de histórias mostra a história do EP4 com nome e objetivo em inglês; no EP6, a de Berbhe também aparece (**hipótese**: o 1.69 não conhece `Stage` = Berbe; se sumir da lista, relatar, os NPCs devem abrir a conversa mesmo assim).
+- [ ] O NPC da vez tem o marcador de história e a opção "Story" lista a história certa.
+- [ ] As falas trocam de nome e retrato com quem fala (Brynn, Muir, Ceara, Gertrude, Lechaud…). Quem não tem retrato no NA (Lugh, cavaleiros) fala só com o nome.
+- [ ] Nenhuma fala aparece como nome de chave (`HEROES_STORYLINE_…`) nem em coreano.
+- [ ] No fim de cada história chega a recompensa e a seguinte aparece.
+- [ ] Berbhe, antes do EP7: Gertrude, Ruderek, Ronaun, Ceara, Meer, Brynn e Enok **não** estão nos prédios; o templo tem o Lechaud.
+- [ ] Gertrude aparece na loja no `S3E06_M04`; Ruderek e Ronaun na estalagem no `S3E07_M03`; Meer, Brynn (forja) e Enok (templo) no `M04`; Ceara (loja) no `M06`.
+- [ ] Vencer a batalha pedida avança a história ao voltar a Berbhe.
+- [ ] Paralelas: "20 pedaços" dos Deathfrost caem nas batalhas de Donegal (`S3E07_S02`); no fim do `S3E06_S06` a conversa com o Lechaud só fecha depois de falar com os outros cinco.
+- [ ] Relogar no meio de uma história → continua na mesma fase.
+
+Limites conhecidos: em algumas fases do EP5 e do EP6 o objetivo cita um item ou uma batalha que ainda não existe (basta falar com o NPC); a Seanna segue também na estalagem de Colhen; sem as falas de fundo por classe do EP4 (o NA as retirou).
+
+Relato: nome da história e objetivo que estava na tela, o que apareceu, captura se possível e a hora.
 
 Resultado: pendente.

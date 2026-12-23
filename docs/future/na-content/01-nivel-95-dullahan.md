@@ -192,7 +192,7 @@ Pedido do operador (21/12): "só tem a fase do Dullahan, bem incompleta; falta t
 
 **Atualização de 21/12/2026:** o estudo [02-berbhe-cidade-e-historia.md](02-berbhe-cidade-e-historia.md) mediu a opção (b) e mostrou que a cidade é quase toda dado (≈ 10 pontos de DLL); ela passa a ser a recomendada.
 
-**Decisão do operador pendente (D-N95-H):** onde a história do EP6/EP7 acontece: (a) recomendado: com NPCs que o 1.69 já tem (Ceara e Marrec existem; as falas de Caithleann, Machina, Meer, Ruderek e Gertrud passam a NPCs de Colhen/Rocheste, texto do NA sem mudança); (b) Berbhe como cidade nova (código de cliente: estados de jogo, viagem, mapa `t04.bsp`; custo alto); (c) sem história (só as fases pelo quadro).
+**Decisão do operador (D-N95-H), 21–22/12/2026:** a história acontece nos lugares do NA, com Berbhe como cidade. Feito em 22/12 (BB-4 a BB-6, parte da história): EP3 a EP7 importados por `scripts/content/story_lines.py`; ver [02-berbhe-cidade-e-historia.md](02-berbhe-cidade-e-historia.md), seção 4.
 
 ## 12. Riscos
 

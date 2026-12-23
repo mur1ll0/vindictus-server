@@ -66,6 +66,13 @@ Pontos que Berbhe tocaria (leitura por trechos; cada um pede leitura completa an
 - **Lojas:** o banco do NA não tem loja com nome de NPC de Berbhe (só `SUICIDESQUAD_Shop`). Qual loja cada NPC abre era roteiro do servidor do NA: escolha nossa (Ceara e Brynn com as lojas que já têm; ferreiro e loja geral pelos moldes de Rocheste).
 - **NPCs:** Ceara, Marrec, Brynn, Meer, Ruderek e Ronaun existem no 1.69; Caithleann, Machina, Gertrud, Reshau, Romu, Remu, Jornin e Enok não (retratos e textos vêm do NA; não há modelo a trazer).
 
+### Como ficou (22/12/2026)
+
+- **Correção do estudo:** a cadeia das histórias, a entrega de missões e a presença dos NPCs **vêm** no cliente NA, na tabela `StoryLineSkipGroupInfo` (227 linhas do EP3 ao EP7). Só foi preciso deduzir: a ordem das falas revisadas (pela releitura), itens dados e tirados no meio da conversa, e quando começam as três histórias paralelas `S3E07_S01`, `S02` e `S04`.
+- **54 histórias:** EP3 (4, roteiros refeitos), EP4 (8), EP5 (8), EP6 (11 principais e 7 paralelas), EP7 (9 e 5), e duas ocultas de presença: Gertrud aparece no `S3E06_M04`; Ruderek, Ronaun, Ceara, Meer, Brynn e Enok chegam entre o `S3E07_M02` e o `M06`, como no NA. Antes apareciam desde o começo.
+- **Batalhas puladas por ainda não terem setores:** 4 do EP4, 4 do EP5 e 9 do EP6. A história segue sem elas; quando cada uma ganhar setores, rodar o gerador as devolve ao lugar.
+- **Diferenças do NA:** a ligação do fim do EP6 com o EP7 é direta (o interlúdio `S3EX01` não tem batalhas aqui); as cenas depois das batalhas passam na cidade, em fundo preto, como o 1.69 faz para quem perdeu a cena; Cichol, os prédios vazios de Berbhe e o roubo do livro falam por um NPC do mesmo prédio; os títulos 420991–420994 e 421065 não existem no 1.69 e não são dados; a loja/quadro continuam os do BB-3. Fora: `S3E05_S01_Bryn_Support`, `S3E06_Goodbye_Berbhe` (os moradores ficam sempre) e `S3E06_S07_Want_Inn` (desligada no próprio NA).
+
 ## 5. Fases e chefes
 
 Inventário completo em [s3-ep6-berbhe-abominacao.md](s3-ep6-berbhe-abominacao.md) e [s3-ep7-donegal-dullahan.md](s3-ep7-donegal-dullahan.md). O que muda com Berbhe é só o lugar de onde se embarca; o resto continua como já descrito:
@@ -99,9 +106,9 @@ Cada etapa termina num teste de cliente; a seguinte só começa com a anterior a
 | BB-1 | T1: `t04` carrega no 1.69. **Jogado em 21/12/2026: falhou** (lump de objetos estáticos v7); conversor feito | pequeno | — |
 | BB-2 | **Primeiro corte preparado em 21/12/2026**, aguardando o operador ([BB-berbhe.md](../../client-tests/BB-berbhe.md)): teste de laboratório `lab-berbhe-town` (mapa convertido, bloco `berbe`, falas), `patch_town_routing.py` na cópia (comando `cc_enter_berbe_from_colhen` pelo caminho de Malina, região 4) o barqueiro de Colhen com a escolha Malina/Berbhe e o NPC de viagem de Berbhe, que volta a Colhen (`scripts/content/npc_script_additions.py`). Falta para fechar a etapa: cidade jogável: arquivos (≈ 278 MiB), blocos de dados, roteamento nos DLLs, partição no servidor; entrar por Colhen e Rocheste, andar, prédios, sair, relogar em Berbhe | médio (comparável ao roteamento de uma classe) | BB-1 |
 | BB-3 | **Primeiro corte preparado em 22/12/2026** (depois do relato do BB-2: chão em *wireframe*, estalagem fechando o cliente, quadro sem regiões, sem NPCs; causas em [BB-berbhe.md](../../client-tests/BB-berbhe.md)): roteiro padrão de 11 NPCs com as falas do NA (`npc_script_additions.py`, `BERBHE_NPCS`), 28 retratos, mapa da cidade, cais e quadro de missões pelos de Colhen (`patch_town_routing.py`, `lobby_data.txt`). Lojas escolhidas por nós (forja de Malina, loja de Rocheste, loja de viagem de Malina). Falta: NPCs de história por progresso, Gertrud/Reshau/Enok, Redeemers, lojas próprias | médio | BB-2 |
-| BB-4 | Gerador de história + S3E04 e S3E05 (20 linhas, Colhen). **Não depende da cidade: pode começar já** | médio (ferramenta) + ≈ 120 comandos | — |
-| BB-5 | História do EP6 (19 linhas em Berbhe) e as 9 fases do EP6, uma por etapa; Abominação em classe substituta | grande | BB-3, BB-4 |
-| BB-6 | História do EP7 (14 linhas) e as 7 batalhas de Donegal (N95-7) | grande | BB-5 |
+| BB-4 | **Feito em 22/12/2026**, cliente pendente: gerador (`scripts/content/story_lines.py`) + S3E04 e S3E05, e o S3E03 do 1.69, que estava quebrado (`S3E03_M01` ia para uma fase inexistente; os outros três em coreano) | médio | — |
+| BB-5 | **História feita em 22/12/2026** (18 linhas em Berbhe), cliente pendente. Faltam as 9 fases do EP6, uma por etapa, e a Abominação em classe substituta; até lá a história passa por cima das batalhas do EP4, EP5 e EP6 | grande | BB-3, BB-4 |
+| BB-6 | **História feita em 22/12/2026** (14 linhas), cliente pendente; pede as 7 batalhas de Donegal (N95-7) e a raid do Dullahan | grande | BB-5 |
 | BB-7 | Mecânicas próprias (N95-8), um chefe por vez | muito grande | cada chefe jogável |
 | depois | S3E08–S4E02 (67 linhas que também passam em Berbhe) reusam a cidade e o gerador | — | BB-6 |
 

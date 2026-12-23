@@ -322,7 +322,7 @@ def with_collab_unlocks(db: sqlite3.Connection, overrides: dict[str, dict],
     return out
 
 
-def connect(database: pathlib.Path | str) -> sqlite3.Connection:
+def connect(database: pathlib.Path | str, with_story: bool = True) -> sqlite3.Connection:
     """Read-only connection; the server content database also sees the added and edited items
     and the added classes' creation rows."""
     path = pathlib.Path(database).resolve()
@@ -342,6 +342,10 @@ def connect(database: pathlib.Path | str) -> sqlite3.Connection:
             # NA stage content and the level cap (stage_imports, N95), over every layer above.
             if stage_imports.active():
                 stage_imports.install_server(db)
+                # Season 3 storylines of the NA (story_lines, BB-4 to BB-6), built from those rows
+                import story_lines  # noqa: PLC0415 (it reads this module)
+                if with_story and story_lines.active():
+                    story_lines.install_server(db)
         except Exception:
             db.close()
             raise

@@ -230,6 +230,13 @@
      "_lv90"
     ]
    ]
+  },
+  {
+   "slug": "s3-story",
+   "quests": "(?!)",
+   "feature": "S3EP6_X1",
+   "items": "^(storyitem|questitem)_s3e0[67]_\\w+$",
+   "_doc": "Items the Season 3 storylines give, take or ask for (BB-5, BB-6; scripts/content/story_lines.py). The storylines themselves are built by that script."
   }
  ],
  "part_molds": [

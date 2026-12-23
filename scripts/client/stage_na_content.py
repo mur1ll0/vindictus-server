@@ -152,6 +152,18 @@ CONTENTS['lab-berbhe-town'] = {
                 FERRY_KEY + 'BERBE_2': FERRY_KEY + 'TALK_FERRY_COLHEN_10',
                 FERRY_KEY + 'BERBE_3': FERRY_KEY + 'TALK_FERRY_COLHEN_22',
                 FERRY_KEY + 'BERBE_4': FERRY_KEY + 'TALK_FERRY_COLHEN_23'}}
+# Who speaks in the Season 3 storylines (scripts/content/story_lines.py) and the 1.69 has no name for: the NPC blocks,
+# portraits and names, and the icons of the story items (`s3-story` in stage_additions.json). The lines themselves
+# come with the built storylines.
+STORY_NPCS = ('gertrud', 'enok', 'spinos', 'deathfreeze', 'furymace', 'harkish', 'johanus', 'sixeye', 'soldier_ex',
+              'ice_crystal', 'gremlin_kid', 'berbhe_temple', 'blawin_berbe', 'reshau')
+CONTENTS['s3-story'] = {
+    'keywords': (), 'maps': (), 'needles': STORY_NPCS, 'shared': False, 'scripts': ('scripts/npc_talk_menu.txt',),
+    'globs': tuple(f'scaleform/{folder}/{prefix}{name}.{ext}' for name in STORY_NPCS
+                   for folder, prefix, ext in (('npc_portrait', '', 'dds'), ('npc_small_portrait', '', 'tga'),
+                                               ('client_portrait', 'quest_client_', 'tga'))),
+    'text': tuple(f'heroes_npc_{npc}' for npc in STORY_NPCS) + tuple(f'heroes_storyline_default_{npc}_xml_' for npc in STORY_NPCS)
+            + ('storyitem_s3e0', 'questitem_s3e0', 'heroes_npc_kiahn')}
 # Regular content without files: the 1.69 lines left in Korean, in the NA English (stage_text_repair).
 TEXT_REPAIR = 'na-text-repair'
 CONTENTS[TEXT_REPAIR] = {'keywords': (), 'maps': (), 'needles': ()}

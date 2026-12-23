@@ -1,0 +1,741 @@
+"""Season 3 storylines of the NA (S3E03-S3E07) for the laboratory server and client (BB-4, BB-5, BB-6;
+docs/future/na-content/02-berbhe-cidade-e-historia.md, section 4).
+
+What the NA client has: StoryLineInfo and StoryGoalInfo (phases, whom to talk to, which battle to clear), the
+English lines under keys that carry the script's structure
+(`HEROES_STORYLINE_<line>_XML_PHASE_<phase>_TALK_<npc>_<n>[_<speaker>|_BTN]`, `..._PHASE_<phase>_<n>...` for the scene
+after a battle, `..._GOAL_<n>`), StoryLineSkipGroupInfo (which storylines, quests and phase changes each line
+starts, in the server's order) and a transcript of the main lines (resource/story_replay). What it lacks is the
+server's XML. `build` writes that XML's tree (export_npc_scripts.tree) from the keys, with the staging below.
+
+The staging (SCENES) is ours, read from the transcripts:
+  - a revised line got a new number at the end and the old one stayed in the text file unused, so the order of the
+    numbers is not always the order of the scene: `seq` gives it where it differs;
+  - `n@NPC` names the speaker the key does not; `S<n>` is a line of the scene after a battle, shown in town on a
+    black background as the 1.69 does for whoever missed it (`S3E02_M03_Erin`, phase A1);
+  - `+item` gives an item, `-item` takes every copy the character has (never blocks the story);
+  - an NPC the 1.69 has no script for speaks through one that stands in the same building (ALIAS).
+
+A phase that waits for a battle nobody can play yet (no Sectors: the EP4, EP5 and EP6 battles of
+docs/future/na-content/03-meta-ate-o-nivel-95.md) is stepped over: the phase stays in the script, after the others, and
+no phase leads to it. Building again after the battle gets its sectors puts it back in its place. The panel's "reach
+a level" still sees the battle the line waits for and leaves the character there (progression_plan::story_plan).
+An item condition whose item only drops in such a battle is left out the same way.
+
+EP3 is in the 1.69, but its server scripts were unfinished: S3E03_M01_Intro goes to a phase B the file does not have, so
+the main story ended there for everybody, and the next three are in Korean. Their scripts are made here too, with the
+story sectors of the 1.69 (`stage`), and keep the 1.69's own StoryLineInfo rows (KEPT).
+
+Berbhe's storylines (EP6, EP7) come only with the town (npc_script_additions.active).
+"""
+from __future__ import annotations
+import argparse
+import collections
+import json
+import re
+import sqlite3
+import sys
+from contextlib import closing
+from pathlib import Path
+
+import npc_script_additions as additions
+import stage_imports
+
+ROOT = Path(__file__).resolve().parents[2]
+NA_TEXT = Path('F:/Games/vindictus/hfsExtracted/resource/localized_text/english/heroes_text_english.txt')
+BUILT = ROOT / '.cache/private-content/story/na-story.json'
+FORMAT = 1
+KEY = 'HEROES_STORYLINE_{line}_XML_PHASE_{phase}_'
+TOKEN_LINE = re.compile(r'^[ \t]*"([^"\r\n]+)"[ \t]+"((?:[^"\\\r\n]|\\.)*)"', re.M)
+PHASE_KEY = re.compile(r'(?:TALK_(?P<npc>.+?)_)?(?P<n>\d+)(?:_(?P<tail>[A-Z].*))?$')
+NODE = additions.node
+BLACK = 'black.jpg'
+# Features the 1.69 lacks, or that open only at the client's CurrentVer (stage_additions.json, _doc_features).
+FEATURES = {'S3EP5': 'S3EP5_X1', 'S3EP6': 'S3EP6_X1'}
+
+# The laboratory's NPC for one the 1.69 has no default script for: same building, always there.
+ALIAS = {
+    'BERBHE_STORE': 'ROMU', 'BERBHE_INN': 'CAITHLEANN', 'BERBHE_BLACKSMITH': 'JORNIN', 'BERBHE_TEMPLE': 'RESHAU',
+    'CICHOL': 'SEREUHA_TEMPLE',
+}
+
+# Lines in the order of the story. `ends`: what the last talk starts, after StoryLineSkipGroupInfo; the last main line
+# of EP6 leads to EP7, since the interlude between them (S3EX01) has no battles here.
+# also (another NPC who opens the same talk), stage ((story sector, NPC there)), clear (the battle, where the NA's StoryGoalInfo has a talk instead).
+# Phase fields: talk (NPC), seq, main (speaker of a line whose key names none), sector (the same for `S` lines),
+# extra ({NPC: seq}: other NPCs with a line in that phase), item ((class, count, line said without it)).
+SCENES: dict[str, dict] = {
+    'S3E03_M01_Intro': {'ends': ['S3E03_M02_Summon'], 'phases': {'B': {'seq': '1-25 27 28'}}},
+    'S3E03_M02_Summon': {'ends': ['S3E03_M03_Bryn'], 'phases': {
+        'A': {'seq': '1-5 13 7-12'},
+        'C': {'seq': 'S1-S18 S20', 'sector': 'BLAWIN', 'stage': (60319, 'BLAWIN')}}},
+    'S3E03_M03_Bryn': {'ends': ['S3E03_M04_Collapse'], 'phases': {
+        'A': {'seq': '15-18 13 19'}, 'B': {'clear': 'quest_s3_ep2_woodenelf_free_battle'},
+        'C': {'seq': 'S1-S6', 'sector': 'THEMAN', 'stage': (60339, 'THEMAN')}}},
+    'S3E03_M04_Collapse': {'ends': ['S3E04_M01_Intro'], 'phases': {
+        'A': {'seq': '13 -storyitem_s3e03_lightshade 14 3-11', 'item': ('storyitem_s3e03_lightshade', 5, '12')},
+        'C': {'seq': 'S1-S4 S29@BRYN S30@BRYN S6-S18 S31 S19-S28', 'sector': 'BRYN', 'stage': (60329, 'MEER_HUMAN')},
+        'E': {'seq': '1-8 14 10-13'}}},
+    'S3E04_M01_Intro': {'ends': ['S3E04_M02_Book'], 'phases': {
+        'A': {'seq': '1-9 14 11-13', 'extra': {'SEREUHA': '1'}},
+        'B': {'seq': '1 9 4-7 10 8 11 12 13@MEER_HUMAN 14 15'},
+        'D': {'seq': '2 S7-S12', 'black': True, 'extra': {'GERENS1': '1'}}}},
+    'S3E04_M02_Book': {'ends': ['S3E04_M03_Fallen'], 'phases': {
+        'A': {'seq': '1-15 18 19@BRYN', 'extra': {'GERENS1': '1'}},
+        'B': {'seq': '1'},
+        'D': {'seq': 'S1-S11', 'sector': 'CEARA'}}},
+    # the Pontiff's Court at night: nobody to talk to in the NA; here through the bishop of the cathedral
+    'S3E04_M03_Fallen': {'ends': ['S3E04_M04_Mercenary'], 'phases': {
+        'A': {'talk': 'GILLESPIE', 'from': 'BLANK', 'black': True, 'seq': '1 2@BRYN 3 4 5@BRYN 6-10'}}},
+    'S3E04_M04_Mercenary': {'ends': ['S3E04_M05_Past'], 'phases': {
+        'A': {'seq': '1-4 18 6-13 14@BLAWIN 15-17'},
+        'B': {'seq': '1-4 5@MEER_HUMAN 6 7 16 10 11@MEER_HUMAN 12 13 14@MEER_HUMAN 15'}}},
+    'S3E04_M05_Past': {'ends': ['S3E04_M06_Shine'], 'phases': {
+        'B': {'seq': '13-20 6-9 21 11 12'},
+        'D': {'seq': 'S8-S11 S1-S7', 'sector': 'LUGH'}}},
+    'S3E04_M06_Shine': {'ends': ['S3E04_M07_End'], 'phases': {'D': {'seq': '1-17 27 19-26'}}},
+    'S3E04_M07_End': {'ends': ['S3E04_M08_End2'], 'phases': {
+        # an old side mission (E6S_01_wooden) hides Nel from her building until it is played: Brakis, there
+        # with her, opens the same scene
+        'A': {'also': 'BARAX'}, 'C': {'seq': '1-9 10@NIEVE'}, 'D': {'seq': '1-13 14@NIEVE 15-17'}}},
+    'S3E04_M08_End2': {'ends': ['S3E05_M01_Intro'], 'phases': {
+        'D': {'seq': 'S1-S19 S20@MILLED_ROBE S21-S25', 'sector': 'LUGH'}}},
+    'S3E05_M01_Intro': {'ends': ['S3E05_M02_Cheat'], 'phases': {'A': {'extra': {'BRYN': '1'}}}},
+    'S3E05_M02_Cheat': {'ends': ['S3E05_M03_Sereuha'], 'phases': {
+        'A': {'seq': '1-10 11 14 +storyitem_s3e05_document 13'}}},
+    'S3E05_M03_Sereuha': {'ends': ['S3E05_M04_Forsaken'], 'phases': {
+        'A': {'seq': '1-4 -storyitem_s3e05_document +storyitem_s3e05_document_sereuha 5'},
+        'B': {'seq': '-storyitem_s3e05_document_sereuha 1'}}},
+    'S3E05_M04_Forsaken': {'ends': ['S3E05_S01_Bryn', 'S3E05_M05_Statue'], 'phases': {
+        'B': {'seq': 'S1-S15', 'sector': 'LAURYS'}}},
+    'S3E05_M05_Statue': {'ends': ['S3E05_M06_Dislike'], 'phases': {
+        'B': {'seq': 'S1@KNIGHT S2-S8 S13-S15 S10-S12', 'sector': 'GILLESPIE'}}},
+    'S3E05_M06_Dislike': {'ends': ['S3E05_M07_Meet'], 'phases': {
+        'A': {'seq': '1 2@BLAWIN 3-7'},
+        'B': {'seq': '8 2 3 4@MARREC 5 9@MARREC 10@MARREC 7'}}},
+    'S3E05_M07_Meet': {'ends': ['S3E06_M01_Intro'], 'phases': {
+        'B': {'seq': 'S1@KNIGHT S2-S18', 'sector': 'SEREUHA'},
+        'D': {'seq': 'S1-S14 S15@QUESTION S16-S20 S21@RESHAU S22-S27', 'sector': 'SEREUHA'}}},
+    'S3E05_S01_Bryn': {'ends': [], 'phases': {
+        'B': {'seq': '1', 'item': ('storyitem_s3e05_e01_sample', 1, '2')},
+        'C': {'seq': '1-13', 'item': ('questitem_s3e05_e01_erg', 1, '14')}}},
+    # EP6, Berbhe
+    'S3E06_M01_Intro': {'ends': ['S3E06_M02_Test'], 'phases': {
+        'A': {'main': 'BLANK', 'seq': '6 7 8 2 3 4 9 10 11',
+              'extra': {'BERBHE_BLACKSMITH': '1@BLANK 2', 'BERBHE_INN': '1@BLANK 2', 'BERBHE_TEMPLE': '1@BLANK 2'}},
+        'B': {'main': 'BLANK'},
+        'B4': {'seq': '1-5 6@SEREUHA 7 8@SEREUHA 9-18'}}},
+    'S3E06_M02_Test': {'ends': ['S3E06_M03_Vanish'], 'phases': {
+        'A': {'seq': '1-18 19@SEREUHA 20-25 26@JORNIN'},
+        'C': {'seq': '1 4 5 6 +storyitem_s3e06_remu_temp'},
+        'D': {'seq': '-storyitem_s3e06_remu_temp 1-25'}}},
+    'S3E06_M03_Vanish': {'ends': ['S3E06_M04_Truth'], 'phases': {
+        'A': {'seq': '1 38 39 3-37'}, 'E': {'seq': 'S1 S2', 'sector': 'HARKISH'}}},
+    'S3E06_M04_Truth': {'ends': ['S3E06_M05_Doubt'], 'phases': {
+        'B': {'seq': 'S1-S9', 'sector': 'GERTRUD'},
+        'C': {'closes': ['S3E06_Goodbye_Gertrud']},
+        'D': {'extra': {'GERTRUD': '1@BLANK'}}}},
+    'S3E06_M05_Doubt': {'ends': ['S3E06_M06_Leak'], 'phases': {
+        'A': {'seq': '1-17 18@MACHINA 19', 'extra': {'GERTRUD': '1@BLANK'}},
+        'C': {'seq': '1-13 14@MACHINA 15 16@MACHINA'},
+        'D': {'seq': '1-6 7@RESHAU 8-17'}}},
+    'S3E06_M06_Leak': {'ends': ['S3E06_M07_Silence'], 'phases': {
+        'A': {'extra': {'GERTRUD': '1@BLANK'}}, 'B': {'extra': {'GERTRUD': '1@BLANK'}},
+        'C': {'extra': {'GERTRUD': '1@BLANK'}},
+        'E': {'seq': '2 +storyitem_s3e06_luggage', 'extra': {'GERTRUD': '1'}}}},
+    'S3E06_M07_Silence': {'ends': ['S3E06_S01_W_Expectation', 'S3E06_S02_Caithlean_Request', 'S3E06_M08_Spread'], 'phases': {
+        'A': {'seq': '1 -storyitem_s3e06_luggage 2-6', 'extra': {'GERTRUD': '1'}},
+        'C': {'seq': '1-8 9@GERTRUD 10-12 13@GERTRUD 14 15@GERTRUD 16'}}},
+    'S3E06_M08_Spread': {'ends': ['S3E06_S03_Reshau_Belief', 'S3E06_M09_Trust'], 'phases': {}},
+    'S3E06_M09_Trust': {'ends': ['S3E06_M10_Will'], 'phases': {'B': {'seq': 'S1-S9 S11-S13', 'sector': 'SIXEYE'}}},
+    'S3E06_M10_Will': {'ends': ['S3E06_M11_End'], 'phases': {
+        'C': {'seq': 'S1-S7 +storyitem_s3e06_perfectshade S8', 'sector': 'GERTRUD'},
+        'D': {'seq': '-storyitem_s3e06_perfectshade 1-3 +storyitem_s3e06_lemu_perfect'}}},
+    'S3E06_M11_End': {'ends': ['S3E06_S04_Romu_Request', 'S3E06_S06_Fury_Gone', 'S3E06_S08_Habitant', 'S3E07_M01_Intro'],
+                      'phases': {'A': {'seq': '1-3 -storyitem_s3e06_lemu_perfect 4-13'}}},
+    'S3E06_S01_W_Expectation': {'ends': [], 'phases': {
+        'C': {'seq': '1-19'}, 'D': {'seq': '1-11', 'item': ('questitem_s3e06_manes', 1, '12')}}},
+    'S3E06_S02_Caithlean_Request': {'ends': [], 'phases': {
+        'D': {'seq': 'S1@BLANK S2 S3', 'sector': 'CAITHLEANN'}, 'F': {'seq': 'S1-S4', 'sector': 'CAITHLEANN'},
+        'H': {'seq': 'S1 S2', 'sector': 'CAITHLEANN'},
+        'I': {'seq': '1-16', 'item': ('storyitem_s3e06_cook_3', 1, '17')}}},
+    'S3E06_S03_Reshau_Belief': {'ends': [], 'phases': {
+        'A': {'seq': '1 2 3@RESHAU 4@RESHAU 5 6@RESHAU 7-11 12@RESHAU 13-31 32@RESHAU 33'},
+        'B': {'seq': '1 2', 'extra': {'MACHINA': '1', 'REMU': '1'}, 'item': ('questitem_s3e06_cichol_1', 1, '3')},
+        'C': {'seq': '1-3 4@BLANK 5'}}},
+    'S3E06_S04_Romu_Request': {'ends': ['S3E06_S05_Remu_Doll'], 'phases': {
+        'A': {'seq': '1 2 13 4-7 14 9-12'}, 'B': {'seq': '1-8', 'item': ('questitem_s3e06_lightshade', 1, '9')}}},
+    'S3E06_S05_Remu_Doll': {'ends': [], 'phases': {
+        'A': {'main': 'REMU', 'extra': {'CAITHLEANN': '1', 'JORNIN': '1 2', 'MACHINA': '1', 'RESHAU': '1 2', 'ROMU': '1 2'}},
+        'C': {'seq': 'S1@BLANK S2-S5', 'sector': 'REMU'}}},
+    'S3E06_S06_Fury_Gone': {'ends': [], 'phases': {
+        'B': {'talk': 'RESHAU', 'seq': '1-3', 'visit': ('CAITHLEANN', 'GERTRUD', 'JORNIN', 'MACHINA', 'ROMU'), 'before': '4-6'}}},
+    'S3E06_S08_Habitant': {'ends': [], 'phases': {'B': {'seq': '1-11 13'}, 'D': {'seq': '2-10'}}},
+    # EP7, Berbhe and Donegal
+    'S3E07_M01_Intro': {'ends': ['S3E07_M02_Inside'], 'phases': {
+        # Ceara sleeps at the inn (her own NPC is in Colhen)
+        'A': {'talk': 'CAITHLEANN', 'from': 'CEARA'},
+        'D': {'seq': '4 2 3'}, 'E': {'seq': '1-17'}}},
+    'S3E07_M02_Inside': {'ends': ['S3E07_M03_GoOut'], 'phases': {
+        'A': {'seq': '1-8'},
+        'D': {'seq': 'S1-S16', 'sector': 'RUDEREK', 'moves': [('S3E07_Goodbye_Berbhe_Knights', 'C')]}}},
+    'S3E07_M03_GoOut': {'ends': ['S3E07_M04_Reunion'], 'phases': {
+        'A': {'seq': '1-9 23 11-22'}, 'C': {'moves': [('S3E07_Goodbye_Berbhe_Knights', 'D')]}}},
+    'S3E07_M04_Reunion': {'ends': ['S3E07_S02_Crystal_Eternal', 'S3E07_M05_Ice'], 'phases': {
+        'B': {'seq': '25 1 2 26 4 27 28@BRYN_BERBE 29 30@BRYN_BERBE 7-24'},
+        'B1': {'seq': '22 1 23 24 2 25@BRYN_BERBE 3 4 6@BRYN_BERBE 7@BRYN_BERBE 8-21'},
+        'C': {'seq': '1-3 5 4 6-11 12@ENOK 13 14 +storyitem_s3e07_tester'},
+        'E': {'seq': '-storyitem_s3e07_tester 1-3'}}},
+    'S3E07_M05_Ice': {'ends': ['S3E07_S04_Two_Legions', 'S3E07_M06_Unrest'], 'phases': {'A': {'seq': '1 15-18 6-14'}}},
+    'S3E07_M06_Unrest': {'ends': ['S3E07_S01_Guardian_Winter', 'S3E07_M07_Conflict'], 'phases': {
+        'B': {'seq': '1-6 7@MARREC 8 9'},
+        'C': {'seq': '1-11 12 13@CEARA_BERBE 28 29 16 30 18 31 20 21 33-35 26 36-38',
+              'moves': [('S3E07_Goodbye_Berbhe_Knights', 'E')]},
+        'D': {'seq': '1-8 9@ROMU 10-13 14@ROMU 15 16@ROMU'},
+        'F': {'seq': 'S1-S3 S11 S5 S12 S13 S18 S19 S15 S16 S10 S17', 'sector': 'REMU'}}},
+    'S3E07_M07_Conflict': {'ends': ['S3E07_S05_Gunfiring', 'S3E07_S03_Footstep', 'S3E07_M08_Burst'], 'phases': {
+        'A': {'seq': '1-9 29-32 33@MARREC 34 35@MARREC 11-13 36 37 15-19 38 21-25 28'},
+        'B': {'seq': '1 2@GILLESPIE 3-27'},
+        'D': {'seq': 'S1 +storyitem_s3e07_core S2-S20 S22', 'sector': 'BLANK'},
+        'E': {'seq': '1 -storyitem_s3e07_core 2-6 12 8-10 13'},
+        'F': {'seq': '18-20 21@BRYN_BERBE 22 2-17'}}},
+    'S3E07_M08_Burst': {'ends': ['S3E07_M09_End'], 'phases': {
+        'A1': {'seq': '1 2@GILLESPIE 3 4@GILLESPIE 5@GILLESPIE'},
+        'C': {'seq': 'S1-S10 S13 S12', 'sector': 'RONAUN'}}},
+    'S3E07_M09_End': {'ends': [], 'phases': {
+        'B': {'seq': '1 2@GILLESPIE 3@GILLESPIE'}, 'B1': {'seq': '1-12 13@RUDEREK_BERBE 14 15'},
+        'C': {'seq': '1-9 17 11-16'}}},
+    'S3E07_S01_Guardian_Winter': {'ends': [], 'phases': {'B': {'seq': 'S1-S10', 'sector': 'DEATHFREEZE'}}},
+    'S3E07_S02_Crystal_Eternal': {'ends': [], 'phases': {
+        'B': {'seq': '1-5 -questitem_s3e07_s02_piece 6 +storyitem_s3e07_s02_whole 7-10',
+              'item': ('questitem_s3e07_s02_piece', 20, '11')},
+        'D': {'seq': 'S1-S9 -storyitem_s3e07_s02_whole', 'sector': 'BLANK'}}},
+    'S3E07_S03_Footstep': {'ends': [], 'phases': {'F': {'seq': 'S1@BLANK S2-S9 S10@BLANK S11 S12', 'sector': 'CEARA'}}},
+    'S3E07_S04_Two_Legions': {'ends': [], 'phases': {
+        'A': {'seq': '1-3 4@SOLDIER_EX'},
+        'B': {'seq': '1 2 -questitem_s3e07_s04_whole 3@SOLDIER_EX 4-9', 'item': ('questitem_s3e07_s04_whole', 1, None)}}},
+    'S3E07_S05_Gunfiring': {'ends': [], 'phases': {}},
+}
+
+KEPT = ('S3E03_M01_Intro', 'S3E03_M02_Summon', 'S3E03_M03_Bryn', 'S3E03_M04_Collapse')
+HANGUL = re.compile('[\u1100-\u11ff\u3130-\u318f\uac00-\ud7a3]')
+
+# Hidden lines that keep an NPC out of Berbhe until the story brings it (the NA's own names and phases; as the 1.69's
+# S3E00_GoodByeMeer): opened at login, moved by the scenes above. Line -> (feature, phase -> absent NPCs).
+KNIGHTS = ('RUDEREK_BERBE', 'RONAUN_BERBE', 'CEARA_BERBE', 'MEER_BERBE', 'BRYN_BERBE', 'ENOK')
+PRESENCE = {
+    'S3E06_Goodbye_Gertrud': ('S3EP6_X1', {'A': ('GERTRUD',)}),
+    'S3E07_Goodbye_Berbhe_Knights': ('S3EP7', {'A': KNIGHTS, 'C': ('CEARA_BERBE', 'MEER_BERBE', 'BRYN_BERBE', 'ENOK'),
+                                               'D': ('CEARA_BERBE',), 'E': ()}),
+}
+
+# Drops of the items a playable phase asks for (StoryLineDropItemInfo; the NA's rows were server data). Where the item
+# falls is in the goal's text; amounts as the 1.69's `storyitem_s3e03_lightshade` row (several) or one in one try.
+DROPS = (
+    ('S3E05_S01_Bryn', 'C', 'quest_mountain', '^npc_gremlin2 .*', 'questitem_s3e05_e01_erg', 1, 30, 50),
+    ('S3E07_S02_Crystal_Eternal', 'B', None, '^npc_deathfreeze .*', 'questitem_s3e07_s02_piece', 20, 100, 50),
+    ('S3E07_S04_Two_Legions', 'B', None, '^npc_deathfreeze (dubanak|arcbard)$', 'questitem_s3e07_s04_whole', 1, 100, 1),
+)
+
+
+class StoryError(ValueError):
+    pass
+
+
+def text_tokens(path: Path) -> dict[str, str]:
+    raw = path.read_bytes()
+    text = raw.decode('utf-16') if raw[:2] in (b'\xff\xfe', b'\xfe\xff') else raw.decode('utf-8', 'replace')
+    out: dict[str, str] = {}
+    for key, value in TOKEN_LINE.findall(text):
+        out.setdefault(key.upper(), value)
+    return out
+
+
+def phase_lines(tokens: dict[str, str], line: str, phase: str) -> dict[str | None, dict[int, tuple[str, str]]]:
+    """NPC (None: the scene after the battle) -> number -> (key, tail: the speaker, BTN or empty)."""
+    prefix = KEY.format(line=line.upper(), phase=phase)
+    out: dict = collections.defaultdict(dict)
+    for key in tokens:
+        if not key.startswith(prefix) or key.startswith(prefix + 'GOAL_'):
+            continue
+        found = PHASE_KEY.fullmatch(key[len(prefix):])
+        if not found:
+            raise StoryError(f'Unreadable story key {key}')
+        npc, number, tail = found['npc'], int(found['n']), found['tail'] or ''
+        # GERENS1_10: the lazy name stops at GERENS when a digit follows; no NPC name ends in a separator
+        out[npc][number] = (key, tail)
+    return dict(out)
+
+
+def goal_key(tokens: dict[str, str], line: str, phase: str) -> str:
+    """The phase's goal: the last revision in English, else the client's own phase text."""
+    prefix = KEY.format(line=line.upper(), phase=phase) + 'GOAL_'
+    numbers = sorted(int(k[len(prefix):]) for k in tokens if k.startswith(prefix) and k[len(prefix):].isdigit()
+                     and not HANGUL.search(tokens[k]))
+    if numbers:
+        return f'{prefix}{numbers[-1]}'
+    return f'GAMEUI_HEROES_STORY_{line.upper()}_{phase}_PHASETEXT'
+
+
+STEP = re.compile(r'(?P<give>\+[\w]+)|(?P<take>-[a-z]\w+)|(?P<s>S?)(?P<a>\d+)(?:-S?(?P<b>\d+))?(?:@(?P<who>\w+))?')
+
+
+def steps(seq: str) -> list[tuple]:
+    """`1-3 S4@NPC +item -item` -> ('line', sector, number, speaker) | ('give', item) | ('take', item)."""
+    out: list[tuple] = []
+    for word in seq.split():
+        found = STEP.fullmatch(word)
+        if not found:
+            raise StoryError(f'Unreadable step {word!r}')
+        if found['give']:
+            out.append(('give', found['give'][1:]))
+        elif found['take']:
+            out.append(('take', found['take'][1:]))
+        else:
+            first, last = int(found['a']), int(found['b'] or found['a'])
+            if last < first:
+                raise StoryError(f'Backward range {word!r}')
+            out += [('line', bool(found['s']), n, found['who']) for n in range(first, last + 1)]
+    return out
+
+
+class Script:
+    """The command ids of one storyline (the server refuses an id twice in a line)."""
+
+    def __init__(self) -> None:
+        self.count = 0
+
+    def command(self, name: str, arg1: str | None = None, arg2: str | None = None) -> list:
+        self.count += 1
+        attrs = {'id': f'{name}_{self.count}'}
+        if arg1 is not None:
+            attrs['arg1'] = arg1
+        if arg2 is not None:
+            attrs['arg2'] = arg2
+        return NODE(name, attrs)
+
+    def conversation(self, npc: str, items: list[tuple], ending: list, reveal: bool = False, black: bool = False) -> list:
+        """The Do of a talk opened by `npc`: the lines with the speaker changes, a line's button opening the rest of
+        the talk inside itself (as every Season 3 script of the 1.69), then `ending`.
+        items: ('say', speaker, key), ('button', key), ('give', item), ('take', item)."""
+        root = top = NODE('Do')
+        current = npc
+        if black:
+            top[3].append(NODE('set_bg', text=BLACK))
+        for item in items:
+            kind = item[0]
+            if kind == 'say':
+                if item[1] != current:
+                    current = item[1]
+                    top[3].append(NODE('change_npc', text=current))
+                top[3].append(NODE('talk', text=item[2]))
+                if reveal:
+                    top[3].append(self.command('reveal_storyline'))
+                    reveal = False
+            elif kind == 'button':
+                inner = NODE('Do')
+                top[3].append(NODE('ButtonSet', children=[NODE('Button', {'caption': item[1]}, children=[inner])]))
+                top = inner
+            elif kind == 'give':
+                top[3].append(self.command('give_item', item[1], '1'))
+            else:
+                # every copy, and nothing when there is none (an `If` ends the chain it is in)
+                top[3].append(self.command('take_item_silent', item[1]))
+        if black:
+            top[3].append(NODE('clear_bg'))
+        top[3] += ending
+        return root
+
+
+def resolve(lines: dict, seq: str | None, npc: str, main: str, sector: str | None) -> list[tuple]:
+    """The steps of a talk with their keys: numbers of the NPC's lines, `S` numbers of the scene after the battle."""
+    own, scene = lines.get(npc, {}), lines.get(None, {})
+    wanted = steps(seq) if seq else [('line', not own, n, None) for n in sorted(own or scene)]
+    out = []
+    for step in wanted:
+        if step[0] != 'line':
+            out.append(step)
+            continue
+        _, is_scene, number, who = step
+        source = scene if is_scene else own
+        if number not in source:
+            raise StoryError(f'No line {"S" if is_scene else ""}{number} for {npc}')
+        key, tail = source[number]
+        if tail == 'BTN':
+            out.append(('button', key))
+        else:
+            out.append(('say', who or tail or (sector if is_scene and sector else main), key))
+    return out
+
+
+def unplayable_items(rows: list[dict], playable: set[str], tokens: dict[str, str]) -> set[tuple[str, str]]:
+    """(line, phase) whose item condition names battles nobody can play (from the goal's text)."""
+    out = set()
+    for row in rows:
+        if row['Type'] == 'Condition' and row['Command'] == 'has_item':
+            line, phase = row['StoryLine'], row['Phase']
+            quests = set(re.findall(r'\{(quest_\w+):quest', tokens.get(goal_key(tokens, line, phase), '')))
+            if quests and not quests & playable:
+                out.add((line, phase))
+    return out
+
+
+def line_tree(line: str, goals: list[dict], tokens: dict[str, str], playable: set[str], present: set[str]) -> tuple[list, list[dict], list[str]]:
+    """(StoryLine tree, the client's StoryGoalInfo rows, battles stepped over) of one storyline."""
+    scene = SCENES[line]
+    staged = scene['phases']
+    order = list(dict.fromkeys(g['Phase'] for g in goals))
+    by_phase = {p: [g for g in goals if g['Phase'] == p] for p in order}
+    unknown = set(staged) - set(order)
+    if unknown or not order:
+        raise StoryError(f'{line}: no phases {sorted(unknown)} in StoryGoalInfo')
+    clears = {p: staged.get(p, {}).get('clear') or next((g['Arg'] for g in by_phase[p] if g['Command'] == 'QuestClear'), None)
+              for p in order}
+    skipped = [p for p in order if clears[p] and clears[p] not in playable]
+    kept = [p for p in order if p not in skipped]
+    if not kept:
+        raise StoryError(f'{line}: every phase waits for a battle')
+    ungated = unplayable_items(goals, playable, tokens)
+    script = Script()
+    following = {p: next((q for q in order[i + 1:] if q in kept), None) for i, p in enumerate(order)}
+    phases: dict[str, list] = {}
+    client: list[dict] = []
+
+    def ending(phase: str, leave: str = 'endtalk') -> list:
+        spec = staged.get(phase, {})
+        out = []
+        nxt = following[phase]
+        if nxt and clears[nxt]:
+            out.append(script.command('give_quest', clears[nxt]))
+        out += [script.command('change_phase', other, target) for other, target in spec.get('moves', ()) if other in present]
+        out += [script.command('complete_storyline', other) for other in spec.get('closes', ()) if other in present]
+        if nxt:
+            out.append(NODE('goto_phase', text=nxt))
+        else:
+            for other in scene['ends']:
+                if other in present:
+                    out.append(script.command('start_storyline', other))
+                    first = QUEST_AT_START.get(other)
+                    if first in playable:
+                        out.append(script.command('give_quest', first))
+            out.append(script.command('complete_storyline'))
+        return out + [NODE('button_set', text=leave)]
+
+    for position, phase in enumerate(order):
+        spec = staged.get(phase, {})
+        element = NODE('Phase', {'id': phase}, children=[NODE('Goal', text=goal_key(tokens, line, phase))])
+        phases[phase] = element
+        if clears[phase]:
+            after = following[phase]
+            sector = staged.get(after, {}).get('stage')
+            element[3].append(NODE('OnEvent', children=[NODE('QuestCleared', text=clears[phase])]
+                                   + ([NODE('story_sector', text=str(sector[0]))] if sector else [])
+                                   + [NODE('goto_phase', text=after or kept[-1])]))
+            if phase in kept:
+                client += clear_goals(by_phase[phase], clears[phase])
+            continue
+        # `RESHAU  RESHAU_STORE` names the NPC and where the NA moves him in a story it has and this one lacks
+        target = next((g['Arg'].split()[0] for g in by_phase[phase] if g['Command'] == 'talk_to'), None)
+        source = spec.get('from') or target or spec.get('talk')
+        npc = spec.get('talk') or ALIAS.get(source, source)
+        if not npc:
+            raise StoryError(f'{line} {phase}: nobody to talk to')
+        lines = phase_lines(tokens, line, phase)
+        main = spec.get('main') or source
+        items = resolve(lines, spec.get('seq'), source, main, spec.get('sector'))
+        if not any(i[0] == 'say' for i in items):
+            raise StoryError(f'{line} {phase}: no lines for {source}')
+        scenes = any(s[0] == 'line' and s[1] for s in steps(spec['seq'])) if spec.get('seq') else source not in lines
+        reveal = phase == kept[0] or any(g['Command'] == 'Reveal' for g in by_phase[phase])
+        black = spec.get('black', scenes)
+        gate = spec.get('item') if (line, phase) not in ungated else None
+        if spec.get('item') and not any(g['Command'] == 'has_item' for g in by_phase[phase]):
+            # the 1.69's own row, dropped by the NA (S3E03_M04_Collapse, phase A)
+            if line not in KEPT:
+                raise StoryError(f'{line} {phase}: no item condition in StoryGoalInfo')
+            first = by_phase[phase][0]
+            by_phase[phase].insert(1, {**first, 'Group': 0, 'Type': 'Condition', 'Command': 'has_item', 'Arg': f'{gate[0]} {gate[1]}',
+                                       'Desc': f'GameUI_Heroes_Story_{line}_{phase}_Condition0'})
+        if any(g['Command'] == 'has_item' for g in by_phase[phase]) and 'item' not in spec and (line, phase) not in ungated:
+            raise StoryError(f'{line} {phase}: an item condition without staging')
+        if 'stage' in spec:
+            there = spec['stage'][1]
+            element[3].append(NODE('StorySectorTalk', {'id': there}, children=[
+                script.conversation(there, items, ending(phase, 'return'), reveal)]))
+        body = script.conversation(npc, items, ending(phase), reveal, black)
+        if 'visit' in spec:
+            body = NODE('Do', children=[visited(spec['visit'], body, script.conversation(
+                npc, resolve(lines, spec['before'], source, main, None), [NODE('button_set', text='endtalk')]))])
+        elif gate:
+            item, count, without = gate
+            said = resolve(lines, without, source, main, None) if without else resolve(lines, spec['seq'], source, main, None)[:1]
+            refusal = script.conversation(npc, said, [NODE('button_set', text='endtalk')])
+            body = NODE('Do', children=[NODE('If', children=[
+                NODE('Condition', children=[NODE('has_item', text=f'{item},{count}')]),
+                NODE('Then', children=body[3]), NODE('Else', children=refusal[3])])])
+        element[3].append(NODE('Talk', {'id': npc}, children=[body]))
+        if 'also' in spec:
+            element[3].append(NODE('Talk', {'id': spec['also']}, children=[
+                script.conversation(spec['also'], items, ending(phase), reveal, black)]))
+        for other, seq in spec.get('extra', {}).items():
+            speaker = ALIAS.get(other, other)
+            element[3].append(NODE('Talk', {'id': speaker}, children=[script.conversation(
+                speaker, resolve(lines, seq, other, other, None), [NODE('button_set', text='endtalk')])]))
+        for other in spec.get('visit', ()):
+            element[3].append(NODE('Talk', {'id': other}, children=[NODE('Do', children=[visit_once(
+                script, other, script.conversation(other, resolve(lines, None, other, other, None),
+                                                   [script.command('set_token', other.lower(), '1'),
+                                                    NODE('button_set', text='endtalk')]),
+                KEY.format(line=line.upper(), phase=phase) + 'TALK_CAITHLEANN_TELEPATHY_1')])]))
+        client += client_goals(by_phase[phase], npc, gate)
+    tree = NODE('StoryLine', children=[phases[p] for p in kept] + [phases[p] for p in skipped])
+    return tree, client, [clears[p] for p in skipped]
+
+
+def visited(names: tuple, then: list, otherwise: list) -> list:
+    tokens = [NODE('token_is', text=f'{n.lower()},1') for n in names]
+    return NODE('If', children=[NODE('Condition', children=[NODE('AND', children=tokens)]),
+                                NODE('Then', children=then[3]), NODE('Else', children=otherwise[3])])
+
+
+def visit_once(script: Script, npc: str, body: list, again: str) -> list:
+    return NODE('If', children=[NODE('Condition', children=[NODE('token_is', text=f'{npc.lower()},1')]),
+                                NODE('Then', children=[NODE('talk', text=again), NODE('button_set', text='endtalk')]),
+                                NODE('Else', children=body[3])])
+
+
+def clear_goals(rows: list[dict], quest: str) -> list[dict]:
+    return [{**r, 'Command': 'QuestClear', 'Arg': quest} if r['Type'] == 'Action' else r for r in rows]
+
+
+def client_goals(rows: list[dict], npc: str, gate: tuple | None) -> list[dict]:
+    """StoryGoalInfo of a talk phase as the script has it: one talk, with the NPC the laboratory uses."""
+    out, talked, results = [], False, set()
+    for row in rows:
+        if row['Type'] == 'Condition' and (gate is None or row['Arg'].split()[0] != gate[0]):
+            continue
+        if row['Type'] == 'Action':
+            if talked:
+                continue
+            talked, row = True, {**row, 'Arg': npc, 'Character': ''}
+        if row['Type'] == 'Result':
+            if row['Command'] in results:
+                continue
+            results.add(row['Command'])
+        out.append(row)
+    return out
+
+
+# The battle a line waits for in its first phase: given by the talk that starts the line.
+QUEST_AT_START = {
+    'S3E05_M04_Forsaken': 'quest_s3_ep5_01', 'S3E05_M05_Statue': 'quest_s3_ep5_02', 'S3E05_M07_Meet': 'quest_s3_ep5_03',
+    'S3E06_M04_Truth': 'quest_s3_ep6_special_forces_free_battle', 'S3E06_M08_Spread': 'quest_s3_ep6_rock_free_battle',
+    'S3E06_M09_Trust': 'quest_s3_ep6_sixeye_free_battle', 'S3E07_M09_End': 'quest_s3_ep7_dullahan',
+    'S3E07_S01_Guardian_Winter': 'quest_s3_ep7_ice_spell_free_battle',
+}
+
+
+def presence_tree(phases: dict[str, tuple]) -> list:
+    return NODE('StoryLine', children=[
+        NODE('Phase', {'id': p}, children=[NODE('DeleteNpc', {'id': n, 'location': LOCATIONS[n]}) for n in absent])
+        for p, absent in phases.items()])
+
+
+LOCATIONS = {name: spec['location'] for name, spec in additions.BERBHE_NPCS.items()}
+INFO = ('StoryLineID', 'StoryLineName', 'XmlPath', 'Npc', 'Category', 'Stage', 'RewardGold', 'RewardExp', 'RewardAp', 'RewardTitle',
+        'RewardItem', 'RewardItemCount', 'RewardSkill', 'RewardSkillRank', 'AutoProcess', 'AutoReveal', 'Season', 'Episode')
+
+
+def info_row(na: dict, titles: set[int], feature: str | None = None) -> dict:
+    """StoryLineInfo in the 1.69 columns. A reward title the 1.69 lacks is left out."""
+    row = {c: na[c] for c in INFO}
+    row['AutoGiveLevel'] = int(na['AutoGiveLevelCondition'])
+    row['ClassRestriction'] = stage_imports.class_mask('all')
+    row['RewardTitle'] = na['RewardTitle'] if na['RewardTitle'] in titles else 0
+    row['Feature'] = feature or FEATURES.get(na['Feature'], na['Feature'])
+    return row
+
+
+def is_town_line(line: str) -> bool:
+    return line.startswith(('S3E06', 'S3E07'))
+
+
+def generate(na: sqlite3.Connection, tokens: dict[str, str], playable: set[str], titles: set[int], town: bool = True) -> dict:
+    na.row_factory = sqlite3.Row
+    names = [n for n in SCENES if town or not is_town_line(n)]
+    hidden = list(PRESENCE) if town else []
+    present = set(names) | set(hidden)
+    infos = {r['StoryLineID']: dict(r) for r in na.execute('SELECT * FROM StoryLineInfo') if r['StoryLineID'] in present}
+    missing = present - set(infos)
+    if missing:
+        raise StoryError(f'The NA has no StoryLineInfo for {sorted(missing)}')
+    lines, goals, stepped = [], [], {}
+    for name in names:
+        rows = [dict(r) for r in na.execute('SELECT * FROM StoryGoalInfo WHERE StoryLine=? ORDER BY rowid', (name,))]
+        tree, client, skipped = line_tree(name, rows, tokens, playable, present)
+        lines.append({'info': info_row(infos[name], titles), 'tree': tree, 'kept': name in KEPT})
+        goals += client
+        if skipped:
+            stepped[name] = skipped
+    for name in hidden:
+        feature, phases = PRESENCE[name]
+        lines.append({'info': info_row(infos[name], titles, feature), 'tree': presence_tree(phases), 'kept': False})
+    used = {k for entry in lines for k in keys(entry['tree'])}
+    absent = sorted(k for k in used if k not in tokens)
+    if absent:
+        raise StoryError(f'{len(absent)} story keys have no NA text: {absent[:5]}')
+    drops = [d for d in DROPS if d[0] in present]
+    # every line of these storylines in one translation: the EU file of the 1.69 has an older one for part of the keys
+    named = used | {g['Desc'] for g in goals if g['Desc']} | {e['info']['StoryLineName'] for e in lines if not e['kept']}
+    texts = {k.upper(): tokens[k.upper()] for k in named if tokens.get(k.upper()) and not HANGUL.search(tokens[k.upper()])}
+    return {'format_version': FORMAT, 'town': town, 'lines': lines, 'goals': goals, 'drops': drops, 'stepped_over': stepped,
+            'texts': texts, 'speakers': sorted(speakers(lines))}
+
+
+def keys(tree: list) -> set[str]:
+    out = set()
+    for element in additions.walk(tree):
+        if element[0] in ('talk', 'Goal') and element[2]:
+            out.add(element[2])
+        caption = additions.attr(element, 'caption')
+        if caption:
+            out.add(caption)
+    return out
+
+
+def speakers(lines: list[dict]) -> set[str]:
+    out = set()
+    for entry in lines:
+        for element in additions.walk(entry['tree']):
+            if element[0] == 'change_npc':
+                out.add(element[2])
+            elif element[0] == 'Talk':
+                out.add(additions.attr(element, 'id'))
+    return out
+
+
+# ---------------------------------------------------------------- layers
+
+def active(path: Path | None = None) -> bool:
+    return stage_imports.active() and (BUILT if path is None else path).is_file()
+
+
+def load(path: Path | None = None) -> dict:
+    data = json.loads((BUILT if path is None else path).read_text(encoding='utf-8'))
+    if data.get('format_version') != FORMAT:
+        raise StoryError('The built storylines have another format: build them again')
+    if data['town'] and not additions.active():
+        raise StoryError('The built storylines need Berbhe (marker berbhe-town): build them again without it')
+    return data
+
+
+def trees(path: Path | None = None) -> dict[str, list]:
+    return {entry['info']['StoryLineID']: entry['tree'] for entry in load(path)['lines']} if active(path) else {}
+
+
+def texts(path: Path | None = None) -> dict[str, str]:
+    """NA English of every line the storylines show, for the client's localization files."""
+    return load(path)['texts'] if active(path) else {}
+
+
+def _bools(db: sqlite3.Connection, table: str, row: dict) -> dict:
+    """AutoProcess and AutoReveal in the target's form ('True'/'False' or 1/0)."""
+    sample = db.execute(f'SELECT AutoReveal FROM [{table}] WHERE AutoReveal IS NOT NULL LIMIT 1').fetchone()
+    words = sample is None or isinstance(sample[0], str)
+    out = dict(row)
+    for column in ('AutoProcess', 'AutoReveal'):
+        on = str(row[column]) in ('True', '1')
+        out[column] = ('True' if on else 'False') if words else int(on)
+    return out
+
+
+def _insert(db: sqlite3.Connection, ref: str, columns: list[str], rows: list[dict]) -> None:
+    db.executemany(f'INSERT INTO {ref} ({",".join(f"[{c}]" for c in columns)}) VALUES ({",".join("?" * len(columns))})',
+                   [tuple(r.get(c) for c in columns) for r in rows])
+
+
+def drop_rows(data: dict, first: int) -> list[dict]:
+    names = ('StoryLineID', 'Phase', 'QuestID', 'ObjectRegex', 'ItemClass', 'Amount', 'Probability', 'MaxTry')
+    return [{'ID': first + i, 'ObjectType': 'evilcore', 'Feature': None, **dict(zip(names, d))} for i, d in enumerate(data['drops'])]
+
+
+def install_server(db: sqlite3.Connection, data: dict | None = None) -> dict:
+    """TEMP views over the server content: the storylines (replacing the 1.69's row of the same ID) and their drops."""
+    data = load() if data is None else data
+    report = {}
+    lines = [e['info'] for e in data['lines'] if not e['kept']]
+    names = {i['StoryLineID'] for i in lines}
+    views = {r[0] for r in db.execute("SELECT name FROM temp.sqlite_master WHERE type='view'")}
+    for table, key in (('StoryLineInfo', 'StoryLineID'), ('StoryLineDropItemInfo', None)):
+        columns = stage_imports.columns(db, table)
+        if not columns:
+            continue
+        ref = f'temp.[_story_{table}]'
+        db.execute(f'CREATE TEMP TABLE [_story_{table}] AS SELECT * FROM [{table}]')
+        if table in views:
+            db.execute(f'DROP VIEW temp.[{table}]')
+        if key:
+            db.executemany(f'DELETE FROM {ref} WHERE [{key}]=?', [(n,) for n in sorted(names)])
+            rows = [_bools(db, table, i) for i in lines]
+        else:
+            rows = drop_rows(data, 1 + (db.execute(f'SELECT max(ID) FROM {ref}').fetchone()[0] or 0))
+        _insert(db, ref, columns, rows)
+        db.execute(f'CREATE TEMP VIEW [{table}] AS SELECT * FROM {ref}')
+        report[table] = len(rows)
+    db.commit()
+    return report
+
+
+def apply_client(db: sqlite3.Connection, data: dict | None = None) -> dict:
+    """The same rows in a client copy's heroes.db3, with the goals the client reads (StoryGoalInfo). Idempotent."""
+    data = load() if data is None else data
+    report = {}
+    for table, key, rows in (('StoryLineInfo', 'StoryLineID', None), ('StoryGoalInfo', 'StoryLine', data['goals'])):
+        columns = stage_imports.columns(db, table)
+        if not columns:
+            continue
+        names = [e['info']['StoryLineID'] for e in data['lines'] if rows is not None or not e['kept']]
+        if rows is None:
+            rows = [_bools(db, table, e['info']) for e in data['lines'] if not e['kept']]
+        db.executemany(f'DELETE FROM main.[{table}] WHERE [{key}]=?', [(n,) for n in names])
+        _insert(db, f'main.[{table}]', columns, rows)
+        report[table] = len(rows)
+    return report
+
+
+def build(out: Path = BUILT, na_database: Path = stage_imports.NA_DATABASE, text: Path = NA_TEXT) -> dict:
+    import content_additions  # noqa: PLC0415
+    with closing(content_additions.connect(content_additions.SERVER_DATABASE, with_story=False)) as server:
+        playable = {r[0] for r in server.execute('SELECT DISTINCT q.ID FROM QuestInfo q JOIN Sectors s ON s.QuestID=q.ID')}
+        titles = {r[0] for r in server.execute('SELECT ID FROM TitleInfo')}
+        items = {r[0] for r in server.execute('SELECT ItemClass FROM ItemClassInfo')}
+    with closing(sqlite3.connect(f'file:{na_database}?mode=ro', uri=True)) as na:
+        data = generate(na, text_tokens(text), playable, titles, additions.active())
+    given = {additions.attr(e, 'arg1') for entry in data['lines'] for e in additions.walk(entry['tree'])
+             if e[0] in ('give_item', 'take_item_silent')} | {d[4] for d in data['drops']}
+    given |= {e['info']['RewardItem'].split('[')[0] for e in data['lines'] if e['info']['RewardItem'] and not e['kept']}
+    if given - items:
+        raise StoryError(f'Story items the content lacks: {sorted(given - items)}')
+    out.parent.mkdir(parents=True, exist_ok=True)
+    partial = out.with_suffix('.partial')
+    partial.write_bytes(json.dumps(data, ensure_ascii=False, separators=(',', ':')).encode('utf-8'))
+    partial.replace(out)
+    return {'built': True, 'path': str(out), 'town': data['town'], 'lines': len(data['lines']), 'goals': len(data['goals']),
+            'keys': len({k for e in data['lines'] for k in keys(e['tree'])}), 'stepped_over': data['stepped_over'],
+            'speakers': data['speakers']}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument('--out', type=Path, default=BUILT)
+    args = parser.parse_args()
+    try:
+        print(json.dumps(build(args.out)))
+    except (StoryError, stage_imports.StageImportError, sqlite3.Error, OSError) as error:
+        print(json.dumps({'built': False, 'error': str(error)}))
+        return 2
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

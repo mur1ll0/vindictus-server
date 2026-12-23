@@ -229,6 +229,10 @@ def read_package(base, database, config, edits=content_edits.EMPTY):
     def text(v):
         if v is not None and not isinstance(v, str): raise ValueError('StoryLineInfo text')
         return v
+    import story_lines  # noqa: PLC0415
+    built = story_lines.trees() if pathlib.Path(database).resolve() == content_additions.SERVER_DATABASE.resolve() else {}
+    if built:
+        hasher.update(story_lines.BUILT.read_bytes())
     storylines = []
     with contextlib.closing(content_additions.connect(database)) as db:
         db.execute('PRAGMA query_only=ON'); db.execute('BEGIN'); db.row_factory = sqlite3.Row
@@ -241,7 +245,10 @@ def read_package(base, database, config, edits=content_edits.EMPTY):
             info.update({k: integer(r[k]) for k in ('RewardGold', 'RewardExp', 'RewardAp', 'RewardTitle', 'RewardItemCount', 'RewardSkillRank', 'AutoGiveLevel', 'ClassRestriction', 'Season')})
             info.update({k: boolean(r[k]) for k in ('AutoProcess', 'AutoReveal')})
             entry = {'info': info, 'tree': None}
-            if info['XmlPath'] is not None:
+            if info['StoryLineID'] in built:
+                # an NA storyline whose script is made here (story_lines.py): no XML in the 1.69, or a broken one
+                entry['tree'] = built.pop(info['StoryLineID'])
+            elif info['XmlPath'] is not None:
                 folder = base.joinpath(*pathlib.PureWindowsPath(info['XmlPath']).parts)
                 path = folder / (info['StoryLineID'] + '.xml')
                 if not path.resolve().is_relative_to(base.resolve()): raise ValueError('Storyline outside XML root')
@@ -249,6 +256,7 @@ def read_package(base, database, config, edits=content_edits.EMPTY):
                 if collabs.collab(info['Feature'] or ''):
                     entry['tree'] = without_collab_expiry(entry['tree'])
             storylines.append(entry)
+        if built: raise ValueError(f'Built storylines without a StoryLineInfo row: {sorted(built)}')
     def short(v):
         if type(v) is not int or not -(2**15) <= v < 2**15: raise ValueError('ShopInfo Int16')
         return v

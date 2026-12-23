@@ -114,13 +114,20 @@ Cada peça diz o que é dado do NA, o que é escrito à mão e onde fica.
 ### 3.9 Cidade e história
 
 - Cidade nova (Berbhe): mapa como teste de laboratório (`lab-<nome>`, `lab_tests.py`), `patch_town_routing.py` (comando de viagem, código da cidade, quadro), bloco em `scripts/lobby_data.txt`, NPCs por `npc_script_additions.py` (roteiro padrão pelo molde do 1.69, comandos e botões com id único), retratos e textos. Enquanto for teste, não entra na árvore do servidor.
-- História (ainda não feita para nenhum conteúdo do NA): `StoryLineInfo`, `StoryGoalInfo` e `ChainBattleInfo` existem no NA; os diálogos só existem como texto de releitura (`resource/story_replay/english`), e os XML do servidor têm de ser escritos a partir dele. **Sem a história não há NPC que libere batalha**: as fases aparecem pelo nível (`AutoGiveLevel`).
+- **História** (`scripts/content/story_lines.py`, feita para o S3E03–S3E07): o gerador monta o roteiro de servidor a partir do NA. Fontes, da mais forte para a mais fraca: `StoryLineSkipGroupInfo` (os **comandos reais** de cada história: `start_storyline`, `give_quest`, `change_phase`, na ordem do servidor) → `StoryGoalInfo` (fases, com quem falar, que batalha vencer) → nome das chaves de texto (`..._PHASE_<fase>_TALK_<npc>_<n>[_<quem fala>|_BTN]`; sem `TALK` é a cena depois da batalha) → `story_replay` (só a linha principal; é o árbitro da ordem). A direção de cena de cada história fica em `SCENES`.
+  - Uma fala revisada ganhou número novo **no fim** e a antiga ficou órfã no arquivo: a ordem dos números não é a da cena quando a conversa tem falas repetidas no fim. Conferir com a releitura (`seq`).
+  - Batalha sem `Sectors`: a fase é pulada, mas fica no roteiro (depois das outras), para a progressão do painel parar ali. Ao dar setores a uma batalha, **rodar o gerador de novo**: ela volta ao lugar sozinha.
+  - NPC sem roteiro padrão não pode abrir conversa: usar outro do mesmo prédio (`ALIAS`, `talk`/`from`). NPC pode estar escondido por uma história antiga em aberto (`DeleteNpc`): dar um segundo (`also`).
+  - `If` encerra a cadeia de comandos e exige `Else`; para tirar um item sem travar, `take_item_silent`.
+  - Presença de NPC por progresso: história oculta aberta no login (`PRESENCE`), com os nomes e fases do NA.
+  - Prova: `tests/private_story.rs` joga tudo no motor do servidor (duas classes) e falha se alguém faltar no prédio, se uma fase não avançar ou se sobrar item.
 
 ## 4. Aplicar, nesta ordem
 
 ```bash
 # 1. banco do conteúdo e arquivos do cliente (fora do Git)
 py -3.13 scripts/content/stage_imports.py --content <slug>
+py -3.13 scripts/content/story_lines.py   # histórias; de novo sempre que uma batalha ganhar setores
 py -3.13 scripts/client/stage_na_content.py --content <slug>
 # 2. testes focados
 (cd scripts/content && py -3.13 -m unittest test_stage_imports test_content_additions test_export_npc_scripts)
@@ -190,6 +197,9 @@ py -3.13 scripts/client/apply_lab_content_additions.py --client-copy .cache/play
 | Ponto fraco nunca quebra, mesmo com o filtro certo | o chefe ficou no modo sem queda (`AE_NPC_ENABLE_SUPER_ARMOR_NO_DOWN_MODE`), que segura o medidor em 1 | terminar a animação com o evento `DISABLE` | `eochaid_fixes.end_without_no_down` |
 | Golpe do chefe não cria os monstros menores | o projétil cria (`create_summon_zacco`) uma entidade que o 1.69 não registra | conferir em `projectile.txt` e `summon_zacco` toda classe `npc_*` e registrar as que faltam | `patch_npc_entities.ENTITIES` |
 | NPC da cidade nova não aparece | prédio só existe se um roteiro padrão põe NPC nele | roteiro padrão por NPC | `npc_script_additions.py` |
+| A história principal parava no `S3E03_M01` para todos | O roteiro do próprio 1.69 manda para uma fase B que não existe no arquivo; os três seguintes estão em coreano | Roteiros do EP3 refeitos pelo gerador, com os setores de história do 1.69 | `story_lines.py` (`KEPT`) |
+| Progressão do painel até o 95 parava no começo da Temporada 2 | As 47 missões da Temporada 2 têm `QuestInfo.Level` 99 (sem nível real; abrem no 70) | O plano usa o nível da dificuldade mais baixa quando o `Level` é 99 | `src/domain/progression_plan.rs` |
+| `game` recusaria o perfil com as histórias (pego no teste) | `If` sem `Else` no meio de uma conversa | `take_item_silent` | `story_lines.py` |
 
 ## 8. O que muda na faixa do nível 100
 

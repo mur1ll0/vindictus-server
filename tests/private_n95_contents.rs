@@ -45,7 +45,7 @@ fn private_export_has_the_eochaid_raid_sector() {
 
 #[test]
 #[ignore = "requires the private export .cache/private-content/npc-scripts.json"]
-fn private_export_has_the_dullahan_raid_and_hides_the_free_battles() {
+fn private_export_has_the_dullahan_raid_and_the_free_battles() {
     let p = profile();
     let mission = p.mission.as_ref().unwrap();
     assert!(mission.builder("quest_s3_ep7_dullahan").is_some());
@@ -53,8 +53,8 @@ fn private_export_has_the_dullahan_raid_and_hides_the_free_battles() {
     assert!(has_template(mission.entities(), "npc_dullahan general"));
     let dullahan = mission.monster_info("npc_dullahan general", 2).unwrap();
     assert_eq!(dullahan.identifier, 976);
-    // The free battles of Donegal have no sector yet (S3EP7 off, N95-7).
-    assert!(mission.builder("quest_s3_ep7_saw_free_battle").is_none());
+    // The free battles of Donegal (N95-7), which the story of EP7 asks for (BB-6).
+    assert!(mission.builder("quest_s3_ep7_saw_free_battle").is_some());
 }
 
 #[test]

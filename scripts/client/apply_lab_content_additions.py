@@ -26,6 +26,7 @@ import collabs  # noqa: E402
 import content_additions  # noqa: E402
 import content_edits  # noqa: E402
 import stage_imports  # noqa: E402
+import story_lines  # noqa: E402
 import hfs  # noqa: E402
 import kv_merge  # noqa: E402
 import na_text  # noqa: E402
@@ -818,6 +819,8 @@ def apply_hfs(client_copy: Path, items: list[dict], keystream: Path, apply_chang
     class_tokens = class_imports.class_text(assets / 'classes', imports)
     if stage:
         class_tokens = {**content_text(assets, tests), **class_tokens}  # NA stage content texts
+        # the Season 3 storylines in one translation, over the 1.69's older lines of the same keys (story_lines.py)
+        entries = {**story_lines.texts(), **entries}
     class_names = [class_imports.read_meta(p)['name'] for p in imports]
     # Collab texts (collabs.py): English where the EU text has no line or a Korean one.
     collab_texts = collab_texts or {}
@@ -1031,6 +1034,8 @@ def apply(client_copy: Path, apply_changes: bool = False, additions: Path = ADDI
                     # versions of a stage layer (v4), never the class layers below it.
                     if stage:
                         plan['stage_rows'] = stage_imports.apply_client(db, original)
+                        if story_lines.active():
+                            plan['story_rows'] = story_lines.apply_client(db)
                     plan['item_rows'] = content_additions.apply_client(db, items, overrides, original, previous)
             finally:
                 if original is not None:

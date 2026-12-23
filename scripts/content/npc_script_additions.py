@@ -208,6 +208,13 @@ BERBHE_NPCS = {
                    'chat': (3,), 'buttons': (('1_BTN', 'story'), ('2_BTN', 'chat'), ('3_BTN', 'end'))},
     'BRYN_BERBE': {'location': 'berbe.bs', 'greeting': (1,), 'regreeting': (2,), 'take_fail': (3,), 'give_fail': (4,),
                    'chat': (5, 6, 7), 'buttons': (('1_BTN', 'story'), ('2_BTN', 'chat'), ('3_BTN', 'end'))},
+    # the story's (BB-5): Lechaud's temple, Gertrude at the store, the Pontiff's Court magician in the temple
+    'RESHAU': {'location': 'berbe.temple', 'greeting': (3, 4), 'regreeting': (3,), 'take_fail': (6,), 'give_fail': (5,),
+               'chat': (7, 8, 9, 10, 11, 12, 16, 17), 'buttons': (('1_BTN', 'story'), ('2_BTN', 'chat'), ('3_BTN', 'end'))},
+    'GERTRUD': {'location': 'berbe.store', 'greeting': (1, 2), 'regreeting': (3,), 'take_fail': (5,), 'give_fail': (4,),
+                'chat': (7, 8, 10, 13, 14), 'buttons': (('1_BTN', 'story'), ('2_BTN', 'chat'), ('3_BTN', 'end'))},
+    'ENOK': {'location': 'berbe.temple', 'greeting': (1, 2), 'regreeting': (11,), 'take_fail': (4,), 'give_fail': (5,),
+             'chat': (6, 7, 8, 9), 'buttons': (('1_BTN', 'story'), ('2_BTN', 'chat'), ('3_BTN', 'end'))},
     'RONAUN_BERBE': {'location': 'berbe.inn', 'greeting': (1, 2), 'regreeting': (2,), 'take_fail': (3,), 'give_fail': (4,),
                      'chat': (6,), 'buttons': (('1_BTN', 'story'), ('2_BTN', 'chat'), ('3_BTN', 'end'))},
 }
