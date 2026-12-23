@@ -112,6 +112,21 @@ class ReferenceTest(unittest.TestCase):
             self.assertEqual(built.read_bytes(), path.read_bytes(), dll)
 
 
+def build(source, out):
+    """32-bit program of a test source."""
+    tools = msvc().parents[1]
+    version = sorted(p.name for p in (KITS / "Include").iterdir() if (p / "ucrt").exists())[-1]
+    include = [tools / "include", *(KITS / "Include" / version / k for k in ("ucrt", "um", "shared"))]
+    library = [tools / "lib" / "x86", *(KITS / "Lib" / version / k / "x86" for k in ("ucrt", "um"))]
+    program = out / f"{source.stem}.exe"
+    run = subprocess.run([str(msvc() / "x86" / "cl.exe"), "/nologo", "/O2", "/EHsc", "/std:c++20", *(f"/I{i}" for i in include), f"/Fo{out}\\",
+                          f"/Fe{program}", str(source), "/link", *(f"/LIBPATH:{p}" for p in library)],
+                         capture_output=True, text=True, errors="replace")
+    if run.returncode:
+        raise AssertionError(run.stdout + run.stderr)
+    return program
+
+
 @unittest.skipUnless(SOURCE.exists() and DLLS["v169"].exists(), "needs the generated 1.69 source")
 class NativeTest(unittest.TestCase):
     @classmethod
@@ -121,16 +136,7 @@ class NativeTest(unittest.TestCase):
         cls.dir = Path(cls.tmp.name)
         tests = ROOT / f"{MODULE}-native" / "tests"
         cls.source = tests / NATIVE.source
-        tools = msvc().parents[1]
-        version = sorted(p.name for p in (KITS / "Include").iterdir() if (p / "ucrt").exists())[-1]
-        include = [tools / "include", *(KITS / "Include" / version / k for k in ("ucrt", "um", "shared"))]
-        library = [tools / "lib" / "x86", *(KITS / "Lib" / version / k / "x86" for k in ("ucrt", "um"))]
-        cls.harness = cls.dir / "harness.exe"
-        run = subprocess.run([str(msvc() / "x86" / "cl.exe"), "/nologo", "/O2", "/EHsc", "/std:c++20", *(f"/I{i}" for i in include), f"/Fo{cls.dir}\\",
-                              f"/Fe{cls.harness}", str(tests / "harness.cpp"), "/link", *(f"/LIBPATH:{p}" for p in library)],
-                             capture_output=True, text=True, errors="replace")
-        if run.returncode:
-            raise AssertionError(run.stdout + run.stderr)
+        cls.harness = build(tests / "harness.cpp", cls.dir)
 
     def check(self, target, name):
         after, replaced = native.apply(target, [self.source])
@@ -190,6 +196,24 @@ class NativeTest(unittest.TestCase):
         once, _ = native.apply(DLLS["v169"].read_bytes(), [self.source])
         with self.assertRaisesRegex(native.NativeError, "already has .hsrc"):
             native.apply(once, [self.source])
+
+
+@unittest.skipUnless(SOURCE.exists() and DLLS["v169"].exists() and LAB.exists(), "needs the generated 1.69 source and the laboratory copy")
+class ReleaseTest(unittest.TestCase):
+    """The sources of {client,server}-native/src, in a DLL loaded with its real dependencies: global constructors run."""
+
+    def test_our_classes_are_registered(self):
+        with tempfile.TemporaryDirectory(prefix="native-release-", ignore_cleanup_errors=True) as tmp:
+            program = build(ROOT / f"{MODULE}-native" / "tests" / {"client": "classes.cpp", "server": "entities.cpp"}[MODULE], Path(tmp))
+            for name, before in ("original", DLLS["v169"]), ("laboratory", LAB):
+                data = before.read_bytes()
+                if Image(data).sections[-1].name != ".hsrc":
+                    data = native.apply(data, sorted((ROOT / f"{MODULE}-native" / "src").glob("*.cpp")))[0]
+                dll = Path(tmp) / f"{name}.dll"
+                dll.write_bytes(data)
+                run = subprocess.run([str(program), str(dll), f"{LAB.parent};{LAB.parents[1]}"], capture_output=True, text=True, timeout=60)
+                self.assertEqual(run.returncode, 0, name + run.stdout + run.stderr)
+                self.assertRegex(run.stdout, r"\b\d{3,} (network classes|checks), 0 wrong")
 
 
 if __name__ == "__main__":

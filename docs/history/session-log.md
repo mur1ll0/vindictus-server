@@ -4653,3 +4653,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: não necessário.
 - Commits: `abc78e1` (fonte e ferramentas) e o commit deste registro.
 - Pendente / próxima ação: a sessão de conteúdo decide a ordem de implementação (seção 7 do documento 06); provar primeiro uma classe de rede nova nas duas DLLs (`hook_anchor_prop`).
+
+## 2026-12-23 — HK1: primeira classe de rede nova (âncora do gancho) e a plataforma da raid
+- Feito: `hook_anchor_prop` no servidor (chaves, entradas, saída, lista de âncoras) e `C_HookAnchorProp` no cliente; `func_move_shuttle` (volta sozinho depois de `KeepTime`). Moldes `entity169.h` e `network169.h`. `trigger_aggro`, `eventqueue_clear` e os contadores de título só aparecem no mapa `3_21`: vão com a raid. O tipo do Priest e do Worm não existe no 1.69; só falta a sombra do Worm.
+- Verificação: `ReleaseTest` carrega as DLLs (original e de laboratório) com as dependências reais: 341 classes de rede no cliente e 331 no servidor, 343 conferências, 0 erradas; `NativeTest` 6/6 em cada DLL.
+- Cliente: conexão com a classe nova ainda não testada; entra no roteiro junto com o gancho.
+- Commits: este.
+- Pendente / próxima ação: HK2, o gancho (condições, movimento, arma, gatilho).

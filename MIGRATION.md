@@ -13,7 +13,7 @@ Migração completa: **NÃO CONCLUÍDA**.
 - Blocos B0–B5 fechados no código (último gate completo: B5, 20/12/2026 — 720 Rust, 345 PostgreSQL em lotes, 7+64 Python, smoke Docker PASS). Só o B0 tem aceite completo no cliente.
 - Bloco atual: nenhum novo; **B5** fechado no código em 20/12, aguardando a sessão de cliente pelo `docs/client-tests/B5-gate.md`. Pets (P1–P6) adiantados a pedido do operador, sem teste no cliente.
 - Trilha paralela de classes novas: Delia (classe 10) e Miri (classe 11, conteúdo do NA) jogáveis e criáveis pela grade (`docs/future/miri-class-port.md`).
-- Fonte recuperado das duas `client.dll` (NA e 1.69), que recompila idêntico, com pseudo-C, pares de funções e troca de função por C++ (`docs/client-source.md`, 23/12): consultar com `compare.py` antes de procurar endereço à mão. Nenhuma regra trocada por C++ ainda. O mesmo existe para o `server.dll` com `--server` (CS2); o mapa do gancho, da Abominação e da transformação fica em `docs/future/na-content/06-mapa-server-dll.md`.
+- Fonte recuperado das duas `client.dll` (NA e 1.69), que recompila idêntico, com pseudo-C, pares de funções e troca de função por C++ (`docs/client-source.md`, 23/12): consultar com `compare.py` antes de procurar endereço à mão. HK1 (23/12): `hook_anchor_prop` (classe de rede nova nas duas DLLs) e `func_move_shuttle` escritos em C++, testados fora do jogo; faltam o gancho (HK2), a Abominação e a transformação. O mesmo existe para o `server.dll` com `--server` (CS2); o mapa do gancho, da Abominação e da transformação fica em `docs/future/na-content/06-mapa-server-dll.md`.
 - Laboratório: `docker compose` (`game`, `server`, PostgreSQL) e cópia do cliente em `.cache/play-client` (`start-lab.bat`, conta `lab169_a`).
 
 ## Próxima ação retomável

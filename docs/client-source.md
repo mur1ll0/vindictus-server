@@ -57,7 +57,7 @@ py -3.13 scripts/reverse/client_source/native.py --in .cache/play-client/bin/cli
 ```
 A ferramenta cria a seção `.hsrc` e troca a entrada da função por um salto. Ela recusa: função que outro patch já mudou, convenção de chamada que quebraria a pilha, símbolo indefinido, construtor global, exceção ou TLS no C++.
 
-`client-native/src` está vazio: nenhuma regra foi trocada e a cópia de laboratório não mudou. A cadeia de `docs/client-dll-patches.md` continua valendo; o `native.py` entra **depois** dela.
+`client-native/src` tem a âncora do gancho (HK1); a cópia de laboratório ainda não mudou. A cadeia de `docs/client-dll-patches.md` continua valendo; o `native.py` entra **depois** dela.
 
 **O NA não se copia para o 1.69.** Ponteiros têm 8 bytes lá e 4 aqui, então todo deslocamento de campo muda (`+0x394c` no NA é `+0xdd4` no 1.69). O NA mostra a regra; os campos vêm do par no 1.69.
 
@@ -88,7 +88,7 @@ py -3.13 scripts/reverse/client_source/refs.py na CWeaponLinkrope --class --serv
 ```powershell
 py -3.13 scripts/reverse/client_source/native.py --server --in .cache/play-client/bin/server.dll --out .cache/server-source/server-native.dll
 ```
-`server-native/src` está vazio e a cópia de laboratório não mudou. O mapa do que falta para o gancho, a Abominação e a transformação está em `docs/future/na-content/06-mapa-server-dll.md`.
+`server-native/src` tem a âncora do gancho e a plataforma `func_move_shuttle` (HK1); a cópia de laboratório ainda não mudou. O mapa do que falta para o gancho, a Abominação e a transformação está em `docs/future/na-content/06-mapa-server-dll.md`.
 
 ## Regenerar do zero (cerca de 1 h; sempre um trabalho pesado por vez)
 Ordem, em `scripts/reverse/client_source/`, para cada DLL (`na`, `v169`):

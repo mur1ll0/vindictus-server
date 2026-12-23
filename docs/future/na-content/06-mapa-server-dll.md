@@ -49,6 +49,8 @@ A função que marca uma `COND_*` no 1.69 é a `40838440`. Os números do NA **n
 
 **Campos novos do jogador não cabem na classe.** `CHeroesPlayer` tem `0x3bd0` bytes no 1.69 e cada personagem deriva dela (Fiona `0x3c20`, Evy `0x4448`…), então aumentar a base desloca tudo. Proposta: guardar os campos novos numa tabela à parte, por jogador, e enviar por funções próprias de leitura e gravação da tabela de rede. É proposta de implementação, não foi testada.
 
+**O que já está escrito (23/12):** `hook_anchor_prop` nas duas DLLs e `func_move_shuttle` no servidor (`server-native/src`, `client-native/src`; o molde de entidade é `server-native/include/entity169.h` e o de classe de rede é `client-native/include/network169.h`). O teste `ReleaseTest` carrega cada DLL com as dependências reais, deixa os construtores globais rodarem, confere a lista de classes de rede e cria as entidades pela fábrica. Falta ver o cliente conectar.
+
 **Tabela de rede.** `DT_*` tem de existir com o mesmo nome, os mesmos campos e a mesma ordem nas duas DLLs. Uma classe de rede nova no servidor obriga a classe correspondente no cliente, mesmo que ela não tenha campo próprio.
 
 ## 3. Gancho (`linkrope`)
@@ -245,7 +247,7 @@ Nenhum existe no 1.69. Os três últimos são os mais simples. Para `eventqueue_
 | 44 → 42 | `1804e1000` | `40101f70` | texto de depuração (dispensável) |
 | 49 → 46 | — | `400ffe20` | curta |
 | 54 → 51 | `1804e1660` | `402c7790` | chegou: dispara `OnFullyOpen` ou `OnFullyClosed` e agenda a volta (`1804e0f90`) |
-| 190 | `1804e0f70` | posição não provada | parar ao ser bloqueado (hipótese) |
+| 190 → 173 | `1804e0f70` | `40183cc0` | criar o corpo físico (o do `CFuncMoveLinear` serve) |
 
 Chaves: `movedir`, `StartSound`, `StopSound`, `MoveDistance`, `KeepTime`. Entrada: `Shuttle` (`1804e1590` → `1804e19b0`). O movimento em si existe (S `180ccaad0` ↔ `402c7aa0`).
 
@@ -331,8 +333,8 @@ Todos derivam de `CHeroes_AI_BaseActor`. "Além do comum" é o código próprio 
 | Dullahan | `1800b4470` | `0x5848` | 23 | 4.032 | `DT_NPC_DULLAHAN`, campo `m_isActiveShield` | `C_NPC_Dullahan` |
 | Eochaid | `180063f00` | `0x59b8` | 34 | 7.530 | `DT_NPC_Eochaid` (no cliente o texto é `DT_NPC_EOCHAID`) | `C_NPC_Eochaid` |
 
-- **Priest**: o substituto só erra o tipo (`0x70` em vez de `0x66`).
-- **Worm**: tipo `0x6f` e um passo a mais ao nascer (`1808aa760`).
+- **Priest**: o substituto só erra o tipo (`0x70` em vez de `0x66`), que o 1.69 não conhece (o maior dele é `0x6b`): nada a escrever.
+- **Worm**: tipo `0x6f` (idem) e, ao nascer (`1808aa760`), dois efeitos visuais: sem sombra (`0x50`).
 - **Ghost**: uma condição e uma agenda de fusão (`COND_GHOST_FUSION`, `SCHED_GHOST_FUSION`).
 - **Dullahan**: agendas de espírito, selo, escudo e volta ao centro; usa o medidor `CocoonGauge` da Abominação.
 - **Eochaid**: agendas de escalada e quebra do ponto fraco, controle de agarrão próprio (`SnatchControllerEochaid`), flecha de cenário (`CEochaidEnvArrow`) e câmera (`cl_eochaid_cam_on`).
@@ -341,8 +343,8 @@ Todos derivam de `CHeroes_AI_BaseActor`. "Além do comum" é o código próprio 
 
 | # | Peça | Onde | Depende de | Tamanho relativo |
 |---|---|---|---|---|
-| 1 | Priest e Worm (tipo certo) | servidor | nada | muito pequeno |
-| 2 | `func_move_shuttle`, `trigger_aggro`, `eventqueue_clear`, contadores de título | servidor | nada | pequeno |
+| 1 | Sombra do Worm | servidor | nada | muito pequeno |
+| 2 | `func_move_shuttle` (**feito**); `trigger_aggro`, `eventqueue_clear` e contadores de título só existem no mapa da raid (`3_21`) e vão com o item 9 | servidor | nada | pequeno |
 | 3 | Condições, eventos `AE_*`, munição, tipo de arma, nome da subarma | as duas | nada | pequeno, muitos pontos |
 | 4 | Cinco campos do jogador e a conta do movimento | as duas | 3 | médio; é o maior risco |
 | 5 | `CWeaponLinkrope` e `C_WeaponLinkrope`, com `DT_WeaponLinkrope` | as duas | 3 e 4 | grande (cerca de 10 KB de código no NA) |
