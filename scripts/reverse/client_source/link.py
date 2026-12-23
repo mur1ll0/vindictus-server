@@ -1,4 +1,4 @@
-"""Assembles the generated source and links it back into a client.dll: `link.py na|v169 [--verify]`.
+"""Assembles the generated source and links it back into the DLL: `link.py na|v169 [--verify] [--server]`.
 
 Nothing is copied from the original DLL except raw/ (headers, resources, the VMProtect section, the signature): code
 and data come only from the assembled objects, and the relocation table is rebuilt from their relocations. --verify
@@ -175,7 +175,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     began = time.time()
     linker, built, count, assembled = link(args.dll)
-    target = WORK / args.dll / "client.dll"
+    target = WORK / args.dll / DLLS[args.dll].name
     target.write_bytes(built)
     print(f"{args.dll}: {count} objects ({assembled} assembled), {target}, sha256 {hashlib.sha256(built).hexdigest()[:16]} ({time.time() - began:.0f}s)")
     if args.verify:

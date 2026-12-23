@@ -1,24 +1,60 @@
-"""Tests of the client source tools. `py -3.13 -m unittest discover -s scripts/reverse/client_source`.
+"""Tests of the DLL source tools: `py -3.13 -m unittest discover -s scripts/reverse/client_source` tests them on
+client.dll and, with SOURCE_MODULE=server in the environment, on server.dll.
 
 The parts that need the proprietary DLLs or their generated source skip without them; a skip is not evidence.
 """
 import os
 import struct
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from typing import NamedTuple
 
 import masm
 import native
 from match import constant
 from pe import Image, reloc_blocks
 from shapes import Shapes
-from toolchain import DLLS, ROOT, WORK, msvc
+from toolchain import DLLS, MODULE, ROOT, WORK, msvc
 
-LAB = ROOT / ".cache" / "play-client" / "bin" / "client.dll"
+LAB = ROOT / ".cache" / "play-client" / "bin" / f"{MODULE}.dll"
 SOURCE = WORK / "v169" / "layout.json"
 KITS = Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / "Windows Kits" / "10"
+
+
+class Case(NamedTuple):
+    """The example of client-native/tests or server-native/tests that the NativeTest runs."""
+    source: str
+    replaced: list
+    pages: set  # Where the patched DLL differs from its input, outside the new section.
+    entry: str
+    good: str  # Declaration that matches the function at `entry`, and one that pops the wrong size.
+    bad: str
+    popped: str
+
+
+NATIVE = {
+    "client": Case("envelope.cpp", ["380fc3c0", "386edd20"], {0xFC000, 0x6ED000}, "380fc3c0", "float, __stdcall, (float, float, float, float a)",
+                   "float, __cdecl, (float, float, float, float a)", "pops 16 bytes and this declaration pops 0"),
+    "server": Case("registration.cpp", ["408f36a0", "40a390cc", "40adfb3c"], {0x8F3000, 0xA39000, 0xADF000}, "408f36a0",
+                   "float, __cdecl, (float, float, float a)", "float, __stdcall, (float, float, float a)", "pops 0 bytes and this declaration pops 12"),
+}[MODULE]
+
+
+class ModuleTest(unittest.TestCase):
+    def chosen(self, *arguments, module=None):
+        env = {k: v for k, v in os.environ.items() if k != "SOURCE_MODULE"} | ({"SOURCE_MODULE": module} if module else {})
+        code = "import sys, toolchain; print(toolchain.WORK.name, *(p.name for p in toolchain.DLLS.values()), *sys.argv[1:])"
+        run = subprocess.run([sys.executable, "-c", code, *arguments], capture_output=True, text=True, env=env, cwd=Path(__file__).parent)
+        return run.stdout.strip() or run.stderr.strip()
+
+    def test_client_is_the_default_and_server_has_its_own_folder(self):
+        self.assertEqual(self.chosen("na"), "client-source client.dll client.dll na")
+        self.assertEqual(self.chosen("na", "--server", "--verify"), "server-source server.dll server.dll na --verify")
+        self.assertEqual(self.chosen(module="server"), "server-source server.dll server.dll")
+        self.assertIn("client or server", self.chosen(module="engine"))
 
 
 class FormatTest(unittest.TestCase):
@@ -70,7 +106,7 @@ class ReferenceTest(unittest.TestCase):
 
     def test_the_rebuilt_dlls_equal_the_originals(self):
         for dll, path in DLLS.items():
-            built = WORK / dll / "client.dll"
+            built = WORK / dll / path.name
             if not built.exists():
                 self.skipTest(f"run link.py {dll} first")
             self.assertEqual(built.read_bytes(), path.read_bytes(), dll)
@@ -83,8 +119,8 @@ class NativeTest(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory(prefix="native-test-")
         cls.addClassCleanup(cls.tmp.cleanup)
         cls.dir = Path(cls.tmp.name)
-        tests = ROOT / "client-native" / "tests"
-        cls.source = tests / "envelope.cpp"
+        tests = ROOT / f"{MODULE}-native" / "tests"
+        cls.source = tests / NATIVE.source
         tools = msvc().parents[1]
         version = sorted(p.name for p in (KITS / "Include").iterdir() if (p / "ucrt").exists())[-1]
         include = [tools / "include", *(KITS / "Include" / version / k for k in ("ucrt", "um", "shared"))]
@@ -98,7 +134,7 @@ class NativeTest(unittest.TestCase):
 
     def check(self, target, name):
         after, replaced = native.apply(target, [self.source])
-        self.assertEqual(sorted(replaced), ["380fc3c0", "386edd20"])
+        self.assertEqual(sorted(replaced), NATIVE.replaced)
         original, patched = self.dir / f"{name}-before.dll", self.dir / f"{name}-after.dll"
         original.write_bytes(DLLS["v169"].read_bytes())
         patched.write_bytes(after)
@@ -116,26 +152,39 @@ class NativeTest(unittest.TestCase):
         before = LAB.read_bytes()
         image, after = Image(before), Image(self.check(before, "lab"))
         self.assertEqual([s[:6] for s in after.sections[:-1]], [s[:6] for s in image.sections])
-        for s in image.sections:  # Only the two entries change.
+        for s in image.sections:  # Only the entries and pointers change.
             old, new = image.read(s.rva, s.rawsize), after.read(s.rva, s.rawsize)
             changed = {s.rva + i for i in range(0, len(old), 4096) if old[i:i + 4096] != new[i:i + 4096]}
-            self.assertLessEqual(changed, {0xFC000, 0x6ED000}, s.name)
+            self.assertLessEqual(changed, NATIVE.pages, s.name)
 
     def test_refuses_a_function_another_patch_changed(self):
         data = bytearray(DLLS["v169"].read_bytes())
-        data[Image(data).offset(0xFC3C0)] ^= 1
+        data[Image(data).offset(int(NATIVE.entry, 16) - native.BASE)] ^= 1
         with self.assertRaisesRegex(native.NativeError, "already changed"):
             native.apply(bytes(data), [self.source])
 
+    def written(self, name, body):
+        path = self.dir / name
+        path.write_text(f'#include "{MODULE}169.h"\n{body}\n', "ascii")
+        return path
+
     def test_refuses_a_convention_that_would_break_the_stack(self):
-        bad = self.dir / "convention.cpp"
-        bad.write_text('#include "client169.h"\nREPLACE(380fc3c0, float, __cdecl, (float, float, float, float)) { return 0; }\n', "ascii")
-        with self.assertRaisesRegex(native.NativeError, "pops 16 bytes and this declaration pops 0"):
+        bad = self.written("convention.cpp", f"REPLACE({NATIVE.entry}, {NATIVE.bad}) {{ return a; }}")
+        with self.assertRaisesRegex(native.NativeError, NATIVE.popped):
             native.apply(DLLS["v169"].read_bytes(), [bad])
 
+    @unittest.skipUnless(MODULE == "server", "the example with pointers is the server one")
+    def test_refuses_an_address_without_a_function_pointer_and_a_pointer_another_patch_changed(self):
+        bad = self.written("slot.cpp", "SLOT(40a390cd, void, __cdecl, (void)) {}")
+        with self.assertRaisesRegex(native.NativeError, "does not hold a pointer to a function"):
+            native.apply(DLLS["v169"].read_bytes(), [bad])
+        data = bytearray(DLLS["v169"].read_bytes())
+        data[Image(data).offset(0xA390CC)] ^= 0x10
+        with self.assertRaisesRegex(native.NativeError, "pointer at 40a390cc was already changed"):
+            native.apply(bytes(data), [self.source])
+
     def test_refuses_undefined_names_and_a_second_application(self):
-        bad = self.dir / "bad.cpp"
-        bad.write_text('#include "client169.h"\nextern "C" int nothing(int);\nREPLACE(380fc3c0, int, __stdcall, (int a, int, int, int)) { return nothing(a) + 1; }\n', "ascii")
+        bad = self.written("bad.cpp", f'extern "C" float nothing(float);\nREPLACE({NATIVE.entry}, {NATIVE.good}) {{ return nothing(a) + 1.0f; }}')
         with self.assertRaisesRegex(native.NativeError, "undefined symbol _nothing"):
             native.apply(DLLS["v169"].read_bytes(), [bad])
         once, _ = native.apply(DLLS["v169"].read_bytes(), [self.source])

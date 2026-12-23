@@ -61,6 +61,32 @@ A ferramenta cria a seção `.hsrc` e troca a entrada da função por um salto. 
 
 **O NA não se copia para o 1.69.** Ponteiros têm 8 bytes lá e 4 aqui, então todo deslocamento de campo muda (`+0x394c` no NA é `+0xdd4` no 1.69). O NA mostra a regra; os campos vêm do par no 1.69.
 
+## `server.dll` (NA e 1.69)
+Feito em 23/12/2026 com as mesmas ferramentas e o mesmo formato, em pastas próprias: `.cache/server-source`, projeto do Ghidra em `..\Tools\ghidra-work\server-source`. O NA (`.cache/bin_x64/server.dll`, `9f674dbab6f31b0d`) é x64; o do 1.69 (`Vindictus1.69EN`, `d7727e182f6cdec1`) é **x86**, base `0x40000000`. A cópia do laboratório não serve de base: já tem os nossos patches.
+
+| | NA (x64) | 1.69 (x86) |
+|---|---|---|
+| DLL refeita a partir do fonte | **idêntica, byte a byte** | **idêntica, byte a byte** |
+| Instruções em texto / como `DB` | 3.644.608 / 39.288 | 3.119.013 / 4.645 |
+| Funções com nome | 31.151 de 77.609 | 24.792 de 103.531 |
+| Funções pareadas | 17.371 | 17.371 |
+
+Todo comando das seções acima aceita `--server` (ou `SOURCE_MODULE=server` no ambiente); `analyze.ps1` e `export.ps1` aceitam `-Module server`. Sem isso vale o cliente.
+```powershell
+py -3.13 scripts/reverse/client_source/compare.py --server CWeaponHookshot
+```
+- **Regenerar**: `pipeline.py --server` roda a sequência toda (`--from <passo>` continua de onde parou). Um passo por vez, com prioridade baixa; os pesados esperam acabar qualquer `cargo`, `rustc` ou `docker build`.
+- **Nomes do NA**: uma classe do servidor devolve o próprio nome num método virtual. Isso deu nome verdadeiro a 1.268 classes, inclusive às que só existem no NA (`CWeaponLinkrope`, `CNPC_Habitant`).
+- **Quem usa o quê** (`refs.py`): funções que citam um texto ou endereço; `--missing`, o que uma função chama e não tem par; `--class`, bases, tabelas e métodos próprios com o slot correspondente na outra DLL; `--fields`, campos, chaves do mapa, entradas, saídas e tabela de rede.
+```powershell
+py -3.13 scripts/reverse/client_source/refs.py na CWeaponLinkrope --class --server
+```
+- **C++ no 1.69**: `server-native/src` com `server169.h` (`SERVER`, `SERVER_DATA`, mais `REPLACE` e `ORIGINAL`). `SLOT(endereço, …)` troca um **ponteiro** guardado na DLL: método de uma tabela virtual, função de retorno ou entrada da tabela de construtores globais (5.996 entradas em `0x40a372e8`), que é por onde uma entidade, um comando ou uma tabela de rede novos se registram. Exemplo que roda: `server-native/tests/registration.cpp`.
+```powershell
+py -3.13 scripts/reverse/client_source/native.py --server --in .cache/play-client/bin/server.dll --out .cache/server-source/server-native.dll
+```
+`server-native/src` está vazio e a cópia de laboratório não mudou. O mapa do que falta para o gancho, a Abominação e a transformação está em `docs/future/na-content/06-mapa-server-dll.md`.
+
 ## Regenerar do zero (cerca de 1 h; sempre um trabalho pesado por vez)
 Ordem, em `scripts/reverse/client_source/`, para cada DLL (`na`, `v169`):
 1. `analyze.ps1 -Name <dll> -Dll <caminho>`: análise completa no Ghidra (8 a 15 min, até 8 GB). O projeto fica em `..\Tools\ghidra-work\client-source`.
@@ -68,4 +94,4 @@ Ordem, em `scripts/reverse/client_source/`, para cada DLL (`na`, `v169`):
 3. `xref.py <dll>` nas duas; `names.py v169`; `match.py`; `names.py na`.
 4. `gen_asm.py <dll>`, `link.py <dll> --verify`, `split_c.py <dll>` nas duas; `compare.py --report`.
 
-Testes: `py -3.13 -m unittest discover -s scripts/reverse/client_source`. Os de C++ carregam as DLLs num processo de 32 bits sem executar a inicialização delas e comparam o resultado das funções.
+Testes: `py -3.13 -m unittest discover -s scripts/reverse/client_source`. Com `SOURCE_MODULE=server` no ambiente, os mesmos testes valem para o `server.dll`. Os de C++ carregam as DLLs num processo de 32 bits sem executar a inicialização delas e comparam o resultado das funções.

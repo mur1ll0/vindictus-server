@@ -1,4 +1,4 @@
-"""MSVC run-time type information of a client.dll: classes, their bases and their virtual tables."""
+"""MSVC run-time type information of a DLL: classes, their bases and their virtual tables."""
 import re
 import subprocess
 import tempfile

@@ -1,4 +1,4 @@
-"""Compares rules between the NA and the 1.69.
+"""Compares rules between the NA and the 1.69, in client.dll or, with --server, in server.dll.
 
 compare.py <address or part of a symbol>   both pseudo-C bodies of a pair, as a diff with neutral names
 compare.py --report                        rules.tsv: every confident pair whose constants, values or texts differ

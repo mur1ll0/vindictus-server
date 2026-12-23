@@ -1,4 +1,4 @@
-"""Code Ghidra did not reach: `gaps.py na|v169` writes export/missed.tsv, the entries CreateMissed.java defines.
+"""Code Ghidra did not reach: `gaps.py na|v169 [--server]` writes export/missed.tsv, the entries CreateMissed.java defines.
 
 A gap holds a function when, after its padding, it decodes without error up to a return or jump and every relocated
 pointer in it sits in an instruction field. Jump tables and data fail that test.

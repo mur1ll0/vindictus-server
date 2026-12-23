@@ -4,6 +4,7 @@
 //
 //   REPLACE(38123450, int, __fastcall, (Entity* self, void*, int value)) { ... }   our body takes over the function
 //   ORIGINAL(38123450, int, __fastcall, (Entity* self, void*, int value));         the body it had, still callable
+//   SLOT(38b12340, void, __fastcall, (Entity* self, void*)) { ... }                takes over the pointer stored there
 //   CLIENT(38234560, void, __cdecl, (const char* text));                           any other function of the client
 //   CLIENT_DATA(38c8a000, float);                                                  a variable: data_38c8a000
 //
@@ -13,6 +14,7 @@
 
 #define REPLACE(address, result, convention, arguments) extern "C" result convention replace_##address arguments
 #define ORIGINAL(address, result, convention, arguments) extern "C" result convention original_##address arguments
+#define SLOT(address, result, convention, arguments) extern "C" result convention slot_##address arguments
 #define CLIENT(address, result, convention, arguments) extern "C" result convention client_##address arguments
 #define CLIENT_DATA(address, type) extern "C" type data_##address
 

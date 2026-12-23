@@ -1,9 +1,9 @@
-"""Writes the MASM source of one client.dll: `gen_asm.py na|v169`.
+"""Writes the MASM source of one DLL: `gen_asm.py na|v169 [--server]`.
 
 Every function is its own segment, every address is a symbol, and the segment name carries the original address, so
 link.py puts each piece back in place. Whatever MASM cannot reproduce byte for byte is written as DB with the
 instruction in the comment. Input: export/functions.tsv and export/code.tsv (ExportMap.java), names.tsv (names.py,
-optional). Output (local only, the source is proprietary): .cache/client-source/<dll>/asm, layout.json, raw/.
+optional). Output (local only, the source is proprietary): .cache/<module>-source/<dll>/asm, layout.json, raw/.
 """
 import argparse
 import json

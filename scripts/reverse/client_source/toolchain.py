@@ -1,16 +1,27 @@
-"""Locates MSVC (ml, ml64, cl) and runs it on many files with a bounded number of processes."""
+"""Which DLL the tools work on, and MSVC (ml, ml64, cl) on many files with a bounded number of processes.
+
+Every tool handles client.dll; `--server` anywhere in its command line, or SOURCE_MODULE=server in the environment, makes
+it handle server.dll (the local game server the client loads), with a work folder of its own.
+"""
 import os
 import re
 import subprocess
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-WORK = ROOT / ".cache" / "client-source"
+if "--server" in sys.argv[1:]:
+    sys.argv.remove("--server")
+    os.environ["SOURCE_MODULE"] = "server"  # The environment takes the choice to the worker processes.
+MODULE = os.environ.get("SOURCE_MODULE", "client")
+if MODULE not in ("client", "server"):
+    raise SystemExit(f"SOURCE_MODULE must be client or server, not {MODULE}")
+WORK = ROOT / ".cache" / f"{MODULE}-source"
 JOBS = 4  # AGENTS.md: builds must not saturate the operator's machine.
 DLLS = {
-    "na": ROOT / ".cache" / "bin_x64" / "client.dll",
-    "v169": ROOT.parent / "Vindictus1.69EN" / "Vindictus EU" / "en-EU" / "bin" / "client.dll",
+    "na": ROOT / ".cache" / "bin_x64" / f"{MODULE}.dll",
+    "v169": ROOT.parent / "Vindictus1.69EN" / "Vindictus EU" / "en-EU" / "bin" / f"{MODULE}.dll",
 }
 LOW_PRIORITY = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
 

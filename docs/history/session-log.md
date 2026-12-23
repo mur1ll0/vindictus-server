@@ -4632,3 +4632,11 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Verificação: `private_story` 1/1 (EP3 ao EP7, duas classes), `private_n95_contents` 5/5, `progression_plan` 4/4, Python 80 + 67; logs em `.cache/verification/ep46`. A gravação do painel no PostgreSQL não tem teste próprio.
 - Cliente: BB-4 de `docs/client-tests/BB-berbhe.md` (itens novos de 23/12), pendente.
 - Pendente / próxima ação: publicar na cópia de laboratório e no Docker; depois gancho, Abominação e transformação com o fonte do `server.dll`.
+
+## 2026-12-23 — CS2 fonte do server.dll (NA e 1.69) que recompila, e C++ para ele
+- Feito: `scripts/reverse/client_source/` passa a servir às duas DLLs (`--server` ou `SOURCE_MODULE=server`; pastas próprias `.cache/server-source` e `Tools/ghidra-work/server-source`); novos `pipeline.py` (sequência inteira, espera cargo/Docker) e `refs.py` (quem usa um texto, classe com slots do outro lado, campos e tabelas de rede); `names.py` lê o nome verdadeiro que as classes do servidor devolvem; `native.py` serve aos dois e ganha `SLOT` (troca de ponteiro: método virtual, callback, construtor global); `server-native/` com cabeçalho e teste.
+- Resultado: NA (x64) e 1.69 (x86, base 0x40000000) remontadas idênticas aos originais; 17.371 funções pareadas.
+- Verificação: testes do servidor 17/17 e do cliente 17/17 (um só do servidor, pulado); logs `step-link-na.log`, `step-link-v169.log`, `test-server.log`, `test-client.log` em `.cache/verification/server-source`. O C++ rodou sobre o original e sobre uma cópia da DLL de laboratório; nada foi aplicado ao jogo.
+- Cliente: não necessário.
+- Commits: ver o commit desta entrada.
+- Pendente / próxima ação: pseudo-C das duas e o mapa dos três recursos.

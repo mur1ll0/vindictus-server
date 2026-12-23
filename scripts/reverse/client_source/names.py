@@ -1,9 +1,10 @@
-"""Names every function that carries evidence of what it is: `names.py na|v169` writes names.tsv.
+"""Names every function that carries evidence of what it is: `names.py na|v169 [--server]` writes names.tsv.
 
 Evidence, strongest first: Ghidra's library signatures, a "Class::Method" text only that function mentions, a command
 or message registered with the function as its handler, the slot of a virtual table (RTTI), the tables a constructor
 stores, and, for the NA, the paired 1.69 function (pairs.tsv, match.py). The original RTTI names of the NA are
-scrambled, so there the pairs also name the classes (class_pairs.tsv).
+scrambled, so there the pairs also name the classes (class_pairs.tsv) and, in server.dll, the name a class returns from
+one of its first virtual methods (type information of networked and scripted classes).
 Columns: rva, symbol, title for the comment, file group. The address closes every symbol: names never collide.
 """
 import argparse
@@ -13,11 +14,12 @@ from collections import defaultdict
 import rtti
 import xref
 from pe import Image
-from toolchain import DLLS, WORK
+from toolchain import DLLS, MODULE, WORK
 
 METHOD = re.compile(r"^\s*\[?((?:\w+::)*[A-Za-z_]\w+::~?[A-Za-z_]\w+)\b(?!::)")
 IDENTIFIER = re.compile(r"^[+-]?[A-Za-z_][\w.]{2,60}$")
 GENERIC = re.compile(r"^(FUN_|thunk_FUN_|Unwind@|Catch|entry$|caseD_|switch|LAB_|SUB_)")
+SPOKEN = re.compile(r"^(C[A-Z]\w*[a-z]\w*|[A-Z][a-z]+[A-Z]\w*)$")  # CNPC_Habitant, SnatchControllerHabitant
 LIBRARY = re.compile(r"^(std|stdext|__|Concurrency|google|CryptoPP|boost|stlp_std|_STL|ATL|DName|UnDecorator|icu)")
 
 
@@ -70,6 +72,24 @@ class Namer:
         path = WORK / dll / "class_pairs.tsv"
         if path.exists():
             self.renamed = dict(line.split("\t")[:2] for line in path.read_text("utf-8").splitlines())
+        if dll == "na" and MODULE == "server":  # The published source of client.dll was generated without this rule.
+            self.renamed |= self.spoken()
+
+    def spoken(self, first_slots=20):
+        """{scrambled class: name} from a virtual method of its own that only returns a class name."""
+        out, taken = {}, set(self.renamed.values())
+        for c in self.classes.values():
+            if c.name in self.renamed or not c.tables:
+                continue
+            inherited = {rva for b in c.bases if b in self.classes for t in self.classes[b].tables for rva in t.slots}
+            for rva in c.tables[0].slots[:first_slots]:
+                refs = self.refs.get(rva, ())
+                text = self.string(refs[0][2]) if len(refs) == 1 and refs[0][1] == "a" and rva not in inherited else None
+                if text and SPOKEN.match(text) and text not in taken:
+                    out[c.name] = text
+                    taken.add(text)
+                    break
+        return out
 
     def code(self, rva):
         return self.text.rva <= rva < self.text.end

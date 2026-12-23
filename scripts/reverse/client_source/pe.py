@@ -1,4 +1,4 @@
-"""Minimal PE reader for the two client DLLs (x86 1.69 and x64 NA): sections, relocations, mapped image."""
+"""Minimal PE reader for the client and server DLLs (x86 1.69 and x64 NA): sections, relocations, mapped image."""
 import struct
 from bisect import bisect_right
 from pathlib import Path

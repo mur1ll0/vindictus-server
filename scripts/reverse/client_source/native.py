@@ -1,10 +1,12 @@
-"""Replaces functions of the 1.69 client.dll by C++ of ours: `native.py --in <client.dll> --out <client.dll>`.
+"""Replaces functions of the 1.69 client.dll or server.dll by C++ of ours: `native.py [--server] --in <dll> --out <dll>`.
 
-Compiles client-native/src/*.cpp for x86 and links the objects into a new section of the given DLL (the original or one
-already patched by scripts/client). A function defined with REPLACE(address, ...) takes the place of the one at that
-address: the original entry becomes a jump. Names ending in an address resolve to it, so the C++ calls the client's
-functions and uses its variables; ORIGINAL(address, ...) is a private copy of the body being replaced, assembled from
-the generated source. Any entry whose bytes are no longer the original ones is refused: another patch owns it.
+Compiles client-native/src/*.cpp (server-native/src/*.cpp) for x86 and links the objects into a new section of the given
+DLL (the original or one already patched by scripts/client). A function defined with REPLACE(address, ...) takes the
+place of the one at that address: the original entry becomes a jump. One defined with SLOT(address, ...) takes the place
+of the function pointer stored at that address: a slot of a virtual table, a callback, an entry of the table of global
+constructors (where new classes register themselves). Names ending in an address resolve to it, so the C++ calls the
+DLL's functions and uses its variables; ORIGINAL(address, ...) is a private copy of the body being replaced, assembled
+from the generated source. Any entry or pointer that no longer has its original value is refused: another patch owns it.
 """
 import argparse
 import hashlib
@@ -20,13 +22,13 @@ import coff
 import masm
 from link import PIECE
 from pe import Image, reloc_blocks
-from toolchain import DLLS, LOW_PRIORITY, ROOT, WORK, msvc
+from toolchain import DLLS, LOW_PRIORITY, MODULE, ROOT, WORK, msvc
 
-SOURCES = ROOT / "client-native"
+SOURCES = ROOT / f"{MODULE}-native"
 SECTION = b".hsrc"
 FLAGS = 0xE0000060  # Code and data, read, write, execute: one section holds everything.
-NAME = re.compile(r"^[_@]?(?:(replace|original)_|\w*?_?)([0-9a-f]{8})(?:@\d+)?$")
-BASE = 0x38000000
+NAME = re.compile(r"^[_@]?(?:(replace|original|slot)_|\w*?_?)([0-9a-f]{8})(?:@\d+)?$")
+BASE = {"client": 0x38000000, "server": 0x40000000}[MODULE]
 
 
 class NativeError(RuntimeError):
@@ -34,7 +36,7 @@ class NativeError(RuntimeError):
 
 
 def compile_sources(sources, out):
-    """x86 objects of our C++; no CRT start-up, exceptions, RTTI or stack cookies, which the client does not provide."""
+    """x86 objects of our C++; no CRT start-up, exceptions, RTTI or stack cookies, which the DLL does not provide."""
     cl = msvc() / "x86" / "cl.exe"
     include = msvc().parents[1] / "include"
     objects = []
@@ -50,7 +52,7 @@ def compile_sources(sources, out):
 
 
 def library_names():
-    """{name: rva} of the runtime functions Ghidra recognised in the client (memcpy, _ftol2_sse...), when unique."""
+    """{name: rva} of the runtime functions Ghidra recognised in the DLL (memcpy, _ftol2_sse...), when unique."""
     found = defaultdict(set)
     for line in (WORK / "v169" / "export" / "functions.tsv").read_text("utf-8").splitlines():
         rva, name, namespace, thunk, *_ = line.split("\t")
@@ -78,15 +80,15 @@ class Builder:
     def __init__(self, target):
         self.image = Image(target)
         if self.image.x64 or self.image.base != BASE:
-            raise NativeError("only the 1.69 client.dll is patched; the NA one is a reference")
+            raise NativeError(f"only the 1.69 {MODULE}.dll is patched; the NA one is a reference")
         if any(s.name == SECTION.decode() for s in self.image.sections):
             raise NativeError(f"the DLL already has {SECTION.decode()}: start from the copy before it")
         self.source = Image.load(DLLS["v169"])
         last = self.image.sections[-1]
         self.start = -(-last.end // self.image.section_align) * self.image.section_align
         self.body = bytearray()
-        self.relocs, self.replaced, self.pieces = [], {}, []
-        self.copies, self.library = {}, None
+        self.relocs, self.replaced, self.slots, self.pieces = [], {}, {}, []
+        self.copies, self.library, self.sites = {}, None, None
 
     def add(self, data, size, align=16):
         self.body += bytes(-len(self.body) % align)
@@ -103,7 +105,7 @@ class Builder:
             if s.name.startswith((".debug", ".drectve", ".chks64", ".llvm")) or not s.size:
                 dropped.add(i)
             elif s.name.startswith((".CRT", ".tls", ".xdata")):
-                raise NativeError(f"{path}: section {s.name} needs run-time support the client lacks (global constructor, TLS or exception)")
+                raise NativeError(f"{path}: section {s.name} needs run-time support the DLL lacks (global constructor, TLS or exception)")
             else:
                 place[i] = self.add(s.data, s.size)
         public = {}
@@ -111,12 +113,12 @@ class Builder:
             if sym and sym.section in place and sym.storage == 2:
                 public[sym.name] = place[sym.section] + sym.value
                 m = NAME.match(sym.name)
-                if m and m[1] == "replace":
+                if m and m[1] in ("replace", "slot"):
                     self.check_convention(sym.name)
-                    rva = int(m[2], 16) - BASE
-                    if rva in self.replaced:
+                    rva, taken = int(m[2], 16) - BASE, self.slots if m[1] == "slot" else self.replaced
+                    if rva in taken:
                         raise NativeError(f"{m[2]} replaced twice")
-                    self.replaced[rva] = public[sym.name]
+                    taken[rva] = public[sym.name]
         self.pieces.append((Path(path).name, sections, symbols, place))
         return public
 
@@ -158,21 +160,32 @@ class Builder:
             return self.copies[rva]
         raise NativeError(f"no function starts at {BASE + rva:08x} in the generated source")
 
+    def pointed(self, rva):
+        """The function whose pointer the original DLL keeps at an address."""
+        text, target = self.source.section(".text"), self.source.pointer(rva) - BASE
+        if self.sites is None:
+            self.sites = set(self.source.relocations())
+        if rva not in self.sites or not text.rva <= target < text.end:
+            raise NativeError(f"{BASE + rva:08x} does not hold a pointer to a function")
+        return target
+
     def check_convention(self, name):
-        """The declared convention must pop what the client's function pops, or the stack breaks at the first call."""
+        """The declared convention must pop what the function it stands for pops, or the stack breaks at the first call."""
         m = NAME.match(name)
         size = re.search(r"@(\d+)$", name)
         if not m or name.startswith("data_", 1):
             return
         declared = 0 if not size else int(size[1]) if name[0] == "_" else max(int(size[1]) - 8, 0)
         rva = int(m[2], 16) - BASE
+        if m[1] == "slot":
+            rva = self.pointed(rva)
         for insn in masm.decoder(False).disasm(self.source.read(rva, 0x4000), rva):
             if insn.mnemonic == "int3":
                 return  # Ends in a jump: nothing to compare with.
             if insn.mnemonic == "ret":
                 popped = insn.operands[0].imm if insn.operands else 0
                 if popped != declared:
-                    raise NativeError(f"{name}: the client's function pops {popped} bytes and this declaration pops {declared}; "
+                    raise NativeError(f"{name}: the original function pops {popped} bytes and this declaration pops {declared}; "
                                       "use __cdecl for 0, __stdcall or __fastcall (this, unused, ...) otherwise")
                 return
 
@@ -187,7 +200,7 @@ class Builder:
                 self.check_convention(name)
             rva = int(m[2], 16) - BASE
             if not 0 < rva < self.source.sections[-1].end:
-                raise NativeError(f"{name}: the address is outside the client")
+                raise NativeError(f"{name}: the address is outside the DLL")
             return self.original(rva) if m[1] == "original" else rva
         if self.library is None:
             self.library = library_names()
@@ -225,12 +238,16 @@ class Builder:
         data = bytearray(image.data)
         for rva in sorted(self.replaced):
             if not text.rva <= rva < text.end:
-                raise NativeError(f"{BASE + rva:08x} is not code of the client")
+                raise NativeError(f"{BASE + rva:08x} is not code of the DLL")
             if image.read(rva, 16) != self.source.read(rva, 16):
                 raise NativeError(f"the function at {BASE + rva:08x} was already changed by another patch")
             at = image.offset(rva)
             data[at:at + 5] = b"\xE9" + struct.pack("<i", self.replaced[rva] - (rva + 5))
             sites -= set(range(rva - 3, rva + 5))  # The loader must not rebase bytes of the jump.
+        for rva, ours in sorted(self.slots.items()):
+            if image.pointer(rva) != self.source.pointer(rva) or rva not in sites:
+                raise NativeError(f"the pointer at {BASE + rva:08x} was already changed by another patch")
+            struct.pack_into("<I", data, image.offset(rva), BASE + ours)
         table = reloc_blocks(sites | set(self.relocs), 3)
         table_rva = self.add(table, len(table))
         size = len(self.body)
@@ -251,23 +268,23 @@ class Builder:
 
 
 def apply(target, sources):
-    """(patched bytes, {replaced address: new address})."""
+    """(patched bytes, {replaced function or pointer address: new address})."""
     builder = Builder(target)
     public = {}
     with tempfile.TemporaryDirectory(prefix="native-") as tmp:
         for obj in compile_sources(sources, Path(tmp)):
             public |= builder.load(obj)
-        if not builder.replaced:
-            raise NativeError("no source defines a REPLACE")
+        if not builder.replaced and not builder.slots:
+            raise NativeError("no source defines a REPLACE or a SLOT")
         builder.link(public)
-    return builder.finish(), {f"{BASE + a:08x}": f"{BASE + b:08x}" for a, b in sorted(builder.replaced.items())}
+    return builder.finish(), {f"{BASE + a:08x}": f"{BASE + b:08x}" for a, b in sorted((builder.replaced | builder.slots).items())}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--in", dest="source", type=Path, default=DLLS["v169"], help="DLL to patch (default: the original 1.69)")
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("sources", nargs="*", type=Path, help="default: client-native/src/*.cpp")
+    parser.add_argument("sources", nargs="*", type=Path, help="default: src/*.cpp of client-native or server-native")
     args = parser.parse_args()
     if args.out.resolve() in {p.resolve() for p in (*DLLS.values(), args.source)}:
         parser.error("--out must not overwrite the input or a reference DLL")

@@ -1,4 +1,4 @@
-"""References of every function: `xref.py na|v169` writes xrefs.pickle, the input of names.py and match.py.
+"""References of every function: `xref.py na|v169 [--server]` writes xrefs.pickle, the input of names.py and match.py.
 
 {unit rva: [(instruction rva, kind, target or value)]}, kind: "c" direct call, "j" jump out of the unit, "a" address of
 code or data, "k" immediate constant, "q" immediate of a comparison, "o" displacement of a memory operand (structure offset).

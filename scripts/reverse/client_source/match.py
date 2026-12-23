@@ -1,4 +1,4 @@
-"""Pairs the functions of the NA client.dll with those of the 1.69: writes na/pairs.tsv and na/class_pairs.tsv.
+"""Pairs the functions of the NA DLL with those of the 1.69 (`match.py [--server]`): writes na/pairs.tsv and na/class_pairs.tsv.
 
 Two builds of the same code base, ten years and one architecture apart, still share texts, constants, imports, call
 order and virtual tables. A round scores every candidate by the rare features both sides have (weight = rarity),

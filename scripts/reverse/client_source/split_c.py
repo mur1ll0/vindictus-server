@@ -1,4 +1,4 @@
-"""Writes the pseudo-C of one DLL by class, with our names: `split_c.py na|v169`.
+"""Writes the pseudo-C of one DLL by class, with our names: `split_c.py na|v169 [--server]`.
 
 Input: export/pseudo-*.jsonl (ExportPseudoC.java), names.tsv and na/pairs.tsv. Output: <dll>/c/<group>.c, next to the
 assembly of the same name, and <dll>/index.tsv (address, symbol, title, C file, line, address in the other DLL, score).
