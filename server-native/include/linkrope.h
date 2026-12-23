@@ -42,6 +42,7 @@ struct Weapon {
     float threshold;                  // Cosine of the angle an anchor can be away from the front of the player.
     unsigned target, next;            // Handles of the anchor to use now and of the one after it.
     int fire_sequence;
+    int hold;                         // Attachment of the monster to pull to, or NO_BONE
     Vector safe_point;
 };
 
@@ -55,13 +56,14 @@ void clear_target(Weapon* weapon);            // NA 180d3e520
 void return_to_safe_point(Weapon* weapon);    // NA 180d3d110
 void set(Weapon* weapon, bool Weapon::*field, bool value);
 hook::Anchor* first_anchor(Weapon* weapon, void* player);
-void show_target(void* player, hook::Anchor* anchor, int bone, bool now);  // NA 180d3e860
+void show_target(void* player, void* target, int bone, bool now);           // NA 180d3e860
 
 Vector origin(void* entity);
 void* from_handle(unsigned handle);
 unsigned handle_of(void* entity);
 bool animation_condition(void* player, int id);
 bool is_player(void* entity);
+Vector forward_of(void* entity);
 void command(void* player, const char* text);
 void clear_conditions(void* player);          // COND_LINKROPE_*
 

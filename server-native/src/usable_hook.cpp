@@ -1,6 +1,7 @@
 // trigger_usable_hook (CTriggerUsableHook of the NA server, 180d019f0 to 180d0be40): the area where the rope of the player
 // can be used. While the player is inside, it chooses the anchor and tells the weapon and the client about it.
 #include "../include/linkrope.h"
+#include "../include/habitant.h"
 #include "../../client-native/include/rope_conditions.h"
 
 namespace {
@@ -20,6 +21,10 @@ SERVER(402ec840, void, __fastcall, (void* self, void*, void* entity));    // Sto
 SERVER(402ec7f0, void, __fastcall, (void* self, void*, void* entity));    // Touches, once per tick
 SERVER(405380a0, void*, __fastcall, (void* player, void*));               // State of the actions
 SERVER(407ef540, bool, __fastcall, (void* state, void*, const char* action, int, bool));
+SERVER(40151b20, void*, __fastcall, (void* list, void*, void* after, const char* class_name));
+SERVER(400d44a0, int, __fastcall, (void* entity, void*, const char* attachment));
+SERVER(400cfce0, bool, __fastcall, (void* entity, void*, int attachment, Vector* position, Vector* angles));
+SERVER_DATA(40cb3740, void*);                                             // List of entities
 SERVER_DATA(40aeed94, void*);                                             // Virtual table of CTriggerMultiple
 SERVER_DATA(40ce2d1c, DataMap);                                           // Its key table
 
@@ -52,6 +57,24 @@ void __fastcall end_touch(Trigger* self, void*, void* entity) {
     if (Weapon* weapon = held(entity)) clear_target(weapon);
 }
 
+// The monster in front of the player, for a trigger that pulls to one: its chest above the feet of the player.
+void* monster_ahead(const Trigger* self, const Weapon* weapon, void* player) {
+    if (!self->target_class || !*self->target_class) return nullptr;
+    const Vector from = origin(player), ahead = forward_of(player);
+    void* best = nullptr;
+    float best_match = weapon->threshold;
+    for (void* monster = nullptr; (monster = server_40151b20(data_40cb3740, nullptr, monster, self->target_class));) {
+        if (server::field<char>(monster, npc::LIFE) || !npc::ask<bool>(monster, npc::IS_NPC)) continue;
+        Vector chest = origin(monster), angles;
+        const int attachment = server_400d44a0(monster, nullptr, "chest");
+        if (attachment != -1) server_400cfce0(monster, nullptr, attachment, &chest, &angles);
+        const Vector way = flat(chest - from);
+        const float match = dot(unit(way), ahead);
+        if (from.z <= chest.z && length(way) <= weapon->max_distance && match > best_match) best_match = match, best = monster;
+    }
+    return best;
+}
+
 void __fastcall touch(Trigger* self, void*, void* player) {
     if (!player || !is_player(player)) return;
     server_402ec7f0(self, nullptr, player);
@@ -60,9 +83,18 @@ void __fastcall touch(Trigger* self, void*, void* player) {
     set(weapon, &Weapon::direct, self->direct);
     weapon->max_distance = static_cast<float>(self->max_distance);
     weapon->aiming = self->by_aiming;
-    hook::Anchor* anchor = first_anchor(weapon, player);
-    if (anchor) {
-        weapon->target = handle_of(anchor);
+    void* target = monster_ahead(self, weapon, player);
+    int part = NO_BONE;
+    if (!target) {
+        target = first_anchor(weapon, player);
+        weapon->hold = NO_BONE;
+    } else if (habitant::is_rope_target(target)) {
+        const habitant::Hold hold = habitant::nearest_hold(target, origin(player));
+        weapon->hold = hold.attachment;
+        part = hold.part;
+    } else target = nullptr;  // Not now; the anchors wait too.
+    if (target) {
+        weapon->target = handle_of(target);
         set(weapon, &Weapon::useable, true);
         set(weapon, &Weapon::cancel_enable, self->cancel_enable);
     } else if (!animation_condition(player, AS_FIRE)) {
@@ -72,7 +104,7 @@ void __fastcall touch(Trigger* self, void*, void* player) {
         void* state = was_aiming ? server_405380a0(player, nullptr) : nullptr;
         if (state) server_407ef540(state, nullptr, "RopeCancel", 0, false);
     }
-    show_target(player, anchor, NO_BONE, false);
+    show_target(player, target, part, false);
 }
 
 void* __fastcall create(Factory*, void*, const char* name) {

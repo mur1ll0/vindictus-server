@@ -92,12 +92,13 @@ constexpr Number ACTIVITIES[] = {
 };
 
 int on_damage_percent, on_active_line, on_clear, on_hang_factor, on_climb_mode, on_interrupt, on_start, on_end, on_input_disable, on_key_count, on_attack_height,
-    on_climb_teleport;
+    on_climb_teleport, on_rope_target;
 constexpr Number EVENTS[] = {
     {"AE_COCOONGAUGE_DAMAGE_PERCENT", &on_damage_percent}, {"AE_COCOONGAUGE_ADD_ACTIVE_LINE", &on_active_line}, {"AE_COCOONGAUGE_CLEAR", &on_clear},
     {"AE_HABITANT_HANG_FACTOR", &on_hang_factor}, {"AE_HABITANT_CLIMB_MODE", &on_climb_mode}, {"AE_HABITANT_INTERRUPT_ATTACK", &on_interrupt},
     {"AE_HABITANT_MINIGAME_START", &on_start}, {"AE_HABITANT_MINIGAME_END", &on_end}, {"AE_HABITANT_MINIGAME_INPUT_DISABLE", &on_input_disable},
     {"AE_HABITANT_KEYINPUT_COUNT", &on_key_count}, {"AE_HABITANT_SET_ATTACK_HEIGHT", &on_attack_height}, {"AE_HABITANT_CLIMB_POSITION_TELEPORT", &on_climb_teleport},
+    {"AE_NPC_ROPE_TARGET_STATE", &on_rope_target},  // Of any monster in the NA; only this one has where to hold
 };
 
 constexpr const char* TEXTS[] = {
@@ -419,6 +420,8 @@ void __fastcall on_event(Habitant* self, void*, const anim_event::Event* event) 
         if (words.count()) self->high = words.number(0);
     } else if (id == on_climb_teleport) {
         climb_teleport(self);
+    } else if (id == on_rope_target) {
+        self->rope_target = words.integer(0) != 0;
     }
 }
 
@@ -677,6 +680,24 @@ struct { const char* name; void(__cdecl* run)(); } constexpr COMMANDS[] = {
     {"title_habitant_rope_move", title_move},
 };
 }  // namespace
+
+bool habitant::is_rope_target(void* monster) { return *static_cast<void**>(monster) == table.pointer() && static_cast<Habitant*>(monster)->rope_target; }
+
+habitant::Hold habitant::nearest_hold(void* monster, Vector from) {
+    constexpr const char* HOLDS[PLACES] = {"Attachment_Hang_00", "Attachment_Hang_01", "Attachment_Hang_02", "Attachment_Hang_03"};
+    constexpr int FIRST_PART = 0x12;
+    Hold best;
+    float nearest = 99999.0f;
+    for (int i = 0; i < PLACES; ++i) {
+        const int attachment = server_400d44a0(monster, nullptr, HOLDS[i]);
+        if (attachment == -1) continue;
+        Vector at, angles;
+        server_400cfce0(monster, nullptr, attachment, &at, &angles);
+        const float distance = length(rope::flat(at - from));
+        if (distance <= nearest) nearest = distance, best = {attachment, FIRST_PART + i, at};
+    }
+    return best;
+}
 
 // Entry of the global constructors that adds the factory of npc_normal_monster.
 SERVER(40a037d0, void, __cdecl, (void));

@@ -44,7 +44,7 @@ NEW_FILES = (EVENTS, STATES, 'scripts/weapon_linkrope.txt', 'sound/action/action
              'effects/m3_20_token_01.efx', 'effects/m3_20_token_01_temp.efx')  # mark on the anchor (client-native/src/linkrope.cpp)
 # The five the 1.69 lacks and the action states play; rope_dash is not in the NA's group.
 GROUP_SEQUENCES = ('chain_move_begin', 'chain_move_during', 'chain_move_cancle', 'chain_move_end', 'chain_move_begin_b')
-MOTION_BLOCKS = GROUP_SEQUENCES + ('rope_dash',)
+MOTION_BLOCKS = GROUP_SEQUENCES + ('rope_dash', 'hang_idle', 'hang_attack')  # hang_*: the player the Abomination holds
 ROPE_LINE = re.compile(rb'AE_ACTIVATE_STATE_CHANGE_CONDITION\s+Rope\w|AE_(?:DE)?ACTIVATE_SHADOW_STATE\s+CheckRope\w', re.I)
 ROPE_INCLUDE = re.compile(rb'common(?:motion|_state)_rope\.txt', re.I)
 # Blocks whose blocks hold the lines: the shared line groups of an event script, the root of an action state file.
@@ -265,10 +265,10 @@ class Stage:
                          f'{MIRI_GROUPS_EX} + the rope group')
 
     def shared(self):
-        self.merge(COMMON_MOTION, blocks_only(self.na(COMMON_MOTION), MOTION_BLOCKS), ('chain_move', 'rope_dash'), COMMON_MOTION)
+        self.merge(COMMON_MOTION, blocks_only(self.na(COMMON_MOTION), MOTION_BLOCKS), ('chain_move', 'rope_dash', 'hang_'), COMMON_MOTION)
         for path in (SOCIAL_GROUPS, *DELIA_GROUPS):
             self.merge(path, rope_group(self.na(path)), ('chain_move',), path)
-        self.merge(ETC, self.na(ETC), ('s3ropeaction',), ETC)
+        self.merge(ETC, self.na(ETC), ('s3ropeaction', 'hangidle', 'hangattack'), ETC)
         self.merge(SOUNDS, self.na(SOUNDS), ('action_chain_move',), SOUNDS)
 
     def dependencies(self) -> list[str]:

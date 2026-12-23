@@ -27,9 +27,9 @@ A arma de gancho com corda: o jogador recebe `linkrope` num gatilho do mapa, mir
 
 Não cabe num remendo de bytes como os da seção 1: são classes novas nas duas DLLs, com tabela de rede. O caminho é o fonte em C++ das DLLs (`client-native/`, outra sessão). A conversão do `client.dll` (NA e 1.69) terminou em 23/12 (`docs/client-source.md`). O gancho, a Abominação e a transformação precisam também do `server.dll`, do NA e do 1.69, que ainda não foi analisado.
 
-## 3. Abominação (`npc_habitant`) — aberta
+## 3. Abominação (`npc_habitant`) — feita (HK5 e HK6); falta o cliente real
 
-Raid `quest_s3_ep6_habitant`, mapa `3_21`. Precisa do gancho e de:
+Raid `quest_s3_ep6_habitant`, mapa `3_21`, publicada no quadro e na história (`S3E06_S08_Habitant`). Fonte: servidor em `server-native/src/habitant.cpp`, `trigger_aggro.cpp`, `event_queue.cpp` e `linkrope.cpp` (puxão direto até o chefe); cliente em `client-native/src/habitant.cpp` (medidor do casulo e câmera), `minigame_panel.cpp` (tecla do minijogo) e `entity_camera.cpp` (câmera presa a um ponto do monstro, para reusar no Eochaid). Limite: a extração do NA não tem a música `bgm_s3ep6_x1_habitant`. O que a peça pedia:
 
 - classe `CNPC_Habitant`/`C_NPC_Habitant` com tabela de rede (`DT_NPC_HABITANT`), agenda própria (`SCHED/TASK/COND_*_HABITANT_*`), controle de agarrão (`SnatchControllerHabitant`);
 - minijogo e câmera: `cc_habitant_minigame_start`/`_end`, `cl_habitant_cam_on`/`_off`, `habitant_key_input`;
@@ -59,15 +59,13 @@ As conversas estão prontas para montar (transcrições em `resource/story_repla
 | Cook | `3_20i`, `3_20j` | pronta (HK3) |
 | Sixeye | `3_20d`, `3_20j` | pronta (HK3) |
 | Furymace | `3_20j`, `3_20k` | pronta (HK3) |
-| Raid da Abominação | `3_21` | servidor pronto (HK5); faltam o cliente (medidor, câmera, minijogo), as animações de pendurado e o puxão direto do gancho |
-
-O setor da raid está em `ep6-setores-em-espera.json` (mesmo formato do `stage_additions.json`) e é rascunho.
+| Raid da Abominação | `3_21` | pronta (HK5, HK6) |
 
 ### 4b. Eventos de animação e comandos que o 1.69 não conhece
 
 O preparador retira do roteiro o evento que nenhuma das DLLs do 1.69 tem (`stripped_events` do manifesto). O golpe funciona, o detalhe some. Os que faltam entram em `client-native/include/anim_events.h` (tabela das duas DLLs) com o tratamento em `anim_events.cpp` de cada lado; o preparador lê os nomes dali.
 
-**Feitos (HK4):** `AE_WEAPON_ENABLE_ATTACK_POINTS`, `AE_WEAPON_DISABLE_ATTACK_POINTS` (Glodarmor, Johanus, Icebound) e `AE_WEAPON_PLAY_SEQUENCE` (goblins, Furymace, sacerdotes, Dullahan).
+**Feitos (HK4):** `AE_WEAPON_ENABLE_ATTACK_POINTS`, `AE_WEAPON_DISABLE_ATTACK_POINTS` (Glodarmor, Johanus, Icebound) e `AE_WEAPON_PLAY_SEQUENCE` (goblins, Furymace, sacerdotes, Dullahan). HK6: `AE_ROPEDASH_MOVE_SCALE` (puxão do gancho). Os eventos próprios de um monstro nosso (`AE_HABITANT_*`, `AE_COCOONGAUGE_*`, `AE_NPC_ROPE_TARGET_STATE`) ficam no `.cpp` da classe; o preparador também os lê.
 
 **A implementar:**
 

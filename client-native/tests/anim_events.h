@@ -19,6 +19,9 @@ static int check(unsigned char* base, unsigned register_all, unsigned table, uns
         for (int i = 0; i < total; ++i) found += events[i * 3] == id && events[i * 3 + 1] == 0x0d;
         wrong += found != 1;
     }
+    int pulls = 0;
+    for (int i = 0; i < total; ++i) pulls += events[i * 3] == 0x133 && events[i * 3 + 1] == 1;  // AE_ROPEDASH_MOVE_SCALE
+    wrong += pulls != 1;
     static void* methods[600];
     methods[enable] = reinterpret_cast<void*>(enable_point), methods[enable + 1] = reinterpret_cast<void*>(disable_point);
     void* weapon[4] = {methods};

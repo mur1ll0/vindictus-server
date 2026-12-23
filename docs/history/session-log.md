@@ -4690,3 +4690,9 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: ainda não há como testar (a fase `3_21` não está ligada).
 - Commits: este.
 - Pendente / próxima ação: lado do cliente da Abominação (medidor, câmera, minijogo), animações `HangIdle`/`HangAttack`, gancho direto ao chefe, setor 16100; depois eventos da lista 4b, transformação e interlúdio.
+
+## 2026-12-23 — HK6 raid da Abominação (cliente, puxão do gancho, conteúdo)
+- Feito: `client-native/src/habitant.cpp`, `entity_camera.cpp`, `minigame_panel.cpp` (medidor `CocoonGauge`, câmera e tecla); `server-native/src/linkrope.cpp`, `usable_hook.cpp`, `anim_events.cpp`, `habitant.cpp` (gancho até o chefe, `AE_ROPEDASH_MOVE_SCALE`, `AE_NPC_ROPE_TARGET_STATE`); animações de pendurado no `s3-linkrope`; mapa `3_21`, cena, medidor, ícone e textos no `s3-ep6-berbhe-abominacao`; `UIElements.xml` compõe Miri e medidor; setor 16100, itens do monstro 877 e cinco títulos com metas e bônus (`TitleGoalInfo`, `TitleStatInfo` no `stage_imports.py`). O preparador lê também os eventos próprios de `server-native/src`. A história deixou de pular a raid.
+- Verificação: servidor nativo 491 conferências, cliente nativo 342 classes de rede, 0 erradas; `test_stage_na_content`, `test_apply_lab_hfs`, `test_apply_lab_content_additions` 58; `test_stage_imports`, `test_story_lines` 40; `test_build_client_version` 12; `private_story` 1; `audit_monsters.py` `{}`. Logs em `.cache/verification/hk6`.
+- Cliente: BB-8 pendente. DLLs da receita: `client.dll` `1e2693fed9ccd777`, `server.dll` `82efbca803ae87f4`; cópia `6f2154e59a720fc2`.
+- Pendente / próxima ação: eventos da lista 4b e classes próprias dos chefes (inclui a sombra do Worm); depois a transformação e o interlúdio.

@@ -32,6 +32,7 @@ struct Habitant {
     bool minigame, set_free, phase;
     Vector target_seen;
     float high;                        // Height of a target for the second attack
+    bool rope_target;                  // The rope can take hold of it now
 };
 
 enum Schedule : int { CLIMB_MODE = FIRST_SCHEDULE, INTERRUPT_ATTACK, APPROCH_ATTACK, PROJECTILE_ATTACK, ROUTE_BLOCKED_ATTACK, COCOON_CHANGE };
@@ -41,5 +42,13 @@ enum Task : int {
 };
 enum Condition : int { COND_CLIMB_MODE = FIRST_CONDITION, COND_INTERRUPT_ATTACK, COND_APPROCH_ATTACK, COND_PROJECTILE_ATTACK, COND_ROUTE_BLOCKED_ATTACK, COND_COCOON_CHANGE };
 constexpr int WAIT_FOR_MOVEMENT = 0x7f;
+
+// The rope of the players (usable_hook.cpp, linkrope.cpp): the monster can be its target in some of its movements.
+struct Hold {
+    int attachment = -1, part = -1;  // Of the model; number the client marks
+    Vector place{};
+};
+bool is_rope_target(void* monster);              // NA 1805a6d80
+Hold nearest_hold(void* monster, Vector from);   // NA 180d3cd60: seen from above
 
 }  // namespace habitant

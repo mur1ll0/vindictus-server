@@ -93,7 +93,7 @@ class EventTest(unittest.TestCase):
         path = Path(tempfile.mkdtemp()) / 'server.dll'
         path.write_bytes(b'MZ\0\0AE_CL_PLAY_EFFECT\0junk AE_SNATCH_EVENT\0AE_partial')
         known = snc.known_events([path, path.with_name('missing.dll')])
-        ours = {e for e in known if e.startswith('AE_WEAPON_')}  # client-native/include/anim_events.h
+        ours = {e for e in known if e.startswith(('AE_WEAPON_', 'AE_HABITANT_', 'AE_COCOONGAUGE_', 'AE_ROPEDASH_', 'AE_NPC_ROPE_'))}  # client-native/include/anim_events.h
         self.assertIn('AE_WEAPON_PLAY_SEQUENCE', ours)
         self.assertEqual(known - ours, {'AE_CL_PLAY_EFFECT', 'AE_SNATCH_EVENT'})
 
@@ -337,8 +337,8 @@ class StageTest(unittest.TestCase):
         self.assertEqual(manifest['missing'], [])
 
     def test_gear_by_path_globs_and_only_the_named_maps(self):
-        # the Abomination gear (N95-6b): weapon models and the armour folder by glob, neither the raid's map (3_21, it
-        # waits for the hook) nor the monster of the same folder name; player_costume.txt merges by the armour's model
+        # the Abomination gear (N95-6b): weapon models and the armour folder by glob, neither a map the content does not
+        # name (the raid's, left out of the maps here) nor the monster of the same folder name; player_costume.txt merges by the armour's model
         # folder, the other scripts by the content's needles
         root = Path(tempfile.mkdtemp())
         na, lab, out = root / 'na', root / 'lab', root / 'out'
@@ -358,7 +358,9 @@ class StageTest(unittest.TestCase):
         (lab / 'scripts').mkdir(parents=True)
         for name in ('npc_variations.txt', 'player_costume.txt', 'weapon_greatsword.txt'):
             (lab / 'scripts' / name).write_bytes(b'"x"\n{\n}\n')
-        manifest = snc.stage('s3-ep6-berbhe-abominacao', na, lab, out, {}, [])
+        gear = {**snc.CONTENTS['s3-ep6-berbhe-abominacao'], 'maps': ('3_20?',), 'files': ()}
+        with unittest.mock.patch.dict(snc.CONTENTS, {'s3-ep6-berbhe-abominacao': gear}):
+            manifest = snc.stage('s3-ep6-berbhe-abominacao', na, lab, out, {}, [])
         self.assertEqual({f['path'] for f in manifest['files']},
                          {'models/weapon/greatsword/greatsword_s3_ep6.mdl', 'models/armor/eochaid/pc_male_eochaid_upper.mdl'})
         merges = {m['path']: m['needles'] for m in manifest['merge']}

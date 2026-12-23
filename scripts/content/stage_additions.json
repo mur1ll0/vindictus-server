@@ -43,7 +43,14 @@
   },
   {
    "slug": "s3-ep6-berbhe-abominacao",
-   "quests": "^quest_s3_ep6_\\w+_free_battle$",
+   "quests": "^quest_s3_ep6_(\\w+_free_battle|habitant)$",
+   "titles": [
+    420959,
+    420960,
+    420961,
+    420962,
+    420969
+   ],
    "feature": "S3EP6_X1",
    "items": "^((dualsword|dualspear|longsword|longhammer|smallshield|largeshield|staff|scythe|pillar|blaster|bow|crossgun|dualblade|greatsword|battleglaive|longblade|phantomdagger|bastardsword)_habitant|(head|upper|lower|hand|foot)_habitant_male|habitant_(head|upper|lower|hand|foot)_(male|female)_craft|avatar_habitant_(head|upper|lower|hand|foot)_(male|female)_craft|combine_\\w+_lv90_habitant(_\\d_\\d)?|sealed_power_habitant|etc_habitant_\\w+|s3ep6_mountain(_int)?_rare_belt)$",
    "counterpart": [
@@ -83,7 +90,7 @@
      "AppearQuestID": ""
     }
    },
-   "_doc": "Abomination (EP6) gear only, N95-6b (operator request of 2026-12-21: its weapons for every laboratory class, the 1.69 had only the Miri's draker_habitant): weapons and shields of the 18 laboratory weapon types, the plate armour (models/armor/eochaid), cloth armour and outfits, combine parts, materials and the belts crafted at Bryn. N95-8c (2026-12-23): the free battles of the Rock and of the Doctor, whose maps (3_20e, f, g) need nothing the 1.69 lacks but the commands of patch_na_map_commands.py. The other six free battles of the EP6 and its raid use the hook (weapon_linkrope, trigger_usable_hook, hook_anchor_prop) and wait for it (operator, 2026-12-23: implement the resource, no substitute): docs/future/na-content/05-recursos-nativos.md. Ferghus still sells the weapons, shields and plate armour.",
+   "_doc": "Abomination (EP6) gear only, N95-6b (operator request of 2026-12-21: its weapons for every laboratory class, the 1.69 had only the Miri's draker_habitant): weapons and shields of the 18 laboratory weapon types, the plate armour (models/armor/eochaid), cloth armour and outfits, combine parts, materials and the belts crafted at Bryn. N95-8c (2026-12-23): the free battles of the Rock and of the Doctor, whose maps (3_20e, f, g) need nothing the 1.69 lacks but the commands of patch_na_map_commands.py. HK3: the other six free battles, with the hook of our C++ (weapon_linkrope). HK6: the raid (3_21), with the class of the NA (server-native/src/habitant.cpp). Ferghus still sells the weapons, shields and plate armour.",
    "monsters": [
     [
      "npc_kobold",
@@ -124,6 +131,9 @@
    ],
    "set": {
     "QuestInfo": {
+     "quest_s3_ep6_habitant": {
+      "AutoReveal": "True"
+     },
      "quest_s3_ep6_rock_free_battle": {
       "AutoReveal": "True"
      },
@@ -4518,6 +4528,100 @@
      "command_04,command,force_start_touch trig_bridge_boss,0,-1"
     ]
    }
+  },
+  {
+   "quest": "quest_s3_ep6_habitant",
+   "sequence": 1,
+   "sector": 16100,
+   "bsp": "3_21",
+   "weight": 100,
+   "_doc": "3_21 lump (NA): trig_boss, boss_spawn and bgm_boss, as the Eochaid's; the scene, the bell, the ropes and what takes the players back are of the map (HK6).",
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_boss"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "npc_boss,Enable,0,0,-1"
+     ],
+     [
+      "OnStartTouch",
+      "bgm_boss,PlaySound,,0,-1"
+     ]
+    ],
+    [
+     [
+      "classname",
+      "npc_template_maker"
+     ],
+     [
+      "targetname",
+      "npc_boss"
+     ],
+     [
+      "StartDisabled",
+      "1"
+     ],
+     [
+      "TemplateName",
+      "npc_habitant general"
+     ],
+     [
+      "DestinationGroup",
+      "boss_spawn"
+     ],
+     [
+      "MaxNPCCount",
+      "1"
+     ],
+     [
+      "MaxLiveChildren",
+      "1"
+     ],
+     [
+      "SpawnFrequency",
+      "0.8"
+     ],
+     [
+      "SpawnElite",
+      "0"
+     ],
+     [
+      "GroupNumber",
+      "0"
+     ],
+     [
+      "RespawnTime",
+      "300"
+     ],
+     [
+      "WakeUpDistance",
+      "1000"
+     ],
+     [
+      "WakeUpHeight",
+      "-1"
+     ],
+     [
+      "DropItem",
+      "4"
+     ],
+     [
+      "OnAllSpawnedDead",
+      "bgm_boss,StopSound,1,0,1"
+     ]
+    ]
+   ]
   }
  ],
  "drops": [
@@ -4550,6 +4654,39 @@
     ],
     [
      "sealed_power_eochaid",
+     800
+    ]
+   ]
+  },
+  {
+   "monster": 877,
+   "_doc": "The Abomination (EP6, HK6): its own combine parts (lv90_habitant), at the weights of the Regina's; its four materials and its essence as the Eochaid's.",
+   "template": 781,
+   "replace": [
+    [
+     "regina",
+     "habitant"
+    ]
+   ],
+   "extra": [
+    [
+     "etc_habitant_shackles",
+     800
+    ],
+    [
+     "etc_habitant_forewing",
+     800
+    ],
+    [
+     "etc_habitant_tergite",
+     800
+    ],
+    [
+     "etc_habitant_saliva",
+     800
+    ],
+    [
+     "sealed_power_habitant",
      800
     ]
    ]

@@ -226,3 +226,28 @@ Limites conhecidos: detalhes de efeito de alguns golpes (troca de textura do Fur
 Relato: batalha, mapa, sala, monstro e golpe, e a hora.
 
 Resultado: pendente.
+
+## BB-8 — Raid da Abominação
+
+**O que mudou (HK5 e HK6, 23/12/2026):** a raid do EP6 existe, com a classe do NA escrita em C++ nas duas DLLs, o mapa `3_21`, os itens, as peças da Forja e os cinco títulos dela. A missão paralela `S3E06_S08` a pede.
+
+Pré-condição: BB-6 aprovado (a luta usa o gancho). Serve um personagem só; o agarrão foi feito para até quatro.
+
+1. Região 35 do quadro: batalha da Abominação. Assistir à cena de entrada.
+2. Lutar até ela tecer o casulo e subir. Usar o gancho nos pontos do mapa (o sino) e, quando ela brilhar, no próprio chefe.
+3. Deixar-se agarrar uma vez e apertar a tecla que aparecer na tela.
+4. Ganhar, recolher os itens e conversar em Berbhe para fechar a missão paralela.
+
+- [ ] A raid aparece no quadro com nome, imagem e retrato; o mapa carrega e a cena toca.
+- [ ] O chefe tem modelo, golpes, sons e dano.
+- [ ] No casulo, um medidor aparece acima da vida do chefe e some quando o casulo quebra.
+- [ ] O gancho leva ao sino e também até o chefe; pendurada, a personagem fica presa nele e consegue bater.
+- [ ] Agarrado: a câmera se afasta, a dica de tecla aparece, e apertar a tecla solta.
+- [ ] Quem cai volta para a arena.
+- [ ] A missão termina quando ele morre; caem peças `Abomination` e materiais; os títulos avançam.
+
+Limite conhecido: sem música própria (o arquivo não está na nossa extração do NA).
+
+Relato: em que momento (cena, casulo, gancho, agarrão, fim), captura e a hora. Se o jogo cair, diga só o último momento visto.
+
+Resultado: pendente.

@@ -132,7 +132,7 @@ O que já existe no 1.69 e a corda usa: ligar a escala de movimento (S `1806be84
 |---|---|---|
 | `COND_LINKROPE_ACTIVATED`, `COND_LINKROPE_DIRECT_ACTIVATED` | `0x23`, `0x24`; escolha pela subarma em S `180259a60` ↔ `40830690`, C `180227be0` ↔ `38894fe0` | faltam |
 | `As_Cond_Subweapon_Use_Continue`, `_Cancel`, `As_Cond_Rope_Fire` | `0x96`, `0x97`, `0x98` | **faltam as três** (o documento 05 só citava a última) |
-| `AE_ROPEDASH_MOVE_SCALE` | `0x12e`; tratado em `CHeroesPlayer`, S `1806a3db0` ↔ `40560e10`: só liga ou desliga a escala | falta; `AE_SEQUENCE_MOVE_SCALE`, que liga e define o valor, já existe |
+| `AE_ROPEDASH_MOVE_SCALE` | `0x12e`; tratado em `CHeroesPlayer`, S `1806a3db0` ↔ `40560e10`: só liga ou desliga a escala | feito (HK6), id `0x133`; `AE_SEQUENCE_MOVE_SCALE`, que liga e define o valor, já existe |
 | `AE_ATTACH_ROPE`, `AE_REMOVE_ROPE` | `0x184`, `0x185`; tratados em `CBaseCombatCharacter`, S `18045ad10` ↔ `400fb180` | faltam |
 
 `AE_ATTACH_ROPE` **não é o gancho do jogador**: estica uma corda visual entre dois pontos do modelo de qualquer combatente, com nome, largura e material (padrão `cable/heroes_metalchain_01.vmt`). A função que cria a corda existe (S `180775be0` ↔ `40700a10`). A arma não depende dele.
@@ -174,7 +174,7 @@ Também no cliente: `C_HookAnchorProp` (C `180eea4e0`, sem campo) e os comandos 
 
 ## 4. Abominação (`npc_habitant`)
 
-**Servidor escrito (HK5):** `server-native/src/habitant.cpp`, `trigger_aggro.cpp` e `event_queue.cpp`, sobre a base comum `include/npc169.h` (monstro novo com agendas, tarefas e condições próprias, para reusar nos outros chefes). Ficaram de fora o tipo `0x6e` e a gravação em `+0x550` ao nascer, de sentido não provado.
+**Servidor (HK5) e cliente (HK6) escritos:** cliente em `client-native/src/habitant.cpp`, `minigame_panel.cpp`, `entity_camera.cpp`; servidor em `server-native/src/habitant.cpp`, `trigger_aggro.cpp` e `event_queue.cpp`, sobre a base comum `include/npc169.h` (monstro novo com agendas, tarefas e condições próprias, para reusar nos outros chefes). Ficaram de fora o tipo `0x6e` e a gravação em `+0x550` ao nascer, de sentido não provado.
 
 ### 4.1 Servidor: `CNPC_Habitant`
 

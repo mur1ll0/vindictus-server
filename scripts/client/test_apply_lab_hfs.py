@@ -338,14 +338,21 @@ class ApplyLabHfsTest(unittest.TestCase):
         self.assertEqual(set(lab.layer_fixes(('delia', 'miri'), ['file'])), set(lab.ORIGINAL_FIXES))
         self.assertEqual(list(lab.ORIGINAL_FIXES)[0], 'models/player/_anim/female/delia/pc_delia_town_motion.mdl')
         # the Eochaid's 1.69 files (N95) change with the stage content only
-        self.assertEqual(set(lab.STAGE_FIXES), {'scripts/npc_variations.txt', 'scaleform/storylinelist.gfx',
+        self.assertEqual(set(lab.STAGE_FIXES), {'scripts/npc_variations.txt', 'scaleform/storylinelist.gfx', lab.UI_ELEMENTS,
                                                 'models/monster/eochaid/_eochaid_attack_motion.txt',
                                                 'models/monster/eochaid/_eochaid_common_motion.txt',
                                                 'maps/3_19/3_19.bsp'})
         self.assertEqual(set(lab.layer_fixes(('delia', 'miri'), ['file'], stage=True)),
                          set(lab.ORIGINAL_FIXES) | set(lab.STAGE_FIXES))
         self.assertEqual(set(lab.layer_fixes(None, [], stage=True)), set(lab.STAGE_FIXES))
-        self.assertFalse(set(lab.STAGE_FIXES) & set(lab.layer_fixes(('delia', 'miri'), ['file'])))
+        # the Miri's dragon and the cocoon's gauge are declared in the same file: one fix after the other
+        self.assertEqual(set(lab.STAGE_FIXES) & set(lab.layer_fixes(('delia', 'miri'), ['file'])), {lab.UI_ELEMENTS})
+        xml = (b'<ElementList>\n<Element name="BossHPGauge" />\n<Element name="ShipHPGauge" />\n</ElementList>\n<PreloadList>\n</PreloadList>\n'
+               b'<MoveableDialogs>\n</MoveableDialogs>\n')
+        out = lab.layer_fixes(('miri',), ['file'], stage=True)[lab.UI_ELEMENTS](xml, None).decode()
+        for name, times in (('MiriSkillDialog', 3), ('CocoonGauge', 2)):
+            self.assertEqual(out.count(f'"{name}"') + out.count(f'>{name}<'), times)
+        self.assertIn('BossCocoonGauge.gfx', out)
         root = self.assets / 'classes/miri'
         (root / 'merge/scripts').mkdir(parents=True)
         na = COSTUME.replace(b'"hair"', b'"miri"\r\n{\r\n\t"default"\t"11"\r\n}\r\n"hair"').replace(

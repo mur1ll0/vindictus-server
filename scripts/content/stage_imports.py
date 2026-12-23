@@ -69,7 +69,9 @@ KEYS = {
     'MonsterInfo': ('Identifier', 'Class', 'Variation', 'Difficulty'),
     'ItemClassInfo': ('ItemClass',),
     'EquipItemInfo': ('ItemClass',),
-    'TitleInfo': ('ID',),  # the titles a storyline gives (content `titles`)
+    'TitleInfo': ('ID',),  # the titles a storyline gives or a battle earns (content `titles`)
+    'TitleGoalInfo': ('ID',),
+    'TitleStatInfo': ('TitleID', 'Stat'),
 }
 ITEM_TABLES = ('ItemClassInfo', 'EquipItemInfo')
 # Craft rows of a content's items (N95-6b): Combine Craft (the item and its parts), the craft-shop recipes
@@ -98,11 +100,11 @@ KEYS.update(SET_KEYS)
 # stack. Written for the imported parts from the 1.69 part named by the content's `part_mold` (variable_stat_rows).
 KEYS['VariableStatInfo'] = ('ItemClass',)
 # Tables whose rows a laboratory layer may already have (class imports): presence is read through the views.
-LAYERED_TABLES = ITEM_TABLES + tuple(CRAFT_KEYS) + tuple(SET_KEYS) + ('VariableStatInfo', 'TitleInfo')
+LAYERED_TABLES = ITEM_TABLES + tuple(CRAFT_KEYS) + tuple(SET_KEYS) + ('VariableStatInfo', 'TitleInfo', 'TitleGoalInfo', 'TitleStatInfo')
 # 1.69 column -> NA column, where the two name the same value differently.
 RENAMED = {'CombineCraftInfo': {f'PartsGroupIcon{i}': f'PartsBaseItemClass{i}' for i in range(1, 6)}}
 # Columns numbered by the target at conversion (the NA numbers collide with the 1.69's).
-NUMBERED = {'CombineCraftPartsInfo': 'ID'}
+NUMBERED = {'CombineCraftPartsInfo': 'ID', 'TitleStatInfo': 'ID'}
 # NA ClassRestriction words -> laboratory class bits (the 10 classes of the 1.69, Delia 10, Miri 11).
 LAB_CLASSES = ('lethita', 'fiona', 'evy', 'kalok', 'kay', 'vella', 'hurk', 'lynn', 'arisha', 'hagie', 'delia', 'miri')
 CLASS_WORDS = {name: 1 << i for i, name in enumerate(LAB_CLASSES)}
@@ -343,6 +345,9 @@ def select(na: sqlite3.Connection, base: sqlite3.Connection, content: dict, era_
         out['TitleInfo'] = (cols, cursor.fetchall())
         if len(out['TitleInfo'][1]) != len(content['titles']):
             raise StageImportError(f'{content["slug"]}: the NA lacks some of its titles')
+        for table in ('TitleGoalInfo', 'TitleStatInfo'):  # what earns the title and what it gives; a story's has neither
+            cursor = na.execute(f'SELECT * FROM {table} WHERE TitleID IN ({",".join("?" * len(content["titles"]))}) ORDER BY ID', content['titles'])
+            out[table] = ([c[0] for c in cursor.description], cursor.fetchall())
     if content.get('items'):
         # Items of the content the laboratory classes can use, in a category the 1.69 knows (or one the content
         # maps to a 1.69 category, `category_map`).

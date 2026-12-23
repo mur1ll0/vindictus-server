@@ -68,10 +68,12 @@ CONTENTS = {
                                    'fixes': {eochaid_fixes.MAP_HARD: eochaid_fixes.supply_map}},
     # Abomination gear only (N95-6b, 2026-12-21): its weapons and shields (`*_s3_ep6` models) and its plate, cloth
     # armour and outfits (models/armor/eochaid, the NA's name for the S3 chapter 2 armour).
-    # N95-8c, HK3 (2026-12-23): the eight battles of the caves and their maps; the 3_21, of the raid, waits for the
-    # Abomination (docs/future/na-content/05-recursos-nativos.md).
-    's3-ep6-berbhe-abominacao': {'keywords': (), 'maps': ('3_20?', '3_20?_*'),
-                                 'needles': ('s3_ep6', 'kobold3', 'goblin3', 'ogre2', 'morbus_rock', 'morbus_attack_punch_rock',
+    # N95-8c, HK3 (2026-12-23): the eight battles of the caves and their maps. HK6: the raid (3_21), its scene, the
+    # gauge of the cocoon and the key hint our C++ draws (client-native/src/habitant.cpp, minigame_panel.cpp).
+    's3-ep6-berbhe-abominacao': {'keywords': (), 'maps': ('3_20?', '3_20?_*', '3_21'),
+                                 'files': ('maps/vcd/s3_ch2_ep6_habitant_start.vcd', 'scaleform/bosscocoongauge.gfx',
+                                           'scaleform/bosscocoongauge_i7.dds', 'materials/vgui/s3ep5_ui.vmt', 'materials/vgui/s3ep5_ui.vtf'),
+                                 'needles': ('s3_ep6', 'habitant', 'kobold3', 'goblin3', 'ogre2', 'morbus_rock', 'morbus_attack_punch_rock',
                                              'morbus_attack_rolling', 'morbus_attack_spin_rock', 'morbus_attack_jumping', 'morbus_attack_2combo_rock'),
                                  'globs': ('models/weapon/_monster/hammer/hammer_kobold3_*',
                                            'models/weapon/*_s3_ep6*', 'materials/models/weapon/*_s3_ep6*',
@@ -79,7 +81,7 @@ CONTENTS = {
                                  'scripts': tuple(f'scripts/weapon_{w}.txt' for w in WEAPON_SCRIPTS) + ('scripts/shields.txt',
                                                                                                       'scripts/player_costume.txt'),
                                  'script_needles': {'scripts/player_costume.txt': ('models/armor/eochaid/',)},
-                                 'text': ('habitant', 's3ep6_mountain', 's3_ep6', 'quest_set_35', 'quest_set_level_35')},
+                                 'text': ('habitant', 'pestis_minigame', 's3ep6_mountain', 's3_ep6', 'quest_set_35', 'quest_set_level_35')},
     's3-ep7-donegal-dullahan': {'keywords': ('dullahan', 'deathfreeze', 's3_chapter2_ep3', 's3_ch2_ep3'),
                                 'maps': ('3_22?', '3_22?_*', '3_22h_mboss', '3_23', '3_23_ending'),
                                 # icepillar: the pillars Duvanak summons (N95-7)
@@ -225,8 +227,8 @@ def town_maps_as_169(data: bytes, staged: set[str]) -> bytes:
 
 EVENT_BLOCK = re.compile(rb'^[ \t]*"[^"\r\n]*"[ \t]*\r?\n[ \t]*\{[^{}]*?"event"[ \t]+"(AE_[A-Z0-9_]+)[^{}]*?\}[ \t]*(?:\r?\n|$)', re.M)
 EVENT_COMMENT = re.compile(rb'^[ \t]*//[^\r\n]*__AEE__[^\r\n]*"(AE_[A-Z0-9_]+)[^\r\n]*(?:\r?\n|$)', re.M)
-OUR_EVENTS = Path(__file__).resolve().parents[2] / 'client-native/include/anim_events.h'
-OUR_EVENT = re.compile(rb'\{"(AE_[A-Z0-9_]+)"')
+OUR_EVENTS = (ROOT / 'client-native/include/anim_events.h', *sorted((ROOT / 'server-native/src').glob('*.cpp')))
+OUR_EVENT = re.compile(rb'\{"(AE_[A-Z0-9_]+)"')  # both DLLs, and the ones of a monster of ours
 AE_NAME = re.compile(rb'(AE_[A-Z0-9_]{2,64})\x00')
 LUMP_TEXDATA_STRINGS = 43
 LUMP_GAME = 35
@@ -242,7 +244,7 @@ class StageError(ValueError):
 
 def known_events(bins: list[Path]) -> set[str]:
     """`AE_*` names the 1.69 DLLs carry (the event tables of client.dll and server.dll) and the ones our C++ adds."""
-    out = {m.group(1).decode() for m in OUR_EVENT.finditer(OUR_EVENTS.read_bytes())}
+    out = {m.group(1).decode() for source in OUR_EVENTS for m in OUR_EVENT.finditer(source.read_bytes())}
     for path in bins:
         if path.is_file():
             out |= {m.group(1).decode() for m in AE_NAME.finditer(path.read_bytes())}

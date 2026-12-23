@@ -1,5 +1,6 @@
 // CWeaponLinkrope of the NA server (180d3c7a0 to 180d3ea50) on the CWeaponHookshot of the 1.69.
 #include "../include/linkrope.h"
+#include "../include/habitant.h"
 #include "../../client-native/include/rope_conditions.h"
 
 namespace {
@@ -28,7 +29,7 @@ SERVER_DATA(40f72cd4, SendTable);     // Network table
 SERVER_DATA(40c16164, const char);    // Class of the projectile
 constexpr unsigned STATE = 0x814, HOLDING = 0x818, USAGE = 0x81c, CONSTRAINT = 0x820, PROJECTILE = 0x8d4, MODEL = 0x8d8, PROP = 0x8dc, AMMO_TYPE = 0x724;
 constexpr int OWNER = 442, FRAME = 293, READY = 451, EVENT = 466, HELD = 481, RANGE = 482, SPEED = 483, THROW = 484, DROP = 486, HIT = 490, DRAW_ROPE = 492, PREPARE = 496, PRIMARY_AMMO = 409;
-constexpr int THROWN = 4, HOOKED = 3, RETURNING = 5, ON_ANCHOR = 5;
+constexpr int THROWN = 4, HOOKED = 3, RETURNING = 5, ON_ANCHOR = 5, ON_MONSTER = 0;
 
 // Entities and players
 SERVER(4010cb60, void, __fastcall, (void* entity, void*, int type, int collide));
@@ -43,6 +44,8 @@ SERVER(400cfce0, bool, __fastcall, (void* entity, void*, int attachment, Vector*
 SERVER(40539060, int, __fastcall, (void* player, void*));                       // Class of the character
 SERVER(40537ed0, int, __fastcall, (void* player, void*));                       // Number of the player in the battle
 SERVER(4035faa0, void, __cdecl, (int player, const char* what));                // Tells the mission something was done
+SERVER(4054ff70, void, __fastcall, (void* player, void*, Vector place));         // The same, as a place
+SERVER(4086d450, int, __fastcall, (void* weapon, void*));                       // The projectile stays on the monster it hit
 SERVER(405551e0, void, __fastcall, (void* player, void*, void* target));        // Where the movement goes to
 SERVER(405398b0, void, __fastcall, (void* player, void*, Vector* position));
 SERVER(40532480, void, __fastcall, (void* player, void*, float x, float y, float z));  // Puts the player there
@@ -124,7 +127,7 @@ struct Variable {  // ConVar: its value is in the parent, which is itself or the
     void add(const char* name, const char* value, int flags) { server_408bc4e0(this, nullptr, name, value, flags); }
     operator float() { return field<float>(field<void*>(raw, 0x18), 0x28); }
 };
-Variable air_speed, continue_scale, moving_length, moving_speed_z, height_limit;
+Variable air_speed, continue_scale, moving_length, moving_speed_z, height_limit, dash_length;
 struct Command { unsigned char raw[0x40]; } commands[6];
 
 Table<502> table;
@@ -154,12 +157,6 @@ Anchor* anchor_of(unsigned handle) {
 bool sequence_is(void* player, Weapon* weapon) {
     if (weapon->fire_sequence == -1) weapon->fire_sequence = server_400d3430(player, nullptr, "chain_move_begin_b");
     return weapon->fire_sequence == field<int>(player, SEQUENCE);
-}
-
-Vector forward_of(void* player) {
-    Vector forward;
-    server_408ef790(ask<const Vector*>(player, ANGLES), &forward);
-    return forward;
 }
 
 void turn_to(void* player, Vector target) {  // NA CHeroesPlayer virtual 678
@@ -340,8 +337,20 @@ void hold_anchor(Weapon* weapon, void* player, Anchor* anchor) {
     else pull_begins(weapon, player, anchor, end);
 }
 
+// The rope took hold of a monster: the animation of the pull goes to it, and the monster takes the player.
+void hold_monster(Weapon* weapon, void* player, void* monster) {
+    server_4086d450(weapon, nullptr);
+    server_4010cb60(player, nullptr, FLY, 0);
+    server_40234710(player, nullptr, nullptr);
+    set_moving(player, true);
+    turn_to(player, origin(monster));
+    if (void* state = server_405380a0(player, nullptr)) server_407ef540(state, nullptr, "RopeDashToTarget", 0, false);
+}
+
 void __fastcall on_held(Weapon* weapon, void*, int holding) {  // NA virtual 542
     void* player = owner_of(weapon);
+    void* monster = holding == ON_MONSTER ? attached(weapon, MODEL) : nullptr;
+    if (monster && player) return hold_monster(weapon, player, monster);
     Anchor* anchor = anchor_of(field<unsigned>(weapon, PROP));
     if (holding == ON_ANCHOR && player && anchor) hold_anchor(weapon, player, anchor);
 }
@@ -358,6 +367,13 @@ void __fastcall throw_rope(Weapon* weapon, void*) {  // NA virtual 545
         if (void* direct = from_handle(weapon->target)) {
             set(weapon, &Weapon::direct, false);
             server_405551e0(player, nullptr, direct);
+            if (weapon->hold != NO_BONE && !anchor_of(weapon->target)) {
+                Vector at, turn;
+                server_400cfce0(direct, nullptr, weapon->hold, &at, &turn);
+                server_405525a0(player, nullptr, length(flat(at - origin(player))) / dash_length);
+                server_4054ff70(player, nullptr, at);
+                set_target_height(player, at.z);
+            }
         }
     server_405398b0(player, nullptr, &target);
     const Vector way = unit(target - from);
@@ -391,11 +407,14 @@ void __fastcall on_hit(Weapon* weapon, void*, void** hit) {  // NA virtual 551
     server_4086b340(weapon, nullptr, hit + 1);
     constexpr unsigned SOLID_FLAGS = 0x134, SOLID = 0x139, NOT_SOLID = 4, TRIGGER = 8, VOLUME = 0x20;
     if (!field<char>(entity, SOLID) || field<unsigned char>(entity, SOLID_FLAGS) & (NOT_SOLID | TRIGGER | VOLUME) || !attached(weapon, PROJECTILE)) return;
-    if (is_player(entity)) return;
+    if (is_player(entity)) return server_4086ca20(weapon, nullptr, RETURNING);
     server_4086ca20(weapon, nullptr, HOOKED);
     if (anchor_of(handle_of(entity))) {
         server_40865bb0(&field<unsigned>(weapon, PROP), nullptr, entity);
         server_4086c040(weapon, nullptr, ON_ANCHOR);
+    } else if (npc::ask<bool>(entity, npc::IS_NPC)) {
+        server_4086ae80(&field<unsigned>(weapon, MODEL), nullptr, entity);
+        server_4086c040(weapon, nullptr, ON_MONSTER);
     } else server_4086ca20(weapon, nullptr, RETURNING);
 }
 
@@ -427,6 +446,7 @@ void* __fastcall create(Factory*, void*, const char* name) {
     self->threshold = cosine(25 * DEGREE);
     self->target = self->next = NOBODY;
     self->fire_sequence = -1;
+    self->hold = NO_BONE;
     self->safe_point = {};
     return finish(self, name);
 }
@@ -488,6 +508,11 @@ bool contains(const char* text, const char* word) {
 namespace rope {
 
 Vector origin(void* entity) { return *ask<const Vector*>(entity, POSITION); }
+Vector forward_of(void* entity) {
+    Vector forward;
+    server_408ef790(ask<const Vector*>(entity, ANGLES), &forward);
+    return forward;
+}
 bool is_player(void* entity) { return ask<bool>(entity, IS_PLAYER); }
 unsigned handle_of(void* entity) { return *ask<const unsigned*>(entity, HANDLE); }
 bool animation_condition(void* player, int id) { return server_4081e200(player, nullptr, id); }
@@ -508,14 +533,14 @@ void command(void* player, const char* text) {
     method<void(__cdecl*)(void*, void*, const char*, ...)>(data_40d6ee50, CLIENT_COMMAND)(data_40d6ee50, field<void*>(player, EDICT), text);
 }
 
-void show_target(void* player, Anchor* anchor, int bone, bool now) {
+void show_target(void* player, void* target, int bone, bool now) {
     if (!player) return;
     if (shows_until_next && !now) {
         --shows_until_next;
         return;
     }
     char text[64] = "cc_clear_rope_hitbox_effect";
-    if (anchor) server_408b88c0(text, sizeof(text), "cc_show_rope_hitbox_effect %d %d\n", ask<int>(data_40d6ee50, ENTITY_INDEX, field<void*>(anchor, EDICT)), bone);
+    if (target) server_408b88c0(text, sizeof(text), "cc_show_rope_hitbox_effect %d %d\n", ask<int>(data_40d6ee50, ENTITY_INDEX, field<void*>(target, EDICT)), bone);
     command(player, text);
     shows_until_next = 5;
 }
@@ -548,6 +573,7 @@ void clear_target(Weapon* weapon) {
     weapon->continuing = weapon->has_safe_point = weapon->firing = false;
     weapon->max_distance = DEFAULT_DISTANCE;
     weapon->target = weapon->next = NOBODY;
+    weapon->hold = NO_BONE;
     server_4086ae80(&field<unsigned>(weapon, MODEL), nullptr, nullptr);
     server_40865bb0(&field<unsigned>(weapon, PROP), nullptr, nullptr);
     constexpr bool Weapon::*sent[] = {&Weapon::has_next_anchor, &Weapon::useable, &Weapon::direct, &Weapon::cancel_enable, &Weapon::aim_during};
@@ -694,6 +720,7 @@ SLOT(40a3cbfc, void, __cdecl, (void)) {
 
     air_speed.add("rope_air_speed", "2000", REPLICATED);
     continue_scale.add("rope_continue_move_scale", "0.1", 0);
+    dash_length.add("default_rope_dash_length", "550.0", 0);
     moving_length.add("default_rope_moving_length", "400.0", 0);
     moving_speed_z.add("rope_moving_z_velocity", "100", 0);
     height_limit.add("rope_destination_height_diff", "500", REPLICATED);

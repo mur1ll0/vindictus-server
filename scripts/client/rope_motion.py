@@ -2,7 +2,7 @@
 
 The NA keeps them in two places (docs of the analysis: .cache/verification/rope-words.md):
   - the 17 rope_* sequences in the battle motion of each class (IDST v45, 19-30 MB);
-  - chain_move_* and rope_dash in models/npc/s3_actor/pc_actor_motion_<body>.mdl (v44), the models that
+  - chain_move_*, rope_dash and hang_* in models/npc/s3_actor/pc_actor_motion_<body>.mdl (v44), the models that
     `cc_modify_motion_mdl_by_cutscene meer` adds to the player; the 1.69 has the same four files with 16
     sequences and the same command.
 cut() rebuilds a model with only the wanted sequences: same skeleton, attachments, hitboxes, IK chains,
@@ -30,7 +30,8 @@ ROPE_SEQUENCES = ('rope_aim_begin', 'rope_aim_begin_with_holding', 'rope_aim_dur
                   'rope_snatch_zacco', 'rope_snatch_zacco_raise', 'rope_throw_immediately', 'rope_walk_slack',
                   'rope_walk_taut', 'rope_withdraw')
 CHAIN_SEQUENCES = ('chain_move_begin', 'chain_move_during', 'chain_move_end', 'chain_move_cancle',
-                   'chain_move_begin_b', 'chain_move_during_b', 'chain_move_end_b', 'rope_dash')
+                   'chain_move_begin_b', 'chain_move_during_b', 'chain_move_end_b', 'rope_dash',
+                   'hang_idle', 'hang_attack')  # in the claws of the Abomination
 BODIES = {'lethita': 'male', 'fiona': 'female', 'evy': 'female', 'kalok': 'male', 'kay': 'male', 'vella': 'female',
           'hurk': 'male', 'lynn': 'female', 'arisha': 'female', 'hagie': 'male', 'delia': 'female'}
 ACTORS = ('base', 'female', 'hurk', 'kalok')

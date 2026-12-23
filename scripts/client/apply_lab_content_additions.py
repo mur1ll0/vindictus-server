@@ -523,6 +523,11 @@ CLASS_UI_ELEMENTS = (
     ('MiriSkillDialog', 'filename="MiriSkillDialog.gfx" align="Center" x="300" y="0" width="126" height="210"',
      'ShipHPGauge', 'background="MC_DragonEnergy.BG"'),
 )
+# The gauge of the Abomination's cocoon, which our C++ shows (client-native/src/habitant.cpp), above the life of the boss
+# as in the NA; it does not move.
+STAGE_UI_ELEMENTS = (
+    ('CocoonGauge', 'filename="BossCocoonGauge.gfx" align="Top" x="-1" y="105" width="-1" height="-1"', 'BossHPGauge', None),
+)
 UI_ELEMENTS = 'scaleform/uielements.xml'
 # Lists that hide an element when the game state changes, as the 1.69 does for ShipHPGauge (preloaded the
 # same way): the Miri's dragon stayed on the character select and with the next character, which never
@@ -544,9 +549,10 @@ def ui_elements_with_classes(data: bytes, elements=CLASS_UI_ELEMENTS) -> bytes |
             raise PreparationError(f'UIElements.xml has no {after} element or no <MoveableDialogs>.')
         line = f'    <Element name="{name}" {attributes} />'.encode() + newline
         out = out[:end + len(newline)] + line + out[end + len(newline):]
-        close = out.find(b'</MoveableDialogs>')
-        start = out.rfind(newline, 0, close) + len(newline)
-        out = out[:start] + f'    <Element name="{name}" {background} />'.encode() + newline + out[start:]
+        if background:
+            close = out.find(b'</MoveableDialogs>')
+            start = out.rfind(newline, 0, close) + len(newline)
+            out = out[:start] + f'    <Element name="{name}" {background} />'.encode() + newline + out[start:]
         for tag in (b'PreloadList',) + UI_HIDE_LISTS:
             close = out.find(b'</' + tag + b'>')
             if close >= 0:
@@ -655,6 +661,7 @@ STAGE_FIXES = {eochaid_fixes.VARIATIONS: lambda data, read: eochaid_fixes.variat
                eochaid_fixes.MOTION: lambda data, read: eochaid_fixes.motion(data),
                eochaid_fixes.COMMON_MOTION: lambda data, read: eochaid_fixes.common_motion(data),
                eochaid_fixes.MAP: lambda data, read: eochaid_fixes.supply_map(data),
+               UI_ELEMENTS: lambda data, read: ui_elements_with_classes(data, STAGE_UI_ELEMENTS),
                # Berbhe among the places of the story list, as in the NA's movie
                STORY_LIST: lambda data, read: gfx_patch.with_story_stage(data, 'Berbe', 'Morvan')}
 
@@ -667,7 +674,16 @@ def layer_fixes(classes: tuple[str, ...] | None, class_files: list, stage: bool 
     else:
         base = {**(DELIA_FIXES if 'delia' in classes else {}),
                 **(MIRI_FIXES if 'miri' in classes and class_files else {})}
-    return {**base, **STAGE_FIXES} if stage else base
+    if not stage:
+        return base
+
+    def both(first, second):  # Either may answer None: nothing to change.
+        def fix(data, read):
+            done = first(data, read)
+            then = second(data if done is None else done, read)
+            return done if then is None else then
+        return fix
+    return {**base, **{path: both(base[path], fix) if path in base else fix for path, fix in STAGE_FIXES.items()}}
 
 
 def fixed_packs(plain: bytes, client_copy: Path, fixes: dict = ORIGINAL_FIXES) -> dict[Path, dict[str, object]]:

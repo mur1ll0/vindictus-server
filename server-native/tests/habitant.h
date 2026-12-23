@@ -53,7 +53,7 @@ static int __fastcall some_schedule(void*, void*) { return 0x55; }
 
 static void* monster_found;
 static const char* class_asked = "";
-static void* __fastcall the_monster(void*, void*, void*, const char* name) { return class_asked = name, monster_found; }
+static void* __fastcall the_monster(void*, void*, void* after, const char* name) { return class_asked = name, after ? nullptr : monster_found; }
 static int freed;
 static void __fastcall count_freed(void*, void*, void*) { ++freed; }
 
@@ -63,6 +63,59 @@ static void run_command(const char* name) {
     for (Command* c = *at<Command**>(0x40f7b024); c; c = c->next)
         if (c->name && !std::strcmp(c->name, name)) ++run, reinterpret_cast<void(__cdecl*)()>(reinterpret_cast<void**>(c)[6])();
     check(run == 1, name);
+}
+
+static int __fastcall attachment_of(void*, void*, const char* name) {
+    return !std::strcmp(name, "chest") ? 1 : !std::strcmp(name, "Attachment_Hang_01") ? 4 : !std::strcmp(name, "Attachment_Hang_03") ? 6 : !std::strncmp(name, "anim_", 5) ? 9 : -1;
+}
+static bool __fastcall attachment_at(void*, void*, int which, Vec* at, Vec* angles) {
+    *at = which == 9 ? position_of(the_player, nullptr)[0] : which == 4 ? Vec{1100, 0, 820} : which == 6 ? Vec{2100, 0, 820} : Vec{1500, 0, 800};
+    return *angles = {}, true;
+}
+static int stuck;
+static int __fastcall stick(void*, void*) { return ++stuck; }
+
+// The rope takes the player to the Abomination while it hangs from the bell.
+template <typename Event>
+static void rope_to_monster(unsigned char* boss, Event event) {
+    unsigned char *weapon = create("weapon_linkrope"), *trigger = create("trigger_usable_hook");
+    auto* player = static_cast<unsigned char*>(the_player);
+    ours(weapon, 442, reinterpret_cast<void*>(owner)), ours(weapon, 486, reinterpret_cast<void*>(nothing)), ours(weapon, 492, reinterpret_cast<void*>(nothing)), ours(weapon, 496, reinterpret_cast<void*>(nothing));
+    place(weapon, 21, {});
+    *reinterpret_cast<unsigned*>(player + 0xa24) = *reinterpret_cast<unsigned*>(weapon + 0x358);
+    ours(boss, 171, reinterpret_cast<void*>(position_of)), ours(boss, 99, reinterpret_cast<void*>(is_the_player));
+    answer(0x400d44a0, reinterpret_cast<void*>(attachment_of)), answer(0x400cfce0, reinterpret_cast<void*>(attachment_at)), answer(0x4086d450, reinterpret_cast<void*>(stick));
+    key(trigger, "max_rope_distance", "1500"), key(trigger, "direct", "1"), key(trigger, "cancel_enable", "1"), key(trigger, "target_class", "npc_habitant");
+    auto enter = [&] { for (int i = 0; i < 6; ++i) method<void(__fastcall*)(void*, void*, void*)>(trigger, 259)(trigger, nullptr, player); };
+    bool* flags = reinterpret_cast<bool*>(weapon + 0x8e4);
+    for (auto& known : places) if (known.entity == player) known.at = {0, 0, 790};
+    player_angles = {};
+    enter();
+    check(!flags[1] && !std::strcmp(told, "cc_clear_rope_hitbox_effect"), "the monster can not be the target yet");
+    event("AE_NPC_ROPE_TARGET_STATE", "1"), enter();
+    check(flags[1] && flags[2] && flags[3] && std::strstr(told, " 19") && std::strstr(told, "cc_show"), "the nearest place to hold is the target");
+    method<void(__fastcall*)(void*, void*)>(weapon, 484)(weapon, nullptr);
+    std::printf("rope to the monster at %.0f %.0f %.0f, scale %.2f, height %.0f\n", thrown.x, thrown.y, thrown.z, *reinterpret_cast<float*>(player + 0x3a34), value_sent("m_ropeTargetHeight"));
+    check(thrown.x > 1990 && thrown.z > 0 && near_to(*reinterpret_cast<float*>(player + 0x3a34), 2) && value_sent("m_ropeTargetHeight") == 820 && !flags[3], "the rope goes there");
+
+    unsigned char monster_flags[2] = {boss[0x134], boss[0x139]};
+    boss[0x134] = 0, boss[0x139] = 1;
+    float hit[40] = {};
+    *reinterpret_cast<void**>(hit) = boss;
+    answer(0x4086b340, reinterpret_cast<void*>(nothing_4));
+    *reinterpret_cast<int*>(weapon + 0x818) = -1;  // Holds nothing, as after every throw.
+    method<void(__fastcall*)(void*, void*, void*)>(weapon, 490)(weapon, nullptr, hit);
+    boss[0x134] = monster_flags[0], boss[0x139] = monster_flags[1];
+    check(stuck == 1 && !std::strcmp(action, "RopeDashToTarget") && value_sent("m_isRopeMoving") == 1, "the rope holds it and pulls");
+
+    auto scale = [&](const char* options) {
+        const struct { int id; const char* options; } said = {0x133, options};
+        at<int(__fastcall*)(void*, void*, const void*)>(0x40560e10)(player, nullptr, &said);
+        return player[0x3a31];
+    };
+    check(scale("1") == 1 && scale("0") == 0, "only part of the movement is stretched");
+    event("AE_NPC_ROPE_TARGET_STATE", "0"), enter();
+    check(!flags[1], "until the monster moves again");
 }
 
 static void abomination() {
@@ -183,6 +236,8 @@ static void abomination() {
         method<void(__fastcall*)(void*, void*, void*)>(trigger, npc::TOUCH)(trigger, nullptr, the_player);
         check(*reinterpret_cast<float*>(raw + npc::FORCED_UNTIL) == 125 && *reinterpret_cast<unsigned*>(raw + npc::FORCED_TARGET) != 0xffffffff && !std::strcmp(class_asked, "npc_habitant"), "the trigger gives the target");
     }
+
+    rope_to_monster(raw, event);
 
     // Outputs still waiting are forgotten.
     auto* pool = static_cast<unsigned char*>(std::calloc(3, 0x38));

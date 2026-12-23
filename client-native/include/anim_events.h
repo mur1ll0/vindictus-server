@@ -12,6 +12,7 @@ enum Id : int {
     WEAPON_ENABLE_ATTACK_POINTS = 0x130,
     WEAPON_DISABLE_ATTACK_POINTS,
     WEAPON_PLAY_SEQUENCE,
+    ROPEDASH_MOVE_SCALE,
 };
 
 struct Entry { const char* name; int id; unsigned kind; };
@@ -19,6 +20,7 @@ constexpr Entry EVENTS[] = {
     {"AE_WEAPON_ENABLE_ATTACK_POINTS", WEAPON_ENABLE_ATTACK_POINTS, WEAPON},
     {"AE_WEAPON_DISABLE_ATTACK_POINTS", WEAPON_DISABLE_ATTACK_POINTS, WEAPON},
     {"AE_WEAPON_PLAY_SEQUENCE", WEAPON_PLAY_SEQUENCE, WEAPON},
+    {"AE_ROPEDASH_MOVE_SCALE", ROPEDASH_MOVE_SCALE, SERVER_SIDE},
 };
 
 struct Event { int id; const char* options; };  // Start of animevent_t

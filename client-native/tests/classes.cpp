@@ -181,6 +181,8 @@ static int rope(unsigned char* dll, const Class* found) {
     return wrong;
 }
 
+#include "habitant.h"
+
 int main(int argc, char** argv) {
     if (argc != 3) return 2;
     SetUnhandledExceptionFilter(report);
@@ -202,6 +204,7 @@ int main(int argc, char** argv) {
     wrong += anim_events::check(dll - 0x38000000, 0x380c0860, 0x38d3e140, 0x3881f820, 0x698 / 4);
     image = dll;
     wrong += rope(dll, weapon);
+    wrong += habitant(dll);
     std::printf("%d network classes, %d wrong\n", classes, wrong);
     return wrong != 0;
 }
