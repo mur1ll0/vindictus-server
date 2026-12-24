@@ -49,6 +49,10 @@ ROPE_LINE = re.compile(rb'AE_ACTIVATE_STATE_CHANGE_CONDITION\s+Rope\w|AE_(?:DE)?
 ROPE_INCLUDE = re.compile(rb'common(?:motion|_state)_rope\.txt', re.I)
 # Blocks whose blocks hold the lines: the shared line groups of an event script, the root of an action state file.
 CONTAINERS = ('$ref_group$', 'playeractionstate')
+# Fiona holds the kick key for her shield: a player who may only kick (Arcana, EP8) kicks from there too. No rope either:
+# this content is the one that replaces her action states. Her NA _ex file does not have it; the 1.69 plays with both.
+ONLY_KICK, KICK_STATE = b'"As_Cond_Only_Kick"', ('playeractionstate', 'shadowstate', 'shieldmoving')
+FIONA_STATES = 'scripts/actionstate/player_action_state_fiona{}.txt'
 
 
 class RopeError(ValueError):
@@ -138,6 +142,26 @@ def with_rope_lines(base: bytes, source: bytes) -> tuple[bytes, list[str], list[
     return bytes(out), changed, absent
 
 
+def with_only_kick(base: bytes, source: bytes) -> bytes:
+    """base with the way out of Fiona's shield state that asks ONLY_KICK, after the ones it has."""
+    def ways(text: bytes) -> list[kv_merge.Node]:
+        node = kv_merge.parse(text)
+        for key in KICK_STATE:
+            node = next((c for c in node.children if c.block and c.key.lower() == key), None)
+            if node is None:
+                raise RopeError(f'No {key} block for the kick condition.')
+        return [c for c in node.children if c.block and c.key.lower() == 'success_condition']
+
+    new = [source[kv_merge._line_start(source, c.start):c.end] for c in ways(source) if ONLY_KICK in source[c.start:c.end]]
+    have = ways(base)
+    if len(new) != 1 or not have:
+        raise RopeError(f'{len(new)} kick conditions in the NA script, {len(have)} ways out in the 1.69 one.')
+    if any(ONLY_KICK in base[c.start:c.end] for c in have):
+        return base
+    at = base.index(b'\n', have[-1].end) + 1
+    return base[:at] + new[0] + b'\r\n' + base[at:]
+
+
 def blocks_only(source: bytes, names: tuple[str, ...]) -> bytes:
     """The top-level blocks `names` of an NA script, in their order there, as a script of their own."""
     root = kv_merge.parse(source)
@@ -219,6 +243,8 @@ class Stage:
     def text(self, path: str, base: Path, source: str):
         original = base.read_bytes()
         data, _changed, absent = with_rope_lines(original, self.na(source))
+        if path in (FIONA_STATES.format(''), FIONA_STATES.format('_ex')):
+            data = with_only_kick(data, self.na(FIONA_STATES.format('')))
         if not only_adds(original, data):
             raise RopeError(f'{path}: a 1.69 line would be lost.')
         if absent:

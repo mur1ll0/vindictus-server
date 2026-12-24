@@ -104,6 +104,8 @@ struct RawStoryLine {
     tree: Option<Value>,
     #[serde(default)]
     form: Option<String>,
+    #[serde(default)]
+    after: Option<String>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -226,6 +228,12 @@ impl Profile {
         };
         if !export.defaults.iter().all(|d| known(&d.form))
             || !export.storylines.iter().all(|s| known(&s.form))
+            || !export.storylines.iter().all(|s| {
+                s.after.as_ref().is_none_or(|a| {
+                    *a != s.info.story_line_id
+                        && export.storylines.iter().any(|o| o.info.story_line_id == *a)
+                })
+            })
         {
             return Err(fail());
         }
@@ -268,6 +276,7 @@ impl Profile {
                     episode: r.episode.clone(),
                     feature: r.feature.clone(),
                     form: s.form.clone(),
+                    after: s.after.clone(),
                 },
                 s.tree.as_ref().map(|t| element(t, 0)).transpose()?,
             ));

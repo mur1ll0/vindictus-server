@@ -1,3 +1,4 @@
+import shutil
 import sqlite3
 import tempfile
 import unittest
@@ -465,6 +466,19 @@ class CraftTest(unittest.TestCase):
         self.assertEqual((rows['CombineCraftInfo'], rows['RecipeMaterialInfo'], rows['ManufactureRecipeInfo'],
                           rows['ManufactureMaterialInfo'], rows['CraftShopInfo']), (1, 3, 1, 2, 1))
 
+    def test_two_contents_that_bring_the_same_row_give_it_once(self):
+        path = Path(self.result['path'])
+        rows = si.imported_rows(craft_base(), [path, path], CRAFT_SPEC)
+        self.assertEqual(rows['EquipItemInfo'], self.rows['EquipItemInfo'])
+        self.assertEqual(rows['RecipeMaterialInfo'], self.rows['RecipeMaterialInfo'])
+
+    def test_a_recipe_may_ask_for_an_item_another_content_brings(self):
+        only = {**CRAFT_SPEC['contents'][0], 'items': '^greatsword_dullahan$'}
+        for uses, rows in ((None, 0), ('^combine_wpart1_lv95_dullahan_5_1$', 3)):
+            spec = {**CRAFT_SPEC, 'contents': [{**only, 'uses': uses} if uses else only]}
+            result = si.build('craft-test', spec, self.dir / 'na.db3', self.dir / 'base.db3', self.dir / f'uses{rows}')
+            self.assertEqual((result['rows']['RecipeMaterialInfo'], result['rows']['ItemClassInfo']), (rows, 1))
+
     def test_a_combine_craft_item_leaves_its_stats_to_the_parts_and_takes_the_counterpart_weight(self):
         rows = {r[0]: r for r in self.rows['EquipItemInfo']}
         # the greatsword has a Combine Craft row: no stats nor refining type of its own, the Lugh greatsword's weight
@@ -519,7 +533,12 @@ class CraftTest(unittest.TestCase):
         self.assertEqual(items['greatsword_dullahan'][3:6], (64, 'skill_hurk_greatsword_mastery', 11))
 
     def test_a_second_content_continues_the_numbers(self):
-        twice = si.imported_rows(craft_base(), [Path(self.result['path'])] * 2, CRAFT_SPEC)
+        other = self.dir / 'other.db3'
+        shutil.copy(self.result['path'], other)
+        with closing(sqlite3.connect(other)) as db, db:
+            db.execute("UPDATE CombineCraftPartsInfo SET ItemClass=ItemClass || '_b'")
+            db.execute("UPDATE CraftShopInfo SET RecipeID=RecipeID || '_b'")
+        twice = si.imported_rows(craft_base(), [Path(self.result['path']), other], CRAFT_SPEC)
         self.assertEqual([r[0] for r in twice['CombineCraftPartsInfo']], [206, 207])
         self.assertEqual([r[1] for r in twice['CraftShopInfo']], [167, 168])
 

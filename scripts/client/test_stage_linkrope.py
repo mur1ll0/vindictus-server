@@ -58,6 +58,23 @@ class RopeLineTests(unittest.TestCase):
             s.with_rope_lines(script(b'a', script(b'b', script(b'c', LAST))), script(b'a', script(b'b', script(b'c', ROPE))))
 
 
+class OnlyKickTests(unittest.TestCase):
+    @staticmethod
+    def states(*ways: bytes) -> bytes:
+        return script(b'PlayerActionState', script(b'ShadowState', script(
+            b'ShieldMoving', *(script(b'success_condition', w) for w in ways), script(b'OnBegin', LAST))))
+
+    def test_the_kick_condition_goes_after_the_ways_out_the_169_has(self):
+        broken, key = (b'"next_state"\t"%s"\r\n' % n for n in (b'ShieldMoveAttackBegin', b'Kick'))
+        only = script(b'required_action_state_conds', b'"condition"\t"As_Cond_Only_Kick"\r\n') + key
+        base = self.states(broken, key)
+        out = s.with_only_kick(base, self.states(broken, key, key, only))
+        self.assertEqual(out, self.states(broken, key, only))
+        self.assertEqual(s.with_only_kick(out, self.states(only)), out)
+        with self.assertRaises(s.RopeError):
+            s.with_only_kick(base, self.states(broken))
+
+
 class SharedScriptTests(unittest.TestCase):
     def test_the_group_keeps_the_chain_and_its_events_only(self):
         names = [b'ladder_idle', *(n.encode() for n in s.GROUP_SEQUENCES)]

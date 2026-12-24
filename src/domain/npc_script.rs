@@ -795,6 +795,9 @@ pub struct StoryLineInfo {
     pub feature: Option<String>,
     /// RPStatus of the NA: the form the character plays it in; `None` is the character's own.
     pub form: Option<String>,
+    /// The storyline this one goes on from, published after characters had completed that one:
+    /// the login opens it to them (ours; a completed storyline starts nothing any more).
+    pub after: Option<String>,
 }
 impl StoryLineInfo {
     /// StoryContents.IsAllowedTo: (1 << class) & ClassRestriction.
@@ -1187,6 +1190,19 @@ impl NpcScripts {
             })
             .collect()
     }
+    /// The storylines that go on from one the character completed (`StoryLineInfo::after`).
+    fn continuations<'a>(
+        &'a self,
+        progress: &'a [Progress],
+    ) -> impl Iterator<Item = &'a StoryLine> {
+        self.story_lines.iter().filter(|l| {
+            l.info.after.as_deref().is_some_and(|done| {
+                progress
+                    .iter()
+                    .any(|p| p.story_line == done && p.phase.is_none())
+            })
+        })
+    }
 }
 
 /// StoryProgress row of a character, in Entry.StoryProgress order.
@@ -1350,7 +1366,8 @@ impl NpcScripts {
     }
     /// StoryEntity login: storylines OpenStoryLine would add (allowed class, not yet in
     /// progress), with the initial phase and status. A storyline without phases makes
-    /// the source throw on InitialPhase.PhaseID.
+    /// the source throw on InitialPhase.PhaseID. Then the continuations of what the character
+    /// completed before they were published.
     pub fn login_openings(
         &self,
         progress: &[Progress],
@@ -1358,7 +1375,11 @@ impl NpcScripts {
         class: i32,
     ) -> Result<Vec<Progress>, ScriptError> {
         let mut opened: Vec<Progress> = Vec::new();
-        for line in self.auto_give_for_login(level) {
+        for line in self
+            .auto_give_for_login(level)
+            .into_iter()
+            .chain(self.continuations(progress))
+        {
             if !line.info.is_allowed_to(class)
                 || progress
                     .iter()

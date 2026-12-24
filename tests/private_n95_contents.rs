@@ -59,6 +59,41 @@ fn private_export_has_the_dullahan_raid_and_the_free_battles() {
     assert!(mission.builder("quest_s3_ep7_saw_free_battle").is_some());
 }
 
+/// The raids of EP8 and the battle of its extra episode (stage_additions.json, N95-9): the boss, the six monsters
+/// Aes Sidhe calls and his thirteen makers.
+#[test]
+#[ignore = "requires the private export .cache/private-content/npc-scripts.json"]
+fn private_export_has_the_battles_of_episode_8() {
+    let p = profile();
+    let mission = p.mission.as_ref().unwrap();
+    for quest in [
+        "quest_s3_ep8_aessidhe",
+        "quest_s3_ep8_extra_arcana",
+        "quest_s3_ep8_ex_story01",
+    ] {
+        assert!(mission.builder(quest).is_some(), "{quest}");
+        mission
+            .check_supported(quest, 1)
+            .unwrap_or_else(|e| panic!("{quest}: {e:?}"));
+    }
+    for (template, identifier) in [
+        ("npc_aessidhe general", 1040),
+        ("npc_arcana general", 1063),
+        ("npc_creta ice_boss", 984),
+        ("npc_aessidhe_summon young_braha", 1054),
+        ("npc_aessidhe_summon old_braha", 1055),
+        ("npc_aessidhe_summon kraken", 1056),
+        ("npc_aessidhe_summon aessidhe_big", 1057),
+        ("npc_aessidhe_summon young_braha_1", 1060),
+        ("npc_aessidhe_summon old_braha_1", 1061),
+    ] {
+        assert!(has_template(mission.entities(), template), "{template}");
+        let info = mission.monster_info(template, 1).unwrap();
+        assert_eq!(info.identifier, identifier, "{template}");
+        assert!(info.hp1 > 0, "{template}");
+    }
+}
+
 /// The battles of EP4, EP5 and EP6 whose rooms are ours (stage_additions.json, N95-8a to 8c).
 #[test]
 #[ignore = "requires the private export .cache/private-content/npc-scripts.json"]

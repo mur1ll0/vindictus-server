@@ -219,3 +219,17 @@ O NA só traz a lista de itens por dificuldade, sem pesos. As tabelas de peso (`
 - Os pesos de drop, a sequência de setores e os spawns são reconstrução, não cópia: o NA não os publica no cliente.
 - `Feature` das linhas do NA usa nomes que o 1.69 não conhece (`S4EP4`, `EqualQuest`…); a conversão precisa escolher a linha da época do conteúdo.
 - Fases de raid dependem do multijogador (B5) para o grupo; solo já funciona pelo caminho do B2.
+
+## 12. O que foi preparado (24/12/2026)
+
+Conteúdo `s3-ep8-aes-sidhe`; nada foi jogado no cliente. Roteiro: N95-9b, N95-9d e N95-9e.
+
+- **Do NA:** fase, objetivos, EXP, atributos do chefe e das seis invocações (HP pela proporção do Lugh: 5.462.185 no chefe), pontos de nascimento do mapa `3_24`, títulos 421145–421148, a essência `sealed_power_s3ep8` e os dois anéis de nível 90 feitos na Bryn. O NA não tem arma, armadura nem conjunto próprios deste chefe.
+- **Invocações:** treze `npc_template_maker` no setor 18100, `summon_npc_template_maker_0` a `_12`, desligados, um monstro vivo por vez. 0 a 3 são os Brahas (jovem, jovem `_1`, velho, velho `_1`), 4 a 11 os tentáculos, 12 o Aes Sidhe gigante. Os pares 0/2 e 1/3 saem do roteiro de animação; qual do par é o jovem é escolha nossa.
+- **Reconstrução:** pesos de drop (os do Dullahan), raid para 8 e revelada no quadro, setores, em qual cena cada conversa da história acontece.
+- **História:** são 13 linhas, 8 principais (`S3E08_M01` a `M08`) e 5 extras (`S3E08_EX_M01` a `M04` e `EX_S01`): o plano contava só as principais.
+- **Fora:** `_equal` (Ein Lacher), pergaminhos `underseal`/`truth`, caixa do modo herói.
+- **Cenas depois da batalha:** o mapa do NA traz as câmeras e a espada em gatilhos longe do jogador; quem os toca é a conversa, com `force_start_touch <gatilho>`, como as histórias do 1.69 (`S3E00_M03_Oblivion`). No roteiro é o passo `!gatilho` da `seq`. Os gatilhos, os tempos e os efeitos são do mapa; **em que fala cada um toca é reconstrução**, pelo texto:
+  - `3_24_ending`, `S3E08_M07_Dogma`: `trigger_camera_morrigan1` antes da fala 3; `trigger_camera_morrigan2` e `trigger_S3EP8_sword_on` antes da 12 (os dois agem 1 s depois, sem escurecer); `trigger_S3EP8_sword_off` antes da 17; `trigger_camera_off_morrigan` antes da 18.
+  - `3_23_ending`, `S3E08_M06_Magus`: `trigger_select_camera1` no começo, `2` antes da fala 4 e `3` antes da 13. O mapa não tem gatilho que desligue estas câmeras: a conversa termina na saída da missão. A pena da deusa (`feather_s3ep8`) não é ligada por nada no mapa; o setor 17109 a liga na entrada.
+- **Quem já tinha terminado o EP7:** o login abre `S3E08_M01_Omen` (tabela `CONTINUES`).

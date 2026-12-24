@@ -373,6 +373,48 @@ fn building_list_and_login_openings_follow_npc_manager_and_open_story_line() {
     // Other classes and already-owned storylines are not opened again.
     assert!(scripts.login_openings(&[], 1, 3).unwrap().is_empty());
     assert_eq!(scripts.login_openings(&opened, 1, 1).unwrap(), []);
+    // A continuation published later opens to who had completed the storyline before it, once.
+    let next = StoryLineInfo {
+        auto_give_level: -1,
+        after: Some("main".to_owned()),
+        ..info("next", "MainStream", true, None)
+    };
+    let later = NpcScripts::load(
+        &[DefaultScript {
+            feature: "",
+            root: &base,
+        }],
+        vec![
+            (info("main", "MainStream", true, None), Some(&ferghus)),
+            (next, Some(&newcomer)),
+        ],
+    )
+    .unwrap();
+    let main = |phase: Option<&str>| Progress {
+        story_line: "main".to_owned(),
+        phase: phase.map(str::to_owned),
+        status: 0,
+    };
+    let names = |progress: &[Progress], class| -> Vec<String> {
+        later
+            .login_openings(progress, 1, class)
+            .unwrap()
+            .into_iter()
+            .map(|p| p.story_line)
+            .collect()
+    };
+    assert_eq!(names(&[], 1), ["main"]);
+    assert!(names(&[main(Some("p0"))], 1).is_empty());
+    assert_eq!(names(&[main(None)], 1), ["next"]);
+    assert!(names(&[main(None)], 3).is_empty());
+    for phase in [Some("p0".to_owned()), None] {
+        let had = Progress {
+            story_line: "next".to_owned(),
+            phase,
+            status: 1,
+        };
+        assert!(names(&[main(None), had], 1).is_empty());
+    }
     let list = scripts.building_list(&opened, None, &policy).unwrap();
     assert_eq!(list.len(), 1);
     let (building, npcs) = &list[0];

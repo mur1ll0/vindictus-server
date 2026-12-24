@@ -4768,3 +4768,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: não necessário.
 - Commits: ver o commit desta entrada.
 - Pendente / próxima ação: decisão do operador sobre a ordem (EP8, EP9, Ein Lacher) e se os sistemas fora da Temporada 3 entram na meta.
+
+## 2026-12-24 — N95-9 / HK13–HK15 (EP8: Aes Sidhe, Arcana, Hidden Path, história S3E08)
+- Feito: classes nativas do Aes Sidhe (HK13), da Arcana (HK14) e do Rupacitus (HK15, para o EP9) nas duas DLLs, com `player_height_checker` e `prop_wide_atk_debris`; conteúdo `s3-ep8-aes-sidhe` e `s3-ep8-arcana` (3 batalhas, setores 18011–18209, monstros, drops, itens); região 37 (Jardin) no filme do quadro e na lista do `client.dll`; 13 linhas de história S3E08/S3E08_EX, com campo `after` (abre o episódio para quem já terminou o anterior). Aplicado em `.cache/play-client`.
+- Verificação: DLLs empacotadas: servidor 1121 verificações, cliente 345 classes de rede, 20/20. Leitura de volta da cópia: 4632 arquivos iguais aos preparados, 46 roteiros mesclados, banco (fases, objetivos, monstros, 13 histórias, efeitos de estado) e textos nas duas línguas. Testes Python, `npc_script`, `npc_talk`, `progression_plan`, `private_story` e `private_n95_contents` (exportação à parte) e PostgreSQL filtrado (`story`). Logs em `.cache/verification/n95-ep8/`.
+- Cliente: entradas N95-9 e N95-9a a N95-9e; nada foi jogado.
+- Commits: d4475b5 (nativo) e o commit desta entrada (conteúdo).
+- Pendente / próxima ação: EP9 (Aidan). O perfil do servidor com o campo `after` só entra com a imagem nova do `game`, no fechamento do grupo.

@@ -19,6 +19,8 @@ Trilha paralela `docs/future/na-content/01-nivel-95-dullahan.md` (etapas N95-1 a
 4. **N95-3/4/5:** personagem de nível 95 → Donegal → raid do Dullahan (checkpoint do mapa `3_23` do NA: se não carregar, pare e relate).
 5. **N95-6:** loja do Ferghus, armas do Dullahan por classe.
 6. **N95-7a a N95-7g:** as sete batalhas livres de Donegal, na ordem das entradas (a do Eviscerator primeiro).
+7. **N95-9b e N95-9c (checkpoints):** as raids do Aes Sidhe e da Arcana. Se o cliente fechar no mapa ou quando o chefe nascer, pare e relate.
+8. **N95-9e**, depois **N95-9d** (a história, que passa por **N95-9a**).
 
 ## Como relatar
 Para cada linha: ID da entrada e número da linha (ex.: `N95-2a-3`), o que apareceu na tela (captura se possível), se o cliente fechou ou travou, o horário aproximado e o nome do relatório de queda. Num checkpoint que falhar, pare e relate.
@@ -218,3 +220,64 @@ Pré-condição: camada N95 com o conteúdo de itens da Abominação (`s3-ep6-be
 - [ ] Bryn (Rocheste) → aba de craft: depois de completar a raid do Eochaid aparecem os brincos `earring_innocent_cry`/`tear` (já eram do 1.69); com `sealed_power_eochaid`, `combine_apart3_lv90_5_1` ×2, `gathering_orb_lvl2` ×10 e 350.000 de ouro o brinco sai. Os cintos da Abominação (`s3ep6_mountain_rare_belt`, `…_int_…`) aparecem sem missão; os anéis do Dullahan (`s3ep7_ring_rare`, `…_int_…`) depois da raid do Dullahan.
 - [ ] Raid do Eochaid → cai a Essência do Eochaid (`sealed_power_eochaid`), além das 4 peças `etc_eochaid_*`.
 Limites conhecidos: a raid da Abominação não existe no laboratório (classe nativa `CNPC_Habitant` e cidade de Berbhe fora, N95-0), então as peças `combine_*_lv90_habitant_*` não caem e as armas, escudos e placas da Abominação vêm da loja; avatares do Dullahan e da Abominação só pelo painel (as receitas do NA são do `S4EP12`); pergaminhos `underseal`/`truth` e as variações "rare"/CN do Dullahan continuam fora.
+
+### N95-9 — EP8: Aes Sidhe, Arcana, Hidden Path e a história S3E08 (comum às entradas N95-9a a N95-9e)
+Pré-condição: DLLs da cópia com as classes `npc_aessidhe`, `npc_aessidhe_summon` e `npc_arcana`, e o `client.dll` com a região 37 na lista (`patch_quest_districts.py`); os conteúdos `s3-ep8-aes-sidhe`, `s3-ep8-arcana`, `s3-ep7-donegal-dullahan` (o quadro), `s3-linkrope` (o chute da Fiona) e `s3-story` preparados **depois** dessas DLLs (o preparador retira dos roteiros os eventos que as DLLs não conhecem) e aplicados na cópia; perfis republicados e `game` reiniciado (setores 18011–18209 e os de história 16039, 17059, 17069, 17109); personagem de nível 95 (painel → progressão).
+- **Dado do NA:** nome, nível, objetivos e EXP das fases; atributos dos chefes (HP escalado pela proporção do Lugh, 0,42: 5.462.185 para os dois); pontos de nascimento dos chefes e das invocações; cenas de abertura; itens que caem; falas da história.
+- **Reconstrução (comparar com o que o operador lembra do NA):** os pesos dos drops (os do Dullahan); as raids para 8 jogadores e já reveladas no quadro (como a do Dullahan; o NA diz 4); os mapas e as salas de Hidden Path; em qual mapa cada conversa da história acontece; em cada par de portais, qual Braha é o jovem e qual é o velho; o lugar e o desenho de Jardin no quadro.
+- **Classes nativas (HK13 e HK14), diferenças conhecidas em relação ao NA:** nenhuma que se espere ver nesta batalha; o que ficou de fora por não existir no 1.69 está em `05-recursos-nativos.md`, seções 3c e 3d, para o operador decidir. DLLs da cópia: `client.dll` `1bdb8e7b846aa89b`, `server.dll` `80ea245872553358`.
+- **Pare e relate** se o cliente fechar ao carregar um mapa ou quando um dos chefes nascer, com o mapa e o momento.
+Limites conhecidos: as variantes `_equal` (Ein Lacher) ficam fora; os pergaminhos `underseal` e `truth` também (o `EnchantInfo` do NA tem outro formato), e a caixa do modo herói.
+
+### N95-9a — Hidden Path (`quest_s3_ep8_ex_story01`): `3_22e` → `3_22f`
+Pré-condição: a comum, com a história em `S3E08_EX_M03_Roundabout`. A fase **não** aparece no quadro antes disso: quem dá é a conversa com a Bryn, em Berbhe.
+- [ ] Falar com a Bryn (fase D da história) → "Hidden Path" aparece em Donegal, com banner, retrato da Machina, descrição e o objetivo "Defeat Conall Cernach".
+- [ ] `3_22e` e `3_22f` se jogam como na N95-7c (mesmas salas e travas).
+- [ ] **Conall Cernach** morto → fase completa → a tela escurece e abre no `3_25_ending`, com a conversa da Bryn sobre a área nova; no fim dela, volta à cidade.
+
+### N95-9b — The Price of Failure (`quest_s3_ep8_aessidhe`, mapa `3_24`)
+Pré-condição: a comum. Checkpoint do mapa `3_24` e da classe `npc_aessidhe`.
+- [ ] Quadro → **Donegal** → "The Price of Failure" (nível 95, até 8 jogadores) com três objetivos: "Defeat Aes Sidhe", "Break Off Part of Aes Sidhe" e "Lure Aes Sidhe to Dimensional Gate (P)".
+- [ ] Entrar → o mapa carrega; a cena de abertura toca. No fim dela, ou ao pular, o Aes Sidhe nasce no meio da arena, com nome, barra de vida e música.
+- [ ] Ele anda, ataca com as lanças e abre os portais.
+- [ ] Dos quatro portais da borda saem os Brahas (jovem e velho); dos quatro portais mais altos, os tentáculos; depois, o Aes Sidhe gigante no portal A. Anotar qual saiu de qual portal, se algum não saiu, ou se ficou parado depois do golpe.
+- [ ] Aviso "The ripple of power opened up a dimensional gate!…" → atraí-lo ao portal conta o terceiro objetivo.
+- [ ] Cair da arena → o jogador volta para ela. Morrer e renascer → renasce na arena, sem ficar preso.
+- [ ] Ele morre → a música para, a fase completa, 21 itens possíveis: peças `combine_wpart2` a `5` e `combine_apart2`/`3` de nível 95, "Aes Sidhe's Essence", o material de livro e pergaminhos.
+- [ ] Relogar → itens e nível preservados.
+
+### N95-9c — Iron Fist (`quest_s3_ep8_extra_arcana`, mapa `3_25`)
+Pré-condição: a comum. Checkpoint do mapa `3_25`, da classe `npc_arcana` e da região nova do quadro.
+- [ ] Quadro da Temporada 3 → uma região a mais, **Jardin** ("Lv. 95 - 100"), à direita e abaixo de Donegal, acesa; passar o mouse mostra o nome e a imagem (é a de Donegal, de propósito).
+- [ ] Jardin → "Iron Fist" (nível 95, até 8 jogadores), com "Defeat Arcana", "Break Off Part of Arcana" e "Escape Arcana's Slaughter Box (P)".
+- [ ] Entrar → cena de abertura → a Arcana nasce no meio da arena, com nome, barra de vida e música.
+- [ ] Avisos na hora certa: "Arcana has corrupted the Hot Springs.", "Take cover immediately!", "Arcana has restricted all of your attacks and skills. Kick to free yourself.", "Arcana's defense is weakened.".
+- [ ] Tiro de longe → o jogador fica com "Bound" (só anda, esquiva e chuta); chutar a Arcana o bastante para o tiro e a câmera volta ao normal. Repetir com a Fiona segurando a tecla de chute com o escudo na mão: ela também chuta.
+- [ ] Ainda preso no "Bound": atalhos de habilidade, itens, pulo e mira não respondem, e a tecla de ataque chuta. Se a conexão cair ou a fase acabar com o jogador preso, ele volta com as teclas normais.
+- [ ] A câmera do tiro vai e volta suave, sem tremer e sem girar com o mouse.
+- [ ] Captura → a Arcana puxa um jogador para trás da parede "Arcana Torture Chamber"; aparece a tecla para apertar. Apertar várias vezes, ou os outros baterem na parede, solta o jogador, que cai com animação própria, e conta o terceiro objetivo.
+- [ ] Com o calor ("Rupture Heat Level 1" a 3) → bater forte quando ela abre a guarda quebra a defesa dela.
+- [ ] Efeitos com ícone e nome na barra: o de combate de perto no jogador e a defesa reduzida nela.
+- [ ] Ela morre → fase completa e drops (a lista do Aes Sidhe, sem a essência). Relogar → itens preservados.
+
+### N95-9d — História S3E08 (8 principais) e S3E08_EX (5)
+Pré-condição: a comum; imagem do servidor `game` e perfis publicados juntos (o perfil tem um campo novo, `after`, que o servidor antigo recusa). Serve um personagem que já terminou o EP7, ou um que está no fim dele. A progressão do painel até o nível 95 **não** serve: agora todas as batalhas existem, e ela conclui a história principal até o fim do EP8.
+- [ ] Personagem que **já tinha terminado** `S3E07_M09_End` antes desta versão → ao entrar, a primeira história do EP8 está aberta na lista. Sair e entrar de novo → continua uma só, na mesma fase.
+- [ ] Personagem que **não terminou** o EP7 → ao entrar, nada do EP8 aparece.
+- [ ] Fim do EP7 → começa "S3E08_M01": falar com a Bryn em Berbhe → raid do Dullahan de novo → cai "Dullahan Armor Shard" → devolver à Bryn (a peça sai da bolsa).
+- [ ] As oito principais seguem sozinhas: Ronaun, Enok, Ruderek, Caithleann, Meer e Romu. Retratos em cinza nas lembranças; a Claire e o cavaleiro do templo com retrato próprio.
+- [ ] Depois da batalha, a conversa acontece **dentro da missão** (tela escurece e abre no lugar da conversa): "A Clue" com a Claire, "Impermanence" com a Bryn, a raid do Dullahan com a Bryn, a raid do Aes Sidhe com a Morrighan. Anotar tela preta que não sai, NPC sem modelo ou conversa que não abre.
+- [ ] Cena no lugar do Dullahan (`S3E08_M06`, com a Bryn): a câmera mostra o lugar do alto; em "...Look at this." passa para a pena da deusa no chão; em "The sky..." olha para cima. Entre uma e outra a tela escurece um segundo.
+- [ ] Cena da Morrighan (`S3E08_M07`, depois do Aes Sidhe): depois de "What was that just now?" a tela escurece e a câmera abre nela; em "I bestow a blessing to awaken Fragarach." a câmera desce devagar e a espada aparece; antes de "May you accept your fated path..." a espada some, com a tela escurecendo; em "Your vision goes completely dark…" a câmera volta ao jogador. Anotar câmera que não muda, não volta, ou espada fora do lugar.
+- [ ] Sair da missão antes da conversa → falar com a Caithleann em Berbhe: ela conta a cena (fundo preto) ou, no caso do Dullahan e do Aes Sidhe, tem fala própria, e a história segue.
+- [ ] `S3E08_M05` dá o título "Karma"; `S3E08_M08`, o título "The Enlightened".
+- [ ] Extra: Caithleann, Remu → batalha das forças especiais do EP6 (conversa do Marrec no fim) → … → Hidden Path (N95-9a) → Iron Fist (N95-9c), com a conversa da Bryn no fim → "Arcana's Erg Fragment" na bolsa.
+- [ ] Última (`S3E08_EX_S01`): entregar o fragmento à Bryn, refazer a raid da Arcana até juntar 5 "Arcana Experiment Log" e voltar a ela.
+- [ ] Relogar no meio de uma delas → a fase da história continua onde estava.
+
+### N95-9e — Equipamento do EP8
+Pré-condição: a comum; `sealed_power_s3ep8` ("Aes Sidhe's Essence"), 2 `combine_apart3_lv95_5_1`, 10 `gathering_orb_lvl2`, 5 `iron_ore_lvl5` e 350.000 de ouro (raid ou painel).
+- [ ] Bryn → aba de craft, depois de completar a raid do Aes Sidhe → aparecem os anéis "Frozen Dagger" (força) e "Frozen Desire" (inteligência), nível 90, com ícone; o craft gasta os materiais e entrega o anel.
+- [ ] Equipar o anel → os atributos mudam (STR 140 ou INT 180, DEX 70, WILL 80, HP 125) e continuam depois de relogar.
+- [ ] Peças de combinação das duas raids no Combine Craft → servem para as armas e armaduras do Dullahan (N95-6b).
+Limites conhecidos: o NA **não tem** arma, armadura nem conjunto próprios do Aes Sidhe ou da Arcana; as roupas, o pet e a companheira da Arcana são itens de loja paga e ficam de fora.

@@ -279,3 +279,14 @@ O NA só traz a lista de itens por dificuldade, sem pesos. As tabelas de peso (`
 - Os pesos de drop, a sequência de setores e os spawns são reconstrução, não cópia: o NA não os publica no cliente.
 - `Feature` das linhas do NA usa nomes que o 1.69 não conhece (`S4EP4`, `EqualQuest`…); a conversão precisa escolher a linha da época do conteúdo.
 - Fases de raid dependem do multijogador (B5) para o grupo; solo já funciona pelo caminho do B2.
+
+## 12. O que foi preparado (24/12/2026)
+
+Conteúdo `s3-ep8-arcana` (a raid e Hidden Path); nada foi jogado no cliente. Roteiro: N95-9a, N95-9c e N95-9d.
+
+- **Do NA:** fase, objetivos, EXP, atributos da Arcana e da parede `npc_soul_absorb` (HP pela proporção do Lugh: 5.462.185 e 3.361), títulos 421180–421184, os efeitos `infighter_player` (1 a 3), `confinement_player` e `arcana_def_weakness`, os tipos `tie_up` e `arcana_infighter`, e as ações `TakeSnatchArcana` e `TakeSnatchFallingArcana` nos oito `common_state_movement*.txt`. As duas animações dessas ações o 1.69 já tem.
+- **`As_Cond_Only_Kick` da Fiona:** vai pelo conteúdo `s3-linkrope`, que é quem troca os roteiros de ação dela. O NA só tem a condição no roteiro comum; nós a pusemos também no `_ex`, que o 1.69 usa.
+- **Eventos da luta:** `arcana_prison_success` é objetivo da fase; `arcana_escape_success`, `arcana_kick_success` e `arcana_broken_success` são objetivos de título.
+- **Região 37 (Jardin):** o filme do quadro do NA para na 36. A área é uma cópia da de Donegal, ao lado dela (`gfx_patch.with_board_region`).
+- **Reconstrução:** Hidden Path usa os mapas e as salas de `3_22e` e `3_22f`; pesos de drop; raid para 8 e revelada no quadro.
+- **Fora:** roupas, pet e companheira da Arcana (itens de loja paga).

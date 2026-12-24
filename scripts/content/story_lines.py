@@ -1,4 +1,4 @@
-"""Season 3 storylines of the NA (S3E03-S3E07) for the laboratory server and client (BB-4, BB-5, BB-6;
+"""Season 3 storylines of the NA (S3E03-S3E08) for the laboratory server and client (BB-4, BB-5, BB-6;
 docs/future/na-content/02-berbhe-cidade-e-historia.md, section 4).
 
 What the NA client has: StoryLineInfo and StoryGoalInfo (phases, whom to talk to, which battle to clear), the
@@ -26,7 +26,11 @@ EP3 is in the 1.69, but its server scripts were unfinished: S3E03_M01_Intro goes
 the main story ended there for everybody, and the next three are in Korean. Their scripts are made here too, with the
 story sectors of the 1.69 (`stage`), and keep the 1.69's own StoryLineInfo rows (KEPT).
 
-Berbhe's storylines (EP6, EP7) come only with the town (npc_script_additions.active).
+EP8 has scenes in story sectors again (its goals say "if you missed the conversation after the battle"): `stage`, with
+the sectors of stage_additions.json (Sequence -1). Where the NA wrote another, shorter talk for whoever missed the scene
+(Caithleann's own lines), `missed` is that talk; elsewhere the town repeats the scene on the black background.
+
+Berbhe's storylines (EP6, EP7, EP8) come only with the town (npc_script_additions.active).
 """
 from __future__ import annotations
 import argparse
@@ -243,7 +247,7 @@ SCENES: dict[str, dict] = {
     'S3E07_M08_Burst': {'ends': ['S3E07_M09_End'], 'phases': {
         'A1': {'seq': '1 2@GILLESPIE 3 4@GILLESPIE 5@GILLESPIE'},
         'C': {'seq': 'S1-S10 S13 S12', 'sector': 'RONAUN'}}},
-    'S3E07_M09_End': {'ends': [], 'phases': {
+    'S3E07_M09_End': {'ends': ['S3E08_M01_Omen'], 'phases': {
         'B': {'seq': '1 2@GILLESPIE 3@GILLESPIE'}, 'B1': {'seq': '1-12 13@RUDEREK_BERBE 14 15'},
         'C': {'seq': '1-9 17 11-16'}}},
     'S3E07_S01_Guardian_Winter': {'ends': [], 'phases': {'B': {'seq': 'S1-S10', 'sector': 'DEATHFREEZE'}}},
@@ -256,6 +260,40 @@ SCENES: dict[str, dict] = {
         'A': {'seq': '1-3 4@SOLDIER_EX'},
         'B': {'seq': '1 2 -questitem_s3e07_s04_whole 3@SOLDIER_EX 4-9', 'item': ('questitem_s3e07_s04_whole', 1, None)}}},
     'S3E07_S05_Gunfiring': {'ends': [], 'phases': {}},
+    # EP8, the episode (S3EP8) and its extra (S3EP8_EX): the NA counts them apart, the story goes straight on
+    'S3E08_M01_Omen': {'ends': ['S3E08_M02_Heresy'], 'phases': {
+        'C': {'seq': '-storyitem_dullahan_01 1-9', 'item': ('storyitem_dullahan_01', 1, '10')}}},
+    'S3E08_M02_Heresy': {'ends': ['S3E08_M03_Wind'], 'phases': {
+        'A': {'seq': '1-21 22@BLANK 23-28'},
+        'E': {'seq': 'S1@BLANK S2-S4', 'sector': 'S3EP8_CLAIRE', 'stage': (17069, 'S3EP8_CLAIRE')}}},
+    'S3E08_M03_Wind': {'ends': ['S3E08_M04_Investigation'], 'phases': {'B': {'seq': '1-5 6@S3EP8_CLAIRE 7-24'}}},
+    'S3E08_M04_Investigation': {'ends': ['S3E08_M05_Execute'], 'phases': {
+        'C': {'seq': 'S1@BLANK S2-S5 S6@BLANK', 'sector': 'BRYN', 'stage': (17059, 'BRYN')}}},
+    'S3E08_M05_Execute': {'ends': ['S3E08_M06_Magus'], 'phases': {}},
+    'S3E08_M06_Magus': {'ends': ['S3E08_M07_Dogma'], 'phases': {
+        # the cameras of 3_23_ending: the place, the remnant (17109 shows it), the sky. When each comes is ours
+        'C': {'seq': '!trigger_select_camera1 S1@BLANK S2 S3 !trigger_select_camera2 S4-S12 !trigger_select_camera3 S13-S20',
+              'sector': 'BRYN_BERBE', 'stage': (17109, 'BRYN_BERBE'), 'missed': '1-5'}}},
+    'S3E08_M07_Dogma': {'ends': ['S3E08_M08_Heretics'], 'phases': {
+        # the cameras of 3_24_ending on the Morrighan and the sword in her hands, Fragarach, while she blesses it. The
+        # order is the map's names; when each comes is ours, from the lines
+        'B': {'seq': 'S1@BLANK S2 !trigger_camera_morrigan1 S3-S11 !trigger_camera_morrigan2 !trigger_S3EP8_sword_on S12-S16 '
+                     '!trigger_S3EP8_sword_off S17 !trigger_camera_off_morrigan S18', 'sector': 'S3EP8_MORRIGHAN', 'stage': (18109, 'S3EP8_MORRIGHAN'), 'missed': '1'}}},
+    'S3E08_M08_Heretics': {'ends': ['S3E08_EX_M01_Eyewitness'], 'phases': {
+        # 21 is the later version of 7, and 23 of 20
+        'B': {'seq': '1-6 21 8-18 19@MARREC 22 23@BLANK'}}},
+    'S3E08_EX_M01_Eyewitness': {'ends': ['S3E08_EX_M02_Evidence'], 'phases': {
+        'A': {'seq': '1-14 15@MARREC 16-20'},
+        'D': {'seq': 'S1@BLANK S2-S6', 'sector': 'MARREC', 'stage': (16039, 'MARREC')}}},
+    'S3E08_EX_M02_Evidence': {'ends': ['S3E08_EX_M03_Roundabout'], 'phases': {}},
+    'S3E08_EX_M03_Roundabout': {'ends': ['S3E08_EX_M04_BehindStage'], 'phases': {
+        'F': {'seq': 'S1@BLANK S2-S7', 'sector': 'BRYN', 'stage': (18019, 'BRYN')}}},
+    'S3E08_EX_M04_BehindStage': {'ends': ['S3E08_EX_S01_Arcana'], 'phases': {
+        'B': {'seq': 'S1@BLANK S2-S17 S18@S3EP8_EX_CEARA_MACHA S19-S38 S39@BLANK S40@BLANK +storyitem_s3e08_ex_arcana_01 S41 S42',
+              'sector': 'BRYN', 'stage': (18209, 'BRYN')}}},
+    'S3E08_EX_S01_Arcana': {'ends': [], 'phases': {
+        'A': {'seq': '1 2 -storyitem_s3e08_ex_arcana_01 3-5'},
+        'B': {'seq': '1 -questitem_s3e08_ex_arcana_01 2-8', 'item': ('questitem_s3e08_ex_arcana_01', 5, '9')}}},
 }
 
 KEPT = ('S3E03_M01_Intro', 'S3E03_M02_Summon', 'S3E03_M03_Bryn', 'S3E03_M04_Collapse')
@@ -296,6 +334,10 @@ DROPS = (
     ('S3E06_S04_Romu_Request', 'B', 'quest_s3_ep6_captain_free_battle', '^npc_.*', 'questitem_s3e06_lightshade', 1, 30, 50),
     ('S3E07_S02_Crystal_Eternal', 'B', None, '^npc_deathfreeze .*', 'questitem_s3e07_s02_piece', 20, 100, 50),
     ('S3E07_S04_Two_Legions', 'B', None, '^npc_deathfreeze (dubanak|arcbard)$', 'questitem_s3e07_s04_whole', 1, 100, 1),
+    # the seal the Dullahan carried: in the battle the story sends to, or again when it was missed
+    ('S3E08_M01_Omen', 'B', 'quest_s3_ep7_dullahan', '^npc_dullahan .*', 'storyitem_dullahan_01', 1, 100, 1),
+    ('S3E08_M01_Omen', 'C', 'quest_s3_ep7_dullahan', '^npc_dullahan .*', 'storyitem_dullahan_01', 1, 100, 1),
+    ('S3E08_EX_S01_Arcana', 'B', 'quest_s3_ep8_extra_arcana', '^npc_arcana .*', 'questitem_s3e08_ex_arcana_01', 5, 100, 50),
 )
 
 
@@ -342,12 +384,14 @@ def goal_key(tokens: dict[str, str], line: str, phase: str) -> str:
 NO_GOAL = {'S3E05_S01_Bryn_Support': ('B',)}
 
 
-STEP = re.compile(r'(?P<give>\+[\w]+)|(?P<title>\*\d+)|t(?P<tele>\d+)|(?P<take>-[a-z]\w+)|(?P<s>S?)(?P<a>\d+)(?:-S?(?P<b>\d+))?(?:@(?P<who>\w+))?')
+STEP = re.compile(r'!(?P<touch>\w+)|(?P<give>\+[\w]+)|(?P<title>\*\d+)|t(?P<tele>\d+)|(?P<take>-[a-z]\w+)|(?P<s>S?)(?P<a>\d+)(?:-S?(?P<b>\d+))?(?:@(?P<who>\w+))?')
 
 
 def steps(seq: str) -> list[tuple]:
     """`1-3 S4@NPC +item -item *title t1` -> ('line', sector, number, speaker) | ('give', item) | ('take', item) |
     ('title', id) | ('telepathy', number: a note on the screen, from the NPC's own `_TELEPATHY` lines).
+    `!trigger`: touches a trigger of the map a staged talk is in (its cameras, its props) -> ('touch', name); the talk
+    told in town leaves it out.
     `( 4 5 | 6 7 )`: a choice, each branch opened by its first line (a button) -> ('choice', [steps, ...]). It ends the
     talk: what follows for both is written in both. A branch ends as the phase does, `~` leaves without moving the
     story, `>LINE` completes the storyline and starts that one."""
@@ -387,6 +431,8 @@ def steps(seq: str) -> list[tuple]:
         found = STEP.fullmatch(word)
         if not found:
             raise StoryError(f'Unreadable step {word!r}')
+        if found['touch']:
+            return [('touch', found['touch'])]
         if found['give']:
             return [('give', found['give'][1:])]
         if found['take']:
@@ -428,7 +474,7 @@ class Script:
         the talk inside itself (as every Season 3 script of the 1.69), then `ending`, asked for once per end of the
         talk (a command id is never repeated in a line): with None, or with the storyline a branch jumps to.
         items: ('say', speaker, key), ('button', key), ('give', item), ('take', item), ('title', id),
-        ('telepathy', key), ('choice', [items, ...]), ('leave',), ('jump', line)."""
+        ('telepathy', key), ('touch', trigger), ('choice', [items, ...]), ('leave',), ('jump', line)."""
         def part(items: list[tuple], current: str, reveal: bool, black: bool) -> list:
             root = top = NODE('Do')
             if black:
@@ -457,6 +503,8 @@ class Script:
                     top[3].append(self.command('acquire_title', item[1]))
                 elif kind == 'telepathy':
                     top[3].append(NODE('telepathy', text=item[1]))
+                elif kind == 'touch':  # as the scenes of the 1.69 (S3E00_M03_Oblivion, trigger_see_cichol)
+                    top[3].append(NODE('exe_console', text=f'force_start_touch {item[1]}'))
                 elif kind in ('leave', 'jump'):
                     top[3] += ending(item[1]) if kind == 'jump' else [NODE('button_set', text='endtalk')]
                     return root
@@ -605,7 +653,12 @@ def line_tree(line: str, goals: list[dict], tokens: dict[str, str], playable: se
             there = spec['stage'][1]
             element[3].append(NODE('StorySectorTalk', {'id': there}, children=[
                 script.conversation(there, items, lambda jump: ending(phase, 'return', jump), reveal)]))
+            items = [i for i in items if i[0] != 'touch']
+        elif any(i[0] == 'touch' for i in flat(items)):
+            raise StoryError(f'{line} {phase}: a trigger of the map in a talk of the town')
         speakers = [(npc, items)]
+        if 'missed' in spec:  # the NA's own talk for whoever left the battle before the scene
+            speakers, black = [(npc, resolve(lines, spec['missed'], source, main, None))], False
         if 'moved' in spec:
             there, own, rest = spec['moved']
             speakers.append((there, (resolve(lines, own, there, main, None) if own else []) + resolve(lines, rest, source, main, None)))
@@ -685,8 +738,14 @@ QUEST_AT_START = {
     'S3E06_M04_Truth': 'quest_s3_ep6_special_forces_free_battle', 'S3E06_M08_Spread': 'quest_s3_ep6_rock_free_battle',
     'S3E06_M09_Trust': 'quest_s3_ep6_sixeye_free_battle', 'S3E07_M09_End': 'quest_s3_ep7_dullahan',
     'S3E07_S01_Guardian_Winter': 'quest_s3_ep7_ice_spell_free_battle',
+    'S3E08_M07_Dogma': 'quest_s3_ep8_aessidhe', 'S3E08_EX_M04_BehindStage': 'quest_s3_ep8_extra_arcana',
     'S3EX01_M06_Choice': 'quest_s3_ex06_through', 'S3EX01_M07_Chosen': 'quest_s3_ex08_temple',
 }
+
+
+# An episode published after characters had finished the one before: its first line and the one it goes on from. The end
+# of that one no longer runs for them, so the login opens it (login_openings). One row per episode.
+CONTINUES = {'S3E08_M01_Omen': 'S3E07_M09_End'}
 
 
 def presence_tree(phases: dict[str, tuple]) -> list:
@@ -711,7 +770,7 @@ def info_row(na: dict, titles: set[int], feature: str | None = None) -> dict:
 
 
 def is_town_line(line: str) -> bool:
-    return line.startswith(('S3E06', 'S3EX01', 'S3E07'))
+    return line.startswith(('S3E06', 'S3EX01', 'S3E07', 'S3E08'))
 
 
 def generate(na: sqlite3.Connection, tokens: dict[str, str], playable: set[str], titles: set[int], town: bool = True) -> dict:
@@ -727,7 +786,8 @@ def generate(na: sqlite3.Connection, tokens: dict[str, str], playable: set[str],
     for name in names:
         rows = [dict(r) for r in na.execute('SELECT * FROM StoryGoalInfo WHERE StoryLine=? AND Phase<>? ORDER BY rowid', (name, 'skip_phase'))]
         tree, client, skipped = line_tree(name, rows, tokens, playable, present)
-        lines.append({'info': info_row(infos[name], titles), 'tree': tree, 'kept': name in KEPT, 'form': infos[name].get('RPStatus') or None})
+        lines.append({'info': info_row(infos[name], titles), 'tree': tree, 'kept': name in KEPT, 'form': infos[name].get('RPStatus') or None,
+                      'after': CONTINUES.get(name)})
         goals += client
         if skipped:
             stepped[name] = skipped
@@ -791,6 +851,17 @@ def trees(path: Path | None = None) -> dict[str, list]:
 def forms(path: Path | None = None) -> dict[str, str]:
     """Storyline -> the form it is played in (npc_forms.py)."""
     return {entry['info']['StoryLineID']: entry['form'] for entry in load(path)['lines'] if entry.get('form')} if active(path) else {}
+
+
+def continuations(path: Path | None = None) -> dict[str, str]:
+    """Storyline -> the completed one the login opens it after (CONTINUES)."""
+    return {entry['info']['StoryLineID']: entry['after'] for entry in load(path)['lines'] if entry.get('after')} if active(path) else {}
+
+
+def scene_triggers(sector: int) -> list[str]:
+    """The triggers of its map that the talks of a story sector touch (stage_map.py checks they are there)."""
+    return [step[1] for scene in SCENES.values() for spec in scene['phases'].values() if spec.get('stage', (None,))[0] == sector
+            for step in flat(steps(spec['seq'])) if step[0] == 'touch']
 
 
 def texts(path: Path | None = None) -> dict[str, str]:

@@ -278,7 +278,7 @@ def check(stage: StageMap, sector: dict) -> list[str]:
         for name in [v for k, v in entity if k == 'DestinationGroup' or (k == 'targetname' and dict(entity)['classname'].startswith('trigger'))]:
             if name not in names:
                 found.append(f'{name} is not in the map')
-        outputs([v for k, v in entity if k.startswith('On')])
+        outputs([v for k, v in entity if k.startswith('On') and ',' in v])  # not OncePerPlayer
     open_way = stage.distances(stage.starts())
     for group, texts in sector.get('clear', {}).items():
         outputs(texts)
@@ -301,6 +301,7 @@ def main() -> int:
         return 0
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'content'))
     import stage_imports
+    import story_lines
     folders = [Path(args[i + 1]) for i, a in enumerate(args) if a == '--maps']
     rest = [a for i, a in enumerate(args) if a != '--maps' and (i == 0 or args[i - 1] != '--maps')]
     stages: dict[str, StageMap] = {}
@@ -315,6 +316,8 @@ def main() -> int:
                 raise SystemExit(f'No {name}.bsp in the --maps folders')
             stages[name] = StageMap(path.read_bytes())
         problems = check(stages[name], sector)
+        there = {r.get('targetname') for r in stages[name].rows}
+        problems += [f'{t} is not in the map (its talk)' for t in story_lines.scene_triggers(sector.get('sector')) if t not in there]
         bad += bool(problems)
         print(f'{sector["quest"]} {sector.get("sequence", 1)} {name}: {"ok" if not problems else ""}')
         for problem in dict.fromkeys(problems):

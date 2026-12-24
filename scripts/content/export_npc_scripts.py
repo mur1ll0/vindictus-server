@@ -235,6 +235,7 @@ def read_package(base, database, config, edits=content_edits.EMPTY):
         hasher.update(story_lines.BUILT.read_bytes())
     import npc_forms  # noqa: PLC0415
     forms = story_lines.forms() if built else {}
+    after = story_lines.continuations() if built else {}
     if forms:
         # what the NPCs say while the character is transformed (the interlude, BB-10)
         defaults += npc_forms.defaults(defaults)
@@ -252,6 +253,7 @@ def read_package(base, database, config, edits=content_edits.EMPTY):
             info.update({k: boolean(r[k]) for k in ('AutoProcess', 'AutoReveal')})
             entry = {'info': info, 'tree': None}
             if info['StoryLineID'] in forms: entry['form'] = forms[info['StoryLineID']]
+            if info['StoryLineID'] in after: entry['after'] = after[info['StoryLineID']]
             if info['StoryLineID'] in built:
                 # an NA storyline whose script is made here (story_lines.py): no XML in the 1.69, or a broken one
                 entry['tree'] = built.pop(info['StoryLineID'])

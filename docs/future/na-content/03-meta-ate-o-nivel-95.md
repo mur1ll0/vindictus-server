@@ -13,8 +13,8 @@ Medido de novo no `QuestInfo` do NA contra as vistas do servidor de laboratório
 
 | O que falta (nível ≤ 95) | Batalhas | Também pede | Documento |
 |---|---|---|---|
-| EP8: The Price of Failure (raid do Aes Sidhe, 95), Hidden Path (90) | 2 | classe `npc_aessidhe`; história S3E08 (8 linhas) e S3E08_EX (5) | [s3-ep8-aes-sidhe.md](s3-ep8-aes-sidhe.md) |
-| EP8 extra: Iron Fist (raid da Arcana, 95) | 1 | classe `npc_arcana`; região Jardin (37) no quadro | [s3-ep8-arcana.md](s3-ep8-arcana.md) |
+| **Feito em 24/12, falta jogar** — EP8: The Price of Failure (raid do Aes Sidhe, 95), Hidden Path (90) | 2 | classe `npc_aessidhe`; história S3E08 (8 linhas) e S3E08_EX (5) | [s3-ep8-aes-sidhe.md](s3-ep8-aes-sidhe.md) |
+| **Feito em 24/12, falta jogar** — EP8 extra: Iron Fist (raid da Arcana, 95) | 1 | classe `npc_arcana`; região Jardin (37) no quadro | [s3-ep8-arcana.md](s3-ep8-arcana.md) |
 | EP9, Aidan: raid do Rupacitus, 7 batalhas livres, 3 de história (95) | 11 | classe `npc_rupacitus`; região Aidan (38) no quadro; história S3E09 (12 linhas) | [s3-ep9-rupacitus.md](s3-ep9-rupacitus.md) |
 | Peer into the Rift (`quest_suicidesquad_rock`, 80) | 1 | `Feature` `SuicideSquad` e as linhas de história dela | [s3-ep6-berbhe-abominacao.md](s3-ep6-berbhe-abominacao.md) |
 | Ein Lacher: variações `_equal` das batalhas da Temporada 3 (90–95) | 28 | o sistema inteiro (tabelas `EqualQuest*`, regras de grupo e recompensa) | [sistema-ein-lacher.md](sistema-ein-lacher.md) |
@@ -66,6 +66,41 @@ A ordem segue o custo: primeiro o que já tem mapas e classes no laboratório, d
 - Qual mapa cada batalha usa, a ordem das salas e os monstros comuns ficavam no servidor da Nexon: o cliente NA não tem `Sectors` nem `Entity`. Tudo isso é **reconstrução** pelas pistas dos mapas, marcada como tal no documento de cada conteúdo e no roteiro de cliente.
 - Regiões novas no quadro (35, 37, 38) dependem do filme do quadro ter a área (`MC_Area<N>`) e da lista do `client.dll` (`patch_quest_districts.py`); conferir antes de prometer.
 - Textos: as linhas que o 1.69 traz em coreano recebem o inglês do NA pelo conteúdo `na-text-repair` (22/12).
+
+## 3.1 Ein Lacher: o que o sistema pede (medido em 24/12/2026, antes de qualquer código)
+
+Medição nas fontes das DLLs (`.cache/client-source/na`, `.cache/server-source/na`), na `engine.dll` do NA, no banco e nos textos do NA. **Nada foi escrito ainda.**
+
+**Como é no NA.** Não é batalha de grupo: `QuestInfo` traz as fases como `single`, 1 jogador, `QuestSet` 4000. "Grupo" em `EqualQuestGroupInfo` é a categoria da lista (`raid`, `general`, `GuildDungeon`). Regras, pelos textos e pela `FeatureMatrix`:
+
+- 10 partidas por dia (`EqualQuest_PlayCountLimit`) numa lista sorteada que troca às 7h UTC; acima disso, passe `ticket_equalquest`. Só se parte para fase já vencida; quem sai não volta; o equipamento não gasta; sem Evil Core; sem estimulante e arma secundária.
+- Medalhas: bronze (até 3 quedas), prata (nenhuma queda), ouro (nenhuma queda e até 3 golpes recebidos). Valem 1, 2 e 3 pontos. A primeira de cada tipo por fase dá 1, 2 ou 3 `equalquest_stamp`.
+- 160 linhas em `EqualQuestTitleReward` transformam pontos e medalhas em títulos com atributos permanentes; se um personagem da conta já tem, os outros precisam da metade.
+- Classificação: nota = 300 − tempo em segundos, só com ouro; por fase, total em tempo real e quadro diário.
+- `EqualQuestDifficulty`: estrelas de 1 a 5 por fase, classe e arma (3.700 linhas).
+
+**O que falta em cada lado.**
+
+| Lado | O que o NA tem | O que o 1.69 tem |
+|---|---|---|
+| Banco | 7 tabelas próprias, 12 itens (`equalquest_stamp`, `ticket_equalquest`, moldes, pergaminhos), fases com dificuldade 999 | três tabelas de uma versão anterior, vazias; nenhum item |
+| `client.dll` | quatro painéis (`EqualQuestDialog_List`, `_Achievement`, `_LevelRank`, `EqualQuestTotalRankDialog`), avisos de medalha e tempo, comando `do_equalquest` | nada |
+| `server.dll` | modo `equal_quest_mod`, consultado em cerca de 45 funções: fórmula de dano, itens proibidos, contagem de golpes e quedas, tocha de renascer, tetos | nada |
+| Servidor de jogo | sorteio diário, limite, medalhas, selos, títulos, notas, quadro de honra e o fator de dano | nada (nem nos serviços 1.69 decompilados, nem no Rust) |
+
+**A lacuna que não se copia.** No modo igualado o dano do jogador não usa o ataque do equipamento: a `server.dll` pega um fator pronto na `engine.dll` (interface `Heroes001`, posição 0x568) e soma `(atributo 2 − defesa) × 0,00506`. A `engine.dll` só guarda o fator que chegou numa mensagem do servidor da Nexon (`180361e10` lê a mensagem e grava em +0x1c4). O número não está em nenhum arquivo do cliente. Também não estão as mensagens de rede dos painéis no 1.69 nem os pesos do sorteio além de `Probability`. O valor do fator será **escolha nossa**.
+
+**Alcance.** São 28 fases da Temporada 3 até o nível 95 (as 91 do NA incluem as das temporadas 1 e 2 e as de nível 100). Dessas 28, as do EP8 e do EP9 dependem das etapas 1 e 2 desta seção.
+
+**Decisão do operador (24/12/2026, recebida pela sessão de análise): opção 1, "Sistema inteiro".** As três entregas, uma por vez, cada uma com commit, testes focados e entrada no roteiro do cliente. Só começa depois das etapas 1 a 3 (EP8, EP9 e Peer into the Rift).
+
+**Opções apresentadas.**
+
+1. **Sistema inteiro, em três entregas (recomendada).** (a) Modo igualado na `server.dll`, as 28 fases, limite diário, medalhas, selos e títulos no servidor Rust, com a lista no painel do NA; (b) painel de conquistas e recompensas; (c) classificação por fase e total. É o que a regra "recurso do NA que falta é para implementar" pede, e cada entrega pode ser jogada sozinha.
+2. **Só a entrega (a).** As 28 fases passam a ser jogáveis com medalhas e selos; conquistas e classificação ficam registradas como falta.
+3. **Adiar.** Fecha a meta do nível 95 sem o Ein Lacher.
+
+**Fator de dano: critério PROVISÓRIO, à espera de confirmação do operador depois do teste no jogo.** O operador ainda não respondeu sobre ele; vale por enquanto a nossa proposta: calcular por classe e arma a partir da vida do chefe para um tempo de referência de 180 s (nota 120 na regra do NA), guardar em tabela editável no painel e ajustar depois do teste no jogo.
 
 ## 4. Registrado para depois: nível 100, nível 105 e Unjust Cathedral (até a Temporada 4)
 

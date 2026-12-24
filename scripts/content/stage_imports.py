@@ -398,7 +398,9 @@ def select(na: sqlite3.Connection, base: sqlite3.Connection, content: dict, era_
         if rows:
             out['FoodInfo'] = (cols, rows)
         if content.get('crafts'):
-            out.update(craft_rows(na, base, chosen, era))
+            # `uses`: items another content of the file brings, that this one's recipes ask for
+            uses = re.compile(content.get('uses', '(?!)'))
+            out.update(craft_rows(na, base, chosen, era, {r[0] for r in na.execute('SELECT ItemClass FROM ItemClassInfo') if uses.search(r[0] or '')}))
     return out
 
 
@@ -426,11 +428,11 @@ def _na_rows(na: sqlite3.Connection, table: str, column: str, keys: set) -> tupl
     return cols, [r for r in cursor.fetchall() if r[at] in keys]
 
 
-def craft_rows(na: sqlite3.Connection, base: sqlite3.Connection, chosen: set[str], era: set[str]) -> dict:
+def craft_rows(na: sqlite3.Connection, base: sqlite3.Connection, chosen: set[str], era: set[str], others: set[str] = frozenset()) -> dict:
     """Combine Craft, craft-shop and manufacture rows that make one of the chosen items (or define one of its
-    parts) from items the 1.69 or the content has. A craft shop the 1.69 lacks (BRYN_Craft keeps its name, the
+    parts) from items the 1.69, the content or `others` has. A craft shop the 1.69 lacks (BRYN_Craft keeps its name, the
     NA FERGHUS_Craft is the 1.69 _Craft) maps to the 1.69 shop listing most of the same recipes."""
-    have = {r[0] for r in base.execute('SELECT ItemClass FROM ItemClassInfo')} | chosen
+    have = {r[0] for r in base.execute('SELECT ItemClass FROM ItemClassInfo')} | chosen | set(others)
     out = {}
     for table in ('CombineCraftInfo', 'CombineCraftPartsInfo'):
         cols, rows = _na_rows(na, table, 'ItemClass', chosen)
@@ -874,6 +876,7 @@ def imported_rows(db: sqlite3.Connection, paths: list[Path], spec: dict, schema:
     known |= {r['Feature'].lower() for r in spec.get('feature_rows', [])}
     out: dict[str, list[tuple]] = collections.defaultdict(list)
     counters: dict = {}
+    given: dict[str, set[tuple]] = collections.defaultdict(set)
     for path in paths:
         with closing(sqlite3.connect(f'file:{path}?mode=ro', uri=True)) as imported:
             meta = dict(imported.execute('SELECT key, value FROM _meta'))
@@ -881,6 +884,10 @@ def imported_rows(db: sqlite3.Connection, paths: list[Path], spec: dict, schema:
             for table in KEYS:
                 cols, rows = converted(db, imported, table, meta['feature'], known, content.get('scale_from'), schema,
                                        content.get('set', {}).get(table), content.get('counterpart'), content, counters)
+                # two contents may bring the same row (npc_creta ice_boss, of EP7 and of Hidden Path): the first one stays
+                key = [cols.index(k) for k in KEYS[table] if k in cols]
+                rows = [r for r in rows if tuple(r[k] for k in key) not in given[table]]
+                given[table] |= {tuple(r[k] for k in key) for r in rows}
                 out[table] += rows
                 if table == 'CombineCraftPartsInfo' and schema == 'main':
                     out['VariableStatInfo'] += variable_stat_rows(db, cols, rows, content.get('part_mold'))

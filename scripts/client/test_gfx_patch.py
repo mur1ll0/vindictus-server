@@ -42,6 +42,34 @@ class StoryStageTest(unittest.TestCase):
             g.with_story_stage(self.movie('Colhen'), 'Berbe', 'Morvan')
 
 
+class BoardRegionTest(unittest.TestCase):
+    def movie(self, count='s3MaxDistrict'):
+        pool = count.encode() + b'\0'
+        code = b'\x88' + struct.pack('<HH', len(pool) + 2, 1) + pool + b'\x96\x07\x00\x08\x00\x07\x07\0\0\0\x3c\x00'
+        boss = tag(39, struct.pack('<HH', 60, 2) + tag(43, b'questSet_35\0') + tag(1, b'') + tag(43, b'questSet_36\0')
+                   + tag(1, b'') + tag(0, b''))
+        areas = tag(39, struct.pack('<HH', 176, 1) + place(94, 164, 562, 229.2, 'MC_Area35')
+                    + place(112, 175, 625, 134.2, 'MC_Area36') + tag(1, b'') + tag(0, b''))
+        body = bytes((0x08, 0x00)) + struct.pack('<HH', 0, 1) + boss + areas + tag(12, code) + tag(0, b'')
+        return b'GFX\x09' + struct.pack('<I', 8 + len(body)) + body
+
+    def test_a_region_is_the_neighbour_placed_again_counted_and_with_a_boss_image(self):
+        out = g.with_board_region(self.movie(), 37, 36, (725, 250))
+        self.assertEqual(struct.unpack_from('<I', out, 4)[0], len(out))
+        data, _, first = g._open(out)
+        top = list(g._tags(data, first, len(data)))
+        _, area = g._named_place(data, top, 'MC_Area37')
+        self.assertEqual((area['character'], area['depth'], area['matrix']), (175, 130, g._translate(725, 250)))
+        self.assertIn(b'\x96\x07\x00\x08\x00\x07\x08\0\0\0\x3c', data)
+        boss = next((b, l) for c, _, b, l in top if c == 39 and data[b:b + 2] == b'\x3c\0')
+        self.assertEqual(struct.unpack_from('<H', data, boss[0] + 2)[0], 3)
+        inner = [(c, data[b:b + l]) for c, _, b, l in g._tags(data, boss[0] + 4, sum(boss))]
+        self.assertEqual(inner[2:], [(43, b'questSet_36\0'), (1, b''), (43, b'questSet_37\0'), (1, b''), (0, b'')])
+        self.assertIsNone(g.with_board_region(out, 37, 36, (725, 250)))
+        with self.assertRaises(g.GfxError):
+            g.with_board_region(self.movie('other'), 37, 36, (725, 250))
+
+
 class GfxPatchTest(unittest.TestCase):
     def test_a_class_frame_copies_the_donor_onto_a_new_atlas(self):
         src = movie()

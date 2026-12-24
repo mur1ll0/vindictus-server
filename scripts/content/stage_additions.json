@@ -7,6 +7,8 @@
   "S3EP6_X1",
   "S3EP7",
   "S3EP7_X1",
+  "S3EP8",
+  "S3EP8_EX",
   "S3EX1",
   "Miri"
  ],
@@ -337,18 +339,110 @@
    ]
   },
   {
+   "slug": "s3-ep8-aes-sidhe",
+   "quests": "^quest_s3_ep8_aessidhe$",
+   "feature": "S3EP8",
+   "monsters": [
+    [
+     "npc_aessidhe_summon",
+     "young_braha"
+    ],
+    [
+     "npc_aessidhe_summon",
+     "old_braha"
+    ],
+    [
+     "npc_aessidhe_summon",
+     "young_braha_1"
+    ],
+    [
+     "npc_aessidhe_summon",
+     "old_braha_1"
+    ],
+    [
+     "npc_aessidhe_summon",
+     "kraken"
+    ],
+    [
+     "npc_aessidhe_summon",
+     "aessidhe_big"
+    ]
+   ],
+   "scale_from": [
+    "npc_lughlamhfada",
+    "general"
+   ],
+   "items": "^(sealed_power_s3ep8|s3ep8_ring(_int)?_rare)$",
+   "crafts": true,
+   "uses": "^combine_apart3_lv95_5_1$",
+   "titles": [
+    421145,
+    421146,
+    421147,
+    421148
+   ],
+   "set": {
+    "QuestInfo": {
+     "quest_s3_ep8_aessidhe": {
+      "AutoReveal": "True",
+      "MaxMemberCount": 8
+     }
+    }
+   },
+   "_doc": "The raid of EP8 (The Price of Failure), revealed on the board and for 8 players as the Dullahan's. The six monsters he calls out of the four portals are his (npc_aessidhe_summon, no goal names them). The NA gives this boss no weapon nor armour of its own: his essence makes the two rings at Bryn; the rest are the shared level-95 parts, the book material and the enchant scrolls the Dullahan brought. The `_equal` quest is another system (EqualQuest) and stays out."
+  },
+  {
+   "slug": "s3-ep8-arcana",
+   "quests": "^quest_s3_ep8_ex(_story01|tra_arcana)$",
+   "feature": "S3EP8_EX",
+   "scale_from": [
+    "npc_lughlamhfada",
+    "general"
+   ],
+   "monsters": [
+    [
+     "npc_soul_absorb",
+     "general"
+    ]
+   ],
+   "items": "(?!)",
+   "status_effects": [
+    "arcana_def_weakness",
+    "confinement_player",
+    "infighter_player"
+   ],
+   "titles": [
+    421180,
+    421181,
+    421182,
+    421183,
+    421184
+   ],
+   "set": {
+    "QuestInfo": {
+     "quest_s3_ep8_extra_arcana": {
+      "AutoReveal": "True",
+      "MaxMemberCount": 8
+     }
+    }
+   },
+   "_doc": "The extra episode of EP8: the raid Iron Fist, revealed on the board and for 8 players as the Dullahan's, and Hidden Path, which only its storyline gives (RequiredStoryLineID S3E08_EX_M03_Roundabout, phase E). npc_soul_absorb is the wall she stands between the players and the one she holds (no goal names it). confinement_player (only move and kick), infighter_player and arcana_def_weakness are the status effects her scripts and her class name and the 1.69 lacks."
+  },
+  {
    "slug": "s3-story",
    "quests": "(?!)",
    "feature": "S3EP6_X1",
-   "items": "^(storyitem|questitem)_s3e0[567]_\\w+$",
+   "items": "^((storyitem|questitem)_s3e0[567]_\\w+|(storyitem|questitem)_s3e08_ex_arcana_01|storyitem_dullahan_01)$",
    "titles": [
     420991,
     420992,
     420993,
     420994,
-    421065
+    421065,
+    421149,
+    421156
    ],
-   "_doc": "Items the Season 3 storylines give, take or ask for (BB-5, BB-6; scripts/content/story_lines.py). The storylines themselves are built by that script. `titles`: the rewards of S3E06_S06, M11, M07, S08 and S3E07_M09."
+   "_doc": "Items the Season 3 storylines give, take or ask for (BB-5, BB-6; scripts/content/story_lines.py). The storylines themselves are built by that script. `titles`: the rewards of S3E06_S06, M11, M07, S08, S3E07_M09, S3E08_M05 and S3E08_M08."
   },
   {
    "slug": "s3-interlude",
@@ -4859,6 +4953,1066 @@
     ]
    ],
    "_doc": "BB-10, reconstruction (the NA lists the goal, not the rooms). The plains again (3_16); the morbus of the goal comes last."
+  },
+  {
+   "quest": "quest_s3_ep8_aessidhe",
+   "sequence": 1,
+   "sector": 18100,
+   "bsp": "3_24",
+   "weight": 100,
+   "_doc": "3_24 lump (NA): the scene of the entrance (trig_aessidhe_start) ends, or is skipped, on trig_boss; spawn_point_boss (18 1 832, 270), bgm_boss, trig_started (disabled: takes who comes back later from the start to the arena). summon_npc_template_maker_0..12 are the names CNPC_Aessidhe looks for (NA server.dll 0xbddb30): its number is the one of AE_AESSIDHE_SUMMON. The BSP has their eight points, without the makers (server data). 0-3: aessidhe_attack_summon calls 0 and 2, and _braha_attack_motion.txt (young_braha, old_braha) belongs to it; aessidhe_attack_summon_3 calls 1 and 3 and is the one of the *_1; the order young, old within each pair is ours. 4-11 the tentacles (summon_1), 12 the giant (summon_2). They start disabled: the boss makes each spawn once.",
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_boss"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "npc_boss,Enable,0,0,-1"
+     ],
+     [
+      "OnStartTouch",
+      "bgm_boss,PlaySound,,0,-1"
+     ],
+     [
+      "OnStartTouch",
+      "trig_started,Enable,0,0,-1"
+     ]
+    ],
+    [
+     [
+      "classname",
+      "npc_template_maker"
+     ],
+     [
+      "targetname",
+      "npc_boss"
+     ],
+     [
+      "StartDisabled",
+      "1"
+     ],
+     [
+      "TemplateName",
+      "npc_aessidhe general"
+     ],
+     [
+      "DestinationGroup",
+      "spawn_point_boss"
+     ],
+     [
+      "MaxNPCCount",
+      "1"
+     ],
+     [
+      "MaxLiveChildren",
+      "1"
+     ],
+     [
+      "SpawnFrequency",
+      "0.8"
+     ],
+     [
+      "SpawnElite",
+      "0"
+     ],
+     [
+      "GroupNumber",
+      "0"
+     ],
+     [
+      "RespawnTime",
+      "300"
+     ],
+     [
+      "WakeUpDistance",
+      "1000"
+     ],
+     [
+      "WakeUpHeight",
+      "-1"
+     ],
+     [
+      "DropItem",
+      "4"
+     ],
+     [
+      "OnAllSpawnedDead",
+      "bgm_boss,StopSound,1,0,1"
+     ]
+    ],
+    [
+     [
+      "classname",
+      "npc_template_maker"
+     ],
+     [
+      "targetname",
+      "summon_npc_template_maker_0"
+     ],
+     [
+      "StartDisabled",
+      "1"
+     ],
+     [
+      "TemplateName",
+      "npc_aessidhe_summon young_braha"
+     ],
+     [
+      "DestinationGroup",
+      "spawn_point_braha_a"
+     ],
+     [
+      "MaxNPCCount",
+      "1"
+     ],
+     [
+      "MaxLiveChildren",
+      "1"
+     ],
+     [
+      "SpawnFrequency",
+      "0.8"
+     ],
+     [
+      "SpawnElite",
+      "0"
+     ]
+    ],
+    [
+     [
+      "classname",
+      "npc_template_maker"
+     ],
+     [
+      "targetname",
+      "summon_npc_template_maker_1"
+     ],
+     [
+      "StartDisabled",
+      "1"
+     ],
+     [
+      "TemplateName",
+      "npc_aessidhe_summon young_braha_1"
+     ],
+     [
+      "DestinationGroup",
+      "spawn_point_braha_b"
+     ],
+     [
+      "MaxNPCCount",
+      "1"
+     ],
+     [
+      "MaxLiveChildren",
+      "1"
+     ],
+     [
+      "SpawnFrequency",
+      "0.8"
+     ],
+     [
+      "SpawnElite",
+      "0"
+     ]
+    ],
+    [
+     [
+      "classname",
+      "npc_template_maker"
+     ],
+     [
+      "targetname",
+      "summon_npc_template_maker_2"
+     ],
+     [
+      "StartDisabled",
+      "1"
+     ],
+     [
+      "TemplateName",
+      "npc_aessidhe_summon old_braha"
+     ],
+     [
+      "DestinationGroup",
+      "spawn_point_braha_c"
+     ],
+     [
+      "MaxNPCCount",
+      "1"
+     ],
+     [
+      "MaxLiveChildren",
+      "1"
+     ],
+     [
+      "SpawnFrequency",
+      "0.8"
+     ],
+     [
+      "SpawnElite",
+      "0"
+     ]
+    ],
+    [
+     [
+      "classname",
+      "npc_template_maker"
+     ],
+     [
+      "targetname",
+      "summon_npc_template_maker_3"
+     ],
+     [
+      "StartDisabled",
+      "1"
+     ],
+     [
+      "TemplateName",
+      "npc_aessidhe_summon old_braha_1"
+     ],
+     [
+      "DestinationGroup",
+      "spawn_point_braha_d"
+     ],
+     [
+      "MaxNPCCount",
+      "1"
+     ],
+     [
+      "MaxLiveChildren",
+      "1"
+     ],
+     [
+      "SpawnFrequency",
+      "0.8"
+     ],
+     [
+      "SpawnElite",
+      "0"
+     ]
+    ],
+    [
+     [
+      "classname",
+      "npc_template_maker"
+     ],
+     [
+      "targetname",
+      "summon_npc_template_maker_4"
+     ],
+     [
+      "StartDisabled",
+      "1"
+     ],
+     [
+      "TemplateName",
+      "npc_aessidhe_summon kraken"
+     ],
+     [
+      "DestinationGroup",
+      "spawn_point_kraken_a"
+     ],
+     [
+      "MaxNPCCount",
+      "1"
+     ],
+     [
+      "MaxLiveChildren",
+      "1"
+     ],
+     [
+      "SpawnFrequency",
+      "0.8"
+     ],
+     [
+      "SpawnElite",
+      "0"
+     ]
+    ],
+    [
+     [
+      "classname",
+      "npc_template_maker"
+     ],
+     [
+      "targetname",
+      "summon_npc_template_maker_5"
+     ],
+     [
+      "StartDisabled",
+      "1"
+     ],
+     [
+      "TemplateName",
+      "npc_aessidhe_summon kraken"
+     ],
+     [
+      "DestinationGroup",
+      "spawn_point_kraken_b"
+     ],
+     [
+      "MaxNPCCount",
+      "1"
+     ],
+     [
+      "MaxLiveChildren",
+      "1"
+     ],
+     [
+      "SpawnFrequency",
+      "0.8"
+     ],
+     [
+      "SpawnElite",
+      "0"
+     ]
+    ],
+    [
+     [
+      "classname",
+      "npc_template_maker"
+     ],
+     [
+      "targetname",
+      "summon_npc_template_maker_6"
+     ],
+     [
+      "StartDisabled",
+      "1"
+     ],
+     [
+      "TemplateName",
+      "npc_aessidhe_summon kraken"
+     ],
+     [
+      "DestinationGroup",
+      "spawn_point_kraken_c"
+     ],
+     [
+      "MaxNPCCount",
+      "1"
+     ],
+     [
+      "MaxLiveChildren",
+      "1"
+     ],
+     [
+      "SpawnFrequency",
+      "0.8"
+     ],
+     [
+      "SpawnElite",
+      "0"
+     ]
+    ],
+    [
+     [
+      "classname",
+      "npc_template_maker"
+     ],
+     [
+      "targetname",
+      "summon_npc_template_maker_7"
+     ],
+     [
+      "StartDisabled",
+      "1"
+     ],
+     [
+      "TemplateName",
+      "npc_aessidhe_summon kraken"
+     ],
+     [
+      "DestinationGroup",
+      "spawn_point_kraken_d"
+     ],
+     [
+      "MaxNPCCount",
+      "1"
+     ],
+     [
+      "MaxLiveChildren",
+      "1"
+     ],
+     [
+      "SpawnFrequency",
+      "0.8"
+     ],
+     [
+      "SpawnElite",
+      "0"
+     ]
+    ],
+    [
+     [
+      "classname",
+      "npc_template_maker"
+     ],
+     [
+      "targetname",
+      "summon_npc_template_maker_8"
+     ],
+     [
+      "StartDisabled",
+      "1"
+     ],
+     [
+      "TemplateName",
+      "npc_aessidhe_summon kraken"
+     ],
+     [
+      "DestinationGroup",
+      "spawn_point_kraken_a"
+     ],
+     [
+      "MaxNPCCount",
+      "1"
+     ],
+     [
+      "MaxLiveChildren",
+      "1"
+     ],
+     [
+      "SpawnFrequency",
+      "0.8"
+     ],
+     [
+      "SpawnElite",
+      "0"
+     ]
+    ],
+    [
+     [
+      "classname",
+      "npc_template_maker"
+     ],
+     [
+      "targetname",
+      "summon_npc_template_maker_9"
+     ],
+     [
+      "StartDisabled",
+      "1"
+     ],
+     [
+      "TemplateName",
+      "npc_aessidhe_summon kraken"
+     ],
+     [
+      "DestinationGroup",
+      "spawn_point_kraken_b"
+     ],
+     [
+      "MaxNPCCount",
+      "1"
+     ],
+     [
+      "MaxLiveChildren",
+      "1"
+     ],
+     [
+      "SpawnFrequency",
+      "0.8"
+     ],
+     [
+      "SpawnElite",
+      "0"
+     ]
+    ],
+    [
+     [
+      "classname",
+      "npc_template_maker"
+     ],
+     [
+      "targetname",
+      "summon_npc_template_maker_10"
+     ],
+     [
+      "StartDisabled",
+      "1"
+     ],
+     [
+      "TemplateName",
+      "npc_aessidhe_summon kraken"
+     ],
+     [
+      "DestinationGroup",
+      "spawn_point_kraken_c"
+     ],
+     [
+      "MaxNPCCount",
+      "1"
+     ],
+     [
+      "MaxLiveChildren",
+      "1"
+     ],
+     [
+      "SpawnFrequency",
+      "0.8"
+     ],
+     [
+      "SpawnElite",
+      "0"
+     ]
+    ],
+    [
+     [
+      "classname",
+      "npc_template_maker"
+     ],
+     [
+      "targetname",
+      "summon_npc_template_maker_11"
+     ],
+     [
+      "StartDisabled",
+      "1"
+     ],
+     [
+      "TemplateName",
+      "npc_aessidhe_summon kraken"
+     ],
+     [
+      "DestinationGroup",
+      "spawn_point_kraken_d"
+     ],
+     [
+      "MaxNPCCount",
+      "1"
+     ],
+     [
+      "MaxLiveChildren",
+      "1"
+     ],
+     [
+      "SpawnFrequency",
+      "0.8"
+     ],
+     [
+      "SpawnElite",
+      "0"
+     ]
+    ],
+    [
+     [
+      "classname",
+      "npc_template_maker"
+     ],
+     [
+      "targetname",
+      "summon_npc_template_maker_12"
+     ],
+     [
+      "StartDisabled",
+      "1"
+     ],
+     [
+      "TemplateName",
+      "npc_aessidhe_summon aessidhe_big"
+     ],
+     [
+      "DestinationGroup",
+      "spawn_point_braha_a"
+     ],
+     [
+      "MaxNPCCount",
+      "1"
+     ],
+     [
+      "MaxLiveChildren",
+      "1"
+     ],
+     [
+      "SpawnFrequency",
+      "0.8"
+     ],
+     [
+      "SpawnElite",
+      "0"
+     ]
+    ]
+   ]
+  },
+  {
+   "quest": "quest_s3_ep8_ex_story01",
+   "sequence": 1,
+   "sector": 18011,
+   "bsp": "3_22e",
+   "same_as": 17031,
+   "_doc": "Hidden Path, reconstruction: the NA lists the goal (Conall Cernach, npc_creta ice_boss) and not the rooms. The two maps of the EP7 battle that ends in him (quest_s3_ep7_creta_ice_free_battle); the title says Donegal and the scene after it says `we just came from a land of ice and frost`."
+  },
+  {
+   "quest": "quest_s3_ep8_ex_story01",
+   "sequence": 2,
+   "sector": 18012,
+   "bsp": "3_22f",
+   "same_as": 17032
+  },
+  {
+   "quest": "quest_s3_ep8_extra_arcana",
+   "sequence": 1,
+   "sector": 18200,
+   "bsp": "3_25",
+   "weight": 100,
+   "_doc": "3_25 lump (NA): the scene (trig_arcana_start) ends, or is skipped, on trig_boss; boss_spawn (0 447 -30, 270), bgm_boss, trig_raid_teleport_assist (disabled: takes who comes back later from the start to the arena, with the music). The hot springs, the fence and the prison are the class's (native code).",
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_boss"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "npc_boss,Enable,0,0,-1"
+     ],
+     [
+      "OnStartTouch",
+      "bgm_boss,PlaySound,,0,-1"
+     ],
+     [
+      "OnStartTouch",
+      "trig_raid_teleport_assist,Enable,0,0,-1"
+     ]
+    ],
+    [
+     [
+      "classname",
+      "npc_template_maker"
+     ],
+     [
+      "targetname",
+      "npc_boss"
+     ],
+     [
+      "StartDisabled",
+      "1"
+     ],
+     [
+      "TemplateName",
+      "npc_arcana general"
+     ],
+     [
+      "DestinationGroup",
+      "boss_spawn"
+     ],
+     [
+      "MaxNPCCount",
+      "1"
+     ],
+     [
+      "MaxLiveChildren",
+      "1"
+     ],
+     [
+      "SpawnFrequency",
+      "0.8"
+     ],
+     [
+      "SpawnElite",
+      "0"
+     ],
+     [
+      "GroupNumber",
+      "0"
+     ],
+     [
+      "RespawnTime",
+      "300"
+     ],
+     [
+      "WakeUpDistance",
+      "2000"
+     ],
+     [
+      "WakeUpHeight",
+      "-1"
+     ],
+     [
+      "DropItem",
+      "4"
+     ],
+     [
+      "OnAllSpawnedDead",
+      "bgm_boss,StopSound,1,0,1"
+     ]
+    ]
+   ]
+  },
+  {
+   "quest": "quest_s3_ep6_special_forces_free_battle",
+   "sequence": -1,
+   "sector": 16039,
+   "bsp": "3_20c",
+   "_doc": "Story sector (Sequence -1), as the 1.69's 60219: the start of the map teleports to the spot of the talk. The names are the BSP's; which scene uses it is ours, from the text. 3_20c has no trig_start_story: its first room, as the 60219.",
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_room_1"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "command,Command,scaleform_fade_in 3,3,-1"
+     ],
+     [
+      "OnStartTouch",
+      "teleport_story,Teleport,0,3,-1"
+     ]
+    ],
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trigger_npc_talk"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "command,Command,story_sector_talk MARREC S3E08_EX_M01_Eyewitness,0,-1"
+     ]
+    ]
+   ]
+  },
+  {
+   "quest": "quest_s3_ep7_arcbard_free_battle",
+   "sequence": -1,
+   "sector": 17059,
+   "bsp": "3_22g_night",
+   "_doc": "Story sector (Sequence -1), as the 1.69's 60219: the start of the map teleports to the spot of the talk. The names are the BSP's; which scene uses it is ours, from the text.",
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_multiple"
+     ],
+     [
+      "targetname",
+      "trig_start_story"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OncePerPlayer",
+      "1"
+     ],
+     [
+      "OnStartTouch",
+      "command,Command,scaleform_fade_in 3,3,-1"
+     ],
+     [
+      "OnStartTouch",
+      "teleport_story,Teleport,0,3,-1"
+     ]
+    ],
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trigger_npc_talk"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "command,Command,story_sector_talk BRYN S3E08_M04_Investigation,0,-1"
+     ]
+    ]
+   ]
+  },
+  {
+   "quest": "quest_s3_ep7_ice_spell_free_battle",
+   "sequence": -1,
+   "sector": 17069,
+   "bsp": "3_22h",
+   "_doc": "Story sector (Sequence -1), as the 1.69's 60219: the start of the map teleports to the spot of the talk. The names are the BSP's; which scene uses it is ours, from the text.",
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_multiple"
+     ],
+     [
+      "targetname",
+      "trig_start_story"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OncePerPlayer",
+      "1"
+     ],
+     [
+      "OnStartTouch",
+      "command_01,Command,scaleform_fade_in 3,3,-1"
+     ],
+     [
+      "OnStartTouch",
+      "teleport_story,Teleport,0,3,-1"
+     ]
+    ],
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trigger_npc_talk"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "command_01,Command,story_sector_talk S3EP8_CLAIRE S3E08_M02_Heresy,0,-1"
+     ]
+    ]
+   ]
+  },
+  {
+   "quest": "quest_s3_ep7_dullahan",
+   "sequence": -1,
+   "sector": 17109,
+   "bsp": "3_23_ending",
+   "_doc": "Story sector (Sequence -1), as the 1.69's 60219: the start of the map teleports to the spot of the talk. The names are the BSP's; which scene uses it is ours, from the text. feather_s3ep8 is the goddess remnant Brynn finds; nothing in the map enables it.",
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_start_story"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "command,Command,scaleform_fade_in 3,3,-1"
+     ],
+     [
+      "OnStartTouch",
+      "teleport_story,Teleport,0,3,-1"
+     ],
+     [
+      "OnStartTouch",
+      "feather_s3ep8,Enable,0,0,-1"
+     ]
+    ],
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trigger_npc_talk"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "command,Command,story_sector_talk BRYN_BERBE S3E08_M06_Magus,0,-1"
+     ]
+    ]
+   ]
+  },
+  {
+   "quest": "quest_s3_ep8_ex_story01",
+   "sequence": -1,
+   "sector": 18019,
+   "bsp": "3_25_ending",
+   "_doc": "Story sector (Sequence -1), as the 1.69's 60219: the start of the map teleports to the spot of the talk. The names are the BSP's; which scene uses it is ours, from the text. The first of the two spots, above the arena: `you discover a new area just beyond the hidden path, a gigantic machine is spewing steam`.",
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_start_story"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "command,Command,scaleform_fade_in 3,3,-1"
+     ],
+     [
+      "OnStartTouch",
+      "teleport_story_01,Teleport,0,3,-1"
+     ]
+    ],
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trigger_npc_talk_01"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "command,Command,story_sector_talk BRYN S3E08_EX_M03_Roundabout,0,-1"
+     ]
+    ]
+   ]
+  },
+  {
+   "quest": "quest_s3_ep8_aessidhe",
+   "sequence": -1,
+   "sector": 18109,
+   "bsp": "3_24_ending",
+   "_doc": "Story sector (Sequence -1), as the 1.69's 60219: the start of the map teleports to the spot of the talk. The names are the BSP's; which scene uses it is ours, from the text. trig_start_story_24 also brings the Morrighan of the map (npc_actor morrighan_s3ep8).",
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_start_story_24"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "command,Command,scaleform_fade_in 3,3,-1"
+     ],
+     [
+      "OnStartTouch",
+      "teleport_story,Teleport,0,3,-1"
+     ]
+    ],
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trigger_npc_talk"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "command,Command,story_sector_talk S3EP8_MORRIGHAN S3E08_M07_Dogma,0,-1"
+     ]
+    ]
+   ]
+  },
+  {
+   "quest": "quest_s3_ep8_extra_arcana",
+   "sequence": -1,
+   "sector": 18209,
+   "bsp": "3_25_ending",
+   "_doc": "Story sector (Sequence -1), as the 1.69's 60219: the start of the map teleports to the spot of the talk. The names are the BSP's; which scene uses it is ours, from the text. The second spot, in the arena.",
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_start_story"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "command,Command,scaleform_fade_in 3,3,-1"
+     ],
+     [
+      "OnStartTouch",
+      "teleport_story_02,Teleport,0,3,-1"
+     ]
+    ],
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trigger_npc_talk_02"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "command,Command,story_sector_talk BRYN S3E08_EX_M04_BehindStage,0,-1"
+     ]
+    ]
+   ]
   }
  ],
  "drops": [
@@ -4991,6 +6145,184 @@
     [
      "sealed_power_dullahan",
      800
+    ],
+    [
+     "spellbook_material_fomorbook_s3ep7",
+     800
+    ],
+    [
+     "enchant_scroll[PREFIX:remember]",
+     110
+    ],
+    [
+     "enchant_scroll[PREFIX:repeatsay]",
+     110
+    ],
+    [
+     "enchant_scroll[PREFIX:time]",
+     110
+    ],
+    [
+     "enchant_scroll[PREFIX:injustice]",
+     110
+    ],
+    [
+     "enchant_scroll[PREFIX:justice]",
+     110
+    ],
+    [
+     "enchant_scroll[PREFIX:fresh]",
+     110
+    ],
+    [
+     "enchant_scroll[PREFIX:undead]",
+     110
+    ],
+    [
+     "enchant_scroll[PREFIX:delicate]",
+     110
+    ],
+    [
+     "enchant_scroll[SUFFIX:expedition]",
+     110
+    ],
+    [
+     "enchant_scroll[SUFFIX:echo]",
+     110
+    ],
+    [
+     "enchant_scroll[SUFFIX:stigma]",
+     110
+    ],
+    [
+     "enchant_scroll[SUFFIX:judgment]",
+     110
+    ],
+    [
+     "enchant_scroll[SUFFIX:convict]",
+     110
+    ]
+   ]
+  },
+  {
+   "monster": 1040,
+   "_doc": "Aes Sidhe: the NA list (MonsterDropKeyItemInfo, 23 items) without his own combine parts, which do not exist; weights of the Dullahan's. underseal and truth stay out as there.",
+   "template": 781,
+   "extra": [
+    [
+     "sealed_power_s3ep8",
+     800
+    ],
+    [
+     "combine_wpart2_lv95_5_1",
+     340
+    ],
+    [
+     "combine_wpart3_lv95_5_1",
+     340
+    ],
+    [
+     "combine_wpart4_lv95_5_1",
+     340
+    ],
+    [
+     "combine_wpart5_lv95_5_1",
+     340
+    ],
+    [
+     "combine_apart2_lv95_5_1",
+     340
+    ],
+    [
+     "combine_apart3_lv95_5_1",
+     340
+    ],
+    [
+     "spellbook_material_fomorbook_s3ep7",
+     800
+    ],
+    [
+     "enchant_scroll[PREFIX:remember]",
+     110
+    ],
+    [
+     "enchant_scroll[PREFIX:repeatsay]",
+     110
+    ],
+    [
+     "enchant_scroll[PREFIX:time]",
+     110
+    ],
+    [
+     "enchant_scroll[PREFIX:injustice]",
+     110
+    ],
+    [
+     "enchant_scroll[PREFIX:justice]",
+     110
+    ],
+    [
+     "enchant_scroll[PREFIX:fresh]",
+     110
+    ],
+    [
+     "enchant_scroll[PREFIX:undead]",
+     110
+    ],
+    [
+     "enchant_scroll[PREFIX:delicate]",
+     110
+    ],
+    [
+     "enchant_scroll[SUFFIX:expedition]",
+     110
+    ],
+    [
+     "enchant_scroll[SUFFIX:echo]",
+     110
+    ],
+    [
+     "enchant_scroll[SUFFIX:stigma]",
+     110
+    ],
+    [
+     "enchant_scroll[SUFFIX:judgment]",
+     110
+    ],
+    [
+     "enchant_scroll[SUFFIX:convict]",
+     110
+    ]
+   ]
+  },
+  {
+   "monster": 1063,
+   "_doc": "Arcana: the NA list (22 items), the same without an essence.",
+   "template": 781,
+   "extra": [
+    [
+     "combine_wpart2_lv95_5_1",
+     340
+    ],
+    [
+     "combine_wpart3_lv95_5_1",
+     340
+    ],
+    [
+     "combine_wpart4_lv95_5_1",
+     340
+    ],
+    [
+     "combine_wpart5_lv95_5_1",
+     340
+    ],
+    [
+     "combine_apart2_lv95_5_1",
+     340
+    ],
+    [
+     "combine_apart3_lv95_5_1",
+     340
     ],
     [
      "spellbook_material_fomorbook_s3ep7",
@@ -5189,6 +6521,16 @@
    "Feature": "S3EP6",
    "template": "S3EP4_X1",
    "_doc": "the free battles of the caves of Berbhe (N95-8c), on since their sectors exist"
+  },
+  {
+   "Feature": "S3EP8",
+   "template": "S3EP4_X1",
+   "_doc": "Aes Sidhe (QuestInfo S3EP8&&!S4EP4 in the NA), its ring, titles and storylines"
+  },
+  {
+   "Feature": "S3EP8_EX",
+   "template": "S3EP4_X1",
+   "_doc": "the extra episode: Arcana (S3EP8_EX&&!S4EP4), Hidden Path and its storylines"
   },
   {
    "Feature": "S3EX1",

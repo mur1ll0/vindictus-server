@@ -31,6 +31,7 @@ import sys
 import zipfile
 from pathlib import Path
 
+import gfx_patch
 import kv_merge
 import mdl_v45_to_v44
 import named_blocks
@@ -59,6 +60,9 @@ SHARED_SCRIPTS = ('scripts/npc_variations.txt', 'scripts/action_table_npc.txt', 
 # Weapon scripts (scripts/weapon_<name>.txt) of the laboratory weapon types whose CostumeType blocks name a boss weapon's model.
 WEAPON_SCRIPTS = ('longsword', 'hammer', 'dualsword', 'dualspear', 'staff', 'scythe', 'pillar', 'blaster', 'bow', 'crossgun',
                   'dualblade', 'greatsword', 'battleglaive', 'longblade', 'phantomdagger', 'bastardsword')
+BOARD_FILM = 'scaleform/questdistrictselection.gfx'
+MOVEMENT_STATES = tuple(f'scripts/actionstate/common_state_movement{c}{e}.txt' for c in ('', '_arisha', '_kalok', '_kay')
+                        for e in ('', '_ex'))
 CONTENTS = {
     's3-ep5-ben-chenner-eochaid': {'keywords': ('eochaid', 'morbus'), 'maps': ('3_19_ex',),
                                    'needles': ('eochaid', 'morbus'), 'text': ('s3_ep5', 'eochaid', 'morbus'),
@@ -125,7 +129,37 @@ CONTENTS = {
                                          'quest_set_level_36', 'lv95', 's3ep7_ring'),
                                 # 1.69 files the NA copy replaces: the NA board movie has the Donegal area
                                 # (MC_Area36) and calls the client.dll the 1.69 way (N95-4, 2026-12-20)
-                                'replace': ('scaleform/questdistrictselection.gfx', 'scaleform/questdistrictselection_i*.dds')},
+                                'replace': (BOARD_FILM, 'scaleform/questdistrictselection_i*.dds'),
+                                # region 37, Jardin (Arcana, EP8): the NA film stops at 36, its later client has another
+                                # board. Beside Donegal, with Donegal's picture (N95-9e, 2026-12-24)
+                                'fixes': {BOARD_FILM: lambda data: gfx_patch.with_board_region(data, 37, 36, (725, 250))}},
+    # EP8 (N95-9, 2026-12-24): Aes Sidhe, his summons (models of the Braha and the kraken under his own names) and the
+    # Morrighan of the ending map. `braha_aessidhe` materials and the glasgavelen_2_aessidhe come by the keyword.
+    's3-ep8-aes-sidhe': {'keywords': ('aessidhe', 's3_ch2_ep4'), 'maps': ('3_24', '3_24_ending'),
+                         'needles': ('aessidhe', 'morrighan_s3ep8', 's3_ch2_ep4'),
+                         'globs': ('models/npc/ti/npc_morrighan_story*',),
+                         # the scene of the entrance: its end is what touches `trig_boss`
+                         'files': ('maps/vcd/s3_ch2_ep4_aessidhe_start.vcd',),
+                         'text': ('aessidhe', 's3_ep8', 's3ep8', 'morrighan_s3ep8', 'quest_set_36', 'quest_set_level_36',
+                                  'quest_set_37', 'quest_set_level_37')},
+    # The extra episode: Arcana's own folders, not the keyword (the NA sells her as outfits, pet and mate too).
+    's3-ep8-arcana': {'keywords': ('s3_ch2_ex_arcana',), 'maps': ('3_25', '3_25_ending'),
+                      'needles': ('npc_arcana', 'npc_soul_absorb', 'arcana_actor', 'monster/arcana', 's3_ch2_ex_arcana'),
+                      'globs': ('models/monster/arcana/*', 'materials/models/monster/arcana/*', 'effects/monster/arcana/*',
+                                'sound/monster/arcana/*', 'models/weapon/_monster/pillar/*arcana*',
+                                'materials/models/weapon/_monster/pillar/*arcana*',
+                                'models/objects/m_extra/prop_shield.*'),  # the wall, npc_soul_absorb
+                      'files': ('maps/vcd/s3_ch2_ex_arcana_start.vcd', 'expressions/monster/arcana/arcana_facial.txt',
+                                'expressions/monster/arcana/arcana_facial.vfe'),
+                      'scripts': ('scripts/status_effect.txt',) + MOVEMENT_STATES,
+                      # what infighter_player and confinement_player do in the client (the 1.69 has no entry of them), and
+                      # what a player held or thrown by her plays (the 1.69 has the two sequences). Fiona's
+                      # `As_Cond_Only_Kick` comes with the content that replaces her action states (stage_linkrope.py)
+                      'script_needles': {'scripts/status_effect.txt': ('"arcana_infighter"', '"tie_up"'),
+                                         **{path: ('takesnatcharcana', 'takesnatchfallingarcana') for path in MOVEMENT_STATES}},
+                      'text': ('npc_arcana', 'message_arcana', 's3_ep8_ex', 's3ep8_ex', 'infighter', 'arcana_def_weakness',
+                               'arcana_01', 'arcana_escape', 'arcana_kick', 'arcana_broken', 'arcana_prison',
+                               'soul_absorb', 'confinement_player')},
 }
 # Laboratory test contents (lab_tests.py): applied only to a client copy that asked for them, never distributed.
 # BB-2: Berbhe as a town of its own. The NA map `t04.bsp`, the town's block of scripts/section_data2.txt (in the
@@ -170,15 +204,18 @@ CONTENTS['lab-berbhe-town'] = {
 # come with the built storylines.
 STORY_NPCS = ('gertrud', 'enok', 'spinos', 'deathfreeze', 'furymace', 'harkish', 'johanus', 'sixeye', 'soldier_ex',
               'ice_crystal', 'gremlin_kid', 'berbhe_temple', 'berbhe_blacksmith', 'berbhe_inn', 'berbhe_store', 'blawin_berbe',
-              'reshau', '3_16_sample')
+              'reshau', '3_16_sample',
+              's3ep8_', 'claire', 'templeknight', 'ceara_macha')  # EP8: the blocks S3EP8_*, and their portraits below
+STORY_PORTRAITS = STORY_NPCS + ('common_soldier_gray', 'role_gray', *(f'{name}_gray' for name in (
+    'ruderek', 'ronaun', 'gillespie', 'enok', 'meer_human', 'bryn')))
 CONTENTS['s3-story'] = {
     'keywords': (), 'maps': (), 'needles': STORY_NPCS, 'shared': False,
     'scripts': ('scripts/npc_talk_menu.txt', 'scripts/page_menu.txt'),
-    'globs': tuple(f'scaleform/{folder}/{prefix}{name}.{ext}' for name in STORY_NPCS
+    'globs': tuple(f'scaleform/{folder}/{prefix}{name}.{ext}' for name in STORY_PORTRAITS
                    for folder, prefix, ext in (('npc_portrait', '', 'dds'), ('npc_small_portrait', '', 'tga'),
                                                ('client_portrait', 'quest_client_', 'tga'))),
     'text': tuple(f'heroes_npc_{npc}' for npc in STORY_NPCS) + tuple(f'heroes_storyline_default_{npc}_xml_' for npc in STORY_NPCS)
-            + ('storyitem_s3e0', 'questitem_s3e0', 'heroes_npc_kiahn', 'heroes_storyline_default_blank_xml_',
+            + ('storyitem_s3e0', 'questitem_s3e0', 'storyitem_dullahan_01', 'heroes_npc_macha', 'heroes_npc_kiahn', 'heroes_storyline_default_blank_xml_',
                'gameui_heroes_storylinelist_stage_berbe')}
 # The interlude between EP6 and EP7, lived as Ceara (BB-9). What the transformation needs (HK12, polymorph.cpp of both
 # DLLs): the sheet and the appearances it names, the status effect, the item with its icons, and what the client says.
@@ -745,7 +782,7 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
                     stripped[rel] = sorted(set(removed))
             words |= named_blocks.event_words(data)
             queue += [n for n in event_effects(data) + named_blocks.includes(data) if n in na and n not in lab]
-        replacing[rel] = data
+        replacing[rel] = fixed(spec, rel, data)
     named: dict[str, dict[bytes, bytes]] = {}
     while True:
         if not queue:

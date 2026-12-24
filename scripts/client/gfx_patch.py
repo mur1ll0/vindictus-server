@@ -428,6 +428,63 @@ def with_story_stage(movie: bytes, stage: str, before: str) -> bytes | None:
     raise GfxError(f'No root action block names the place {before}.')
 
 
+BOARD_COUNT, BOARD_AREA, BOARD_FRAME = 's3MaxDistrict', 'MC_Area', 'questSet_'
+
+
+def with_board_region(movie: bytes, region: int, like: int, at: tuple[float, float]) -> bytes | None:
+    """The quest board (QuestDistrictSelection.gfx) with one more Season 3 region, right after the last one; None when
+    it has the region. The NA film stops at 36 (its later client has another board): the new area is the clip of the
+    region `like` placed again at `at` (pixels), with its picture and its boss image; the name and level come from the
+    text keys of the region's number, as for the others (root loop over s3StartDistrict .. + s3MaxDistrict)."""
+    data, compressed, first = _open(movie)
+    if f'{BOARD_AREA}{region}'.encode() + b'\0' in data:
+        return None
+    top = list(_tags(data, first, len(data)))
+    area_sprite, place = _named_place(data, top, f'{BOARD_AREA}{like}')
+    label = f'{BOARD_FRAME}{like}'.encode() + b'\0'
+    out, counted, framed = bytearray(data[:first]), 0, 0
+    for k, (code, start, body, length) in enumerate(top):
+        block = data[body:body + length]
+        if code == DO_ACTION and block[:1] == b'\x88':
+            pool = block[5:3 + struct.unpack_from('<H', block, 1)[0]].split(b'\0')
+            if BOARD_COUNT.encode() in pool:
+                index = pool.index(BOARD_COUNT.encode())
+                name = bytes((8, index)) if index < 256 else b'\x09' + struct.pack('<H', index)
+                head = b'\x96' + struct.pack('<H', len(name) + 5) + name + b'\x07'
+                where = block.find(head)
+                if where < 0 or block.count(head) != 1 or block[where + len(head) + 4:][:1] != b'\x3c':
+                    raise GfxError(f'{BOARD_COUNT} is not declared once.')
+                number = struct.unpack_from('<i', block, where + len(head))[0]
+                block = block[:where + len(head)] + struct.pack('<i', number + 1) + block[where + len(head) + 4:]
+                counted += 1
+                out += _tag(code, block)
+                continue
+        inner = list(_tags(data, body + 4, body + length)) if code == SPRITE else []
+        labels = [i for i, (c, _, b, l) in enumerate(inner) if c == FRAME_LABEL and data[b:b + l] == label]
+        if k != area_sprite and not labels:
+            out += data[start:body + length]
+            continue
+        frames = struct.unpack_from('<H', data, body + 2)[0]
+        shows = [i for i, tag in enumerate(inner) if tag[0] == SHOW_FRAME]
+        # the area joins the first frame; the boss image gets a frame of its own that shows what `like`'s shows
+        goes_at = inner[shows[0]][1] if k == area_sprite else None
+        after = next(i for i in shows if i > labels[0]) if labels else None
+        sprite = bytearray(data[body:body + 4])
+        for i, (c, s, b, l) in enumerate(inner):
+            if s == goes_at:
+                depths = {_place(data, x[2])['depth'] for x in inner if x[0] == PLACE_OBJECT2}
+                sprite += _place_tag(max(depths) + 18, place['character'], _translate(*at), f'{BOARD_AREA}{region}')
+            sprite += data[s:b + l]
+            if i == after:
+                sprite += _tag(FRAME_LABEL, f'{BOARD_FRAME}{region}'.encode() + b'\0', False) + _tag(SHOW_FRAME, b'', False)
+                frames, framed = frames + 1, framed + 1
+        struct.pack_into('<H', sprite, 2, frames)
+        out += _tag(SPRITE, bytes(sprite))
+    if (counted, framed) != (1, 1):
+        raise GfxError(f'The board film is another: {counted} region counts, {framed} boss images.')
+    return _close(out, compressed)
+
+
 class Reg(int):
     """A register operand of Push."""
 

@@ -1,6 +1,7 @@
 import sqlite3
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 import npc_script_additions as nsa
@@ -125,6 +126,36 @@ class LineTest(unittest.TestCase):
         self.assertEqual([(e[0], e[2]) for e in event[3]], [('QuestCleared', 'quest_x'), ('goto_phase', 'C')])
         self.assertEqual([e[0] for e in found(tree[3][2], 'Do')[0][3]], ['talk', 'complete_storyline', 'button_set'])
 
+    def test_a_staged_scene_is_played_in_its_sector_and_told_in_town_to_who_missed_it(self):
+        self.tokens |= {key(self.LINE, 'C_1'): 's', key(self.LINE, 'C_2_ROMU'): 't'}
+        staged = {'seq': 'S1 S2', 'sector': 'BRYN', 'stage': (17109, 'BRYN')}
+        for missed, said in ((None, ['C_1', 'C_2_ROMU']), ('1', ['C_TALK_REMU_1'])):
+            spec = {**staged, 'missed': missed} if missed else staged
+            with unittest.mock.patch.dict(sl.SCENES, {self.LINE: {'ends': [], 'phases': {'C': spec}}}):
+                tree, _, _ = self.tree({'quest_x'})
+            self.assertEqual([e[2] for e in found(tree[3][1], 'story_sector')], ['17109'])
+            there, town = found(tree[3][2], 'StorySectorTalk')[0], found(tree[3][2], 'Talk')[0]
+            self.assertEqual(nsa.attr(there, 'id'), 'BRYN')
+            self.assertEqual([e[2] for e in found(there, 'talk')], [key(self.LINE, n) for n in ('C_1', 'C_2_ROMU')])
+            self.assertEqual([e[2] for e in found(town, 'talk')], [key(self.LINE, n) for n in said])
+            # the scene told again has the black background; the NA's own talk is an ordinary one
+            self.assertEqual(len(found(town, 'set_bg')), 0 if missed else 1)
+
+    def test_a_staged_scene_touches_the_triggers_of_its_map_and_the_town_does_not(self):
+        self.tokens |= {key(self.LINE, 'C_1'): 's', key(self.LINE, 'C_2_ROMU'): 't'}
+        spec = {'seq': '!cam_on S1 !cam_off S2', 'sector': 'BRYN', 'stage': (1, 'BRYN')}
+        with unittest.mock.patch.dict(sl.SCENES, {self.LINE: {'ends': [], 'phases': {'C': spec}}}):
+            tree, _, _ = self.tree({'quest_x'})
+            self.assertEqual(sl.scene_triggers(1), ['cam_on', 'cam_off'])
+        there, town = found(tree[3][2], 'StorySectorTalk')[0], found(tree[3][2], 'Talk')[0]
+        self.assertEqual([(e[0], e[2]) for e in found(there, 'Do')[0][3] if e[0] in ('exe_console', 'talk')],
+                         [('exe_console', 'force_start_touch cam_on'), ('talk', key(self.LINE, 'C_1')),
+                          ('exe_console', 'force_start_touch cam_off'), ('talk', key(self.LINE, 'C_2_ROMU'))])
+        self.assertEqual((found(town, 'exe_console'), len(found(town, 'talk'))), ([], 2))
+        with unittest.mock.patch.dict(sl.SCENES, {self.LINE: {'ends': [], 'phases': {'C': {'seq': '!cam_on 1'}}}}), \
+                self.assertRaises(sl.StoryError):
+            self.tree({'quest_x'})
+
     def test_a_battle_nobody_can_play_is_stepped_over_but_stays_in_the_script(self):
         tree, client, skipped = self.tree(set())
         self.assertEqual(skipped, ['quest_x'])
@@ -193,6 +224,25 @@ class StagingTest(unittest.TestCase):
         started = {e for scene in sl.SCENES.values() for e in scene['ends']}
         started |= {e for scene in sl.SCENES.values() for spec in scene['phases'].values() for e in spec.get('starts', ())}
         self.assertEqual(set(sl.SCENES) - started, {'S3E03_M01_Intro'})  # started by the 1.69 (S3E02_M07_Braha)
+
+    def test_a_line_opened_at_login_goes_on_from_the_end_of_another_and_needs_no_battle_given(self):
+        for line, before in sl.CONTINUES.items():
+            self.assertIn(line, sl.SCENES[before]['ends'])
+            self.assertNotIn(line, sl.QUEST_AT_START)  # the login gives no quest
+
+    def test_every_story_sector_is_declared_with_the_same_talk(self):
+        import stage_imports as si
+        declared = {s['sector']: s for s in si.load_spec()['sectors'] if s.get('sequence') == -1}
+        used = {}
+        for line, scene in sl.SCENES.items():
+            for spec in scene['phases'].values():
+                if 'stage' in spec and line.startswith('S3E08'):
+                    sector, there = spec['stage']
+                    used[sector] = f'story_sector_talk {there} {line}'
+        self.assertEqual(set(used), set(declared))
+        for sector, command in used.items():
+            values = [v for entity in declared[sector]['entities'] for _, v in entity]
+            self.assertEqual(sum(command + ',' in v for v in values), 1, command)
 
     def test_the_knights_come_in_the_phases_of_the_na(self):
         feature, phases = sl.PRESENCE['S3E07_Goodbye_Berbhe_Knights']
