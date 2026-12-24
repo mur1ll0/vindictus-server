@@ -45,7 +45,27 @@ static int conditions(unsigned char* dll) {
         for (int other : {0x05, 0x1c, 0x22, 0x23, 0x48, 0x49}) wrong += off(on, other) != unsigned(other != 0x05 && other != on);
     auto* names = dll + 0xfab1d8;
     if (!*reinterpret_cast<unsigned short*>(names + 0x12)) reinterpret_cast<int(__cdecl*)()>(dll + 0x7f33c0)();
-    wrong += look(names, "As_Cond_Subweapon_Use_Continue") != 0x7a || look(names, "AS_Cond_Subweapon_Use_Cancel") != 0x7b || look(names, "As_Cond_Rope_Fire") != 0x7c;
+    wrong += look(names, "As_Cond_Subweapon_Use_Continue") != 0x80 || look(names, "AS_Cond_Subweapon_Use_Cancel") != 0x81 || look(names, "As_Cond_Rope_Fire") != 0x82;
+    wrong += look(names, "As_Cond_Only_Kick") != 0x83 || look(names, "As_Cond_Do_Not_Adjust_Move_Angle_To_Cam") != 0x84;
+    // Past the 128 of the set (the Delia and the Miri have 121 to 127): kept beside it, and the set stays as it was.
+    static unsigned manager[0x180 / 4];
+    unsigned* set = manager + 0x140 / 4;
+    using Change = void(__fastcall*)(void*, void*, int);
+    using Test = bool(__fastcall*)(void*, void*, int);
+    using Clear = void(__fastcall*)(void*, void*);
+    const auto raise = reinterpret_cast<Change>(dll + 0x7de550), lower = reinterpret_cast<Change>(dll + 0x7de5b0);
+    const auto has = reinterpret_cast<Test>(dll + 0x7de580), has_in = reinterpret_cast<Test>(dll + 0x7de420);
+    const auto raise_in = reinterpret_cast<Change>(dll + 0x7de3f0), lower_in = reinterpret_cast<Change>(dll + 0x7de440);
+    for (int id : {0x78, 0x84, 0x80, -1, 0xc0}) raise(manager, nullptr, id);
+    wrong += set[0] || set[1] || set[2] || set[3] != 1u << 24 || set[4] || set[-1];
+    wrong += !has(manager, nullptr, 0x78) || !has(manager, nullptr, 0x84) || !has(manager, nullptr, 0x80) || has(manager, nullptr, 0x83);
+    wrong += has(manager, nullptr, 0x77) || has(manager, nullptr, 0xc0) || !has_in(set, nullptr, 0x84) || has_in(set + 4, nullptr, 0x84);
+    lower(manager, nullptr, 0x84), lower_in(set, nullptr, 0x78), raise_in(set, nullptr, 0x83), raise_in(set, nullptr, 5);
+    wrong += has(manager, nullptr, 0x84) || has(manager, nullptr, 0x78) || !has(manager, nullptr, 0x80) || !has(manager, nullptr, 0x83) || set[0] != 1u << 5 || set[3];
+    reinterpret_cast<Clear>(dll + 0x7de5e0)(manager, nullptr);
+    wrong += has(manager, nullptr, 0x80) || has(manager, nullptr, 0x83) || set[0];
+    raise(manager, nullptr, 0x82), reinterpret_cast<Clear>(dll + 0x7de470)(set, nullptr);
+    wrong += has(manager, nullptr, 0x82);
     if (wrong) std::printf("conditions of the rope: %d wrong\n", wrong);
     return wrong;
 }
@@ -73,7 +93,10 @@ static void* __fastcall the_player(void*, void*) { return rope_player; }
 static void* __cdecl local_player() { return rope_player; }
 static bool __fastcall yes(void*, void*) { return true; }
 static float* __fastcall angles(void*, void*) { return eyes; }
-static void __fastcall raise(void*, void*, int condition) { raised.push_back(condition); }
+static void __fastcall raise(void* player, void*, int condition) {  // Takes the place of 38886da0 for good: it still does what that did
+    raised.push_back(condition);
+    if (void* manager = *reinterpret_cast<void**>(static_cast<char*>(player) + 0x437c)) reinterpret_cast<void(__fastcall*)(void*, void*, int)>(image + 0x7de550)(manager, nullptr, condition);
+}
 static int __fastcall sequence(void*, void*, const char* name) { return std::strcmp(name, "chain_move_begin_b") ? 5 : 71; }
 static void __fastcall nothing(void*, void*) {}
 static void __fastcall nothing_1(void*, void*, int) {}
@@ -160,7 +183,7 @@ static int rope(unsigned char* dll, const Class* found) {
     event("setcond_continue"), event("setcond_cancel");
     check(raised.empty(), "nothing to continue or to cancel");
     flags[NEXT] = flags[CANCEL] = true, event("setcond_continue"), event("setcond_cancel");
-    check(raised == std::vector<int>{0x7a, 0x7b}, "continue and cancel");
+    check(raised == std::vector<int>{0x80, 0x81}, "continue and cancel");
     *reinterpret_cast<int*>(player + 0x760) = 71;
     method<void(__fastcall*)(void*, void*, int)>(weapon, 249)(weapon, nullptr, 0);
     event("fallen"), check(said.empty(), "the first fall of a pull does not count");

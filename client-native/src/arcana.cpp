@@ -23,7 +23,7 @@ CLIENT_DATA(38c8f3f8, void*);                                                   
 
 namespace {
 constexpr int DLL_NAME = 13;  // The other place where the class answers its name
-constexpr unsigned CONDITION_OWNER = 0x437c, CONDITION_BITS = 0x140, INTEGER = 0x2c;
+constexpr unsigned INTEGER = 0x2c;
 
 // --- C_NPC_Arcana (180043c10) and C_NPC_SoulAbsorb (180043cb0): the base with a name of their own ---
 
@@ -152,18 +152,15 @@ constexpr engine::Command LIST[] = {
 engine::Commands<sizeof(LIST) / sizeof(LIST[0])> commands;
 }  // namespace
 
-// The functions of the 1.69 stop at 0x79, the last condition it knows.
+// The ones of the player, which take the numbers past the set of the 1.69 as well (condition_sets.cpp).
+CLIENT(38886da0, void, __fastcall, (void* player, void*, int condition));
+CLIENT(38886de0, void, __fastcall, (void* player, void*, int condition));
+CLIENT(38886dc0, bool, __fastcall, (void* player, void*, int condition));
 void arcana::set_condition(void* player, int condition, bool on) {
-    void* owner = field<void*>(player, CONDITION_OWNER);
-    if (!owner) return;
-    unsigned& bits = field<unsigned>(owner, CONDITION_BITS + condition / 32 * 4);
-    if (on) bits |= 1u << condition % 32;
-    else bits &= ~(1u << condition % 32);
+    if (on) client_38886da0(player, nullptr, condition);
+    else client_38886de0(player, nullptr, condition);
 }
-bool arcana::has_condition(void* player, int condition) {
-    void* owner = field<void*>(player, CONDITION_OWNER);
-    return owner && field<unsigned>(owner, CONDITION_BITS + condition / 32 * 4) >> condition % 32 & 1;
-}
+bool arcana::has_condition(void* player, int condition) { return client_38886dc0(player, nullptr, condition); }
 
 // Entry of the global constructors, after the ones of the other files.
 CLIENT(38aae7f0, void, __cdecl, (void));

@@ -155,11 +155,11 @@ void arcana::register_effects() {
 }
 
 // Entry of the global constructors right after the one that fills the names of the conditions. The action tables ask for this one
-// in both DLLs, with the number of client-native/include/arcana.h.
+// in both DLLs, with the number of client-native/include/condition_sets.h.
 SERVER(40a192d0, void, __cdecl, (void));
 SLOT(40a3c674, void, __cdecl, (void)) {
     server_40a192d0();
-    constexpr rope::ByName ONLY_KICK = {"As_Cond_Only_Kick", 0x7d};
+    constexpr rope::ByName ONLY_KICK = {"As_Cond_Only_Kick", conditions::ONLY_KICK};
     constexpr rope::ById NUMBER = {ONLY_KICK.id, ONLY_KICK.name};
     server_407f4800(&data_40f5d430, nullptr, &ONLY_KICK);
     server_407f4870(&data_40f5d44c, nullptr, &NUMBER);

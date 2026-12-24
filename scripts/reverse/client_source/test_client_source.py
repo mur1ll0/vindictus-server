@@ -185,12 +185,18 @@ class NativeTest(unittest.TestCase):
         data[at] = 7
         self.check(bytes(data), "inside", reference=bytes(data))  # The harness asks both for 3: the changed function and ours, which calls its original.
         self.assertEqual(native.apply.detours, ["386edd20"])
+        near = Image(data).offset(0x6EDD2E + 1)  # mov eax, 3: the answer for the other kinds, within the bytes of the entry that are compared.
+        self.assertEqual(data[near], 3)
+        data[near] = 9  # As the bound of the conditions the chain writes at 0x387de55b, which the functions of condition_sets.cpp keep.
+        self.check(bytes(data), "near", reference=bytes(data))
+        self.assertEqual(native.apply.detours, ["386edd20"])
 
     def test_refuses_a_function_another_patch_changed(self):
         data = bytearray(DLLS["v169"].read_bytes())
         data[Image(data).offset(int(NATIVE.entry, 16) - native.BASE)] ^= 1
+        alone = self.written("alone.cpp", f"REPLACE({NATIVE.entry}, {NATIVE.good}) {{ return a; }}")  # No ORIGINAL: nothing would keep what the other patch did.
         with self.assertRaisesRegex(native.NativeError, "already changed"):
-            native.apply(bytes(data), [self.source])
+            native.apply(bytes(data), [alone])
 
     def written(self, name, body):
         path = self.dir / name
@@ -201,6 +207,12 @@ class NativeTest(unittest.TestCase):
         bad = self.written("convention.cpp", f"REPLACE({NATIVE.entry}, {NATIVE.bad}) {{ return a; }}")
         with self.assertRaisesRegex(native.NativeError, NATIVE.popped):
             native.apply(DLLS["v169"].read_bytes(), [bad])
+
+    @unittest.skipUnless(MODULE == "server", "the example that ends in a jump to the function after it is the server one")
+    def test_a_function_that_ends_in_a_jump_is_not_measured_by_the_next_one(self):
+        ends = self.written("ends.cpp", "ORIGINAL(407ee350, void, __fastcall, (void*, void*));\n"
+                            "REPLACE(407ee350, void, __fastcall, (void* self, void*)) { original_407ee350(self, nullptr); }")
+        native.apply(DLLS["v169"].read_bytes(), [ends])  # 407ee62b jmp 0x407f04b0, then 407ee630, which pops 8
 
     @unittest.skipUnless(MODULE == "server", "the example with pointers is the server one")
     def test_refuses_an_address_without_a_function_pointer_and_a_pointer_another_patch_changed(self):

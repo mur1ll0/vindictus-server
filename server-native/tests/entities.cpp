@@ -95,7 +95,7 @@ static void conditions() {
         check(is_on(id) && is_on(0x05), "condition of a secondary weapon is on");
         for (int other : {0x1c, 0x1d, 0x22, 0x23, 0x48, 0x49}) check(other == id || !is_on(other), "only one secondary weapon at a time");
     }
-    struct { const char* name; int id; } wanted[] = {{"COND_LINKROPE_ACTIVATED", 0x48}, {"COND_LINKROPE_DIRECT_ACTIVATED", 0x49}}, animation[] = {{"As_Cond_Subweapon_Use_Continue", 0x7a}, {"as_cond_subweapon_use_cancel", 0x7b}, {"AS_Cond_Rope_Fire", 0x7c}};
+    struct { const char* name; int id; } wanted[] = {{"COND_LINKROPE_ACTIVATED", 0x48}, {"COND_LINKROPE_DIRECT_ACTIVATED", 0x49}}, animation[] = {{"As_Cond_Subweapon_Use_Continue", 0x80}, {"as_cond_subweapon_use_cancel", 0x81}, {"AS_Cond_Rope_Fire", 0x82}};
     auto look = [](unsigned char* map, auto& entry) {
         using Less = bool(__cdecl*)(const void*, const void*);
         const Less less = *reinterpret_cast<Less*>(map);
@@ -109,6 +109,24 @@ static void conditions() {
     auto* names = at<unsigned char*>(0x40f5d430);
     if (!*reinterpret_cast<unsigned short*>(names + 0x12)) at<int(__cdecl*)()>(0x407f5480)();
     for (auto& entry : animation) check(look(names, entry) == entry.id, entry.name);
+    // Past the 128 of the set (the Delia and the Miri have 121 to 127): kept beside it, and the set stays as it was.
+    static unsigned manager[0x180 / 4];
+    unsigned* set = manager + 0xa0 / 4;
+    using Change = void(__fastcall*)(void*, void*, int);
+    using Test = bool(__fastcall*)(void*, void*, int);
+    using Clear = void(__fastcall*)(void*, void*);
+    const auto raise = at<Change>(0x407e6470), lower = at<Change>(0x407e64d0), raise_in = at<Change>(0x407e63c0), lower_in = at<Change>(0x407e6410);
+    const auto has = at<Test>(0x407e64a0), has_in = at<Test>(0x407e63f0);
+    for (int id : {0x78, 0x84, 0x80, -1, 0xc0}) raise(manager, nullptr, id);
+    check(!set[0] && !set[1] && !set[2] && set[3] == 1u << 24 && !set[4] && !set[-1], "a condition past 127 stays out of the set");
+    check(has(manager, nullptr, 0x78) && has(manager, nullptr, 0x84) && has(manager, nullptr, 0x80) && !has(manager, nullptr, 0x83), "conditions past 127 are up");
+    check(!has(manager, nullptr, 0x77) && !has(manager, nullptr, 0xc0) && has_in(set, nullptr, 0x84) && !has_in(set + 4, nullptr, 0x84), "each set has its own");
+    lower(manager, nullptr, 0x84), lower_in(set, nullptr, 0x78), raise_in(set, nullptr, 0x83), raise_in(set, nullptr, 5);
+    check(!has(manager, nullptr, 0x84) && !has(manager, nullptr, 0x78) && has(manager, nullptr, 0x80) && has(manager, nullptr, 0x83) && set[0] == 1u << 5 && !set[3], "one goes down alone");
+    at<Clear>(0x407e6500)(manager, nullptr);
+    check(!has(manager, nullptr, 0x80) && !has(manager, nullptr, 0x83) && !set[0], "all of a manager go down");
+    raise(manager, nullptr, 0x82), at<Clear>(0x407e6440)(set, nullptr);
+    check(!has(manager, nullptr, 0x82), "all of a set go down");
 }
 
 static const Table* table_of(const char* network_class) {

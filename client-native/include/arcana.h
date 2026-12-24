@@ -7,7 +7,7 @@
 namespace arcana {
 
 // The NA numbers are 0xa5 and 0x99; the 1.69 has 128 bits and the rope uses up to 0x7c.
-constexpr int AS_ONLY_KICK = 0x7d, AS_KEEP_MOVE_ANGLE = 0x7e;
+constexpr int AS_ONLY_KICK = conditions::ONLY_KICK, AS_KEEP_MOVE_ANGLE = conditions::DO_NOT_ADJUST_MOVE_ANGLE_TO_CAM;  // condition_sets.h
 constexpr rope::ByName CONDITIONS[] = {{"As_Cond_Only_Kick", AS_ONLY_KICK}, {"As_Cond_Do_Not_Adjust_Move_Angle_To_Cam", AS_KEEP_MOVE_ANGLE}};
 
 struct Point { float x, y, z; };

@@ -13,7 +13,7 @@ Trilha paralela `docs/future/na-content/01-nivel-95-dullahan.md` (etapas N95-1 a
 5. Pelo launcher (outro PC ou pasta instalada): o conteúdo deste roteiro vai na camada 4 do cliente (`docs/future/game-launcher.md` 4.7), publicada como versão nova no painel → Versões do cliente; o roteiro do launcher é o LV14 de `docs/client-tests/L-launcher.md`.
 
 ## Ordem de jogo (uma sessão)
-0. **N95-15 (checkpoint das DLLs de 24/12):** entrar em Colhen com a MiriLab. Se o cliente fechar, pare e relate.
+0. **N95-16 (checkpoint das DLLs de 24/12, segunda correção):** andar com a MiriLab em Colhen com W, A, S e D. Se a direção não seguir a câmera, pare e relate. O N95-15 passo 1 passou em 24/12.
 1. **N95-2a (checkpoint):** raid do Eochaid. Se o cliente fechar quando o chefe nascer, pare aqui e relate: tudo o mais usa a mesma classe substituta.
 2. **N95-2b:** raid do Lugh e drops.
 3. **N95-5a:** personagem de nível 90 → missão qualquer → nível 91.
@@ -230,7 +230,7 @@ Limites conhecidos: a raid da Abominação não existe no laboratório (classe n
 Pré-condição: DLLs da cópia com as classes `npc_aessidhe`, `npc_aessidhe_summon` e `npc_arcana`, e o `client.dll` com a região 37 na lista (`patch_quest_districts.py`); os conteúdos `s3-ep8-aes-sidhe`, `s3-ep8-arcana`, `s3-ep7-donegal-dullahan` (o quadro), `s3-linkrope` (o chute da Fiona) e `s3-story` preparados **depois** dessas DLLs (o preparador retira dos roteiros os eventos que as DLLs não conhecem) e aplicados na cópia; perfis republicados e `game` reiniciado (setores 18011–18209 e os de história 16039, 17059, 17069, 17109); personagem de nível 95 (painel → progressão).
 - **Dado do NA:** nome, nível, objetivos e EXP das fases; atributos dos chefes (HP escalado pela proporção do Lugh, 0,42: 5.462.185 para os dois); pontos de nascimento dos chefes e das invocações; cenas de abertura; itens que caem; falas da história.
 - **Reconstrução (comparar com o que o operador lembra do NA):** os pesos dos drops (os do Dullahan); as raids para 8 jogadores e já reveladas no quadro (como a do Dullahan; o NA diz 4); os mapas e as salas de Hidden Path; em qual mapa cada conversa da história acontece; em cada par de portais, qual Braha é o jovem e qual é o velho; o lugar e o desenho de Jardin no quadro.
-- **Classes nativas (HK13 e HK14), diferenças conhecidas em relação ao NA:** nenhuma que se espere ver nesta batalha; o que ficou de fora por não existir no 1.69 está em `05-recursos-nativos.md`, seções 3c e 3d, para o operador decidir. DLLs da cópia: `client.dll` `71cd3568799790fe`, `server.dll` `0715aa0e089060c7` (as de 24/12 com `80ea2458…` tinham um defeito que podia derrubar a batalha, e as `63603dec…`/`106ea83d…` fechavam o jogo ao entrar na cidade com Delia ou Miri: não testar com elas).
+- **Classes nativas (HK13 e HK14), diferenças conhecidas em relação ao NA:** nenhuma que se espere ver nesta batalha; o que ficou de fora por não existir no 1.69 está em `05-recursos-nativos.md`, seções 3c e 3d, para o operador decidir. DLLs da cópia: `client.dll` `557a33b0b93b8c8d`, `server.dll` `3eac8d853e9c5c1b` (as de 24/12 com `80ea2458…` tinham um defeito que podia derrubar a batalha, as `63603dec…`/`106ea83d…` fechavam o jogo ao entrar na cidade com Delia ou Miri, e as `71cd3568…`/`0715aa0e…` deixavam a Miri andando só para a frente: não testar com elas).
 - **Pare e relate** se o cliente fechar ao carregar um mapa ou quando um dos chefes nascer, com o mapa e o momento.
 Limites conhecidos: as variantes `_equal` (Ein Lacher) ficam fora; os pergaminhos `underseal` e `truth` também (o `EnchantInfo` do NA tem outro formato), e a caixa do modo herói.
 
@@ -501,8 +501,18 @@ Pré-condição: cópia de laboratório aplicada em 2026-12-24 (`stdshader_dx9.d
 
 ### N95-15 — Entrar na cidade com Delia ou Miri (relato de 24/12)
 Relato: com as DLLs `63603dec…`/`106ea83d…` o cliente fechava uns 2 s depois de carregar Colhen com a MiriLab (`client.dll` `0x387da6b0`). Causa: a cópia "original" de funções que o nosso C++ substitui perdia o remendo das classes novas. Não tinha relação com a progressão refeita.
-Pré-condição: cópia de laboratório com `client.dll` `71cd3568…` e `server.dll` `0715aa0e…`, jogo aberto pelo `vindictus-launcher.exe` da cópia.
-- [ ] 1. Entrar com a MiriLab → Colhen carrega, a personagem anda, corre e abre o inventário sem o cliente fechar.
+Pré-condição: cópia de laboratório com `client.dll` `557a33b0…` e `server.dll` `3eac8d85…`, jogo aberto pelo `vindictus-launcher.exe` da cópia.
+- [x] 1. Entrar com a MiriLab → Colhen carrega sem o cliente fechar (operador, 24/12, com as DLLs `71cd3568…`/`0715aa0e…`). Andar ficou para o N95-16.
 - [ ] 2. Entrar numa batalha qualquer com ela e usar as habilidades da Miri → combate normal, sem fechar. **Relate** se a personagem ficar com o modelo, as armas ou os golpes de outra classe.
 - [ ] 3. Se houver uma Delia: os mesmos dois passos.
 - [ ] 4. Uma personagem de classe antiga (Lann a Hagie) entra na cidade e numa batalha → tudo igual a antes.
+
+### N95-16 — Andar com a Miri e com a Delia (relato de 24/12)
+Relato: com as DLLs `71cd3568…`/`0715aa0e…` a MiriLab entrou em Colhen, mas qualquer tecla de andar levava para a frente e a direção não seguia o mouse. Causa: as cinco condições de animação que o gancho e o Arcana do NA usam tinham recebido os números 122 a 126, que já eram da Delia e da Miri; a 126 da Miri ("pode virar Dragon Knight") valia também como "manter a direção da caminhada" da câmera do Arcana. As do NA passaram para 128 a 132, fora do conjunto de 128 do 1.69.
+Pré-condição: jogo fechado e aberto de novo pelo `vindictus-launcher.exe` da cópia, com `client.dll` `557a33b0…` e `server.dll` `3eac8d85…`.
+- [ ] 1. MiriLab em Colhen: W, A, S e D → cada tecla leva para o seu lado em relação à câmera; girar o mouse andando muda a direção.
+- [ ] 2. Numa batalha com ela: andar, correr, esquivar e atacar → como antes das DLLs de 23/12. **Relate** se o ataque comum virar chute ou se alguma tecla de habilidade não responder (a condição 125 dela também colidia, com "só chuta").
+- [ ] 3. Com a Miri: Fiery Evasion (Tab) e Flamebreath com a barra cheia, e a transformação em Dragon Knight (SP4) → funcionam como antes.
+- [ ] 4. Com uma Delia, se houver: guarda, golpe na guarda e SP3 → como antes (as condições 122 a 124 dela colidiam com as do gancho).
+- [ ] 5. O gancho de corda numa batalha que o tem (Eochaid): disparar, emendar numa segunda âncora e soltar → como no teste de 23/12.
+- [ ] 6. Arcana (`s3_ep8_arcana`), se chegar lá: no trecho de tiro a personagem só anda e chuta, e na câmera fixa a caminhada mantém a direção enquanto as mesmas teclas ficam apertadas.

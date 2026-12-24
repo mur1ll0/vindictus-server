@@ -11,6 +11,7 @@ A function another step of the chain changed inside (a class limit, a detour) ke
 function in place, reached past the entry by its first instructions moved to the new section (Builder.detour).
 """
 import argparse
+import bisect
 import hashlib
 import json
 import re
@@ -90,7 +91,7 @@ class Builder:
         self.start = -(-last.end // self.image.section_align) * self.image.section_align
         self.body = bytearray()
         self.relocs, self.replaced, self.slots, self.pieces = [], {}, {}, []
-        self.copies, self.library, self.sites, self.detours, self.moved_sites = {}, None, None, [], None
+        self.copies, self.library, self.sites, self.detours, self.moved_sites, self.starts = {}, None, None, [], None, None
 
     def add(self, data, size, align=16):
         self.body += bytes(-len(self.body) % align)
@@ -206,6 +207,14 @@ class Builder:
             raise NativeError(f"{BASE + rva:08x} does not hold a pointer to a function")
         return target
 
+    def end_of(self, rva):
+        """Where the next function of the generated source starts: a jump to it or past it leaves the function."""
+        if self.starts is None:
+            lines = (WORK / "v169" / "index.tsv").read_text("utf-8").splitlines()[1:]
+            self.starts = sorted(int(line.split("\t", 1)[0], 16) - BASE for line in lines if line)
+        at = bisect.bisect_right(self.starts, rva)
+        return min(self.starts[at], rva + 0x4000) if at < len(self.starts) else rva + 0x4000
+
     def check_convention(self, name):
         """The declared convention must pop what the function it stands for pops, or the stack breaks at the first call."""
         m = NAME.match(name)
@@ -216,12 +225,12 @@ class Builder:
         rva = int(m[2], 16) - BASE
         if m[1] == "slot":
             rva = self.pointed(rva)
-        reached = rva  # The furthest place the function jumps to: past it, a jump is its end.
-        for insn in masm.decoder(False).disasm(self.source.read(rva, 0x4000), rva):
+        reached, end = rva, self.end_of(rva)  # The furthest place the function jumps to: past it, a jump is its end.
+        for insn in masm.decoder(False).disasm(self.source.read(rva, end - rva), rva):
             if insn.mnemonic == "int3":
                 return  # Ends in a jump: nothing to compare with.
             if insn.mnemonic.startswith("j"):
-                inside = insn.op_str.startswith("0x") and rva <= int(insn.op_str, 16) < rva + 0x4000
+                inside = insn.op_str.startswith("0x") and rva <= int(insn.op_str, 16) < end
                 if inside:
                     reached = max(reached, int(insn.op_str, 16))
                 elif insn.mnemonic == "jmp" and insn.address + insn.size > reached and insn.op_str.startswith("0x"):
@@ -283,7 +292,7 @@ class Builder:
         for rva in sorted(self.replaced):
             if not text.rva <= rva < text.end:
                 raise NativeError(f"{BASE + rva:08x} is not code of the DLL")
-            if image.read(rva, 16) != self.source.read(rva, 16):
+            if rva not in self.detours and image.read(rva, 16) != self.source.read(rva, 16):  # A detour has looked at its first instructions.
                 raise NativeError(f"the function at {BASE + rva:08x} was already changed by another patch")
             at = image.offset(rva)
             data[at:at + 5] = b"\xE9" + struct.pack("<i", self.replaced[rva] - (rva + 5))

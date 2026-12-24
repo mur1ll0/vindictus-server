@@ -1,14 +1,15 @@
 // Numbers and tables of the rope hook (weapon_linkrope) that client.dll and server.dll must agree on.
 #pragma once
 #include "client169.h"
+#include "condition_sets.h"
 
 namespace rope {
 
 // Conditions the action tables test (COND_*). The 1.69 ends at 0x47 and keeps 96 bits.
 constexpr int COND_ACTIVATED = 0x48, COND_DIRECT_ACTIVATED = 0x49, COND_COUNT = 0x4a;
 constexpr int COND_HOOKSHOT_FAMILY = 0x1c, COND_NO_SUBWEAPON = 0x23;
-// Conditions an animation raises (As_Cond_*). 0x79 is the count the 1.69 registers as a name; there are 128 bits.
-constexpr int AS_CONTINUE = 0x7a, AS_CANCEL = 0x7b, AS_FIRE = 0x7c;
+// Conditions an animation raises (As_Cond_*). The set of the 1.69 is full, so these are past it (condition_sets.h).
+constexpr int AS_CONTINUE = conditions::SUBWEAPON_USE_CONTINUE, AS_CANCEL = conditions::SUBWEAPON_USE_CANCEL, AS_FIRE = conditions::ROPE_FIRE;
 
 struct ByName { const char* name; int id; };
 struct ById { int id; const char* name; };
