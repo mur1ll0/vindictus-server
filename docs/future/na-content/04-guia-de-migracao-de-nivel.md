@@ -246,6 +246,7 @@ py -3.13 scripts/client/apply_lab_content_additions.py --client-copy .cache/play
 | `server` responde 503 enquanto o `game` está saudável | parar o `docker compose build` não para o BuildKit: a montagem abandonada terminou, tomou a etiqueta `:local` e aplicou uma migração mais nova que a do `server` | montar de uma cópia do commit, esperar `docker buildx history ls` sem montagem ativa e conferir a mesma imagem e a saúde de `server` **e** `game` | operação |
 | Modelo do NA sem malha, com `.vvd` e `.vtx` no pacote | nome com 68 caracteres ou mais, cortado no cabeçalho do `.mdl`; ou `.vvd` na versão 5, que o 1.69 recusava | nome longo da v45 e versão 5 lidos em C++ | `datacache-native/src/` |
 | Metal do NA fosco ou com brilho errado | o material `heroes_pbs` virava `Heroes_Armor` e perdia o mapa de metal e brilho | o shader do NA em C++, com os programas dele | `stdshader_dx9-native/src/heroes_pbs.cpp` |
+| Cliente fecha uns 2 s depois de entrar na cidade com Delia ou Miri (`client.dll` `0x387da6b0`, `this` nulo) | um `ORIGINAL(...)` do nosso C++ era cópia do código gerado e perdia o remendo que outro passo da cadeia fez dentro da função (limite de classe de `0x387033b0`); 4 funções do cliente e 6 do servidor estavam assim | o `ORIGINAL` de função já remendada fica no lugar (`Builder.detour`); conferir `in_place` na saída do `native.py` e entrar na cidade com uma classe nova depois de cada religação | `scripts/reverse/client_source/native.py` |
 
 ## 8. O que muda na faixa do nível 100
 

@@ -50,7 +50,7 @@ A saída é `.cache/client-source/v169/client.dll`. A peça tem de caber no luga
 
 ### Aplicar uma regra no 1.69 em C++
 1. Ache a função do 1.69 e o par do NA com `compare.py`; leia o assembly do 1.69 para confirmar parâmetros e convenção.
-2. Escreva `client-native/src/<assunto>.cpp` com `client169.h`: `REPLACE` (o corpo novo), `ORIGINAL` (o corpo antigo, ainda chamável), `CLIENT` (outra função do cliente), `CLIENT_DATA` (variável). Exemplo que roda: `client-native/tests/envelope.cpp`.
+2. Escreva `client-native/src/<assunto>.cpp` com `client169.h`: `REPLACE` (o corpo novo), `ORIGINAL` (o corpo antigo, ainda chamável), `CLIENT` (outra função do cliente), `CLIENT_DATA` (variável). Exemplo que roda: `client-native/tests/envelope.cpp`. O `ORIGINAL` é uma cópia montada do código gerado; quando outro passo da cadeia já mudou o **interior** da função (limite de classe, desvio), ele passa a ser a própria função no lugar, alcançada por um trecho com as primeiras instruções e um salto para o resto, para não perder essa mudança. O `native.py` lista essas funções em `in_place`.
 3. Ligue sobre a DLL original ou sobre uma já modificada pelos *scripts* de `scripts/client`:
 ```powershell
 py -3.13 scripts/reverse/client_source/native.py --in .cache/play-client/bin/client.dll --out .cache/client-source/client-native.dll

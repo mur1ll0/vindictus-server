@@ -7,6 +7,8 @@ of the function pointer stored at that address: a slot of a virtual table, a cal
 constructors (where new classes register themselves). Names ending in an address resolve to it, so the C++ calls the
 DLL's functions and uses its variables; ORIGINAL(address, ...) is a private copy of the body being replaced, assembled
 from the generated source. Any entry or pointer that no longer has its original value is refused: another patch owns it.
+A function another step of the chain changed inside (a class limit, a detour) keeps that change: its ORIGINAL is the
+function in place, reached past the entry by its first instructions moved to the new section (Builder.detour).
 """
 import argparse
 import hashlib
@@ -88,7 +90,7 @@ class Builder:
         self.start = -(-last.end // self.image.section_align) * self.image.section_align
         self.body = bytearray()
         self.relocs, self.replaced, self.slots, self.pieces = [], {}, {}, []
-        self.copies, self.library, self.sites = {}, None, None
+        self.copies, self.library, self.sites, self.detours, self.moved_sites = {}, None, None, [], None
 
     def add(self, data, size, align=16):
         self.body += bytes(-len(self.body) % align)
@@ -154,11 +156,46 @@ class Builder:
                 continue
             place = {i: int(PIECE.match(s.name)[1], 16) - BASE for i, s in enumerate(sections, 1) if PIECE.match(s.name)}
             section = sections[index - 1]
+            if self.image.read(rva, section.size) != self.source.read(rva, section.size):
+                self.copies[rva] = self.detour(rva, section.size)
+                return self.copies[rva]
             place[index] = self.copies[rva] = self.add(section.data, section.size)
             keep = [s if i == index else s._replace(relocs=[]) for i, s in enumerate(sections, 1)]
             self.pieces.append((path.name, keep, symbols, place))
             return self.copies[rva]
         raise NativeError(f"no function starts at {BASE + rva:08x} in the generated source")
+
+    def detour(self, rva, size):
+        """Way into a function that another step of the chain changed inside, where a copy of the generated source would
+        lose that change: its first instructions, moved, then a jump to the rest of the function, in place."""
+        self.detours.append(rva)
+        if rva not in self.replaced:
+            return rva  # Its entry stays as the chain left it: the function itself.
+        code, name = self.image.read(rva, size), f"{BASE + rva:08x}"
+        moved, calls = 0, {}  # {offset of a moved relative call or jump: its target}
+        for insn in masm.decoder(False).disasm(code[:32], rva):
+            target = masm.branch_target(insn)
+            if target is not None and insn.size == 5 and code[moved] in (0xE8, 0xE9) and not rva <= target < rva + size:
+                calls[moved] = target
+            elif target is not None or insn.mnemonic[0] == "j" or insn.mnemonic in ("ret", "retf", "int3"):
+                raise NativeError(f"{name} was changed by another patch and starts with a {insn.mnemonic}, which cannot be moved")
+            moved += insn.size
+            if moved >= 5:
+                break
+        if moved < 5:
+            raise NativeError(f"{name} was changed by another patch and its first instructions cannot be read")
+        for insn in masm.decoder(False).disasm(code, rva):
+            target = masm.branch_target(insn)
+            if target is not None and insn.mnemonic != "call" and rva <= target < rva + moved:
+                raise NativeError(f"{name} was changed by another patch and jumps back into its first instructions")
+        if self.moved_sites is None:
+            self.moved_sites = set(self.image.relocations())
+        at = self.add(code[:moved] + b"\xE9" + bytes(4), moved + 5)
+        struct.pack_into("<i", self.body, at - self.start + moved + 1, rva + moved - (at + moved + 5))
+        for offset, target in calls.items():
+            struct.pack_into("<i", self.body, at - self.start + offset + 1, target - (at + offset + 5))
+        self.relocs += [at + site - rva for site in range(rva, rva + moved - 3) if site in self.moved_sites]
+        return at
 
     def pointed(self, rva):
         """The function whose pointer the original DLL keeps at an address."""
@@ -284,6 +321,7 @@ def apply(target, sources):
         if not builder.replaced and not builder.slots:
             raise NativeError("no source defines a REPLACE or a SLOT")
         builder.link(public)
+    apply.detours = [f"{BASE + a:08x}" for a in sorted(builder.detours)]  # Of the last call: originals kept in place.
     return builder.finish(), {f"{BASE + a:08x}": f"{BASE + b:08x}" for a, b in sorted((builder.replaced | builder.slots).items())}
 
 
@@ -302,7 +340,7 @@ def main():
     after, replaced = apply(before, sources)
     args.out.write_bytes(after)
     digest = lambda raw: hashlib.sha256(raw).hexdigest()
-    print(json.dumps({"before_sha256": digest(before), "after_sha256": digest(after), "replaced": replaced}, indent=1))
+    print(json.dumps({"before_sha256": digest(before), "after_sha256": digest(after), "replaced": replaced, "in_place": apply.detours}, indent=1))
 
 
 if __name__ == "__main__":

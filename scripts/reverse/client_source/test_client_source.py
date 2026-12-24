@@ -147,11 +147,11 @@ class NativeTest(unittest.TestCase):
         cls.source = tests / NATIVE.source
         cls.harness = build(tests / "harness.cpp", cls.dir)
 
-    def check(self, target, name):
+    def check(self, target, name, reference=None):
         after, replaced = native.apply(target, [self.source])
         self.assertEqual(sorted(replaced), NATIVE.replaced)
         original, patched = self.dir / f"{name}-before.dll", self.dir / f"{name}-after.dll"
-        original.write_bytes(DLLS["v169"].read_bytes())
+        original.write_bytes(reference or DLLS["v169"].read_bytes())
         patched.write_bytes(after)
         run = subprocess.run([str(self.harness), str(original), str(patched)], capture_output=True, text=True, timeout=60)
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
@@ -173,6 +173,18 @@ class NativeTest(unittest.TestCase):
             old, new = image.read(s.rva, s.rawsize), after.read(s.rva, s.rawsize)
             changed = {s.rva + i for i in range(0, len(old), 4096) if old[i:i + 4096] != new[i:i + 4096]}
             self.assertLessEqual(changed, NATIVE.pages, s.name)
+
+    @unittest.skipUnless(MODULE == "client", "the example whose original has a constant to change is the client one")
+    def test_an_original_another_patch_changed_inside_keeps_the_change(self):
+        """A copy of the generated source lost the class limit another step writes in 0x387033b0: no Delia or Miri entered a town."""
+        self.check(DLLS["v169"].read_bytes(), "untouched")
+        self.assertEqual(native.apply.detours, [])
+        data = bytearray(DLLS["v169"].read_bytes())
+        at = Image(data).offset(0x6EDD36 + 1)  # mov eax, 2: what 0x386edd20 answers for 3, past the bytes of its entry.
+        self.assertEqual(data[at], 2)
+        data[at] = 7
+        self.check(bytes(data), "inside", reference=bytes(data))  # The harness asks both for 3: the changed function and ours, which calls its original.
+        self.assertEqual(native.apply.detours, ["386edd20"])
 
     def test_refuses_a_function_another_patch_changed(self):
         data = bytearray(DLLS["v169"].read_bytes())
