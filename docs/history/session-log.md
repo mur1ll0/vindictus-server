@@ -4853,3 +4853,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: não necessário.
 - Commits: o deste registro.
 - Pendente / próxima ação: a de MIGRATION.md (operador joga o N95-12c passos 1 a 5; decidir Berbhe na versão distribuída).
+
+## 2026-12-24 — N95: conferência da MiriLab para o EP8, EP9, fenda e Ein Lacher
+- Feito: leitura (sem escrita) de `game_story_progress` e `game_quests` da MiriLab contra `npc-scripts.json` e `equal-quest.json` publicados. A história principal dela está parada em `S2E01_M01_Milled` (progressão de 22/12, anterior à regra do nível das batalhas da Temporada 2); nenhuma linha da Temporada 3; 2 de 49 batalhas da Temporada 2 e 33 da Temporada 3 e da fenda sem vencer; 15 das 28 fases do Ein Lacher recusariam a partida (batalha comum sem `clear_count`). Nota de personagem de teste acrescentada ao N95-12 do roteiro.
+- Verificação: consultas somente leitura no PostgreSQL do laboratório; simulação do plano em Python sem as regras de recurso ligado e de classe (estimativa). Contêineres `game` e `server` saudáveis na mesma imagem.
+- Cliente: `docs/client-tests/N95-nivel-95.md`, N95-12 (personagem de teste); refazer a progressão é ação do operador no painel.
+- Commits: o desta entrada.
+- Pendente / próxima ação: operador refaz a progressão da MiriLab até 95 e joga N95-12c (passos 1 a 5), depois N95-9 a N95-13; decisão sobre Berbhe na versão 8.
