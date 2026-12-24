@@ -24,7 +24,7 @@ Trilha paralela `docs/future/na-content/01-nivel-95-dullahan.md` (etapas N95-1 a
 9. **N95-10a e N95-10h (checkpoints):** a primeira batalha livre de Aidan e a raid do Rupacitus; depois **N95-10b a N95-10g**.
 10. **N95-10j** (a história, que passa por **N95-10i**).
 11. **N95-11a**, depois **N95-11b** (a fenda de Berbhe; na ordem da história vem logo depois do EP6, antes do interlúdio da Ceara).
-12. **N95-12c, passos 1 a 5 (checkpoint do Ein Lacher)**; depois **N95-12a**, **N95-12b** e o restante do **N95-12c**. O **N95-13** é visto junto com qualquer batalha.
+12. **N95-12c, passos 1 a 5 (checkpoint do Ein Lacher)**; depois **N95-12a**, **N95-12b** e o restante do **N95-12c**; por fim **N95-12d** e **N95-12e**. O **N95-13** é visto junto com qualquer batalha.
 
 ## Como relatar
 Para cada linha: ID da entrada e número da linha (ex.: `N95-2a-3`), o que apareceu na tela (captura se possível), se o cliente fechou ou travou, o horário aproximado e o nome do relatório de queda. Num checkpoint que falhar, pare e relate.
@@ -229,7 +229,7 @@ Limites conhecidos: a raid da Abominação não existe no laboratório (classe n
 Pré-condição: DLLs da cópia com as classes `npc_aessidhe`, `npc_aessidhe_summon` e `npc_arcana`, e o `client.dll` com a região 37 na lista (`patch_quest_districts.py`); os conteúdos `s3-ep8-aes-sidhe`, `s3-ep8-arcana`, `s3-ep7-donegal-dullahan` (o quadro), `s3-linkrope` (o chute da Fiona) e `s3-story` preparados **depois** dessas DLLs (o preparador retira dos roteiros os eventos que as DLLs não conhecem) e aplicados na cópia; perfis republicados e `game` reiniciado (setores 18011–18209 e os de história 16039, 17059, 17069, 17109); personagem de nível 95 (painel → progressão).
 - **Dado do NA:** nome, nível, objetivos e EXP das fases; atributos dos chefes (HP escalado pela proporção do Lugh, 0,42: 5.462.185 para os dois); pontos de nascimento dos chefes e das invocações; cenas de abertura; itens que caem; falas da história.
 - **Reconstrução (comparar com o que o operador lembra do NA):** os pesos dos drops (os do Dullahan); as raids para 8 jogadores e já reveladas no quadro (como a do Dullahan; o NA diz 4); os mapas e as salas de Hidden Path; em qual mapa cada conversa da história acontece; em cada par de portais, qual Braha é o jovem e qual é o velho; o lugar e o desenho de Jardin no quadro.
-- **Classes nativas (HK13 e HK14), diferenças conhecidas em relação ao NA:** nenhuma que se espere ver nesta batalha; o que ficou de fora por não existir no 1.69 está em `05-recursos-nativos.md`, seções 3c e 3d, para o operador decidir. DLLs da cópia: `client.dll` `2c7420aa2df40821`, `server.dll` `106ea83d8a8ec002` (as de 24/12 com `80ea2458…` tinham um defeito que podia derrubar a batalha: não testar com elas).
+- **Classes nativas (HK13 e HK14), diferenças conhecidas em relação ao NA:** nenhuma que se espere ver nesta batalha; o que ficou de fora por não existir no 1.69 está em `05-recursos-nativos.md`, seções 3c e 3d, para o operador decidir. DLLs da cópia: `client.dll` `63603dec6971ad74`, `server.dll` `106ea83d8a8ec002` (as de 24/12 com `80ea2458…` tinham um defeito que podia derrubar a batalha: não testar com elas).
 - **Pare e relate** se o cliente fechar ao carregar um mapa ou quando um dos chefes nascer, com o mapa e o momento.
 Limites conhecidos: as variantes `_equal` (Ein Lacher) ficam fora; os pergaminhos `underseal` e `truth` também (o `EnchantInfo` do NA tem outro formato), e a caixa do modo herói.
 
@@ -385,7 +385,7 @@ Pré-condição: a 3ª história na fase da batalha. Antes disso ela **não** ap
 - [ ] Sair antes da conversa → a Caithleann, na estalagem, mostra a fala da Neamhain, e a história segue.
 - [ ] Relogar → história e itens preservados; a batalha pode ser repetida pelo quadro.
 
-### N95-12 — Ein Lacher: loja, história e as 28 batalhas igualadas (comum às entradas N95-12a a N95-12c)
+### N95-12 — Ein Lacher: loja, história e as 28 batalhas igualadas (comum às entradas N95-12a a N95-12e)
 Pré-condição: conteúdos `ein-lacher` e `s3-story` preparados e aplicados na cópia; perfis republicados e `game` reiniciado; `Feature` `EqualQuest` ligada no banco do cliente e no do servidor; personagem de nível 90 ou mais. Para a loja, os selos ("Honor Medal", `equalquest_stamp`) podem ser dados pelo painel de administração.
 - **Dado do NA:** as 28 batalhas até o nível 95, um jogador, 30 minutos, e o objetivo de cada uma; o chefe na dificuldade 999 (HP 423.000 e defesa 4.000, **sem** a escala do laboratório); a arma secundária barrada; as falas; os preços e a ordem da loja; o gatilho que leva o jogador direto ao chefe.
 - **Reconstrução:** os setores (o último mapa da batalha comum, só com o chefe); o que as quatro histórias dão (o título "Enter the Fog" na primeira, o emblema da medalha em cada cerimônia); a ordem de algumas falas; a frase do vendedor, que o NA só tem em coreano.
@@ -410,7 +410,7 @@ Pré-condição: a comum; nenhum selo na mochila.
 - [ ] Relogar → histórias e título preservados.
 
 ### N95-12c — As 28 batalhas
-Pré-condição: a comum; a batalha **comum** de mesmo nome já vencida pelo personagem; entrar pelo launcher da cópia de laboratório (Preparação, passo 3). **Não entrar com um cliente publicado** (versão 7 ou anterior, outra pasta ou outro PC) enquanto a lista estiver ligada: ele não conhece as mensagens do modo e pode fechar. Só um conjunto sorteado aceita entrada gratuita a cada dia, que vira às 7:00 UTC; nas outras, é preciso o "Ein Lacher Special Pass" (N95-12a).
+Pré-condição: a comum; a batalha **comum** de mesmo nome já vencida pelo personagem; entrar pelo launcher da cópia de laboratório (Preparação, passo 3). Um cliente publicado (versão 7 ou anterior) pode entrar, mas não recebe nada do modo: só a DLL nova se anuncia ao servidor. Só um conjunto sorteado aceita entrada gratuita a cada dia, que vira às 7:00 UTC; nas outras, é preciso o "Ein Lacher Special Pass" (N95-12a).
 **Checkpoint, antes de tudo (uma batalha só):**
 - [ ] 1. Menu inicial ou barra de baixo → botão novo "Depart" → a janela abre com "Quest", os barcos e **"Ein Lacher"** aceso. "Quest" ainda abre o mapa de missões, e os botões antigos de missões e barcos continuam iguais.
 - [ ] 2. "Ein Lacher" → a lista com as batalhas, os níveis, as estrelas por classe, as liberadas hoje e as medalhas (vazias).
@@ -424,7 +424,7 @@ Pré-condição: a comum; a batalha **comum** de mesmo nome já vencida pelo per
 - [ ] Batalha cuja versão comum nunca foi vencida → recusa com o texto próprio.
 - [ ] Usar poção → recupera vida, e a marca "sem poção" não aparece na lista.
 - [ ] **Calibração (provisória):** anotar, por batalha, a classe, a arma, o tempo até vencer e se o dano do chefe pareceu justo. O tempo de referência é de 3 minutos. Os três números de cada fase mudam no painel → Ajustes de jogo.
-**Diferenças conhecidas do NA:** o barco usa a janela do 1.69; sem painel de conquistas nem ranking (entregas seguintes); a guilda vai para a última posição do menu inicial; o nome do item no aviso não abre a dica.
+**Diferenças conhecidas do NA:** o barco usa a janela do 1.69; a guilda vai para a última posição do menu inicial; o nome do item no aviso não abre a dica.
 Em todas: aparecer já junto do chefe, sem inimigos comuns no caminho; vida e dano iguais para qualquer equipamento; arma secundária de arremesso barrada; sem drops; voltar à cidade no fim. Primeiro uma só (nº 73); as outras depois que ela passar.
 
 | | Nº | Batalha | Fase (`quest_…_equal`) | Chefe | Mapa | Diferença |
@@ -459,6 +459,26 @@ Em todas: aparecer já junto do chefe, sem inimigos comuns no caminho; vida e da
 | [ ] | 126 | Greed's End | `s3_ep9_greed_free_battle` | Lubash the Usurper | `3_26k` |  |
 
 Os mapas com final `_equal` são os do NA ao lado dos do 1.69: conferir que a batalha **comum** de cada um (por exemplo "Ben Chenner Entrance: Callidus") continua igual.
+
+### N95-12d — Painel de conquistas e relação de títulos
+Pré-condição: N95-12c, passos 1 a 5, aprovado; pelo menos uma batalha vencida com medalha. As medalhas já ganhas contam.
+- [ ] 1. Abrir a lista do Ein Lacher → ao lado dela aparece o painel das medalhas, com o total de ouro, prata e bronze igual ao que a lista mostra. **Pare e relate** se o cliente fechar ao entrar na cidade ou ao abrir a lista.
+- [ ] 2. Escolher uma batalha → o detalhe toma o lugar das medalhas; fechar o detalhe → as medalhas voltam.
+- [ ] 3. Botão "Achievement" → a relação dos títulos, com progresso e meta; as duas ordenações mudam a ordem. Só aparecem os 39 títulos que estas batalhas alcançam.
+- [ ] 4. Os atributos ganhos sobre o máximo batem com a janela do personagem depois de um título novo.
+- [ ] 5. Vencer mais uma batalha → painel e títulos atualizados sem relogar. Relogar → iguais.
+**Diferenças conhecidas do NA:** grupo sem nenhum título recebido não aparece; "View battle" não faz nada, como no NA.
+
+### N95-12e — Classificação por batalha e total
+Pré-condição: N95-12d, passo 1. Só entram vitórias de **ouro** jogadas com o servidor de 24/12 em diante, separadas por classe e arma. Nota = 300 menos os segundos. Para ver outras linhas é preciso mais de um personagem com ouro.
+- [ ] 1. Escolher uma batalha → à direita do detalhe abre a classificação dela: até 15 linhas, a própria nota e o tempo. Sem ninguém, a janela abre vazia. **Pare e relate** se a lista ficar travada, sem aceitar clique.
+- [ ] 2. Trocar a arma no filtro dessa janela → a lista da outra arma, ou vazia.
+- [ ] 3. Botão da classificação total, no painel das medalhas → abre no histórico do dia (a posição às 7:00 UTC, vazio no primeiro dia).
+- [ ] 4. Tempo real → até 30 linhas por classe e arma; trocar de página e de classe.
+- [ ] 5. Buscar um nome que está na lista → a página dele; um nome que não está → aviso, e a janela continua respondendo.
+- [ ] 6. Depois das 7:00 UTC do dia seguinte → o histórico mostra o resultado da véspera, com a medalha da posição (1–2 ouro, 3–5 prata, 6–10 bronze).
+- [ ] 7. Posição das duas janelas na tela e textos: relatar o que ficar fora do lugar ou sem texto.
+**Escolhas nossas, a confirmar:** tempo acima de 300 s vale 0; o prazo de 30 dias sem entrar vale também na classificação por batalha; empate na total fica com quem completou a soma primeiro.
 
 ### N95-13 — Figura de carregamento e minimapa dos mapas do NA (EP5 a EP9, a fenda e Berbhe)
 Pré-condição: conteúdos aplicados de novo na cópia depois de 2026-12-24. Pode ser visto junto com qualquer entrada acima.
