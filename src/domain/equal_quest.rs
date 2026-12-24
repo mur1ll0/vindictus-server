@@ -18,6 +18,8 @@ const DAY: i64 = 86_400;
 const OVER_DEATH_COUNT: i32 = 4;
 /// EqualQuestRankCondition (EN-US): the hits that lose the gold.
 pub const RANK_CONDITION: i32 = 4;
+/// 300 points, in hundredths.
+const MAX_SCORE: i32 = 30_000;
 
 /// The Ein Lacher day of a Unix time, in seconds.
 pub fn day(unix: i64) -> i64 {
@@ -150,6 +152,13 @@ pub fn medal(falls: i32, hits: Option<i32>) -> i16 {
     }
 }
 
+/// The score of a cleared battle in hundredths of a point, from its time in hundredths of a
+/// second: 300 less the seconds (the NA help text, which records two decimals). A longer time
+/// scores 0; the NA text does not say.
+pub fn score(clear_centis: i32) -> i32 {
+    MAX_SCORE.saturating_sub(clear_centis).clamp(0, MAX_SCORE)
+}
+
 /// The best results of one character in one battle.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Record {
@@ -159,21 +168,39 @@ pub struct Record {
     pub no_potion: bool,
 }
 
-/// The title rewards the records reach; `on_account` says another character of the account
-/// already has the title.
-pub fn titles_reached(
+/// How far the records are from one title reward.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TitleProgress {
+    pub title: i32,
+    /// Battles counted, or points for a score reward. It goes past the goal.
+    pub reached: i64,
+    pub goal: i64,
+    pub account_goal: Option<i64>,
+    /// Another character of the account has the title, so `account_goal` is enough.
+    pub on_account: bool,
+}
+impl TitleProgress {
+    pub fn is_reached(&self) -> bool {
+        let goal = self.account_goal.filter(|_| self.on_account);
+        self.reached >= goal.unwrap_or(self.goal)
+    }
+}
+
+/// The progress of every title reward, in their order; `on_account` has the titles of the
+/// account's other characters.
+pub fn title_progress(
     rewards: &[TitleReward],
     phases: &[Phase],
     records: &BTreeMap<i32, Record>,
     on_account: &BTreeSet<i32>,
-) -> Vec<i32> {
+) -> Vec<TitleProgress> {
     let checks: BTreeMap<i32, &[i32]> = phases
         .iter()
         .map(|p| (p.id, p.title_checks.as_slice()))
         .collect();
     rewards
         .iter()
-        .filter(|r| {
+        .map(|r| {
             let counted = records.iter().filter(|(id, record)| {
                 record.medal > 0
                     && record.medal >= if r.score { 1 } else { r.grade }
@@ -185,13 +212,14 @@ pub fn titles_reached(
             } else {
                 counted.map(|_| 1).sum()
             };
-            let goal = r
-                .account_goal
-                .filter(|_| on_account.contains(&r.title))
-                .unwrap_or(r.goal);
-            reached >= goal
+            TitleProgress {
+                title: r.title,
+                reached,
+                goal: r.goal,
+                account_goal: r.account_goal,
+                on_account: on_account.contains(&r.title),
+            }
         })
-        .map(|r| r.title)
         .collect()
 }
 
@@ -429,7 +457,7 @@ mod tests {
                 ..reward(9, 109, 1)
             },
         ];
-        let reached = |rows: &[(i32, i16, bool)], account: &[i32]| {
+        let progress = |rows: &[(i32, i16, bool)], account: &[i32]| {
             let records = rows
                 .iter()
                 .map(|(id, medal, no_potion)| {
@@ -442,12 +470,19 @@ mod tests {
                     )
                 })
                 .collect();
-            titles_reached(
+            title_progress(
                 &rewards,
                 &phases,
                 &records,
                 &account.iter().copied().collect(),
             )
+        };
+        let reached = |rows: &[(i32, i16, bool)], account: &[i32]| -> Vec<i32> {
+            progress(rows, account)
+                .iter()
+                .filter(|p| p.is_reached())
+                .map(|p| p.title)
+                .collect()
         };
         assert!(reached(&[], &[]).is_empty());
         assert_eq!(reached(&[(1, 1, true)], &[]), [107]);
@@ -458,6 +493,29 @@ mod tests {
             reached(&[(1, 3, false), (2, 2, true), (3, 1, false)], &[]),
             [101, 102, 107, 108, 109]
         );
+        // The progress counts battles, or points for a score reward, and both goals stay.
+        let rows = progress(&[(1, 1, false), (2, 2, false)], &[108]);
+        let counts: Vec<_> = rows.iter().map(|p| (p.title, p.reached, p.goal)).collect();
+        assert_eq!(
+            counts,
+            [
+                (101, 2, 3),
+                (102, 0, 1),
+                (107, 1, 1),
+                (108, 3, 5),
+                (109, 0, 1)
+            ]
+        );
+        assert_eq!((rows[3].account_goal, rows[3].on_account), (Some(3), true));
+        // Without a goal of the account the full one is needed.
+        assert!(!progress(&[(1, 1, true)], &[101])[0].is_reached());
+    }
+
+    #[test]
+    fn the_score_is_300_less_the_seconds_with_two_decimals() {
+        assert_eq!(score(0), 30_000);
+        assert_eq!(score(9_512), 20_488);
+        assert_eq!((score(30_000), score(i32::MAX)), (0, 0));
     }
 
     #[test]

@@ -1,4 +1,5 @@
 use vindictus_server::domain::{
+    character_stats::{Field, Stats},
     feature_policy::FeaturePolicy,
     progression::{
         AcquiredTitle, GivenTitle, Growth, NoticedTitle, Proceeded, Progression, ProgressionTables,
@@ -189,26 +190,43 @@ fn acquire_title_gives_then_acquires_like_title_manager() {
 fn title_stats_add_own_and_shared_account_titles_like_get_title_stats() {
     let p = Progression::load(tables(), &policy("90")).unwrap();
     // STR DEX INT WILL LUCK HP STAMINA.
-    assert_eq!(p.title_stats(&[], &[], 1, 1), Some([0; 7]));
+    let columns = Stats::from_columns;
+    assert_eq!(p.title_stats(&[], &[], 1, 1), Some(columns([0; 7])));
     assert_eq!(
         p.title_stats(&[410017], &[410017], 1, 1),
-        Some([2, 0, 0, 0, 0, 15, 0])
+        Some(columns([2, 0, 0, 0, 0, 15, 0]))
     );
     // Account titles: 410021 (shared, level 1) counts at 80 % truncated (7 → 5);
     // 410019 needs level 5; 410020 is shared but not for the Fiona's class.
     assert_eq!(
         p.title_stats(&[410017], &[410017, 410019, 410020, 410021], 1, 1),
-        Some([2, 0, 0, 5, 0, 15, 0])
+        Some(columns([2, 0, 0, 5, 0, 15, 0]))
     );
     assert_eq!(
         p.title_stats(&[410017], &[410019, 410021, 410021], 1, 5),
-        Some([2, 4, 0, 5, 0, 15, 0])
+        Some(columns([2, 4, 0, 5, 0, 15, 0]))
     );
     // A title acquired here is not counted again from the account list.
     assert_eq!(
         p.title_stats(&[410021], &[410021], 1, 1),
-        Some([0, 0, 0, 7, 0, 0, 0])
+        Some(columns([0, 0, 0, 7, 0, 0, 0]))
     );
+    // Every name of Stats counts, whatever its case, and the shared ones at the same ratio.
+    let mut more = tables();
+    for (stat, amount) in [("ATK", 6), ("MATK", 6), ("balance", 1), ("Critical", 9)] {
+        for title in [410017, 410021] {
+            more.title_stats
+                .push((title, Some(stat.to_owned()), amount));
+        }
+    }
+    let p = Progression::load(more, &policy("90")).unwrap();
+    let extra = |own: &[i32], account: &[i32]| {
+        let stats = p.title_stats(own, account, 1, 1).unwrap();
+        [Field::Atk, Field::Matk, Field::Balance, Field::Critical].map(|f| stats.get(f))
+    };
+    assert_eq!(extra(&[410017], &[]), [6, 6, 1, 9]);
+    assert_eq!(extra(&[], &[410021]), [4, 4, 0, 7]);
+    assert_eq!(extra(&[410017], &[410017, 410021]), [10, 10, 1, 16]);
     // An unknown stat name throws in the source: the profile is refused.
     let mut bad = tables();
     bad.title_stats.push((410017, Some("SPEED".to_owned()), 1));

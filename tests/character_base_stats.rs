@@ -1,5 +1,5 @@
 use serde::Deserialize;
-use vindictus_server::domain::character_base_stats::BaseStats;
+use vindictus_server::domain::{character_base_stats::BaseStats, character_stats::Stats};
 #[derive(Deserialize)]
 struct Case {
     basis: [i32; 6],
@@ -18,6 +18,7 @@ fn base_stats_match_original_framework_constructor_get_stats_and_title_addition(
     assert_eq!(f.profiles, ["Framework-x86", "Framework-x64"]);
     assert_eq!(f.cases.len(), 256);
     for c in f.cases {
-        assert_eq!(*BaseStats::compose(c.basis, c.titles).values(), c.expected);
+        let titles = Stats::from_columns(c.titles);
+        assert_eq!(*BaseStats::compose(c.basis, &titles).values(), c.expected);
     }
 }

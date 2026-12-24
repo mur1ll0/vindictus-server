@@ -25,7 +25,10 @@ fn compare(arch: &str) {
         } else {
             assert_eq!(result.unwrap() as i64, c["integer"].as_i64().unwrap());
             assert!(c["stats"].as_array().unwrap().iter().all(|v| v == 0));
-            assert_eq!(*p.base_stats([0; 7]).values(), [1, 2, 3, 4, 100, 5, 6]);
+            assert_eq!(
+                *p.base_stats(&Default::default()).values(),
+                [1, 2, 3, 4, 100, 5, 6]
+            );
         }
     }
 }

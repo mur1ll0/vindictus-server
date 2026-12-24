@@ -209,7 +209,10 @@ fn final_stat_store_override_ap_and_observer_failure_order() {
 }
 #[test]
 fn base_and_equipment_status_addition_keeps_unchecked_int32() {
-    let base = Stats::from_base(&BaseStats::compose([i32::MAX, 2, 3, 4, 5, 6], [0; 7]));
+    let base = Stats::from_base(&BaseStats::compose(
+        [i32::MAX, 2, 3, 4, 5, 6],
+        &Stats::default(),
+    ));
     assert_eq!(base.get(Field::Luck), 100);
     let mut extra = Stats::default();
     extra.set(Field::Str, 1);

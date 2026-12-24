@@ -1,10 +1,9 @@
 //! Messages of Ein Lacher (EqualQuest), all sent by the server.
 //!
 //! `ClientCmdMessage` (406, string Command) is a 1.69 class: engine.dll runs its text as a
-//! console command. The medal and daily lists and the reward notice are NA classes the 1.69 does
-//! not register, so they travel in the unregistered form (category 0, type GUID, then the
-//! object). A client without handlers for the three GUIDs throws on them: they are sent only
-//! when the private configuration asks for it.
+//! console command. The others are NA classes the 1.69 does not register, so they travel in the
+//! unregistered form (category 0, type GUID, then the object). A client without a handler for a
+//! GUID throws on it: they are sent only when the private configuration asks for it.
 use super::{
     inventory::{Dict, Wire, object},
     wire::{PayloadError, Reader, Writer},
@@ -21,6 +20,8 @@ pub const MEDALS: Uuid = Uuid::from_u128(0x6bbc5cd3_776e_3776_a19d_86d774dc0dfb)
 pub const DAILY: Uuid = Uuid::from_u128(0x078e7ee3_914f_3f88_8cd6_8a8186e72cdf);
 /// The NA reward notice (client.dll 180fa39d0).
 pub const REWARD: Uuid = Uuid::from_u128(0x9dc0a58f_17d8_3585_bd53_4bbe0e2db29f);
+/// The NA title progress (client.dll 180fa4500).
+pub const TITLES: Uuid = Uuid::from_u128(0xe3844a8c_d77b_34c6_bd7a_9cc3153e66e4);
 /// The console queue drops a longer line without a warning.
 pub const MAX_COMMAND: usize = 1023;
 
@@ -48,6 +49,28 @@ pub struct Daily {
     pub today: bool,
 }
 object!(Daily { unknown, today });
+
+/// One title of the achievement panel (client.dll 180fa5500).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Title {
+    /// EqualQuestTitleReward.TitleID.
+    pub title: i32,
+    /// It may go past the goal: the client cuts it.
+    pub progress: i32,
+    /// MatchValue, even while the account's goal applies.
+    pub goal: i32,
+    /// AccountBonusMatchValue; 0 when there is none.
+    pub account_goal: i32,
+    /// Another character of the account has the title.
+    pub on_account: bool,
+}
+object!(Title {
+    title,
+    progress,
+    goal,
+    account_goal,
+    on_account
+});
 
 fn unregistered(
     type_id: Uuid,
@@ -83,6 +106,12 @@ pub fn client_cmd(command: &str, limit: usize) -> Result<Vec<u8>, PayloadError> 
 pub fn medals(rows: &[Medal], limit: usize) -> Result<Vec<u8>, PayloadError> {
     let rows: Option<Vec<Option<Medal>>> = Some(rows.iter().copied().map(Some).collect());
     unregistered(MEDALS, &|w| rows.write(w), limit)
+}
+
+/// The body of the title progress (category [`UNREGISTERED`]).
+pub fn titles(rows: &[Title], limit: usize) -> Result<Vec<u8>, PayloadError> {
+    let rows: Option<Vec<Option<Title>>> = Some(rows.iter().copied().map(Some).collect());
+    unregistered(TITLES, &|w| rows.write(w), limit)
 }
 
 /// The body of the daily list (category [`UNREGISTERED`]).
@@ -156,6 +185,27 @@ mod tests {
         assert_eq!(body, expected);
         assert_eq!(medals(&[], LIMIT).unwrap()[16..], [1, 1]);
         assert_eq!(medals(&rows, 20), Err(PayloadError::TooLarge));
+    }
+
+    #[test]
+    fn titles_carry_the_progress_and_both_goals() {
+        let row = Title {
+            title: 420_726,
+            progress: 30,
+            goal: 50,
+            account_goal: 25,
+            on_account: true,
+        };
+        #[rustfmt::skip]
+        let expected = [
+            0xe3, 0x84, 0x4a, 0x8c, 0xd7, 0x7b, 0x34, 0xc6, 0xbd, 0x7a, 0x9c, 0xc3, 0x15, 0x3e, 0x66, 0xe4, 1,
+            // One row (count + 1): present, title, progress, the two goals, the account's bonus.
+            2,
+            1, 0, 6, 0x6b, 0x76, 0, 0, 0, 30, 0, 0, 0, 50, 0, 0, 0, 25, 1,
+        ];
+        assert_eq!(titles(&[row], LIMIT).unwrap(), expected);
+        assert_eq!(titles(&[], LIMIT).unwrap()[16..], [1, 1]);
+        assert_eq!(titles(&[row], 20), Err(PayloadError::TooLarge));
     }
 
     #[test]

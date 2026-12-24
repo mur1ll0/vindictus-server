@@ -499,7 +499,7 @@ async fn prepare_fresh_stats(p: &PgPool) {
         p,
         &owner(),
         1,
-        &profile().base_stats([0; 7]),
+        &profile().base_stats(&Default::default()),
     )
     .await
     .unwrap();

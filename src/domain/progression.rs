@@ -1,6 +1,6 @@
 //! CharacterContents level tables and CharacterEntity.GiveExp for the Fiona class:
 //! CharacterClassInfo base stats per level and LevelUpExpInfo, both filtered by Feature.
-use super::feature_policy::FeaturePolicy;
+use super::{character_stats::Stats, feature_policy::FeaturePolicy};
 use std::collections::BTreeMap;
 use thiserror::Error;
 
@@ -40,9 +40,6 @@ pub struct ProgressionTables {
     #[serde(default)]
     pub base_loads: Vec<(i32, i32, String)>,
 }
-/// Base stat columns in CharacterInfo order (the only TitleStatInfo stats the exported
-/// content uses).
-const STAT_COLUMNS: [&str; 7] = ["STR", "DEX", "INT", "WILL", "LUCK", "HP", "STAMINA"];
 /// TitleInfo: ID, AutoGiveLevel, ClassRestriction, HideUntil, Feature.
 pub type TitleRow = (i32, Option<i32>, i32, i32, Option<String>);
 /// CharacterClassInfo: Level, BaseSTR, BaseDEX, BaseINT, BaseWILL, BaseHP, BaseSTAMINA, Feature.
@@ -58,8 +55,8 @@ struct Title {
     /// FeatureMatrix.IsEnable(Feature) at load.
     enabled: bool,
     goals: Vec<i32>,
-    /// titleStats[ID]: STR, DEX, INT, WILL, LUCK, HP, STAMINA.
-    stats: [i32; 7],
+    /// titleStats[ID].
+    stats: Stats,
     required_level: i32,
     allow_share: bool,
 }
@@ -253,7 +250,7 @@ impl Progression {
                 hide_until: *hide_until,
                 enabled: enabled(feature)?,
                 goals: Vec::new(),
-                stats: [0; 7],
+                stats: Stats::default(),
                 required_level: 0,
                 allow_share: false,
             });
@@ -271,12 +268,12 @@ impl Progression {
         // CharacterStats.StatNames (OrdinalIgnoreCase); a row of an unknown title is skipped
         // (titleStats.TryGetValue), an unknown stat name throws in the source.
         for (title, stat, amount) in &tables.title_stats {
-            let index = STAT_COLUMNS
-                .iter()
-                .position(|c| stat.as_deref().is_some_and(|s| s.eq_ignore_ascii_case(c)))
-                .ok_or(ProgressionError::Content)?;
+            let mut row = Stats::default();
+            if !row.add_named(stat.as_deref().unwrap_or(""), *amount) {
+                return Err(ProgressionError::Content);
+            }
             if let Some(t) = titles.iter_mut().find(|t| t.id == *title) {
-                t.stats[index] = t.stats[index].wrapping_add(*amount);
+                t.stats = t.stats.add(&row);
             }
         }
         for (id, required_level, allow_share) in &tables.title_sharing {
@@ -358,8 +355,8 @@ impl Progression {
                 .unwrap_or(-1.0),
         )
     }
-    /// TitleManager.GetTitleStats for the base stat columns: the TitleStatInfo stats of
-    /// every acquired title (`own`), plus the account titles (`account`: titles acquired
+    /// TitleManager.GetTitleStats, which CalculateBaseStat adds to BaseStat with every stat
+    /// alike: the TitleStatInfo stats of every acquired title (`own`), plus the account titles (`account`: titles acquired
     /// by any character of the account) that allow sharing, fit the class, are not
     /// acquired here and whose RequiredLevel the character reached, times
     /// AccountTitleStatRatio / 100 truncated per stat. `None` for a profile without
@@ -370,21 +367,19 @@ impl Progression {
         account: &[i32],
         class: i32,
         level: i32,
-    ) -> Option<[i32; 7]> {
-        let mut total = [0_i32; 7];
+    ) -> Option<Stats> {
+        let mut total = Stats::default();
         let mut counted = std::collections::BTreeSet::new();
         for id in own {
             if let Some(t) = self.titles.iter().find(|t| t.id == *id) {
-                for (v, s) in total.iter_mut().zip(t.stats) {
-                    *v = v.wrapping_add(s);
-                }
+                total = total.add(&t.stats);
                 counted.insert(*id);
             }
         }
         if !own.is_empty() && self.account_title_ratio.is_none() {
             return None;
         }
-        let mut shared = [0_i32; 7];
+        let mut shared = Stats::default();
         let mut seen = std::collections::BTreeSet::new();
         for id in account {
             let Some(t) = self.titles.iter().find(|t| t.id == *id) else {
@@ -395,20 +390,14 @@ impl Progression {
                 continue;
             }
             if level >= t.required_level {
-                for (v, s) in shared.iter_mut().zip(t.stats) {
-                    *v = v.wrapping_add(s);
-                }
+                shared = shared.add(&t.stats);
             }
         }
         if seen.is_empty() {
             return Some(total);
         }
         let ratio = f64::from(self.account_title_ratio?) / 100.0;
-        for (v, s) in total.iter_mut().zip(shared) {
-            // (int)((double)stat * ratio).
-            *v = v.wrapping_add((f64::from(s) * ratio) as i32);
-        }
-        Some(total)
+        Some(total.add(&shared.multiply(ratio)))
     }
     pub fn max_level(&self) -> i32 {
         self.max_level
@@ -757,6 +746,10 @@ impl Progression {
             out.slot = Some((1, list));
         }
         Some(out)
+    }
+    /// Whether the content has the title and its feature is on.
+    pub fn has_title(&self, id: i32) -> bool {
+        self.titles.iter().any(|t| t.id == id && t.enabled)
     }
     /// TitleManager.AcquireTitle(titleID) for an owned title (`Some(acquired)`) or not:
     /// `None` when nothing changes (unknown, feature-disabled, class-restricted or

@@ -8,7 +8,9 @@ use super::{
 use crate::{
     domain::{
         character_class,
-        equal_quest::{self as rules, Entry, Factor, Phase, Record, Stamp, TitleReward, Weapon},
+        equal_quest::{
+            self as rules, Entry, Factor, Phase, Record, Stamp, TitleProgress, TitleReward, Weapon,
+        },
         map_partition::OutgoingPacket,
         quest::QuestOwner,
     },
@@ -20,6 +22,7 @@ use sqlx::{PgPool, Postgres, Transaction};
 use std::{
     collections::{BTreeMap, BTreeSet},
     io::Read,
+    time::Instant,
 };
 
 const FORMAT_VERSION: u32 = 1;
@@ -81,6 +84,7 @@ pub struct EqualQuests {
     weapons: Vec<Weapon>,
     edits: BTreeMap<String, [f64; 3]>,
     panel_messages: PanelMessages,
+    title_messages: bool,
 }
 
 impl EqualQuests {
@@ -143,6 +147,7 @@ impl EqualQuests {
             weapons: file.weapons,
             edits: BTreeMap::new(),
             panel_messages: PanelMessages::Off,
+            title_messages: false,
         })
     }
     /// The published `equal_factor` edits of the panel.
@@ -152,6 +157,12 @@ impl EqualQuests {
     }
     pub fn with_panel_messages(mut self, who: PanelMessages) -> Self {
         self.panel_messages = who;
+        self
+    }
+    /// Whether the connections of [`Self::panel_for`] get the title progress too
+    /// (`equal_quest_title_messages`).
+    pub fn with_title_messages(mut self, on: bool) -> Self {
+        self.title_messages = on;
         self
     }
     fn stamp(&self, reward_type: i16) -> Option<&Stamp> {
@@ -185,14 +196,11 @@ impl EqualQuests {
             None => Factor::initial(&phase.boss),
         }
     }
-    /// The class's first or second weapon among the equipped item classes.
-    fn weapon_of<'a>(
-        &self,
-        assets: &Assets,
-        class: &'a str,
-        equipped: &[String],
-    ) -> Option<(&'a str, u8)> {
-        let held: BTreeSet<&str> = equipped
+    /// The class of the mission's player and which of its two weapons is equipped.
+    fn weapon_in(&self, assets: &Assets, mission: &Mission) -> Option<(&'static str, u8)> {
+        let class = character_class::name(mission.base_character)?;
+        let held: BTreeSet<&str> = mission
+            .equipped
             .iter()
             .filter_map(|item| assets.equip_class.get(&utf16(item))?.as_deref())
             .collect();
@@ -212,6 +220,8 @@ pub struct Run {
     /// PlayerKilled of the own player: the host's counters do not survive a respawn.
     pub falls: i32,
     pub potion: bool,
+    /// The moment the goal was met: the scene and the reward after it are not in the time.
+    pub cleared: Option<Instant>,
     pub finished: bool,
     /// The player's connection gets the panel's messages (EqualQuests::panel_for).
     pub panel: bool,
@@ -238,8 +248,7 @@ pub fn mode_packets(
     let Some(phase) = system.phase(&mission.quest) else {
         return Ok(vec![client_cmd("equal_quest_mod 0")?]);
     };
-    let weapon = character_class::name(mission.base_character)
-        .and_then(|class| system.weapon_of(assets, class, &mission.equipped));
+    let weapon = system.weapon_in(assets, mission);
     if weapon.is_none() {
         tracing::warn!("equal quest weapon unknown; the battle's common factor is used");
     }
@@ -420,12 +429,18 @@ pub async fn begin(
         return Ok(Begin::Refused);
     };
     let id: i64 = sqlx::query_scalar(
-        "INSERT INTO equal_quest_runs(cid,day,equal_id,ticket) VALUES($1,$2,$3,$4) RETURNING id",
+        "INSERT INTO equal_quest_runs(cid,day,equal_id,ticket,class,weapon) VALUES($1,$2,$3,$4,$5,$6) RETURNING id",
     )
     .bind(cid)
     .bind(day)
     .bind(phase.id)
     .bind(entry == Entry::Ticket)
+    .bind(i16::from(mission.base_character))
+    .bind(
+        system
+            .weapon_in(assets, mission)
+            .map(|(_, weapon)| i16::from(weapon)),
+    )
     .fetch_one(&mut *tx)
     .await?;
     let mut packets = Vec::new();
@@ -454,6 +469,7 @@ pub async fn begin(
         equal_id: phase.id,
         falls: 0,
         potion: false,
+        cleared: None,
         finished: false,
         panel: system.panel_for(launcher),
     });
@@ -497,7 +513,8 @@ async fn records(
         .collect())
 }
 
-/// EqualQuestTitleReward: the titles the medals reach and the character does not have yet.
+/// EqualQuestTitleReward: the titles the medals reach and the character does not have yet, and
+/// the progress of all of them.
 async fn give_titles(
     tx: &mut Transaction<'_, Postgres>,
     owner: &UserKey<'_>,
@@ -505,14 +522,11 @@ async fn give_titles(
     system: &EqualQuests,
     cid: i64,
     growth: GrowthContext,
-) -> Result<Vec<OutgoingPacket>, MinimumError> {
+) -> Result<(Vec<OutgoingPacket>, Vec<TitleProgress>), MinimumError> {
     let records = records(tx, cid).await?;
-    if records.is_empty() {
-        return Ok(Vec::new());
-    }
     let titles: Vec<i32> = system.titles.iter().map(|t| t.title).collect();
-    let held: Vec<(i32, bool)> = sqlx::query_as(
-        "SELECT t.title_id, bool_or(t.cid=$1)
+    let held: Vec<(i32, bool, bool)> = sqlx::query_as(
+        "SELECT t.title_id, bool_or(t.cid=$1), bool_or(t.cid<>$1)
          FROM game_titles t JOIN game_character_info c ON c.id=t.cid
          WHERE c.uid=$2 AND t.acquired AND t.title_id=ANY($3) GROUP BY t.title_id",
     )
@@ -523,19 +537,56 @@ async fn give_titles(
     .await?;
     let own: BTreeSet<i32> = held
         .iter()
-        .filter(|(_, own)| *own)
-        .map(|(t, _)| *t)
+        .filter(|(_, own, _)| *own)
+        .map(|(t, ..)| *t)
         .collect();
-    let on_account: BTreeSet<i32> = held.iter().map(|(t, _)| *t).collect();
+    let on_account: BTreeSet<i32> = held
+        .iter()
+        .filter(|(.., other)| *other)
+        .map(|(t, ..)| *t)
+        .collect();
+    let progress = rules::title_progress(&system.titles, &system.phases, &records, &on_account);
     let mut packets = Vec::new();
-    for title in rules::titles_reached(&system.titles, &system.phases, &records, &on_account) {
-        if !own.contains(&title) {
+    for p in progress.iter().filter(|p| p.is_reached()) {
+        if !own.contains(&p.title) {
             packets.extend(
-                super::minimum_growth::acquire_title(tx, owner, assets, cid, title, growth).await?,
+                super::minimum_growth::acquire_title(tx, owner, assets, cid, p.title, growth)
+                    .await?,
             );
         }
     }
-    Ok(packets)
+    Ok((packets, progress))
+}
+
+/// The title progress of the client's achievement panel; nothing unless its message is on. The
+/// panel counts every title it gets, so the ones the content does not have stay out.
+fn title_packet(
+    assets: &Assets,
+    system: &EqualQuests,
+    progress: &[TitleProgress],
+) -> Result<Option<OutgoingPacket>, MinimumError> {
+    if !system.title_messages {
+        return Ok(None);
+    }
+    let npc = assets.npc.as_ref().ok_or_else(fail)?;
+    let progression = npc.progression.as_ref().ok_or_else(fail)?;
+    let int = |v: i64| i32::try_from(v).unwrap_or(i32::MAX);
+    let rows: Vec<wire::Title> = progress
+        .iter()
+        .filter(|p| progression.has_title(p.title))
+        .map(|p| wire::Title {
+            title: p.title,
+            progress: int(p.reached),
+            goal: int(p.goal),
+            account_goal: p.account_goal.map_or(0, int),
+            // The client takes a goal of 0 as reached once the bonus is on.
+            on_account: p.on_account && p.account_goal.is_some(),
+        })
+        .collect();
+    Ok(Some(OutgoingPacket {
+        category: wire::UNREGISTERED,
+        body: wire::titles(&rows, DEFAULT_MAX_BODY).map_err(|_| fail())?,
+    }))
 }
 
 /// A line of the NA texts in the chat window (the staged content `ein-lacher` carries them).
@@ -625,7 +676,7 @@ pub async fn finish(
     mission: &mut Mission,
     rc: &RewardContext<'_>,
     ids: &mut (dyn Iterator<Item = i64> + Send),
-    now: std::time::Instant,
+    now: Instant,
     last: bool,
 ) -> Result<Vec<OutgoingPacket>, MinimumError> {
     let (Some(system), Some(run)) = (rc.assets.equal_quest.as_ref(), mission.equal) else {
@@ -643,10 +694,17 @@ pub async fn finish(
     let seconds = mission.completion.start.map(|(start, _)| {
         i32::try_from(now.saturating_duration_since(start).as_secs()).unwrap_or(i32::MAX)
     });
+    let clear_centis = mission
+        .completion
+        .start
+        .zip(run.cleared)
+        .map(|((start, _), end)| {
+            i32::try_from(end.saturating_duration_since(start).as_millis() / 10).unwrap_or(i32::MAX)
+        });
     let mut packets = Vec::new();
     let mut tx = super::fiona_character_state::owned_first_fiona(rc.pool, rc.owner, cid).await?;
     let day: Option<i32> = sqlx::query_scalar(
-        "UPDATE equal_quest_runs SET finished_at=CURRENT_TIMESTAMP,medal=$3,falls=$4,hits=$5,no_potion=$6,seconds=$7
+        "UPDATE equal_quest_runs SET finished_at=CURRENT_TIMESTAMP,medal=$3,falls=$4,hits=$5,no_potion=$6,seconds=$7,clear_centis=$8,score=$9
          WHERE id=$1 AND cid=$2 AND finished_at IS NULL RETURNING day",
     )
     .bind(run.id)
@@ -656,6 +714,8 @@ pub async fn finish(
     .bind(hits)
     .bind(!run.potion)
     .bind(seconds)
+    .bind(clear_centis)
+    .bind(clear_centis.map(rules::score))
     .fetch_optional(&mut *tx)
     .await?;
     if let Some(day) = day {
@@ -735,9 +795,12 @@ pub async fn finish(
                 .await?;
             }
         }
-        packets.extend(give_titles(&mut tx, rc.owner, rc.assets, system, cid, rc.growth).await?);
+        let (given, progress) =
+            give_titles(&mut tx, rc.owner, rc.assets, system, cid, rc.growth).await?;
+        packets.extend(given);
         if run.panel {
             packets.extend(medal_packets(&mut tx, cid).await?);
+            packets.extend(title_packet(rc.assets, system, &progress)?);
         }
         tracing::info!(medal, "equal quest finished; other values omitted");
     }
@@ -748,7 +811,7 @@ pub async fn finish(
     Ok(packets)
 }
 
-/// The medal list of the client panel; nothing unless its messages are on.
+/// The medal list of the client panel.
 async fn medal_packets(
     tx: &mut Transaction<'_, Postgres>,
     cid: i64,
@@ -770,7 +833,7 @@ async fn medal_packets(
 
 /// The character entered, or the day changed: the day's list and the plays shown to the client,
 /// the titles another character's medals brought within reach and, when the client panel's
-/// messages are on, both lists. The second value is the time left of the day.
+/// messages are on, its lists. The second value is the time left of the day.
 pub async fn enter(
     pool: &PgPool,
     owner: &UserKey<'_>,
@@ -788,7 +851,7 @@ pub async fn enter(
     let mut tx = super::fiona_character_state::owned_first_fiona(pool, owner, cid).await?;
     let battles = day_battles(&mut tx, system, day).await?;
     sync_play_counts(&mut tx, system, cid, day).await?;
-    let mut packets = give_titles(&mut tx, owner, assets, system, cid, growth).await?;
+    let (mut packets, progress) = give_titles(&mut tx, owner, assets, system, cid, growth).await?;
     if system.panel_for(launcher) {
         let rows: Vec<(i32, wire::Daily)> = system
             .phases
@@ -808,6 +871,7 @@ pub async fn enter(
             body: wire::daily(&rows, DEFAULT_MAX_BODY).map_err(|_| fail())?,
         });
         packets.extend(medal_packets(&mut tx, cid).await?);
+        packets.extend(title_packet(assets, system, &progress)?);
     }
     tx.commit().await?;
     Ok((packets, Some(std::time::Duration::from_secs(left))))

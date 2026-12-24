@@ -323,12 +323,13 @@ async fn initial_sp_slot_requires_bootstrap_owner_revision_origin_and_normal_fio
 #[ignore = "requires disposable PostgreSQL"]
 async fn base_stats_write_all_seven_fields_guard_ownership_and_replay_without_repair() {
     use vindictus_server::{
-        domain::character_base_stats::BaseStats,
+        domain::{character_base_stats::BaseStats, character_stats::Stats},
         infrastructure::character_base_stats::{self as stats, BaseStatError},
     };
     let (admin, p, schema) = isolated_game_pool().await;
     setup(&p).await;
-    let expected = BaseStats::compose([i32::MAX, i32::MIN, 3, 4, 5, 6], [1, -1, 7, 8, 9, 10, 11]);
+    let titles = Stats::from_columns([1, -1, 7, 8, 9, 10, 11]);
+    let expected = BaseStats::compose([i32::MAX, i32::MIN, 3, 4, 5, 6], &titles);
     for bad in [
         UserKey { uid: 32, ..key() },
         UserKey {
@@ -433,7 +434,7 @@ async fn base_stat_submit_failure_rolls_back_dirty_and_every_stat_then_allows_re
     setup(&p).await;
     sqlx::query("CREATE FUNCTION reject_base_stats() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'synthetic submit failure'; END $$").execute(&p).await.unwrap();
     sqlx::query("CREATE TRIGGER reject_base_stats BEFORE UPDATE ON game_character_info FOR EACH ROW EXECUTE FUNCTION reject_base_stats()").execute(&p).await.unwrap();
-    let expected = BaseStats::compose([1, 2, 3, 4, 5, 6], [0; 7]);
+    let expected = BaseStats::compose([1, 2, 3, 4, 5, 6], &Default::default());
     assert!(matches!(
         stats::initialize(&p, &key(), 1, &expected).await,
         Err(BaseStatError::Database(_))

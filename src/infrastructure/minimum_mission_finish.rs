@@ -401,6 +401,9 @@ fn trigger_quest_goal(
     } else {
         return Ok(());
     };
+    if let Some(run) = mission.equal.as_mut() {
+        run.cleared.get_or_insert(now);
+    }
     packets.push(packet(&Message::QuestSuccessSceneStart)?);
     let delay = check_quest_clear_time(mission, ctx, now, packets)?;
     mission

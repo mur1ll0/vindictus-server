@@ -262,7 +262,7 @@ pub(super) async fn base_stats(
         .await?;
     let progression = assets.npc.as_ref().and_then(|n| n.progression.as_ref());
     let titles = if own.is_empty() && account.is_empty() {
-        [0; 7]
+        crate::domain::character_stats::Stats::default()
     } else {
         progression
             .and_then(|p| p.title_stats(&own, &account, class, level))
@@ -272,13 +272,13 @@ pub(super) async fn base_stats(
     let base = if level == 1 {
         super::minimum_selection::creating_initializer(tx, assets, cid)
             .await?
-            .base_stats(titles)
+            .base_stats(&titles)
     } else {
         crate::domain::character_base_stats::BaseStats::compose(
             progression
                 .and_then(|p| p.class_stats(base_character, level))
                 .ok_or_else(fail)?,
-            titles,
+            &titles,
         )
     };
     Ok(base)

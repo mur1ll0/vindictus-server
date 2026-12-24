@@ -10,11 +10,14 @@ fn profile() -> Profile {
 }
 
 /// A spawner of the given template among the quest sectors' entities (MissionContents numbers them serially).
+/// A few maps write a number after the name ("npc_ancient_glasgavelen general 100").
 fn has_template(entities: &[vindictus_server::domain::mission::MapEntity], template: &str) -> bool {
     entities.iter().any(|e| {
         e.attributes
             .iter()
-            .any(|(k, v)| k == "TemplateName" && v == template)
+            .filter(|(k, _)| k == "TemplateName")
+            .filter_map(|(_, v)| v.strip_prefix(template))
+            .any(|rest| rest.is_empty() || rest.starts_with(' '))
     })
 }
 
@@ -30,6 +33,32 @@ fn private_export_has_the_level_95_cap() {
     assert_eq!(progression.level_exp(95), None);
     let g = progression.give_exp(15_000_000, 90, 1_000_000).unwrap();
     assert_eq!((g.level, g.exp, g.level_up_exp), (91, 396_130, 15_815_741));
+}
+
+/// Ein Lacher: the whole export loads with its titles, 22 of them with stats that have no
+/// CharacterInfo column, and the server has the titles the achievement panel counts.
+#[test]
+#[ignore = "requires the private exports npc-scripts.json and equal-quest.json"]
+fn private_export_has_the_titles_of_ein_lacher_with_their_combat_stats() {
+    use vindictus_server::domain::character_stats::Field;
+    let p = profile();
+    let progression = p.progression.as_ref().unwrap();
+    let stats = |title, fields: [Field; 2]| {
+        let stats = progression.title_stats(&[title], &[], 1, 90).unwrap();
+        fields.map(|f| stats.get(f))
+    };
+    assert_eq!(stats(420_710, [Field::Atk, Field::Matk]), [6, 6]);
+    assert_eq!(stats(420_714, [Field::Balance, Field::Critical]), [1, 1]);
+    let path = std::env::var("EQUAL_QUEST_PROFILE")
+        .unwrap_or_else(|_| ".cache/private-content/equal-quest.json".to_owned());
+    let system: serde_json::Value =
+        serde_json::from_reader(std::fs::File::open(path).unwrap()).unwrap();
+    let titles = system["titles"].as_array().unwrap();
+    let known = titles
+        .iter()
+        .filter(|t| progression.has_title(t["title"].as_i64().unwrap() as i32))
+        .count();
+    assert_eq!((titles.len(), known), (160, 39));
 }
 
 #[test]

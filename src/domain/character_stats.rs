@@ -35,7 +35,17 @@ pub enum Field {
     TownSpeed,
     SkillRankSum,
 }
-#[derive(Clone, PartialEq, Eq, Default)]
+/// The stats with a CharacterInfo column, in column order.
+pub const COLUMNS: [Field; 7] = [
+    Field::Str,
+    Field::Dex,
+    Field::Int,
+    Field::Will,
+    Field::Luck,
+    Field::Hp,
+    Field::Stamina,
+];
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct Stats([i32; 25]);
 impl Stats {
     /// Names and order from the recovered Stats enum, excluding its sentinels.
@@ -73,22 +83,31 @@ impl Stats {
         Self(values)
     }
     pub fn from_base(base: &BaseStats) -> Self {
+        base.stats()
+    }
+    /// CharacterStats(s, d, i, w, l, h, st): the values of [`COLUMNS`].
+    pub fn from_columns(values: [i32; 7]) -> Self {
         let mut s = Self::default();
-        for (field, value) in [
-            Field::Str,
-            Field::Dex,
-            Field::Int,
-            Field::Will,
-            Field::Luck,
-            Field::Hp,
-            Field::Stamina,
-        ]
-        .into_iter()
-        .zip(base.values())
-        {
-            s.set(field, *value);
+        for (field, value) in COLUMNS.into_iter().zip(values) {
+            s.set(field, value);
         }
         s
+    }
+    /// CharacterStats[StatNames[name]] += amount (OrdinalIgnoreCase); false for a name outside
+    /// Stats, which throws in the source.
+    #[must_use]
+    pub fn add_named(&mut self, name: &str, amount: i32) -> bool {
+        let index = Self::default()
+            .entries()
+            .position(|(n, _)| n.eq_ignore_ascii_case(name));
+        if let Some(index) = index {
+            self.0[index] = self.0[index].wrapping_add(amount);
+        }
+        index.is_some()
+    }
+    /// CharacterStats.Multiply: (int)((double)stat * ratio) of each one.
+    pub fn multiply(&self, ratio: f64) -> Self {
+        Self(self.0.map(|v| (f64::from(v) * ratio) as i32))
     }
     pub fn values(&self) -> &[i32; 25] {
         &self.0

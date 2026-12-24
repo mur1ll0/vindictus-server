@@ -17,6 +17,8 @@
   "economy": "/content/item-economy.json",
   "npc_scripts": "/content/npc-scripts.json",
   "enhance": "/content/item-enhance.json",
+  "equal_quest": "/content/equal-quest.json",
+  "equal_quest_panel_messages": "typed_login",
   "relay_bind": "127.0.0.1:27005",
   "random_item": "/content/random-item.json",
   "dye_ample": "/content/dye-ample.json",

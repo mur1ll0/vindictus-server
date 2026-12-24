@@ -13,7 +13,9 @@ use super::{
 };
 use crate::application::initial_costume::{self, Loaded};
 use crate::{
-    domain::{character_base_stats::BaseStats, legacy_user_data::SqlDateTime2},
+    domain::{
+        character_base_stats::BaseStats, character_stats::Stats, legacy_user_data::SqlDateTime2,
+    },
     error::Error,
 };
 use sqlx::PgPool;
@@ -107,7 +109,7 @@ pub async fn initialize(
             // This lookup occurs even with zero contribution and can overflow. A
             // failure must leave the earlier mission commit, with no base/SP write.
             let _ratio=profile.account_title_stat_ratio()?;
-            let base=profile.base_stats([0;7]);
+            let base=profile.base_stats(&Stats::default());
             tx.commit().await?;
             base
         };

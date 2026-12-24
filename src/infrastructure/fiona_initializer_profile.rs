@@ -3,6 +3,7 @@ use crate::{
     domain::{
         character_base_stats::BaseStats,
         character_load::BaseLoad,
+        character_stats::Stats,
         feature_policy::FeaturePolicy,
         legacy_user_data::{LegacyBytes, SqlDateTime2},
     },
@@ -486,7 +487,7 @@ impl Profile {
     pub fn base_load(&self) -> BaseLoad {
         self.base_load
     }
-    pub fn base_stats(&self, title_contribution: [i32; 7]) -> BaseStats {
+    pub fn base_stats(&self, title_contribution: &Stats) -> BaseStats {
         BaseStats::compose(self.basis, title_contribution)
     }
     /// The initial title query still reads this integer when both title collections are

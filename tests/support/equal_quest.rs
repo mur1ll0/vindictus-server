@@ -28,14 +28,15 @@ fn config() -> QueryConfig {
 }
 fn system() -> EqualQuests {
     let stamp = |kind: i32, count: i32| json!({"reward_type":kind,"item":STAMP,"count":count});
-    let title = |id: i32, title: i32, goal: i32| json!({"id":id,"title":title,"no_potion":false,"matched":true,"goal":goal,"account_goal":null,"grade":3,"score":false});
+    let title = |id: i32, title: i32, goal: i32| json!({"id":id,"title":title,"no_potion":false,"matched":true,"goal":goal,"account_goal":(goal > 1).then_some(1),"grade":3,"score":false});
     let profile = json!({
         "format_version":1, "ticket":TICKET,
         "phases":[{"id":28,"quest":EQUAL,"normal_quest":NORMAL,"probability":1,"boss":{"hp":423000,"attack":16400,"defence":4000,"level":90},"title_checks":[7]}],
         "stamps":[stamp(0,1),stamp(1,1),stamp(2,2),stamp(3,3)],
-        // The second one counts a battle whose TitleCheckID has 8: never reached.
-        "titles":[title(7,410017,1),title(8,410018,1)],
-        "weapons":[{"class":"Fiona","weapon":1,"equip_class":"no_such_class"}]
+        // The second one counts a battle whose TitleCheckID has 8: never reached. The content does
+        // not have the third.
+        "titles":[title(7,410017,1),title(8,410018,2),title(7,999_999,1)],
+        "weapons":[{"class":"Fiona","weapon":1,"equip_class":"no_such_class"},{"class":"Fiona","weapon":2,"equip_class":"sword"}]
     });
     EqualQuests::read(serde_json::to_vec(&profile).unwrap().as_slice()).unwrap()
 }
@@ -245,8 +246,13 @@ async fn equal_quest_plays_give_medals_stamps_and_titles_once() {
     let assets = base().await.with_equal_quest(
         system()
             .with_edits(&edits)
-            .with_panel_messages(equal_quest::PanelMessages::TypedLogin),
+            .with_panel_messages(equal_quest::PanelMessages::TypedLogin)
+            .with_title_messages(true),
     );
+    // Clients that handle the lists but not the title progress.
+    let lists = base()
+        .await
+        .with_equal_quest(system().with_panel_messages(equal_quest::PanelMessages::TypedLogin));
     // A server whose clients do not have the panel's handlers.
     let quiet = base().await.with_equal_quest(system());
     let owner = super::super::initial_inventory::key();
@@ -278,12 +284,32 @@ async fn equal_quest_plays_give_medals_stamps_and_titles_once() {
         refusal(&p, &owner, &assets, true).await,
         Some("InvalidQuest")
     );
-    // The entry draws the day's list once and sends both lists.
+    // The entry draws the day's list once and sends every list.
     let (packets, left) = equal_quest::enter(&p, &owner, &assets, 1, growth(), false)
         .await
         .unwrap();
-    assert_eq!(packets.len(), 2);
+    let progress = |first: i32, bonus: bool| {
+        let row = |title, progress, goal, account_goal, on_account| wire::Title {
+            title,
+            progress,
+            goal,
+            account_goal,
+            on_account,
+        };
+        let rows = [
+            row(410_017, first, 1, 0, false),
+            row(410_018, 0, 2, 1, bonus),
+        ];
+        wire::titles(&rows, DEFAULT_MAX_BODY).unwrap()
+    };
+    assert_eq!(packets.len(), 3);
     assert!(is_list(&packets[0], wire::DAILY) && is_list(&packets[1], wire::MEDALS));
+    assert_eq!(packets[2].body, progress(0, false));
+    let (packets, _) = equal_quest::enter(&p, &owner, &lists, 1, growth(), false)
+        .await
+        .unwrap();
+    assert_eq!(packets.len(), 2);
+    assert!(packets.iter().all(|p| !is_list(p, wire::TITLES)));
     assert!((1..=86_400).contains(&left.unwrap().as_secs()));
     // A launcher player still has the published client: none of the unknown messages.
     let (none, _) = equal_quest::enter(&p, &owner, &assets, 1, growth(), true)
@@ -313,6 +339,7 @@ async fn equal_quest_plays_give_medals_stamps_and_titles_once() {
     );
     mission.quest = EQUAL.to_owned();
     assert!(minimum_mission::can_start(&mission));
+    mission.equipped.clear();
     macro_rules! begin {
         () => {
             equal_quest::begin(&p, &owner, &assets, 1, &mut mission, false)
@@ -346,6 +373,8 @@ async fn equal_quest_plays_give_medals_stamps_and_titles_once() {
     };
     let mut ids = 960_000_000_000_000_001_i64..960_000_000_000_001_000;
     let start = std::time::Instant::now();
+    let (begun, _) = mission.completion.start.as_mut().unwrap();
+    *begun = start - std::time::Duration::from_millis(95_127);
     minimum_mission_finish::drain(&mut mission, ctx, start).unwrap();
     mission.combat_record = Some(record(0, 3));
     let end = start + std::time::Duration::from_secs(31);
@@ -356,6 +385,12 @@ async fn equal_quest_plays_give_medals_stamps_and_titles_once() {
         packets.iter().filter(|p| is_list(p, wire::MEDALS)).count(),
         1
     );
+    let titles: Vec<_> = packets
+        .iter()
+        .filter(|p| is_list(p, wire::TITLES))
+        .map(|p| p.body.clone())
+        .collect();
+    assert_eq!(titles, [progress(1, false)]);
     assert_eq!(held(&p, STAMP).await, 7);
     // The client writes the lines of the stamps from their own message.
     assert_eq!(notices(&packets), ["Medal_3 3"]);
@@ -382,6 +417,20 @@ async fn equal_quest_plays_give_medals_stamps_and_titles_once() {
     .await
     .unwrap();
     assert_eq!(titles, [410017]);
+    // The time stops at the goal, not at the reward 31 s later, and gives the score.
+    let ranked = || async {
+        sqlx::query_as::<_, (Option<i16>, Option<i16>, Option<i32>, Option<i32>)>(
+            "SELECT class,weapon,clear_centis,score FROM equal_quest_runs ORDER BY id DESC LIMIT 1",
+        )
+        .fetch_one(&p)
+        .await
+        .unwrap()
+    };
+    let class = i16::from(mission.base_character);
+    assert_eq!(
+        ranked().await,
+        (Some(class), None, Some(9_512), Some(20_488))
+    );
     // The boss kill did not count the play again.
     assert_eq!(play_count(&p).await, 1);
 
@@ -404,7 +453,9 @@ async fn equal_quest_plays_give_medals_stamps_and_titles_once() {
     // A worse second run: one fall of the player and a potion. The battle's stamp is new, and the
     // gold's, made owed again here, is delivered; the medal stays.
     mission.equal = None;
+    mission.equipped = vec!["synthetic_bag".to_owned()];
     begin!();
+    assert_eq!(ranked().await, (Some(class), Some(2), None, None));
     mission.alive = true;
     assert!(minimum_mission::player_killed(&mut mission, 0));
     mission.equal.as_mut().unwrap().potion = true;
@@ -488,12 +539,166 @@ async fn equal_quest_plays_give_medals_stamps_and_titles_once() {
         refusal(&p, &owner, &assets, false).await,
         Some("MaxPlayCountFail")
     );
-    // The new day starts the plays shown to the client again; the medals stay.
-    equal_quest::enter(&p, &owner, &assets, 1, growth(), false)
+    // The new day starts the plays shown to the client again; the medals stay. Only a title of
+    // another character turns the account's goal on.
+    sqlx::raw_sql(
+        "INSERT INTO game_characters(id) VALUES(2);
+         INSERT INTO game_character_info SELECT (jsonb_populate_record(NULL::game_character_info,to_jsonb(c)||'{\"id\":2,\"character_sn\":7}')).* FROM game_character_info c WHERE id=1;
+         INSERT INTO game_titles(cid,title_id,acquired) VALUES(2,410018,true);",
+    )
+    .execute(&p)
+    .await
+    .unwrap();
+    let (packets, _) = equal_quest::enter(&p, &owner, &assets, 1, growth(), false)
         .await
         .unwrap();
+    assert_eq!(packets.last().unwrap().body, progress(1, true));
     assert_eq!(play_count(&p).await, 0);
     assert_eq!(medals().await, [(28, 3, true, 3)]);
+    cleanup_game_pool(a, p, s).await;
+}
+
+/// ATK, MATK, Balance and Critical of the last UpdateStat.
+fn combat_stats(packets: &[OutgoingPacket]) -> [i32; 4] {
+    use vindictus_server::protocol::minimum_map::{Kind, Message, decode};
+    let sent = packets
+        .iter()
+        .rfind(|p| p.category == Kind::UpdateStat.category())
+        .unwrap();
+    let Some(Message::UpdateStat { stat: Some(stats) }) =
+        decode(Kind::UpdateStat, &sent.body, DEFAULT_MAX_BODY).unwrap()
+    else {
+        panic!("stats expected")
+    };
+    pick(stats.into_iter())
+}
+fn pick<K: AsRef<str>>(stats: impl Iterator<Item = (K, i32)>) -> [i32; 4] {
+    let mut out = [0; 4];
+    for (name, value) in stats {
+        let at = ["ATK", "MATK", "Balance", "Critical"]
+            .iter()
+            .position(|n| *n == name.as_ref());
+        if let Some(at) = at {
+            out[at] = value;
+        }
+    }
+    out
+}
+
+/// TitleManager.GetTitleStats goes whole into BaseStat: a title's stats without a CharacterInfo
+/// column reach the stats sent when it is acquired, at the next login, in a battle and at
+/// another level.
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL"]
+async fn a_title_with_combat_stats_changes_the_sent_stats_and_stays_after_the_login() {
+    let (a, p, s) = isolated_game_pool().await;
+    minimum_character::setup(&p).await;
+    minimum_character::initialize(&p).await.unwrap();
+    let mut export = npc_export_p3(None);
+    export["progression"]["title_stats"] = json!([
+        [410017, "ATK", 6],
+        [410017, "matk", 5],
+        [410017, "Balance", 2],
+        [410017, "Critical", 1],
+        [410018, "ATK", 7],
+        [410018, "Balance", 1]
+    ]);
+    export["progression"]["title_sharing"] =
+        json!([[410017, 1, false], [410018, 1, true], [410019, 9, false]]);
+    let assets = skill_assets(&p, 0)
+        .await
+        .with_npc_scripts(npc_profile_from(export))
+        .unwrap();
+    let owner = super::super::initial_inventory::key();
+    let login = || async {
+        minimum_selection::disconnect(&p, 1).await.unwrap();
+        minimum_selection::select(&p, &owner, &assets, 0, config(), Arithmetic::FrameworkX64)
+            .await
+            .unwrap()
+            .packets
+    };
+    let columns = || async {
+        sqlx::query_as::<_, (i32, i32, i32, i32, i32, i32, i32)>(
+            "SELECT str,dex,int,will,luck,hp,stamina FROM game_character_info WHERE id=1",
+        )
+        .fetch_one(&p)
+        .await
+        .unwrap()
+    };
+    let more = |from: [i32; 4], by: [i32; 4]| std::array::from_fn(|i| from[i] + by[i]);
+    let first = combat_stats(&login().await);
+    let stored = columns().await;
+
+    // Its two goals: the title is acquired in a battle.
+    sqlx::query("INSERT INTO game_titles(cid,title_id,acquired) VALUES(1,410017,false)")
+        .execute(&p)
+        .await
+        .unwrap();
+    let mut packets = Vec::new();
+    for event in [
+        "kill npc_spider normal player_kick_01",
+        "kill npc_gnoll chief player_attack",
+    ] {
+        packets = minimum_growth::proceed_titles(
+            &p,
+            &owner,
+            &assets,
+            1,
+            &[1, 2],
+            event,
+            true,
+            NORMAL,
+            growth(),
+        )
+        .await
+        .unwrap();
+    }
+    let titled: [i32; 4] = more(first, [6, 5, 2, 1]);
+    assert_eq!(combat_stats(&packets), titled);
+    assert_eq!(combat_stats(&login().await), titled);
+    assert_eq!(columns().await, stored);
+
+    // A title of the account counts at AccountTitleStatRatio (80 %), truncated: 7 → 5, 1 → 0.
+    sqlx::raw_sql(
+        "INSERT INTO game_characters(id) VALUES(2);
+         INSERT INTO game_character_info SELECT (jsonb_populate_record(NULL::game_character_info,to_jsonb(c)||'{\"id\":2,\"character_sn\":7}')).* FROM game_character_info c WHERE id=1;
+         INSERT INTO game_titles(cid,title_id,acquired) VALUES(2,410018,true);",
+    )
+    .execute(&p)
+    .await
+    .unwrap();
+    let shared: [i32; 4] = more(titled, [5, 0, 0, 0]);
+    assert_eq!(combat_stats(&login().await), shared);
+    // The battle's member carries the same ones.
+    let member = minimum_mission::member_info(
+        &p,
+        &owner,
+        &assets,
+        1,
+        0,
+        12345,
+        None,
+        &[],
+        config(),
+        Arithmetic::FrameworkX64,
+    )
+    .await
+    .unwrap()
+    .join;
+    assert_eq!(pick(member.stats.0.unwrap().into_iter()), shared);
+
+    // Level 2 takes its class stats from the progression table instead of the initializer.
+    sqlx::query("UPDATE game_character_info SET level=2 WHERE id=1")
+        .execute(&p)
+        .await
+        .unwrap();
+    let with = combat_stats(&login().await);
+    sqlx::query("UPDATE game_titles SET acquired=false")
+        .execute(&p)
+        .await
+        .unwrap();
+    let without = combat_stats(&login().await);
+    assert_eq!(with, more(without, [11, 5, 2, 1]));
     cleanup_game_pool(a, p, s).await;
 }
 
@@ -564,7 +769,7 @@ async fn equal_quest_factors_are_published_and_restored_by_the_panel() {
             .equal_factors
     }
     let load = |edits: &Edits| assets(0).with_equal_quest(system().with_edits(edits));
-    // The battle's row, then the class's.
+    // The battle's row, then one for each weapon.
     let rows = |loaded: &Assets| -> Vec<EqualFactorView> {
         tuning(&chefe, Some(loaded), &EnglishNames::default())
             .unwrap()
@@ -581,7 +786,7 @@ async fn equal_quest_factors_are_published_and_restored_by_the_panel() {
     let first = load(&Default::default());
     let shown = rows(&first);
     let initial = shown[0].default;
-    assert_eq!((shown.len(), initial.a), (2, 39.0));
+    assert_eq!((shown.len(), initial.a), (3, 39.0));
     assert!(shown.iter().all(|r| r.current == initial));
 
     // The battle and the class: each row shows its own numbers and what it falls back to.
