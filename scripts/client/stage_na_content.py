@@ -65,10 +65,12 @@ BOARD_FILM = 'scaleform/questdistrictselection.gfx'
 MOVEMENT_STATES = tuple(f'scripts/actionstate/common_state_movement{c}{e}.txt' for c in ('', '_arisha', '_kalok', '_kay')
                         for e in ('', '_ex'))
 # The panels of Ein Lacher and the departure menu, each film with its pictures. The list and the menu are shown by our
-# C++ (client-native); the achievements and the two rankings wait for theirs.
+# C++ (client-native); the achievements and the two rankings wait for theirs. AchievementDialog is the list of titles the
+# achievements open: the 1.69 has an old loose film of that name, read before the packs (apply_lab_content_additions.py).
 EQUAL_FILMS = tuple(f'scaleform/{name}' for name in (
     'equalquestdialog_list.gfx', 'equalquestdialog_list_i1.dds', 'sailingmenudialog.gfx', 'sailingmenudialog_i16.dds',
     'equalquestdialog_achievement.gfx', 'equalquestdialog_achievement_i1.dds',
+    'achievementdialog.gfx', 'achievementdialog_i1.dds', 'achievementdialog_i10e.dds',
     'equalquestdialog_levelrank.gfx', 'equalquestdialog_levelrank_i3.dds', 'equalquesttotalrankdialog.gfx',
     *(f'equalquesttotalrankdialog_i{n}.dds' for n in ('4', '5c', '62', '114', '119'))))
 CONTENTS = {
@@ -206,7 +208,7 @@ CONTENTS = {
                    # the pictures of the departure button; the 1.69 has atlases of these names, so the NA's do not go
                    'made': {'scaleform/' + gfx_patch.SAILING_IMAGE.lower(): (gfx_patch.sailing_button_dds, (
                        'scaleform/startmenupanel_v2_i1.dds', 'scaleform/bottompanel_v2_i1.dds'))},
-                   'text': ('equalquest', 'eqaulquest', 'sailingmenudailog', gfx_patch.SAILING_TEXT.lower(), 'gameui_heroes_achievementdialog_text_percent',
+                   'text': ('equalquest', 'eqaulquest', 'sailingmenudailog', gfx_patch.SAILING_TEXT.lower(), 'gameui_heroes_achievementdialog',
                             'gameui_heroes_shadow_citadel', 'gameui_heroes_gold_separator_', 'gameui_heroes_test_run_event',
                             'gameui_heroes_weapon_1st_', 'gameui_heroes_weapon_2nd_'),
                    'korean': False,

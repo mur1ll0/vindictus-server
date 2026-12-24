@@ -291,6 +291,72 @@ Inteiros de 4 bytes, o mais significativo primeiro. Exemplo de medalhas {28, our
 - **Botão de partida** (`cc_sailingmenu_ui`): é um botão novo do NA, no menu inicial e na barra; os existentes não mudaram. Os filmes do 1.69 o recebem por `gfx_patch.with_sailing_menu_button` e `with_sailing_bar_button`, só quando o conteúdo `ein-lacher` traz `scaleform/sailingmenu_button.dds`; sem ele, os dois filmes ficam os do 1.69. O botão da sede da guilda passa para a última posição do menu, porque o fundo do 1.69 tem 8 linhas e o do NA 9. A marca de prêmio de bônus sobre o botão não aparece: depende de outro sistema do NA.
 - **Variável `1822eb110`** do NA: é `town_interaction_camera_move` (padrão 0), que impede o menu durante a câmera da interação na cidade. Esse sistema não existe no 1.69 (nenhuma das três DLLs tem o nome), então a condição seria sempre falsa e não foi portada. Se a interação na cidade for portada, a condição entra em `sailing_menu_ui`.
 
+### 5.3 Formato da mensagem da (b): progresso dos títulos
+
+GUID `e3844a8c-d77b-34c6-bd7a-9cc3153e66e4`, servidor → cliente. É a única mensagem da (b): o cliente não pede, só recebe. Corrige a linha "títulos" da tabela 5, que tinha três campos. Tratador do NA `180fa4500`, leitor `180f964e0`, linhas `180fa5500`.
+
+Envelope, objeto e contagem como em 5.2 (`01`, depois linhas + 1). Cada linha tem 18 bytes:
+
+| Campo | Bytes | Conteúdo |
+|---|---|---|
+| presença | 1 | `01` |
+| título | i32 | `EqualQuestTitleReward.TitleID` |
+| progresso | i32 | fases, ou pontos nas linhas de pontuação. Pode passar da meta: o cliente corta |
+| meta | i32 | `MatchValue`, a meta cheia, **sempre** |
+| meta da conta | i32 | `AccountBonusMatchValue`; 0 se a tabela não tem |
+| bônus da conta | byte | 1 se outro personagem da conta já tem o título **e** a meta da conta não é 0: o `180fb3270` compara com ela sem olhar se é 0 |
+
+Exemplo, título 420726, 30 de 50, meta da conta 25, com bônus: GUID `01 02 | 01 | 00066b76 | 0000001e | 00000032 | 00000019 | 01`.
+
+**O que o servidor calcula.** O título está cumprido se progresso ≥ meta, ou se o bônus está ligado e progresso ≥ meta da conta (`180fb3270`). O nosso `TitleProgress.goal` já vem com a meta trocada pela da conta: para a mensagem são precisas as duas metas e o sinal, separados. A regra de contagem é a que já está em `title_progress`.
+
+**Quais títulos.** Só os que o conteúdo tem em `TitleInfo`: hoje 39 dos 160 (12 de ouro, 15 de prata, 12 de bronze). O NA conta no total todo título recebido, então mandar os outros 121 mostraria metas que as 28 fases não alcançam e linhas sem nome. Título que o cliente não conhece é ignorado.
+
+**Quando mandar.** Sempre a lista inteira, que substitui a anterior (no NA só acumula; o motivo é o de 5.2): na entrada do personagem e depois de cada fase vencida e na troca do dia, nesta ordem: dia, medalhas, títulos. Precisa das duas chaves: `equal_quest_panel_messages`, a mesma das outras, e `equal_quest_title_messages`, só desta, porque a `client.dll` da (a) lança exceção neste GUID. Sem elas o painel abre vazio.
+
+**O que fica na DLL.** Grupo e grau de cada título (`EqualQuestTitleReward.ID` e `Grade`), porque a mensagem não os traz e a `engine.dll` do 1.69 não lê essa tabela. Nome, textos e atributos vêm de `TitleInfo` e `TitleStatInfo`, que o 1.69 já lê.
+
+**Contas do cliente** (`180fad5d0`, `180fb3270`, `1812b6ef0`):
+
+- Medalhas: por grau, títulos cumpridos e títulos recebidos com meta > 0. `SetMedalAchievement(ouro, prata, bronze, total ouro, total prata, total bronze)`.
+- Atributos: por grupo, "máximo" = os do maior grau que tem atributos; "atual" = os do maior grau cumprido, ou não cumprido mas já ganho pelo personagem. Os graus não se somam. `SetStatGauge(tipo, atual, máximo)`, tipos: 0 STR, 1 DEX, 2 INT, 3 WILL, 4 HP, 5 ATK, 6 MATK, 7 ATK_Speed, 8 Balance, 9 Critical.
+- `SetAchieveMission_Gold(4)`: valor da convar `EqualQuest_Hit`; o filme mostra um a menos.
+
+**Quem abre.** Não há botão na lista: o `OnShow` da lista (`1812b56e0`) e o seu preenchimento (`1812b7cb0`) mostram o painel, e o `OnHide` da lista o esconde. No painel, "Achievement" abre o `AchievementDialog` (a relação dos títulos, alimentada pela mesma mensagem: `180fb96c0`, `180fad940`) e "Ranking" abre `EqualQuestTotalRankDialog`, da (c). `InitTotalRankState(false)` deixa esse botão apagado; o estado apagado é do próprio filme.
+
+**Como ficou na DLL** (`client-native/src/equal_quest_achievement.cpp`; tabela dos títulos em `include/equal_quest_data.h`; leitor comum das mensagens em `include/message169.h`):
+
+- Os dois painéis do NA: `EqualQuestDialog_Achievement`, aberto e fechado pela lista, e `AchievementDialog`, com as duas ordenações do filme. O filme deste vem do NA. O 1.69 tem um solto de mesmo nome, que nenhuma `client.dll` dele cita e nenhum filme lido por ele abre; o do NA entra no lugar do solto, nunca em pacote, e só quando a `client.dll` da cópia já o usa (`apply_titles_film`, em `scripts/client/apply_lab_content_additions.py`; o original fica ao lado, em `.pre-ein-lacher.bak`).
+- `PreviewDescription` não é lido pelo 1.69: o texto é procurado pela chave `HEROES_TITLE_PREVIEW_` + o resto do nome do título, regra que vale para os 160.
+- "Já ganho pelo personagem" (virtual 62 do gerente do NA) lê a lista de títulos do 1.69, a mesma da janela de títulos (`385e82f0`), com estado 2.
+- Diferenças do NA: a lista substitui a anterior em vez de acumular; até 255 linhas, e mensagem cortada não muda nada; o grupo sem nenhum título recebido não aparece (no NA seria uma linha vazia); os atributos sem título voltam a zero, para não ficar o do personagem anterior.
+- O botão "View battle" de cada título envia `QuestList.<grupo>`, que o NA também não trata: não faz nada nos dois.
+- Os painéis ficam lado a lado pela forma que o 1.69 usa em `QuestList` e `MyQuestDetailDialog` (`friend` e `align` em `UIElements.xml`, lidos pelo `BaseUI.swf`).
+
+### 5.4 Mensagens da (c), só leitura
+
+Lidas para o servidor ser desenhado uma vez; nada disto está escrito. Mesmo envelope. `texto` = tamanho + 1 e UTF-8; `lista` = contagem + 1.
+
+**Linha de classificação** (`180fa5300`), objeto com byte de presença: i32 sem leitor achado, i32 categoria (chave da aba na total), texto (sem leitor achado), i32 posição, i32 posição anterior, i32 nota, texto nome, i32 tempo.
+
+**Linha própria** (`180fa5c70`; em lista, `180fa5180`), objeto com byte de presença: i32, texto arma, i32 posição, i32 nota, i32 tempo.
+
+| Mensagem | Corpo depois do `01` |
+|---|---|
+| S→C fase, `40c7404d…` (`180f95d80`, tratador `180fa3b50`) | i32 fase, i32 classe, texto arma, i32 lido e sem uso no tratador, lista de linhas de classificação, linha própria |
+| S→C total histórico, `ab757ab9…` (`180f95f80`, `180fa3d40`) | lista de linhas de classificação, lista de linhas próprias (uma por arma) |
+| S→C total em tempo real, `8cdbb305…` (`180f96360`, `180fa4330`) | i32 página (a primeira é 1), i32 total de páginas, lista de linhas de classificação |
+| S→C posição perdida, `99ab3c76…` (`180f96160`, `180fa41e0`) | i32 classe, texto arma, dicionário i32 fase → i32; valor negativo = perdeu posição (`180485210`) |
+| S→C erro, `014e0aba…` (`180fa3f20`) | texto: fim da chave `GameUI_Heroes_EqaulQuestRank_<texto>`; existem `NotExistsName`, `NotExistsRank`, `QueryFailed` e `QueryHistoryFailed` |
+| C→S fase, `25177b49…` (`180483680`) | i32 fase, i32 classe, texto arma, i32 quantidade (15) |
+| C→S posição perdida, `9eb0074b…` (`1804865d0`) | i32 classe, texto arma |
+| C→S total, `91642a56…` (`180483810`) | i32 classe, texto arma, i32 página (a primeira é 1), i32 linhas por página |
+| C→S por nome, `2481c637…` (`1804867c0`) | i32 classe, texto arma, texto nome, i32 linhas por página |
+
+- `EqualQuestDialog_LevelRank` (`1812b54c0`, `1812b8730`): pede ao abrir e ao trocar a arma; guarda a resposta por `EqualQuest_CacheInterval` segundos (padrão 10). `AddLevelRankList(posição, nome, tempo, nota)` e `SetMyRecord(tempo, nota)` com a linha própria.
+- `EqualQuestTotalRankDialog` (`1808f9f30`): `QeuryHistoryRank`, `QeuryRealtimeRank` e `QeuryRankByName`. O histórico não tem pedido: o servidor o manda sozinho. O tempo real e a busca bloqueiam a lista até a resposta ou o erro.
+- "Arma" é o nome do tipo de arma na `client.dll` (`180485c90` monta a tabela a partir do gerenciador de conteúdo, virtual 59, texto em +0xf0, mais o índice 1 ou 2 da arma na classe). Os nomes exatos ficam para conferir na (c).
+
 ## 6. Dados
 
 ### 6.1 Tabelas
@@ -376,7 +442,7 @@ Passos 1, 3, 9, 10, 11 e 12. Sem a chave `equal_quest` no perfil privado nada di
 
 | Peça | Onde |
 |---|---|
-| Formato das quatro mensagens | `src/protocol/equal_quest.rs` |
+| Formato das cinco mensagens | `src/protocol/equal_quest.rs` |
 | Regras: dia, sorteio, medalha, títulos, três números | `src/domain/equal_quest.rs` |
 | Perfil, partida, fim, envio | `src/infrastructure/equal_quest.rs` |
 | Tabelas `equal_quest_days`, `equal_quest_runs`, `equal_quest_medals` e edição `equal_factor` | `migrations/0072_equal_quest.sql` |
@@ -404,6 +470,43 @@ Passos 1, 3, 9, 10, 11 e 12. Sem a chave `equal_quest` no perfil privado nada di
 | Selo fora do catálogo | fica devendo e sai na próxima vitória da fase |
 
 **Falta ver no jogo:** a ordem dos comandos no cliente (3.2), se `death` e `hit_take` chegam certos no modo, os textos de recusa e a calibração dos três números.
+
+### 10.1 Entrega (b): progresso dos títulos
+
+- A mensagem de 5.3 sai na entrada do personagem, na troca do dia e no fim de cada fase vencida, só com os títulos que o conteúdo tem ligados em `TitleInfo`.
+- **Chave própria:** `equal_quest_title_messages` (`true` ou `false`, padrão `false`), que só vale para quem já recebe as listas por `equal_quest_panel_messages`. Motivo: a `client.dll` da (a) lança exceção neste GUID. Ligar só com a `client.dll` da (b).
+- O byte do bônus só vai ligado quando o título tem meta da conta: o cliente (`180fb3270`) compara com a meta da conta sem olhar se ela é 0, e daria o título por cumprido.
+- **Atributos dos títulos:** 22 títulos dão ATK, MATK, Balance ou Critical, que não têm coluna no personagem. Como no original (`StatManager.CalculateBaseStat` soma `TitleManager.GetTitleStats` inteiro), entram no atributo base e são recalculados a cada entrada; os de outro personagem da conta passam por `AccountTitleStatRatio`, com truncamento (`src/domain/character_base_stats.rs`, `src/domain/progression.rs`).
+- Medalhas por tipo, totais, pontos e "sem poção" não pedem coluna nova: saem de `equal_quest_medals` e do perfil.
+
+### 10.2 O que já fica gravado para a (c)
+
+`migrations/0073_equal_quest_scores.sql` acrescenta a `equal_quest_runs`:
+
+| Coluna | Conteúdo |
+|---|---|
+| `class`, `weapon` | classe e arma (1 ou 2) em `StartGame`; arma vazia se não for reconhecida |
+| `clear_centis` | centésimos de segundo do início até cumprir o objetivo. `seconds`, da (a), vai até a entrega do prêmio e inclui a cena final |
+| `score` | centésimos de ponto: 300 menos os segundos (`GAMEUI_HEROES_EQUALQUESTDIALOG_RANK_TOOLTIP`). Acima de 300 s fica 0, **escolha nossa** |
+
+Partida sem arma ou sem tempo não entra na classificação. Só entram as de ouro. Consultas testadas com 200 mil partidas inventadas, 0,1 ms e 1,4 ms com o índice abaixo, que entra junto com elas na (c):
+
+```sql
+CREATE INDEX equal_quest_runs_rank ON equal_quest_runs(class,weapon,equal_id,cid,clear_centis,finished_at)
+ INCLUDE(score) WHERE medal=3 AND clear_centis IS NOT NULL;
+-- Fase: o melhor de cada personagem; empate para quem venceu primeiro.
+SELECT cid,score,clear_centis,row_number() OVER (ORDER BY clear_centis,finished_at,cid) AS position
+FROM (SELECT DISTINCT ON(cid) cid,score,clear_centis,finished_at FROM equal_quest_runs
+      WHERE class=$1 AND weapon=$2 AND equal_id=$3 AND medal=3 AND clear_centis IS NOT NULL
+      ORDER BY cid,clear_centis,finished_at) b ORDER BY position LIMIT 15;
+-- Total: a soma dos melhores de todas as fases.
+SELECT cid,sum(score),row_number() OVER (ORDER BY sum(score) DESC,max(finished_at),cid) AS position
+FROM (SELECT DISTINCT ON(equal_id,cid) equal_id,cid,score,finished_at FROM equal_quest_runs
+      WHERE class=$1 AND weapon=$2 AND medal=3 AND clear_centis IS NOT NULL
+      ORDER BY equal_id,cid,clear_centis,finished_at) b GROUP BY cid ORDER BY position LIMIT 30;
+```
+
+**Falta para a (c):** a regra "entrou nos últimos 30 dias" não tem dado: nenhum código atualiza `game_last_connect_info.last_connect_date_units300` depois da criação do personagem. O retrato diário das 7h UTC (histórico e posição anterior) pede uma tabela.
 
 ## 11. Escrito na `server.dll`
 

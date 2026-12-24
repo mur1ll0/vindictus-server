@@ -170,7 +170,7 @@ class ApplyLabContentAdditionsTest(unittest.TestCase):
     def test_the_panels_of_ein_lacher_are_declared_as_in_the_na(self):
         # N95-12: a film shows only if UIElements.xml has it; after the 1.69's unfinished list of the same battles
         panels = tuple(e for e in a.STAGE_UI_ELEMENTS if e[2] == 'EqualQuestList')
-        self.assertEqual([e[0] for e in panels], ['EqualQuestDialog_List', 'SailingMenuDialog'])
+        self.assertEqual([e[0] for e in panels], ['EqualQuestDialog_List', 'EqualQuestDialog_Achievement', 'SailingMenuDialog'])
         rows = ''.join(f'  <{name}>\r\n    <Element>EqualQuestList</Element>\r\n  </{name}>\r\n'
                        for name in ('PreloadList', 'HideOnChangeTownState', 'DeactivateInGameUI'))
         xml = ('<UIElementInfo>\r\n  <ElementList>\r\n    <Element name="EqualQuestList" filename="EqualQuestList.gfx" />\r\n'
@@ -179,11 +179,43 @@ class ApplyLabContentAdditionsTest(unittest.TestCase):
         out = a.ui_elements_with_classes(xml.encode(), panels).decode()
         self.assertIn('<Element name="EqualQuestDialog_List" filename="EqualQuestDialog_List.gfx" align="Center" x="0" y="0"'
                       ' width="360" height="538"', out)
-        self.assertIn('<Element name="EqualQuestDialog_List" background="MC_EqaulQuestList.bg" align="CreateShipDialog.Right" />', out)
+        # side by side, moved together (BaseUI.swf reads `friend`), as the 1.69's QuestList and its detail
+        self.assertIn('<Element name="EqualQuestDialog_List" background="MC_EqaulQuestList.bg" friend="EqualQuestDialog_Achievement"'
+                      ' align="CreateShipDialog.Right" />', out)
+        self.assertIn('<Element name="EqualQuestDialog_Achievement" filename="EqualQuestDialog_Achievement.gfx" align="Center"'
+                      ' x="0" y="0" width="542" height="538" />', out)
+        self.assertIn('<Element name="EqualQuestDialog_Achievement" background="MC_Achievement.bg" friend="EqualQuestDialog_List"'
+                      ' align="EqualQuestDialog_List.Right" />', out)
         self.assertIn('<Element name="SailingMenuDialog" background="Bg" />', out)
-        for name in ('EqualQuestDialog_List', 'SailingMenuDialog'):
+        for name in ('EqualQuestDialog_List', 'EqualQuestDialog_Achievement', 'SailingMenuDialog'):
             self.assertEqual(out.count(f'<Element>{name}</Element>'), 3)  # preload, town change, game state change
         self.assertIsNone(a.ui_elements_with_classes(out.encode(), panels))
+
+    def test_the_film_of_the_titles_is_the_na_one_only_with_the_content_and_never_in_a_pack(self):
+        staged = self.root / 'staged.gfx'
+        staged.write_bytes(b'NA film')
+        files = [('scaleform/achievementdialog.gfx', staged, '0')]
+        self.assertEqual(a.apply_titles_film(self.root, files, True), 'no file')
+        film = self.root / a.TITLES_FILM
+        film.parent.mkdir(exist_ok=True)
+        film.write_bytes(b'1.69 film')
+        kept = film.with_name(film.name + '.pre-ein-lacher.bak')
+        self.assertEqual(a.apply_titles_film(self.root, files, True), '1.69')  # nothing in the client opens it yet
+        dll = self.root / 'bin/client.dll'
+        dll.parent.mkdir(exist_ok=True)
+        dll.write_bytes(b'old')
+        self.assertEqual(a.apply_titles_film(self.root, files, True), '1.69')
+        dll.write_bytes(b'..AchievementDialog.updateAchieveInfo..')
+        self.assertEqual(a.apply_titles_film(self.root, files, False), 'NA')
+        a.apply_titles_film(self.root, [], True)
+        self.assertEqual((film.read_bytes(), kept.exists()), (b'1.69 film', False))  # a dry run; the content is out
+        for _ in range(2):
+            a.apply_titles_film(self.root, files, True)
+            self.assertEqual((film.read_bytes(), kept.read_bytes()), (b'NA film', b'1.69 film'))
+        self.assertEqual(a.apply_titles_film(self.root, [], True), '1.69')
+        self.assertEqual(film.read_bytes(), b'1.69 film')
+        others = [('scaleform/achievementdialog_i1.dds', staged, '0'), ('scaleform/x.gfx', staged, '0')]
+        self.assertEqual(a.packed_content(files + others, {'scaleform/x.gfx'}), others[:1])
 
     def test_the_departure_button_comes_and_goes_with_the_content_of_ein_lacher(self):
         # N95-12: without the button's picture, staged with that content, the menu and the bar are the 1.69's

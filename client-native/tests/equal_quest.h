@@ -1,4 +1,4 @@
-// Ein Lacher in the patched client: the three messages, the list of the battles of the day, cc_quest_ui and the menu of the ways out of
+// Ein Lacher in the patched client: its messages, the list of the battles of the day, the medals and the titles, cc_quest_ui and the menu of the ways out of
 // the town. Part of classes.cpp.
 #pragma once
 
@@ -47,6 +47,12 @@ static const wchar_t* __fastcall find_text(void*, void*, const char* name) {
     if (!std::strcmp(name, "#GameUI_Vella")) return L"Vella!";
     if (!std::strcmp(name, "#GameUI_Hagie")) return L"Hagie!";
     if (!std::strcmp(name, "#GameUI_Heroes_Weapon_2nd_Vella")) return L"Chain Blades";
+    if (!std::strcmp(name, "#GameUI_Heroes_AchievementDialog_FontColor_None")) return L"<none>";
+    if (!std::strcmp(name, "#GameUI_Heroes_AchievementDialog_FontColor_InProgress")) return L"<some>";
+    if (!std::strcmp(name, "#GameUI_Heroes_AchievementDialog_FontColor_Complete")) return L"<all>";
+    if (!std::strcmp(name, "#GameUI_Heroes_AchievementDialog_FontClose")) return L"</>";
+    if (!std::strcmp(name, "GameUI_Heroes_CharacterInfo_ATK")) return L"Attack";
+    if (!std::strcmp(name, "#HEROES_TITLE_PREVIEW_title_eq_gold_raid")) return L"Raids";
     return nullptr;
 }
 static int __fastcall to_ansi(void*, void*, const wchar_t* wide, char* out, int size) { return WideCharToMultiByte(CP_ACP, 0, wide, -1, out, size, nullptr, nullptr); }
@@ -105,7 +111,41 @@ static void* __fastcall find_quest(void*, void*, const char* id) {
     for (auto* content : contents) if (content->id == id) return content->bytes;
     return nullptr;
 }
-static void* content_methods[42];
+// The maps of the client, as its own functions walk them: {left, right, parent, colour}, then what is kept.
+struct Links { unsigned short left, right, parent, colour; };
+template <class Node> struct Map { int compare; Node* nodes; int more[2]; unsigned short root, count; };
+template <class Node> static void grow(Map<Node>& map, std::vector<Node>& nodes) {  // The root is the second one: the first is at its left
+    const unsigned short none = 0xffff, count = static_cast<unsigned short>(nodes.size());
+    for (unsigned short i = 0; i < count; ++i) nodes[i].links = {none, static_cast<unsigned short>(i + 1 < count ? i + 1 : none), static_cast<unsigned short>(i ? i - 1 : none), 1};
+    map.nodes = nodes.data(), map.count = count, map.root = count ? 0 : none;
+    if (count > 1) map.root = 1, nodes[1].links.left = 0, nodes[1].links.parent = none, nodes[0].links.right = none, nodes[0].links.parent = 1;
+}
+struct StatNode { Links links; int key; int id, title; Utl name; int amount; };
+static_assert(sizeof(StatNode) == 0x28 && offsetof(StatNode, id) == 0xc && offsetof(StatNode, name) == 0x14 && offsetof(StatNode, amount) == 0x24);
+struct Title { int id; Utl name, goal; int category, level; char share; Map<StatNode> goals; int unused[2]; Map<StatNode> stats; std::vector<StatNode> nodes; };
+static_assert(offsetof(Title, name) == 4 && offsetof(Title, goal) == 0x14 && offsetof(Title, share) == 0x2c && offsetof(Title, goals) == 0x30 && offsetof(Title, stats) == 0x4c);
+static std::vector<Title*> titles;
+static Title* __fastcall find_title(void*, void*, int id) {
+    for (auto* title : titles) if (title->id == id) return title;
+    return nullptr;
+}
+static void add_title(int id, const char* name, const char* goal, std::vector<std::pair<const char*, int>> stats) {
+    auto* made = new Title{};
+    made->id = id, made->name = utl(name), made->goal = utl(goal);
+    for (auto& stat : stats) made->nodes.push_back({{}, 0, 0, id, utl(stat.first), stat.second});
+    grow(made->stats, made->nodes), titles.push_back(made);
+}
+struct Had { int title, state; };
+struct HadNode { Links links; int key; Had* had; };
+static_assert(sizeof(HadNode) == 0x10);
+static std::vector<HadNode> had;
+static Map<HadNode> had_map;
+static bool no_titles;
+static void* __fastcall titles_of_character(void*, void*) { return no_titles ? nullptr : (grow(had_map, had), &had_map); }
+static void* had_methods[2] = {nullptr, reinterpret_cast<void*>(titles_of_character)};
+static void** had_holder = had_methods;
+
+static void* content_methods[48];
 static void** content_table = content_methods;
 static void add_content(const char* id, const char* name, int set, int first_level) {
     auto* made = new Content{};
@@ -245,19 +285,21 @@ static int equal_quest(unsigned char* dll) {
     auto* character = static_cast<unsigned char*>(std::calloc(1, 0x400));
     void* made = reinterpret_cast<void*(__fastcall*)(void*, void*, void*)>(dll + 0x3aaae0)(character, nullptr, &network_table);
     check(made == character && *reinterpret_cast<void**>(character), "the facade of the character is made");
-    void *medals = nullptr, *days = nullptr, *reward = nullptr;
+    void *medals = nullptr, *days = nullptr, *reward = nullptr, *title_list = nullptr;
     const unsigned char MEDALS[] = {0xd3, 0x5c, 0xbc, 0x6b, 0x6e, 0x77, 0x76, 0x37, 0xa1, 0x9d, 0x86, 0xd7, 0x74, 0xdc, 0x0d, 0xfb};
     const unsigned char DAYS[] = {0xe3, 0x7e, 0x8e, 0x07, 0x4f, 0x91, 0x88, 0x3f, 0x8c, 0xd6, 0x8a, 0x81, 0x86, 0xe7, 0x2c, 0xdf};
     const unsigned char REWARD[] = {0x8f, 0xa5, 0xc0, 0x9d, 0xd8, 0x17, 0x85, 0x35, 0xbd, 0x53, 0x4b, 0xbe, 0x0e, 0x2d, 0xb2, 0x9f};
+    const unsigned char TITLES[] = {0x8c, 0x4a, 0x84, 0xe3, 0x7b, 0xd7, 0xc6, 0x34, 0xbd, 0x7a, 0x9c, 0xc3, 0x15, 0x3e, 0x66, 0xe4};
     int others = 0;
     for (auto& one : taken) {
         if (!std::memcmp(one.guid, MEDALS, 16) && one.where == &handlers_map) medals = one.handler;
         else if (!std::memcmp(one.guid, DAYS, 16) && one.where == &handlers_map) days = one.handler;
         else if (!std::memcmp(one.guid, REWARD, 16) && one.where == &handlers_map) reward = one.handler;
+        else if (!std::memcmp(one.guid, TITLES, 16) && one.where == &handlers_map) title_list = one.handler;
         else ++others;
     }
-    check(medals && days && reward && others > 0, "the three messages are taken with the other ones of the character");
-    if (!medals || !days || !reward) return wrong;
+    check(medals && days && reward && title_list && others > 0, "the four messages are taken with the other ones of the character");
+    if (!medals || !days || !reward || !title_list) return wrong;
 
     auto* commands = static_cast<unsigned char*>(std::calloc(1, 0x400));
     reinterpret_cast<void*(__fastcall*)(void*, void*, int)>(dll + 0x58b630)(commands, nullptr, 1);
@@ -273,7 +315,9 @@ static int equal_quest(unsigned char* dll) {
     };
     list_dialog = dialog_named("EqualQuestDialog_List"), menu_dialog = dialog_named("SailingMenuDialog"), create_panel = dialog_named("CreateShipDialog");
     check(list_dialog && menu_dialog && create_panel && dialog_named("QuestList"), "the panels answer to their films");
-    if (!list_dialog || !menu_dialog || !create_panel) return wrong;
+    void *const medal_dialog = dialog_named("EqualQuestDialog_Achievement"), *const title_dialog = dialog_named("AchievementDialog");
+    check(medal_dialog && title_dialog, "the medals and the titles too");
+    if (!list_dialog || !menu_dialog || !create_panel || !medal_dialog || !title_dialog) return wrong;
     check(method<bool(__fastcall*)(void*, void*)>(list_dialog, 2)(list_dialog, nullptr) && method<void*(__fastcall*)(void*, void*, int)>(menu_dialog, 0)(menu_dialog, nullptr, 1) == menu_dialog,
           "they are never freed");
 
@@ -308,7 +352,7 @@ static int equal_quest(unsigned char* dll) {
 
     // --- Without the messages: a list without battles, and the quest key as it was ---
     told.clear(), send(list_dialog, "EqualQuestDialog_List", "OnShow");
-    check(told == Lines{L + "InitShipLaunchState yes", L + "SetDisplayName 'Vella! (Chain Blades)'", L + "ClearEqualQuestList", L + "RefreshScrollPane"}, "nothing to show");
+    check(told == Lines{"EqualQuestDialog_Achievement on", L + "InitShipLaunchState yes", L + "SetDisplayName 'Vella! (Chain Blades)'", L + "ClearEqualQuestList", L + "RefreshScrollPane"}, "nothing to show");
     told.clear(), run(dll, "cc_quest_ui"), check(told == Lines{"old quest ui"}, "the quest key of the 1.69");
 
     // --- The messages, with the bytes the server writes (tests of src/protocol/equal_quest.rs) ---
@@ -343,7 +387,7 @@ static int equal_quest(unsigned char* dll) {
     class_name = "Nobody", ask(), check(told.size() == 4 && told[1].back() == '0', "a class without stars"), class_name = "Vella";
     there_is_player = false, ask(), check(told == refilled({}), "without a player"), there_is_player = true;
 
-    open_panels = {"EqualQuestDialog_List"}, told.clear();
+    open_panels = {"EqualQuestDialog_List", "EqualQuestDialog_Achievement", "CreateShipDialog"}, told.clear();
     deliver(medals, body(medal_guid, {1, 2, 1, 0, 0, 0, 2, 0, 0, 0, 2, 1}));
     check(told == refilled({"20 'quest_bear_return_equal' '#untranslated' no 2 yes no no 3", "60 'quest_mankind_ingkells_equal' 'The First' yes 0 no yes no 4"}), "an open list shows the medals that come"), told.clear();
     deliver(days, body(day_guid, {1, 3, 0, 0, 0, 12, 1, 0, 0, 0, 0, 0, 2, 1, 1, 1}));
@@ -356,7 +400,7 @@ static int equal_quest(unsigned char* dll) {
     deliver(days, body(day_guid, {0, 2, 0, 0, 0, 12, 1, 0, 1})), deliver(days, body(day_guid, {1, 0xff, 0, 0, 0, 12, 1, 0, 1})), deliver(days, good, 5);
     deliver(days, body(day_guid, {1, 0xc8, 0x80, 0, 0, 0, 12, 1, 0, 1})), deliver(days, body(day_guid, {1, 0xc3, 0x01}));
     deliver(medals, body(medal_guid, {1, 2, 1, 0, 0, 0, 2, 0, 0, 0}));
-    check(told.empty(), "messages that are not whole are thrown away"), ask(), check(told == kept, "and change nothing");
+    check(told.empty(), "messages that are not whole are thrown away"), open_panels.pop_back(), ask(), check(told == kept, "and change nothing");
     {
         std::vector<unsigned char> rest = {1, 0xc4, 0x80};  // 256: 255 battles, more than one byte says
         for (int i = 255; i > 0; --i) rest.insert(rest.end(), {0, 0, 0, static_cast<unsigned char>(i), 1, 0, 1});
@@ -390,6 +434,133 @@ static int equal_quest(unsigned char* dll) {
     }
     given({0, 0, 0, 0, 0, 2, 2, 'a', 0, 0, 0, 1}), check(told.empty(), "a reward that is not there");
 
+    // --- The titles, with the bytes the server writes: {title, how far, goal, goal of the account, whether that one is enough} ---
+    // Bronze, silver and gold of the groups 38, 42, 49 and 50 (equal_quest_data.h)
+    constexpr int RAID[] = {420824, 420769, 420714};
+    constexpr int MANKIND[] = {420828, 420773, 420718};
+    constexpr int SEASON[] = {420835, 420780, 420725};
+    constexpr int ALL[] = {420836, 420781, 420726};
+    struct Goal { int title, reached, goal, account_goal, account; };
+    const std::vector<unsigned char> title_guid = {0xe3, 0x84, 0x4a, 0x8c, 0xd7, 0x7b, 0x34, 0xc6, 0xbd, 0x7a, 0x9c, 0xc3, 0x15, 0x3e, 0x66, 0xe4};
+    const auto goals = [&](std::vector<Goal> all) {
+        std::vector<unsigned char> rest = {1};
+        const size_t count = all.size() + 1;
+        if (count < 0x80) rest.push_back(static_cast<unsigned char>(count));
+        else rest.push_back(static_cast<unsigned char>(0xc0 | count >> 6)), rest.push_back(static_cast<unsigned char>(0x80 | (count & 0x3f)));
+        for (auto& one : all) {
+            rest.push_back(1);
+            for (int value : {one.title, one.reached, one.goal, one.account_goal}) for (int shift = 24; shift >= 0; shift -= 8) rest.push_back(static_cast<unsigned char>(value >> shift));
+            rest.push_back(static_cast<unsigned char>(one.account));
+        }
+        return body(title_guid, rest);
+    };
+    check(goals({{420726, 30, 50, 25, 1}}) == body(title_guid, {1, 2, 1, 0, 6, 0x6b, 0x76, 0, 0, 0, 0x1e, 0, 0, 0, 0x32, 0, 0, 0, 0x19, 1}), "the bytes of the server");
+    const std::string A = "EqualQuestDialog_Achievement.", T = "AchievementDialog.";
+    const auto panel = [&](const char* won, std::vector<std::string> gauges) {  // The gauges not named are empty
+        Lines all = {A + "SetMedalAchievement " + won};
+        for (int i = 0; i < 10; ++i) {
+            std::string line = std::to_string(i) + " 0 0";
+            for (auto& gauge : gauges) if (gauge[0] == line[0]) line = gauge;
+            all.push_back(A + "SetStatGauge " + line);
+        }
+        return all;
+    };
+    const auto with = [](Lines first, const Lines& more) { return first.insert(first.end(), more.begin(), more.end()), first; };
+    const Lines opened = {A + "SetAchieveMission_Gold 4", A + "InitTotalRankState no"};
+    const auto medal_command = [&](const char* command) { told.clear(), send(medal_dialog, "EqualQuestDialog_Achievement", command); };
+    const auto title_command = [&](const char* command) { told.clear(), send(title_dialog, "AchievementDialog", command); };
+    parts[0x12] = &had_holder, content_methods[47] = reinterpret_cast<void*>(find_title);
+    open_panels.clear();
+    medal_command("OnShow"), check(told == with(opened, panel("0 0 0 0 0 0", {})), "without the message the medals are empty");
+    title_command("OnShow"), check(told == Lines{T + "clear", T + "arrange"}, "and the list of the titles too");
+
+    add_title(RAID[2], "Raid gold", "Win every raid", {{"ATK", 57}, {"STR", 5}, {"Critical", 1}, {"Unknown", 9}, {"Last", 4}});
+    add_title(RAID[1], "Raid silver", "Win raids", {{"ATK", 30}, {"STR", 5}, {"Last", 4}}), add_title(RAID[0], "Raid bronze", "Win a raid", {{"ATK", 10}});
+    add_title(MANKIND[1], "Mankind silver", "Win against mankind", {{"HP", 25}, {"ATK", 3}}), add_title(MANKIND[0], "Mankind bronze", "Win one", {{"INT", 7}, {"WILL", 8}});
+    add_title(ALL[2], "All gold", "Win them all", {});
+    told.clear(), deliver(title_list, goals({{RAID[0], 12, 10, 5, 0}, {RAID[1], 12, 20, 12, 1}, {RAID[2], 12, 39, 20, 0}, {MANKIND[1], 3, 18, 9, 0}, {MANKIND[0], 3, 9, 3, 0},
+                                             {ALL[2], 30, 126, 60, 0}, {123, 1, 1, 1, 0}, {SEASON[2], 0, 0, 0, 0}}));
+    check(told.empty(), "with the panels closed the titles only are kept");
+    // Raids: bronze reached, silver by the goal of the account. The stats are those of the highest title reached, over those of the highest one.
+    const Lines medals_now = panel("0 1 1 2 2 2", {"0 5 5", "4 0 25", "5 30 60", "9 0 1"});
+    medal_command("OnShow"), check(told == with(opened, medals_now), "the medals and the stats");
+    Had one = {MANKIND[0], 2}, other = {MANKIND[1], 1}, third = {RAID[2], 2};
+    had = {{{}, 0, &one}, {{}, 0, nullptr}, {{}, 0, &other}};
+    medal_command("OnShow"), check(told == with(opened, panel("0 1 1 2 2 2", {"0 5 5", "2 7 0", "3 8 0", "4 0 25", "5 30 60", "9 0 1"})), "a title the character already has counts for the stats");
+    had.push_back({{}, 0, &third}), medal_command("OnShow");
+    check(told == with(opened, panel("0 1 1 2 2 2", {"0 5 5", "2 7 0", "3 8 0", "4 0 25", "5 57 60", "9 1 1"})), "the last of them too");
+    no_titles = true, medal_command("OnShow"), check(told == with(opened, medals_now), "without the titles of the character"), no_titles = false, had.clear();
+
+    const auto row = [&](std::string id, std::vector<std::string> pieces, const std::string& rest) {
+        Lines all = {T + "clearAchieveStatText '" + id + "'"};
+        for (auto& piece : pieces) all.push_back(T + "appendAchieveStatText '" + id + "' '" + piece + "'");
+        return all.push_back(T + "updateAchieveInfo '" + id + "' " + rest), all;
+    };
+    const Lines raid = row("38", {"<some>Attack +57, ", "</><all>GameUI_Heroes_CharacterInfo_STR +5, ", "</><none>GameUI_Heroes_CharacterInfo_Critical +1, ", "GameUI_Heroes_CharacterInfo_Unknown +9, ", "</><all>GameUI_Heroes_CharacterInfo_Last +4", "</>"},
+                           "'Raid gold' 'Raids' 'Win every raid' 10 10 5 'Attack +10' no 12 20 12 'Attack +30, GameUI_Heroes_CharacterInfo_STR +5, GameUI_Heroes_CharacterInfo_Last +4' yes 12 39 20 "
+                           "'Attack +57, GameUI_Heroes_CharacterInfo_STR +5, GameUI_Heroes_CharacterInfo_Critical +1, GameUI_Heroes_CharacterInfo_Unknown +9, GameUI_Heroes_CharacterInfo_Last +4' no");
+    const Lines mankind = row("42", {"<none>GameUI_Heroes_CharacterInfo_HP +25, ", "Attack +3", "</>"},
+                              "'Mankind silver' '' 'Win against mankind' 3 9 3 'GameUI_Heroes_CharacterInfo_INT +7, GameUI_Heroes_CharacterInfo_WILL +8' no 3 18 9 'GameUI_Heroes_CharacterInfo_HP +25, Attack +3' no 0 0 0 '' no");
+    const Lines complete = row("50", {}, "'All gold' '' 'Win them all' 0 0 0 '' no 0 0 0 '' no 30 126 60 '' no");
+    const auto list_of = [&](std::vector<Lines> all) {
+        Lines lines = {T + "clear"};
+        for (auto& each : all) lines = with(lines, each);
+        return lines.push_back(T + "arrange"), lines;
+    };
+    open_panels = {"EqualQuestDialog_List"}, title_command("OnShow");
+    check(told == with({"EqualQuestDialog_List off"}, list_of({raid, complete, mankind})), "the titles, the nearest to the end first");
+    title_command("OnHide"), title_command("QuestList.38"), check(told.empty(), "a button the NA does not answer either");
+
+    // The order: {percent, battles}, and for each medal the ones that have it first
+    const auto order = [&](const char* command) {
+        std::string ids;
+        title_command(command);
+        for (auto& line : told) if (line.find(T + "updateAchieveInfo '") == 0) ids += line.substr(T.size() + 19, 2) + " ";
+        return ids;
+    };
+    // Percent of all: 38 = 100, 42 = 50 (100, 0), 49 = 50 (50, 50, 50), 50 = 0. Battles: 39, 18, 50, 126.
+    deliver(title_list, goals({{RAID[0], 1, 1, 1, 0}, {RAID[1], 1, 1, 1, 0}, {RAID[2], 1, 1, 1, 0}, {MANKIND[0], 4, 4, 4, 0}, {MANKIND[1], 0, 4, 4, 0}, {SEASON[0], 1, 2, 1, 1}, {SEASON[1], 1, 2, 1, 1},
+                               {SEASON[2], 1, 2, 1, 1}, {ALL[2], 0, 5, 5, 0}}));
+    check(order("SortType.0") == "38 49 42 50 ", "by how much is done; between equals the last group first");
+    check(order("SortOrder.1") == "50 42 49 38 ", "the other way, the first group first");
+    check(order("SortType.1") == "42 38 49 50 " && order("SortOrder.0") == "50 49 38 42 ", "by how many battles count");
+    check(order("SortType.2") == "38 42 49 50 " && order("SortOrder.1") == "50 49 42 38 ", "by the gold medal");
+    check(order("SortType.4") == "50 49 38 42 " && order("SortOrder.0") == "42 38 49 50 ", "by the bronze one: who has only it, and then who has a better one");
+    check(order("SortType.3") == "38 42 49 50 ", "by the silver one, which no one has as the best");
+    check(order("SortType.9") == "42 38 49 50 " && order("SortType.0") == "38 49 42 50 " && order("SortOrder.7") == "50 42 49 38 " && order("SortType.x") == "50 42 49 38 " && order("SortOrder.") == "38 49 42 50 ",
+          "what is not in the list of the film");
+
+    deliver(title_list, goals({{ALL[2], 0, 5, 5, 0}, {RAID[2], 0, 5, 5, 0}}));
+    check(order("SortType.0") == "50 38 " && order("SortType.2") == "38 50 ", "equals by a medal: the first group first both ways");
+
+    // The message, with the panels open
+    open_panels = {"EqualQuestDialog_Achievement", "AchievementDialog"}, told.clear();
+    deliver(title_list, goals({{ALL[2], 130, 126, 60, 0}}));
+    const Lines alone = with(panel("1 0 0 1 0 0", {}), list_of({row("50", {}, "'All gold' '' 'Win them all' 0 0 0 '' no 0 0 0 '' no 126 126 60 '' no")}));
+    check(told == alone, "open panels show the titles that come, and nothing stays of the ones before"), told.clear();
+    const std::vector<unsigned char> sure = goals({{RAID[0], 1, 1, 1, 0}});
+    for (size_t size = 0; size < sure.size(); ++size) deliver(title_list, std::vector<unsigned char>(sure.begin(), sure.begin() + size));
+    deliver(title_list, body(title_guid, {0, 1})), deliver(title_list, body(title_guid, {1, 0xff})), deliver(title_list, sure, 5), deliver(title_list, body(title_guid, {1, 0xc4, 0x81}));
+    check(told.empty(), "titles that are not whole are thrown away");
+    send(medal_dialog, "EqualQuestDialog_Achievement", "OnShow"), title_command("OnShow"), check(told == list_of({row("50", {}, "'All gold' '' 'Win them all' 0 0 0 '' no 0 0 0 '' no 126 126 60 '' no")}), "and change nothing");
+    {
+        std::vector<Goal> many(255, Goal{RAID[1], 5, 5, 5, 0});
+        told.clear(), deliver(title_list, goals(many)), check(!told.empty() && told[0] == A + "SetMedalAchievement 0 1 0 0 1 0", "the longest list");
+        many.push_back(many[0]), told.clear(), deliver(title_list, goals(many)), check(told.empty(), "one more is refused");
+        deliver(title_list, body(title_guid, {1, 1})), check(told == with(panel("0 0 0 0 0 0", {}), Lines{T + "clear", T + "arrange"}), "a character without titles");
+    }
+    titles.clear(), deliver(title_list, goals({{RAID[0], 1, 1, 1, 0}})), told.clear(), send(title_dialog, "AchievementDialog", "OnShow");
+    check(told == list_of({row("38", {}, "'' '' '' 1 1 1 '' no 0 0 0 '' no 0 0 0 '' no")}), "a title the content does not have");
+    deliver(title_list, body(title_guid, {1, 1}));
+
+    // Its buttons, with the list open
+    open_panels = {"EqualQuestDialog_List", "EqualQuestDialog_Achievement", "MyQuestDetailDialog"}, medal_command("ShowRankingDialog"), check(told.empty(), "there is no ranking yet");
+    medal_command("ShowAchievementDialog"), check(told == Lines{"EqualQuestDialog_List off", "AchievementDialog on"}, "the button of the titles");
+    medal_command("OnShow"), check(told[0] == "MyQuestDetailDialog off", "the medals take the place of what a battle is");
+    open_panels = {"MyQuestDetailDialog", "CreateShipDialog"}, told.clear(), send(list_dialog, "EqualQuestDialog_List", "ResetFilter");
+    check(told.size() > 3 && Lines(told.begin(), told.begin() + 3) == Lines{"EqualQuestDialog_Achievement on", "CreateShipDialog off", "MyQuestDetailDialog off"}, "and come back with the list");
+    open_panels.clear();
+
     // --- The buttons of a battle ---
     // The body the 1.69 had is what our function calls first: a stand-in takes its place.
     auto* entry = dll + 0x278400;
@@ -414,7 +585,8 @@ static int equal_quest(unsigned char* dll) {
 
     told.clear(), send(list_dialog, "EqualQuestDialog_List", "ShowQuestDetail.quest_bear_return_equal"), send(list_dialog, "EqualQuestDialog_List", "ShowQuestDetail.quest_unknown_here");
     check(told == Lines{"MyQuestDetailDialog on", "detail quest_bear_return_equal 0"}, "what the battle is");
-    told.clear(), send(list_dialog, "EqualQuestDialog_List", "OnHide"), check(told == Lines{"MyQuestDetailDialog off"}, "it goes with the list");
+    open_panels.push_back("EqualQuestDialog_Achievement"), told.clear(), send(list_dialog, "EqualQuestDialog_List", "OnHide");
+    check(told == Lines{"EqualQuestDialog_Achievement off", "MyQuestDetailDialog off"}, "it goes with the list, and the medals too");
 
     // --- cc_quest_ui in the quest set of the mode ---
     told.clear(), run(dll, "cc_quest_ui"), run(dll, "cc_quest_ui"), check(told == Lines{"EqualQuestDialog_List on", "EqualQuestDialog_List off"}, "the quest key opens and closes the list");

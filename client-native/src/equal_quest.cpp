@@ -1,14 +1,15 @@
-// Ein Lacher in the client (NA client.dll): the three messages of the server (180fa35e0, 180fa4880, 180fa39d0), the panel with the battles of the
+// Ein Lacher in the client (NA client.dll): its messages of the server (180fa35e0, 180fa4880, 180fa39d0), the panel with the battles of the
 // day (1812b56e0, filled by 1812b7cb0) and cc_quest_ui, which opens it while the quest set of the mode is chosen.
 //
-// Without the messages the tables stay empty and the list opens without battles; nothing else of the client changes.
+// The medals and the titles are in equal_quest_achievement.cpp. Without the messages the tables stay empty and the list opens without
+// battles; nothing else of the client changes.
 #include "../include/engine169.h"
 #include "../include/equal_quest.h"
 #include "../include/equal_quest_data.h"
+#include "../include/message169.h"
 #include "../include/quests.h"
 #include "../include/scaleform.h"
 
-CLIENT(3895de5d, void, __fastcall, (void* self, void*, const void* guid, void* handler));  // Handler of a message by its GUID (3895dacf jumps here)
 CLIENT(3823d620, int, __fastcall, (void* self, void*, const void* name));                  // How many of an item the character has
 CLIENT(386f1b70, int, __fastcall, (void* self, void*));                                    // Class of a player
 CLIENT(388e6ac0, const char*, __cdecl, (int id));                                          // Its name
@@ -28,6 +29,8 @@ using client::field;
 using client::method;
 using namespace scaleform;
 using namespace equal_quest;
+using message::Guid;
+using message::Reader;
 
 constexpr const char *CREATE_PANEL = "CreateShipDialog", *DETAIL_PANEL = "MyQuestDetailDialog";
 constexpr int PLAYS_OF_THE_DAY = 10;  // EqualQuest_PlayCountLimit of the NA (EN-US); the 1.69 has no such setting
@@ -47,51 +50,6 @@ constexpr int MOST = 256;
 Medal medals[MOST];
 Day days[MOST];  // By number, as the map of the NA
 int medal_count, day_count;
-
-// Reader of a message. It never goes past the end: a message that is not whole is thrown away.
-struct Reader {
-    const unsigned char *at, *end;
-    bool whole;
-
-    int byte() {
-        if (at >= end) return whole = false, 0;
-        return *at++;
-    }
-    int number() {
-        unsigned value = 0;
-        for (int i = 0; i < 4; ++i) value = value << 8 | static_cast<unsigned>(byte());
-        return static_cast<int>(value);
-    }
-    // The numbers without sign of the protocol are written as UTF-8 writes a letter, up to six bytes (38224ea0).
-    unsigned count() {
-        const unsigned first = static_cast<unsigned>(byte());
-        if (first < 0x80) return first;
-        int more = 0;
-        while (more < 6 && first & 0x40u >> more) ++more;
-        if (!more || more > 5) return whole = false, 0;
-        unsigned value = first & (0x3fu >> more);
-        for (int i = 0; i < more; ++i) {
-            const unsigned next = static_cast<unsigned>(byte());
-            if ((next & 0xc0) != 0x80) return whole = false, 0;
-            value = value << 6 | (next & 0x3f);
-        }
-        return value;
-    }
-};
-
-// Goes to the first field of the object: 8 bytes of header, category (0), length, GUID, and the byte that says the object is there.
-bool open(Reader& reader, void* packet) {
-    constexpr int HEADER = 8, GUID = 16;
-    const unsigned char* const* bytes = *static_cast<const unsigned char* const**>(packet);
-    reader = {bytes[0], bytes[1], true};
-    if (reader.end - reader.at < HEADER) return false;
-    reader.at += HEADER;
-    if (reader.count() != 0) return false;
-    reader.count();
-    if (!reader.whole || reader.end - reader.at < GUID) return false;
-    reader.at += GUID;
-    return reader.byte() == 1;
-}
 
 const Medal* medal_of(int battle) {
     for (int i = 0; i < medal_count; ++i)
@@ -206,12 +164,6 @@ void __cdecl on_reward(void* packet, void*) {
     for (int i = 0; i < kept; ++i) say_reward(type, read_items[i].name, read_items[i].count);
 }
 
-// Data1, Data2 and Data3 as the processor keeps them; on the wire they go from the highest byte.
-struct Guid {
-    unsigned a;
-    unsigned short b, c;
-    unsigned char d[8];
-};
 constexpr Guid MEDALS = {0x6bbc5cd3, 0x776e, 0x3776, {0xa1, 0x9d, 0x86, 0xd7, 0x74, 0xdc, 0x0d, 0xfb}};
 constexpr Guid DAYS = {0x078e7ee3, 0x914f, 0x3f88, {0x8c, 0xd6, 0x8a, 0x81, 0x86, 0xe7, 0x2c, 0xdf}};
 constexpr Guid REWARD = {0x9dc0a58f, 0x17d8, 0x3585, {0xbd, 0x53, 0x4b, 0xbe, 0x0e, 0x2d, 0xb2, 0x9f}};
@@ -337,14 +289,16 @@ void show_detail(const char* quest) {
 
 void __fastcall on_list(void*, void*, void*, const char*, const char* command) {
     if (same(command, "OnShow")) {
-        constexpr const char* OTHERS[] = {"QuestDistrictSelection", "ShipListDialog", CREATE_PANEL, "QuestList", DETAIL_PANEL, "AchievementDialog"};
+        constexpr const char* OTHERS[] = {"QuestDistrictSelection", "ShipListDialog", CREATE_PANEL, "QuestList", DETAIL_PANEL, TITLES_PANEL};
         for (const char* other : OTHERS) show(other, false);
+        show(ACHIEVEMENT_PANEL, true);
         call("EqualQuestDialog_List.InitShipLaunchState", boolean(quests::state_is(quests::IN_GAME)));
         show_name();
         fill();
     } else if (same(command, "OnHide")) {
-        show(CREATE_PANEL, false), show(DETAIL_PANEL, false);
+        show(ACHIEVEMENT_PANEL, false), show(CREATE_PANEL, false), show(DETAIL_PANEL, false);
     } else if (same(command, "ResetFilter")) {
+        show(ACHIEVEMENT_PANEL, true), show(CREATE_PANEL, false), show(DETAIL_PANEL, false);
         fill();
     } else if (const char* quest = after(command, "ShowCreateSingle.")) {
         create_ship(quest);
@@ -384,6 +338,7 @@ REPLACE(3858b630, void*, __fastcall, (void* self, void*, int complete)) {
     void* made = original_3858b630(self, nullptr, complete);
     void* dialogs = static_cast<unsigned char*>(self) + 4;
     equal_quest::add_list(dialogs);
+    equal_quest::add_achievement(dialogs);
     sailing_menu::add_menu(dialogs);
     return made;
 }
@@ -397,6 +352,7 @@ REPLACE(383aaae0, void*, __fastcall, (void* self, void*, void* network)) {
     client_3895de5d(handlers, nullptr, &MEDALS, reinterpret_cast<void*>(on_medals));
     client_3895de5d(handlers, nullptr, &DAYS, reinterpret_cast<void*>(on_days));
     client_3895de5d(handlers, nullptr, &REWARD, reinterpret_cast<void*>(on_reward));
+    equal_quest::take_titles(handlers);
     return made;
 }
 

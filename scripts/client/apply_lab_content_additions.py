@@ -532,9 +532,13 @@ STAGE_UI_ELEMENTS = (
     ('BossBubbleGauge', 'filename="BossBubbleGauge.gfx" align="Top" x="-310" y="140" width="-1" height="-1"', 'BossHPGauge', None),
     # Ein Lacher (N95-12, client-native): the list of its battles and the departure menu, in the NA's place and size. The
     # list stands beside the 1.69's ship panel as the 1.69's own unfinished one (EqualQuestList) does; in the NA it is
-    # beside a panel the 1.69 lacks (SailingMapDialog_Single).
+    # beside a panel the 1.69 lacks (SailingMapDialog_Single). The medals stand at its right and move with it, declared as
+    # the 1.69's QuestList and the detail beside it are.
     ('EqualQuestDialog_List', 'filename="EqualQuestDialog_List.gfx" align="Center" x="0" y="0" width="360" height="538"',
-     'EqualQuestList', 'background="MC_EqaulQuestList.bg" align="CreateShipDialog.Right"'),
+     'EqualQuestList', 'background="MC_EqaulQuestList.bg" friend="EqualQuestDialog_Achievement" align="CreateShipDialog.Right"'),
+    ('EqualQuestDialog_Achievement',
+     'filename="EqualQuestDialog_Achievement.gfx" align="Center" x="0" y="0" width="542" height="538"',
+     'EqualQuestList', 'background="MC_Achievement.bg" friend="EqualQuestDialog_List" align="EqualQuestDialog_List.Right"'),
     ('SailingMenuDialog', 'filename="SailingMenuDialog.gfx" align="Center" x="0" y="0" width="-1" height="-1"',
      'EqualQuestList', 'background="Bg"'),
 )
@@ -685,20 +689,51 @@ def content_fixes(files: list[tuple[str, Path, str]]) -> dict:
     return {START_MENU: lambda data, read: gfx_patch.with_sailing_menu_button(data)} if has_sailing_button(files) else {}
 
 
-def apply_bottom_bar(client_copy: Path, button: bool, apply_changes: bool) -> str:
-    """The loose bottom bar with the departure button, built from the original kept beside it, or the original again
-    when the content is out."""
-    target = client_copy / BOTTOM_BAR
+def apply_loose_film(client_copy: Path, path: str, changed, apply_changes: bool) -> bool:
+    """A loose film of the copy as changed(original) makes it, from the original kept beside it; the original again when
+    that is None. False when the copy has no such film."""
+    target = client_copy / path
     if not target.is_file():
-        return 'no file'
+        return False
     backup, data = target.with_name(target.name + '.pre-ein-lacher.bak'), target.read_bytes()
     original = backup.read_bytes() if backup.is_file() else data
-    wanted = (button and gfx_patch.with_sailing_bar_button(original)) or original  # None: it came with the button
+    wanted = changed(original) or original
     if apply_changes and wanted != data:
         if not backup.is_file():
             backup.write_bytes(data)
         target.write_bytes(wanted)
+    return True
+
+
+def apply_bottom_bar(client_copy: Path, button: bool, apply_changes: bool) -> str:
+    """The loose bottom bar with the departure button, or the 1.69's when the content is out."""
+    # with_sailing_bar_button answers None for a bar that came with the button
+    if not apply_loose_film(client_copy, BOTTOM_BAR, lambda bar: gfx_patch.with_sailing_bar_button(bar) if button else None,
+                            apply_changes):
+        return 'no file'
     return ('with' if button else 'without') + ' the departure button'
+
+
+# The list of the titles of Ein Lacher. The 1.69 has an unfinished loose film of that name: its client.dll never names
+# it and none of its films opens it, so no code of the 1.69 calls the film or answers it. The NA's takes its place, always loose and
+# never in a pack, so that which of the two is read first does not matter.
+TITLES_FILM = 'scaleform/AchievementDialog.gfx'
+# In the client.dll that opens the film (client-native/src/equal_quest_achievement.cpp).
+TITLES_COMMAND = b'AchievementDialog.updateAchieveInfo'
+
+
+def packed_content(files: list[tuple[str, Path, str]], taken: set[str]) -> list[tuple[str, Path, str]]:
+    """The staged content that goes in packs: not what a class also has, nor the film kept loose."""
+    return [f for f in files if f[0] not in taken and f[0] != TITLES_FILM.lower()]
+
+
+def apply_titles_film(client_copy: Path, staged: list[tuple[str, Path, str]], apply_changes: bool) -> str:
+    dll = client_copy / 'bin/client.dll'
+    opens = dll.is_file() and TITLES_COMMAND in dll.read_bytes()
+    film = next((file for path, file, _ in staged if opens and path == TITLES_FILM.lower()), None)
+    if not apply_loose_film(client_copy, TITLES_FILM, lambda _: film.read_bytes() if film else None, apply_changes):
+        return 'no file'
+    return 'NA' if film else '1.69'
 
 
 def layer_fixes(classes: tuple[str, ...] | None, class_files: list, stage: bool = False) -> dict:
@@ -842,7 +877,7 @@ def apply_hfs(client_copy: Path, items: list[dict], keystream: Path, apply_chang
     if stage:
         # a file a staged class also has (the Miri's draker_dullahan.mdl) keeps the class's copy
         taken = {f[0] for f in class_files}
-        class_files = sorted(class_files + [f for f in content_asset_files(assets, tests) if f[0] not in taken])
+        class_files = sorted(class_files + packed_content(content_asset_files(assets, tests), taken))
     # Replacement models of base items (item editor): staged class files are swapped, 1.69 files
     # rewritten inside their pack and new files packed after the classes.
     replacements = replacement_files(overrides, assets)
@@ -1130,6 +1165,7 @@ def apply(client_copy: Path, apply_changes: bool = False, additions: Path = ADDI
     # the button's picture goes in a pack: no bar with it where the packs stay as they are
     staged = content_asset_files(ASSETS, lab_tests.enabled(client_copy)) if stage and keystream.is_file() else []
     plan['bottom_bar'] = apply_bottom_bar(client_copy, has_sailing_button(staged), apply_changes)
+    plan['titles_film'] = apply_titles_film(client_copy, staged, apply_changes)
     plan.update(apply_hfs(client_copy, items, keystream, apply_changes, overrides=overrides,
                           collab_texts=collabs.texts() if collab_texts is None else collab_texts,
                           classes=classes, numbering=numbering, stage=stage))
