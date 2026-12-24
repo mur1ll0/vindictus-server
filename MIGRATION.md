@@ -58,7 +58,7 @@ Migração completa: **NÃO CONCLUÍDA**.
 Testes de cliente adiados do B0: aprender skill nova com ouro (B1.2), empilhar pilhas da mesma classe (B1.4 ou B2.6), usar consumível pela barra (B2.5).
 
 Decisões pendentes:
-- Ein Lacher: fator de dano igualado é **provisório** (por classe e arma, vida do chefe para 180 s, tabela no painel); o operador confirma depois de jogar. Sistema inteiro decidido em 24/12, começa após EP8, EP9 e Peer into the Rift (`03-meta-ate-o-nivel-95.md`, 3.1).
+- Ein Lacher: fator de dano igualado é **provisório** (três números por fase, classe e arma, vida do chefe para 180 s, tabela no painel; `ein-lacher-desenho.md`); o operador confirma depois de jogar. Sistema inteiro decidido em 24/12, começa após EP8, EP9 e Peer into the Rift (`03-meta-ate-o-nivel-95.md`, 3.1).
 - Launcher (`docs/future/game-launcher.md` §5): D-L5 assinatura do exe (D-L2, D-L3, D-L4 e D-L6 decididos em 03/11).
 - Social/PvP (`docs/social-systems.md`, `docs/nexon-services-replacement.md`): D-S1 amigos (Messenger próprio recomendado), D-S2 PvP (host jogador recomendado, ou lançador próprio do DS); I-A4, I-P4 e I-P5 opcionais do operador.
 - Customização: poses animadas e rotação dos atores da grade (opcional, comando `cc_create_character_selection_play_sequence` do NA).

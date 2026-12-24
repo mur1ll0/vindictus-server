@@ -71,6 +71,8 @@ A ordem segue o custo: primeiro o que já tem mapas e classes no laboratório, d
 
 Medição nas fontes das DLLs (`.cache/client-source/na`, `.cache/server-source/na`), na `engine.dll` do NA, no banco e nos textos do NA. **Nada foi escrito ainda.**
 
+**Desenho e correções (24/12):** [ein-lacher-desenho.md](ein-lacher-desenho.md), leitura do NA função por função. Onde os dois divergem, vale o desenho: (1) o fator são três números, `a` (dano que o jogador dá), `b` (dano que recebe) e `c` (vida de referência); (2) as 10 partidas são **por fase** da lista do dia, e a lista do dia tem 10 fases; (3) quem abre a lista é o menu do porto (`SailingMenuDialog`); (4) há história própria (`ADD_EqualQuest`) e loja dos selos, que entram na entrega (a). Pela regra de 23/12 (fazer como no NA), seguimos o NA nos quatro.
+
 **Como é no NA.** Não é batalha de grupo: `QuestInfo` traz as fases como `single`, 1 jogador, `QuestSet` 4000. "Grupo" em `EqualQuestGroupInfo` é a categoria da lista (`raid`, `general`, `GuildDungeon`). Regras, pelos textos e pela `FeatureMatrix`:
 
 - 10 partidas por dia (`EqualQuest_PlayCountLimit`) numa lista sorteada que troca às 7h UTC; acima disso, passe `ticket_equalquest`. Só se parte para fase já vencida; quem sai não volta; o equipamento não gasta; sem Evil Core; sem estimulante e arma secundária.
