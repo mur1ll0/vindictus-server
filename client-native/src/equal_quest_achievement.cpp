@@ -307,12 +307,14 @@ void __cdecl on_titles(void* packet, void*) {
 
 void __fastcall on_achievement(void*, void*, void*, const char*, const char* command) {
     if (same(command, "OnShow")) {
-        show("MyQuestDetailDialog", false);
+        show("MyQuestDetailDialog", false), show(RANK_PANEL, false);
         call("EqualQuestDialog_Achievement.SetAchieveMission_Gold", number(BATTLES_FOR_GOLD));
-        call("EqualQuestDialog_Achievement.InitTotalRankState", boolean(false));  // The ranking is not there yet: its button stays off
+        show_ranking_button();
         fill_achievement();
     } else if (same(command, "ShowAchievementDialog")) {
         show(LIST_PANEL, false), show(TITLES_PANEL, true);
+    } else if (same(command, "ShowRankingDialog")) {
+        if (has_ranking()) show(TOTAL_PANEL, true);
     }
 }
 

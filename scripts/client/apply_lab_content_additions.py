@@ -541,6 +541,12 @@ STAGE_UI_ELEMENTS = (
      'EqualQuestList', 'background="MC_Achievement.bg" friend="EqualQuestDialog_List" align="EqualQuestDialog_List.Right"'),
     ('SailingMenuDialog', 'filename="SailingMenuDialog.gfx" align="Center" x="0" y="0" width="-1" height="-1"',
      'EqualQuestList', 'background="Bg"'),
+    # Its rankings, over the list as in the NA: the one of a battle at the right of its detail (the NA's MyQuestDetailDialog_V2)
+    # and the total. Nothing shows them before the client.dll that has client-native/src/equal_quest_rank.cpp.
+    ('EqualQuestDialog_LevelRank', 'filename="EqualQuestDialog_LevelRank.gfx" align="Center" x="0" y="0" width="334" height="538"',
+     'EqualQuestDialog_List', 'background="bg" friend="MyQuestDetailDialog" align="MyQuestDetailDialog.Right"'),
+    ('EqualQuestTotalRankDialog', 'filename="EqualQuestTotalRankDialog.gfx" align="Center" x="0" y="0" width="450" height="710"',
+     'EqualQuestDialog_LevelRank', 'background="bg"'),
 )
 UI_ELEMENTS = 'scaleform/uielements.xml'
 # Lists that hide an element when the game state changes, as the 1.69 does for ShipHPGauge (preloaded the

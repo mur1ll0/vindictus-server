@@ -1,4 +1,4 @@
-// Ein Lacher in the patched client: its messages, the list of the battles of the day, the medals and the titles, cc_quest_ui and the menu of the ways out of
+// Ein Lacher in the patched client: its messages, the list of the battles of the day, the medals and the titles, the rankings, cc_quest_ui and the menu of the ways out of
 // the town. Part of classes.cpp.
 #pragma once
 
@@ -9,6 +9,7 @@ static std::vector<std::string> open_panels;
 static bool in_order, loading;  // The film of the panel to make a ship is already loaded or still loading
 static void* create_panel;
 static void (*on_show)(const char*);
+static void (*on_hide)(const char*);
 static std::string shown_value(const unsigned char* value) {
     const int type = *reinterpret_cast<const int*>(value);
     if (type == 2) return value[8] ? "yes" : "no";
@@ -33,6 +34,7 @@ static void __fastcall show_window(void*, void*, const char* name, bool shown) {
     if (shown) open_panels.push_back(name);
     else for (size_t i = 0; i < open_panels.size(); ++i) if (open_panels[i] == name) { open_panels.erase(open_panels.begin() + i); break; }
     if (on_show && shown) on_show(name);
+    if (on_hide && !shown) on_hide(name);
 }
 static void __fastcall say(void*, void*, const char* title, const char* text, int buttons, void* answer, int last) {
     told.push_back(std::string("message ") + title + " " + text + " " + std::to_string(buttons) + (answer ? "?" : "") + " " + std::to_string(last));
@@ -102,7 +104,7 @@ static bool there_is_player = true;
 static void* __cdecl local() { return there_is_player ? player : nullptr; }
 static int __fastcall class_of(void* who, void*) { return who == player ? 5 : -1; }
 static const char* class_name = "Vella";
-static const char* __cdecl name_of_class(int id) { return id == 5 ? class_name : ""; }
+static const char* __cdecl name_of_class(int id) { return id == 5 ? class_name : id == 9 ? "Hagie" : ""; }
 
 // --- The quests of the content ---
 struct Content { std::string id; unsigned char bytes[0x200]; unsigned char rows[2][0x74]; Utl name; };
@@ -207,15 +209,16 @@ static void deliver(void* handler, std::vector<unsigned char> body, int category
     std::vector<unsigned char> bytes(8, 0xcc);
     bytes.push_back(static_cast<unsigned char>(category));
     if (body.size() < 0x80) bytes.push_back(static_cast<unsigned char>(body.size()));
-    else bytes.push_back(static_cast<unsigned char>(0xc0 | body.size() >> 6)), bytes.push_back(static_cast<unsigned char>(0x80 | (body.size() & 0x3f)));
+    else if (body.size() < 0x800) bytes.push_back(static_cast<unsigned char>(0xc0 | body.size() >> 6)), bytes.push_back(static_cast<unsigned char>(0x80 | (body.size() & 0x3f)));
+    else bytes.push_back(static_cast<unsigned char>(0xe0 | body.size() >> 12)), bytes.push_back(static_cast<unsigned char>(0x80 | (body.size() >> 6 & 0x3f))), bytes.push_back(static_cast<unsigned char>(0x80 | (body.size() & 0x3f)));
     bytes.insert(bytes.end(), body.begin(), body.end());
     // At the end of a page the program cannot read past: a reader that goes too far stops the test.
-    static auto* pages = static_cast<unsigned char*>(VirtualAlloc(nullptr, 0x3000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
+    static auto* pages = static_cast<unsigned char*>(VirtualAlloc(nullptr, 0x11000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
     DWORD old;
-    VirtualProtect(pages + 0x2000, 0x1000, PAGE_NOACCESS, &old);
-    unsigned char* at = pages + 0x2000 - bytes.size();
+    VirtualProtect(pages + 0x10000, 0x1000, PAGE_NOACCESS, &old);
+    unsigned char* at = pages + 0x10000 - bytes.size();
     std::memcpy(at, bytes.data(), bytes.size());
-    unsigned char* vector[2] = {at, pages + 0x2000};
+    unsigned char* vector[2] = {at, pages + 0x10000};
     unsigned char** packet = vector;
     reinterpret_cast<void(__cdecl*)(void*, void*)>(handler)(&packet, nullptr);
 }
@@ -257,6 +260,8 @@ static void __fastcall create_command(void* self, void*, void* movie, const char
 }
 }  // namespace lacher
 
+#include "equal_quest_rank.h"
+
 static int equal_quest(unsigned char* dll) {
     using namespace lacher;
     int wrong = 0;
@@ -282,6 +287,7 @@ static int equal_quest(unsigned char* dll) {
     put(0x38cd2f80, said_of_character);
     network_methods[19] = reinterpret_cast<void*>(the_handlers);
     stand(0x3895de5d, take);
+    entering(dll, check, stand, put);
     auto* character = static_cast<unsigned char*>(std::calloc(1, 0x400));
     void* made = reinterpret_cast<void*(__fastcall*)(void*, void*, void*)>(dll + 0x3aaae0)(character, nullptr, &network_table);
     check(made == character && *reinterpret_cast<void**>(character), "the facade of the character is made");
@@ -554,7 +560,7 @@ static int equal_quest(unsigned char* dll) {
     deliver(title_list, body(title_guid, {1, 1}));
 
     // Its buttons, with the list open
-    open_panels = {"EqualQuestDialog_List", "EqualQuestDialog_Achievement", "MyQuestDetailDialog"}, medal_command("ShowRankingDialog"), check(told.empty(), "there is no ranking yet");
+    open_panels = {"EqualQuestDialog_List", "EqualQuestDialog_Achievement", "MyQuestDetailDialog"}, medal_command("ShowRankingDialog"), check(told.empty(), "there is no ranking before the server says so");
     medal_command("ShowAchievementDialog"), check(told == Lines{"EqualQuestDialog_List off", "AchievementDialog on"}, "the button of the titles");
     medal_command("OnShow"), check(told[0] == "MyQuestDetailDialog off", "the medals take the place of what a battle is");
     open_panels = {"MyQuestDetailDialog", "CreateShipDialog"}, told.clear(), send(list_dialog, "EqualQuestDialog_List", "ResetFilter");
@@ -628,6 +634,8 @@ static int equal_quest(unsigned char* dll) {
     std::memcpy(old_body, old_bytes.data(), 5), on_show = nullptr;
     menu("OnMenuOpenFailMessage.OnDS"), check(told == Lines{"message GameUI_Heroes_Msg_Box_Title_Notify GameUI_Heroes_SailingMenuDailog_Error_OnDS 1 1"}, "why a button is dark");
     open_panels.clear();
+
+    rankings(dll, check, dialog_named, put);
 
     for (auto one = before.rbegin(); one != before.rend(); ++one) std::memcpy(dll + (one->first - 0x38000000), one->second.data(), 5);
     for (auto one = data_before.rbegin(); one != data_before.rend(); ++one) *reinterpret_cast<void**>(dll + (one->first - 0x38000000)) = one->second;

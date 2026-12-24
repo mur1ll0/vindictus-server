@@ -169,8 +169,10 @@ class ApplyLabContentAdditionsTest(unittest.TestCase):
 
     def test_the_panels_of_ein_lacher_are_declared_as_in_the_na(self):
         # N95-12: a film shows only if UIElements.xml has it; after the 1.69's unfinished list of the same battles
-        panels = tuple(e for e in a.STAGE_UI_ELEMENTS if e[2] == 'EqualQuestList')
-        self.assertEqual([e[0] for e in panels], ['EqualQuestDialog_List', 'EqualQuestDialog_Achievement', 'SailingMenuDialog'])
+        names = ('EqualQuestDialog_List', 'EqualQuestDialog_Achievement', 'SailingMenuDialog', 'EqualQuestDialog_LevelRank',
+                 'EqualQuestTotalRankDialog')
+        panels = tuple(e for e in a.STAGE_UI_ELEMENTS if e[2].startswith('EqualQuest'))
+        self.assertEqual(tuple(e[0] for e in panels), names)
         rows = ''.join(f'  <{name}>\r\n    <Element>EqualQuestList</Element>\r\n  </{name}>\r\n'
                        for name in ('PreloadList', 'HideOnChangeTownState', 'DeactivateInGameUI'))
         xml = ('<UIElementInfo>\r\n  <ElementList>\r\n    <Element name="EqualQuestList" filename="EqualQuestList.gfx" />\r\n'
@@ -187,9 +189,23 @@ class ApplyLabContentAdditionsTest(unittest.TestCase):
         self.assertIn('<Element name="EqualQuestDialog_Achievement" background="MC_Achievement.bg" friend="EqualQuestDialog_List"'
                       ' align="EqualQuestDialog_List.Right" />', out)
         self.assertIn('<Element name="SailingMenuDialog" background="Bg" />', out)
-        for name in ('EqualQuestDialog_List', 'EqualQuestDialog_Achievement', 'SailingMenuDialog'):
+        self.assertIn('<Element name="EqualQuestDialog_LevelRank" filename="EqualQuestDialog_LevelRank.gfx" align="Center" x="0" y="0"'
+                      ' width="334" height="538" />', out)
+        self.assertIn('<Element name="EqualQuestDialog_LevelRank" background="bg" friend="MyQuestDetailDialog"'
+                      ' align="MyQuestDetailDialog.Right" />', out)
+        self.assertIn('<Element name="EqualQuestTotalRankDialog" filename="EqualQuestTotalRankDialog.gfx" align="Center" x="0" y="0"'
+                      ' width="450" height="710" />', out)
+        self.assertIn('<Element name="EqualQuestTotalRankDialog" background="bg" />', out)
+        # the later in <ElementList>, the higher: the rankings stand over the medals and the list
+        places = [out.index(f'name="{name}" filename') for name in names[1:2] + names[:1] + names[3:]]
+        self.assertEqual(places, sorted(places))
+        for name in names:
             self.assertEqual(out.count(f'<Element>{name}</Element>'), 3)  # preload, town change, game state change
         self.assertIsNone(a.ui_elements_with_classes(out.encode(), panels))
+        # a copy that has the panels of before gets only the new ones
+        before = a.ui_elements_with_classes(xml.encode(), panels[:3])
+        added = a.ui_elements_with_classes(before, panels).decode()
+        self.assertEqual(sorted(added.splitlines()), sorted(out.splitlines()))
 
     def test_the_film_of_the_titles_is_the_na_one_only_with_the_content_and_never_in_a_pack(self):
         staged = self.root / 'staged.gfx'

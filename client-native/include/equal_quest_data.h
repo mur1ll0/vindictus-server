@@ -14,6 +14,10 @@ struct Battle {
 };
 constexpr const char* CLASSES_WITH_TWO[] = {"Lethita", "Fiona", "Evy", "Kalok", "Kay", "Vella", "Hurk", "Lynn", "Arisha"};
 constexpr const char* CLASSES_WITH_ONE[] = {"Hagie", "Delia", "Miri", "Grimden"};
+// Types of their weapons (EquipItemInfo.EquipClass, the first or the second by CostumeType), as scripts/content/export_equal_quest.py has them.
+constexpr const char* WEAPONS_OF_TWO[][2] = {{"DUALSWORD", "DUALSPEAR"}, {"LONGSWORD", "HAMMER"}, {"STAFF", "SCYTHE"}, {"PILLAR", "BLASTER"}, {"BOW", "CROSSGUN"},
+                                             {"DUALSWORD", "DUALBLADE"}, {"GREATSWORD", "TEIDE"}, {"BATTLEGLAIVE", "BLUTE"}, {"LONGBLADE", "WHIP"}};
+constexpr const char* WEAPON_OF_ONE[] = {"PHANTOMDAGGER", "BASTARDSWORD", "DRAKER", "KATAMADHAR"};
 constexpr Battle BATTLES[] = {
     {1, "quest_gnoll_chieftain_raid_equal", "2222222222222222222222"},
     {2, "quest_bear_return_equal", "3333333333333333333333"},

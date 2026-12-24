@@ -1,8 +1,8 @@
 // Ein Lacher in the client (NA client.dll): its messages of the server (180fa35e0, 180fa4880, 180fa39d0), the panel with the battles of the
 // day (1812b56e0, filled by 1812b7cb0) and cc_quest_ui, which opens it while the quest set of the mode is chosen.
 //
-// The medals and the titles are in equal_quest_achievement.cpp. Without the messages the tables stay empty and the list opens without
-// battles; nothing else of the client changes.
+// The medals and the titles are in equal_quest_achievement.cpp, the rankings in equal_quest_rank.cpp. Without the messages the tables stay
+// empty and the list opens without battles; nothing else of the client changes.
 #include "../include/engine169.h"
 #include "../include/equal_quest.h"
 #include "../include/equal_quest_data.h"
@@ -153,11 +153,7 @@ void __cdecl on_reward(void* packet, void*) {
     int kept = 0;
     for (unsigned i = 1; i < rows; ++i) {
         Given& row = read_items[kept++];
-        const unsigned size = reader.count();
-        if (!reader.whole || size > sizeof(row.name)) return;
-        unsigned used = 0;
-        for (unsigned letter = 1; letter < size; ++letter) field<volatile char>(row.name, used++) = static_cast<char>(reader.byte());
-        row.name[used] = 0;
+        if (!reader.text(row.name, sizeof(row.name))) return;
         row.count = reader.number();
     }
     if (!reader.whole) return;
@@ -182,18 +178,16 @@ bool is_battle(const char* quest) {
     return false;
 }
 
-struct Fighter {
-    const char* name = "";
-    bool two_weapons = false, second = false;
-    int place = -1;  // In the stars of a battle
-};
-Fighter fighter() {
+}  // namespace
+
+Fighter equal_quest::fighter() {
     constexpr unsigned WEAPON = 0x4b68;  // m_weaponType: 1 first, 2 second
     constexpr int TWO = sizeof(CLASSES_WITH_TWO) / sizeof(CLASSES_WITH_TWO[0]), ONE = sizeof(CLASSES_WITH_ONE) / sizeof(CLASSES_WITH_ONE[0]);
     Fighter found;
     void* player = client_38063690();
     if (!player) return found;
-    if (const char* name = client_388e6ac0(client_386f1b70(player, nullptr))) found.name = name;
+    found.id = client_386f1b70(player, nullptr);
+    if (const char* name = client_388e6ac0(found.id)) found.name = name;
     found.second = field<int>(player, WEAPON) == 2;
     for (int i = 0; i < TWO; ++i)
         if (same(found.name, CLASSES_WITH_TWO[i])) found.two_weapons = true, found.place = i * 2 + found.second;
@@ -202,6 +196,7 @@ Fighter fighter() {
     return found;
 }
 
+namespace {
 void show_name() {  // 1812b8890: the class, and the weapon when it has two
     const Fighter who = fighter();
     char of_class[256], of_weapon[256];
@@ -232,7 +227,8 @@ void fill() {  // 1812b7cb0
     call("EqualQuestDialog_List.ClearEqualQuestList");
     if (day_count && client_38063690()) {
         const quests::Records* records = quests::records();
-        const int place = fighter().place;
+        const Fighter who = fighter();
+        const int place = who.place;
         const bool ticket = has_ticket();
         for (int i = 0; i < day_count; ++i) {
             const Battle* battle = battle_of(days[i].battle);
@@ -250,7 +246,7 @@ void fill() {  // 1812b7cb0
                 number(medal ? medal->medal : 0),
                 boolean(medal && medal->no_potion),
                 boolean(played < limit || played == -1 || limit == -1),
-                boolean(false),  // "Rank down": of the season points, which are not there yet
+                boolean(lost_position(who, battle->id)),
                 number(place < 0 ? 0 : battle->stars[place] - '0'),
             };
             call("EqualQuestDialog_List.AddEqualQuestList", row, sizeof(row) / sizeof(row[0]));
@@ -287,6 +283,8 @@ void show_detail(const char* quest) {
     method<void(__fastcall*)(void*, void*, const char*, int)>(manager, 31)(manager, nullptr, quest, 0);
 }
 
+bool closing;  // The list is hiding what stands beside it
+
 void __fastcall on_list(void*, void*, void*, const char*, const char* command) {
     if (same(command, "OnShow")) {
         constexpr const char* OTHERS[] = {"QuestDistrictSelection", "ShipListDialog", CREATE_PANEL, "QuestList", DETAIL_PANEL, TITLES_PANEL};
@@ -294,16 +292,21 @@ void __fastcall on_list(void*, void*, void*, const char*, const char* command) {
         show(ACHIEVEMENT_PANEL, true);
         call("EqualQuestDialog_List.InitShipLaunchState", boolean(quests::state_is(quests::IN_GAME)));
         show_name();
+        ask_moves();
         fill();
     } else if (same(command, "OnHide")) {
-        show(ACHIEVEMENT_PANEL, false), show(CREATE_PANEL, false), show(DETAIL_PANEL, false);
+        closing = true;
+        show(RANK_PANEL, false), show(ACHIEVEMENT_PANEL, false), show(CREATE_PANEL, false), show(DETAIL_PANEL, false);
+        closing = false;
     } else if (same(command, "ResetFilter")) {
-        show(ACHIEVEMENT_PANEL, true), show(CREATE_PANEL, false), show(DETAIL_PANEL, false);
+        show(ACHIEVEMENT_PANEL, true), show(RANK_PANEL, false), show(CREATE_PANEL, false), show(DETAIL_PANEL, false);
+        ask_moves();
         fill();
     } else if (const char* quest = after(command, "ShowCreateSingle.")) {
         create_ship(quest);
     } else if (const char* detail = after(command, "ShowQuestDetail.")) {
         show_detail(detail);
+        open_ranking(detail);
     }
 }
 
@@ -313,11 +316,24 @@ void __cdecl quest_ui() {
     if (!field<int>(data_38e67e78, 0x2c) || client_387761a0() || quests::chosen_set() != QUEST_SET) return client_38593010();
     show(LIST_PANEL, !shown(LIST_PANEL));
 }
+// --- What this client.dll understands ---
+
+// Not of the NA: a client.dll without the handler of a message throws when it comes, so the server sends those of the mode only after this
+// one. 1: the days, the medals and the reward. 2: the titles too. 3: the rankings too.
+constexpr Guid UNDERSTOOD = {0x5b0c6a1e, 0x3d7f, 0x4c52, {0x9a, 0x64, 0xe1, 0xf0, 0xb7, 0xc2, 0xd8, 0x93}};
+constexpr int LEVEL = 3;
+void* connection;  // Known when every handler is there
+
+// Without a connection nothing goes: the next one brings the client here again, by its login.
+void announce() { message::send(connection, UNDERSTOOD, message::Body().number(LEVEL)); }
 }  // namespace
 
 void equal_quest::open_list() {
     quests::choose_set(QUEST_SET);
     show(LIST_PANEL, true);
+}
+void equal_quest::refresh_list() {
+    if (shown(LIST_PANEL)) show_name(), fill();
 }
 void equal_quest::add_list(void* dialogs) { list_dialog.add(dialogs, LIST_PANEL, on_list); }
 
@@ -332,6 +348,14 @@ REPLACE(38278400, void, __fastcall, (void* self, void*, void* movie, const char*
     if (!showing && chosen[0]) choose_battle();
 }
 
+// HeroesGFxMyQuestDetailDialog, which did nothing with what its film sends. The list hides the medals to show a battle: they come back when
+// the detail closes (cc_equalqueset_try_close of the NA, 1812b8c60).
+REPLACE(382ccc00, void, __fastcall, (void*, void*, void*, const char*, const char* command)) {
+    if (!same(command, "OnHide") || closing || !shown(LIST_PANEL)) return;
+    show(RANK_PANEL, false);
+    if (!shown(CREATE_PANEL)) show(ACHIEVEMENT_PANEL, true);
+}
+
 // HeroesGFxCommandHandler: its constructor makes the map of the panels.
 ORIGINAL(3858b630, void*, __fastcall, (void* self, void*, int complete));
 REPLACE(3858b630, void*, __fastcall, (void* self, void*, int complete)) {
@@ -339,6 +363,7 @@ REPLACE(3858b630, void*, __fastcall, (void* self, void*, int complete)) {
     void* dialogs = static_cast<unsigned char*>(self) + 4;
     equal_quest::add_list(dialogs);
     equal_quest::add_achievement(dialogs);
+    equal_quest::add_ranking(dialogs);
     sailing_menu::add_menu(dialogs);
     return made;
 }
@@ -353,7 +378,25 @@ REPLACE(383aaae0, void*, __fastcall, (void* self, void*, void* network)) {
     client_3895de5d(handlers, nullptr, &DAYS, reinterpret_cast<void*>(on_days));
     client_3895de5d(handlers, nullptr, &REWARD, reinterpret_cast<void*>(on_reward));
     equal_quest::take_titles(handlers);
+    equal_quest::take_ranking(network, handlers);
+    connection = network;
     return made;
+}
+
+// What the client does when the server lets the character in (EnterGameSent_OK, raised by the handler of the LoginOkMessage, 3851e470):
+// from the selection of characters, and after one was made. The answer came by the connection, the selection is over, and the first
+// thing both do is to ask for the player's facade, whose constructor is where the handlers are taken.
+ORIGINAL(38522140, int, __cdecl, (void));
+REPLACE(38522140, int, __cdecl, (void)) {
+    const int state = original_38522140();
+    announce();
+    return state;
+}
+ORIGINAL(38522040, int, __cdecl, (void));
+REPLACE(38522040, int, __cdecl, (void)) {
+    const int state = original_38522040();
+    announce();
+    return state;
 }
 
 // Entry of the global constructors that registers cc_quest_ui.
