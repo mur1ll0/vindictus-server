@@ -104,10 +104,22 @@ static void __cdecl play_effect(void*, int, const char* name, const char*, const
 static void __cdecl nothing_much(bool) {}
 static int __cdecl precache(const char*, bool) { return 1; }
 static void __fastcall two(void*, void*, int, int) {}
-static void __fastcall two_floats(void*, void*, float, float) {}
+static void __fastcall two_floats(void*, void*, int, float) {}
 static void* __fastcall three(void*, void*, void*, float, const char*) { return nullptr; }
 static void __fastcall later(void*, void*, float, const char*) {}
-static void __fastcall pose(void*, void*, void*, const char*, float) {}
+static std::string posed;
+static float posed_at;
+static float __fastcall pose(void*, void*, void*, const char* parameter, float value) { return posed = parameter, posed_at = value; }
+static int left_on_the_fpu() {  // Values nobody took out of the registers of the x87: after eight, every calculation gives NaN.
+    unsigned short environment[14];
+    __asm {
+        fnstenv environment
+        fldenv environment
+    }
+    int left = 0;
+    for (int i = 0; i < 8; ++i) left += (environment[4] >> 2 * i & 3) != 3;
+    return left;
+}
 static bool __fastcall any_schedule(void*, void*, int, bool) { return false; }
 }  // namespace dragon
 
@@ -242,6 +254,19 @@ static void dragon_of_the_cliff() {
     check(removed == 1 && speed > 639000 && speed < 641000 && mass == 8000 && boss->parasite == 0xffffffff, "is torn off");
     event("AE_WEAKPOINT_BREAK", ""), check(!boss->heavy.count, "and the hooks with it");
     event("AE_EOCHAID_SUBMODEL_CHANGE", "0 0"), event("AE_SET_ACTIVITY_CHANGE_SET", "0"), check(!submodel && moves_as(1) == 0, "healthy again");
+
+    // Infected, he runs with another activity and looks to the side.
+    static unsigned char navigator[0x100];
+    void*& its_navigator = *reinterpret_cast<void**>(raw + npc::NAVIGATOR);
+    void* const navigator_before = its_navigator;
+    its_navigator = navigator;
+    event("AE_SET_ACTIVITY_CHANGE_SET", "1");
+    const int left_before = left_on_the_fpu();
+    tasks_done = 0, start(HURRY), start(HURRY);
+    const int left_after = left_on_the_fpu();
+    check(posed == "move_yaw" && posed_at == 90 && tasks_done == 2, "runs to the cliff infected");
+    check(left_after == left_before, "what the pose answers does not stay in the processor");
+    event("AE_SET_ACTIVITY_CHANGE_SET", "0"), its_navigator = navigator_before;
 
     // Modes
     event("AE_EOCHAID_FORCE_AI_MODE", "mode_attack_lv1"), check(!left, "already in that mode");

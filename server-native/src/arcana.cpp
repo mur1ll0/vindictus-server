@@ -63,7 +63,7 @@ constexpr const char* NAME = "npc_arcana";
 constexpr const char* HOLD = "absorb_player";
 constexpr const char* INFIGHTER = "infighter_player";
 constexpr int CLASS_ID = 0x79, SNATCH_SLOTS = 26, SNATCH_NAME = 0, SNATCH_DELETE = 1, SNATCH_TAKE = 2, SNATCH_END = 17, SNATCH_ACTION = 18, SNATCH_SIZE = 100;
-constexpr int ID = 58, HIT_SOMEONE = 70, FORWARD = 156, PRECACHE_STATUS = 230, PROJECTILE_EVENT = 240, FOLLOW = 315, AIM_AT = 317, TARGET_OF = 318, WEAPON_VISIBLE = 338,
+constexpr int ID = 58, HIT_SOMEONE = 70, FORWARD = 156, PRECACHE_STATUS = 230, PROJECTILE_EVENT = 240, FOLLOW = 315, AIM_AT = 317, TARGET_OF = 318, WEAPON_VISIBLE = 340,
               DAMAGE_ALIVE = 347, TAKEN = 437, LET_GO = 438, PLAY_SEQUENCE = 770, PLACE_TAKEN = 821, WEAK_POINT_BROKEN = 828, ENEMY = 115;
 constexpr unsigned PLAYBACK_RATE = 0x434, WEAK_POINTS = 0x1e18, PROJECTILES = 0xc0c, FLAGS = 0xb4;
 constexpr int NO_SEQUENCE = 0x13, NO_TARGET = 1;  // Why a task fails

@@ -29,7 +29,7 @@ SERVER(401179f0, void, __fastcall, (void* entity, void*, unsigned effects));    
 SERVER(40117a30, void, __fastcall, (void* entity, void*, unsigned effects));         // Adds
 SERVER(40088d00, void, __fastcall, (void* navigator, void*, int activity));          // Movement activity
 SERVER(400cfef0, void*, __fastcall, (void* self, void*));                            // Its model
-SERVER(400d8850, void, __fastcall, (void* self, void*, void* model, const char* parameter, float value));
+SERVER(400d8850, float, __fastcall, (void* self, void*, void* model, const char* parameter, float value));
 SERVER(403a5bc0, void, __fastcall, (void* self, void*, const Vector* to));           // Turns to a place
 SERVER(400d44a0, int, __fastcall, (void* self, void*, const char* attachment));
 SERVER(400cfce0, bool, __fastcall, (void* self, void*, int attachment, Vector* at, Vector* angles));
@@ -79,7 +79,7 @@ SERVER(408b9e00, void, __fastcall, (void* variable, void*, int value));
 SERVER(402f9b60, void, __cdecl, (void* entity));                                     // Removes it
 SERVER(406abec0, void*, __cdecl, (void* entity, int));                               // A physics prop like it
 SERVER(401034f0, int, __fastcall, (void* entity, void*));
-SERVER(40275f20, void, __fastcall, (void* prop, void*, float, float));
+SERVER(40275f20, void, __fastcall, (void* prop, void*, int kind, float));
 SERVER(40118100, void*, __fastcall, (void* entity, void*, void* think, float, const char*));
 SERVER(401181b0, void, __fastcall, (void* entity, void*, float when, const char*));
 SERVER(4010d500, void, __fastcall, (void* entity, void*));                           // Fades and goes
@@ -378,7 +378,7 @@ void detach_parasite(Eochaid* self, float distance, float speed, float spin, flo
         ask(physics, SET_VELOCITY, &push, &turn);
         ask(physics, SET_MASS, mass);
     }
-    server_40275f20(prop, nullptr, 0.0f, 0.0f);
+    server_40275f20(prop, nullptr, 0, 0.0f);
     server_40118100(prop, nullptr, reinterpret_cast<void*>(server_4010d500), 0.0f, nullptr);
     server_401181b0(prop, nullptr, now() + FADES, nullptr);
 }

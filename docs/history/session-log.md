@@ -4803,3 +4803,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: N95-11a e N95-11b; nada foi jogado.
 - Commits: ver o commit desta entrada.
 - Pendente / próxima ação: Ein Lacher, entrega (a), pelos passos de `ein-lacher-desenho.md`.
+
+## 2026-12-24 — revisão das chamadas às DLLs, parte 2 (HK1 a HK12)
+- Feito: 58 arquivos e 316 declarações conferidos. Corrigidos: Eochaid infectado (cada corrida ao penhasco deixava um valor na pilha de ponto flutuante; depois de oito, contas inválidas) e Arcana (guardava a arma do jogador agarrado em vez de escondê-la). Mais dois tipos de argumento sem efeito.
+- Verificação: teste novo para os dois, que falha sem a correção; servidor 1228 verificações, cliente 345 classes, 20/20 contra as DLLs aplicadas (`server.dll` 033444a7cdb5de95).
+- Cliente: afeta N95-2a, N95-2d, N95-2f e N95-9c.
+- Commits: ver o commit desta entrada.
+- Pendente / próxima ação: fechamento das etapas 1 a 3; `COND_HEROES_DUEL_LOSE_DAMAGE` fica para depois (não compilado).

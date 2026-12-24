@@ -111,6 +111,11 @@ static void __fastcall keys_off(void* player, void*, bool off) { note((off ? "ke
 static void* __fastcall state_of(void* player, void*) { return player; }
 static int __fastcall acts(void* player, void*, const char* name) { return note(whose(player) + " does " + name), 1; }
 static void* __fastcall nobody_there(void*, void*) { return nullptr; }
+static void* weapon;  // In the hand of the player; the DLL has the two methods side by side, with the same arguments.
+static std::string weapon_log;
+static void* __fastcall in_hand(void*, void*) { return weapon; }
+static void __fastcall weapon_shown(void*, void*, int on) { weapon_log += on ? "shown;" : "hidden;"; }
+static void __fastcall weapon_put_away(void*, void*, int) { weapon_log += "put away;"; }
 static void* __cdecl action_named(void*, const char*) { return player_action ? attack : nullptr; }
 static const char* __fastcall name_of_action(void*, void*) { return player_action; }
 static void* __fastcall attack_by_index(void*, void*, int index) { return index >= 0 ? attack : nullptr; }
@@ -240,7 +245,7 @@ static void arcana_battle() {
     STAND(403dc340, as_it_is), STAND(403cfb70, nothing), STAND(402f9b80, by_number), STAND(403d43c0, nothing_4), STAND(403cc780, nothing_4), STAND(403da840, some_schedule), STAND(403c1040, nothing);
     STAND(402cabd0, empty_damage), STAND(402cac40, new_damage), STAND(400383c0, same_damage), STAND(4003d580, nothing), STAND(402c98b0, named_damage), STAND(403deb40, takes_it);
     STAND(400f8740, takes_it), STAND(4010ff30, gives_to), STAND(403baa10, base_taken), STAND(400d44a0, hold), STAND(400cfce0, hold_at), STAND(4010ceb0, put_at), STAND(4010cfe0, turn);
-    STAND(405511d0, keys_off), STAND(405380a0, state_of), STAND(407ec1d0, acts), STAND(400fd1b0, nobody_there), STAND(4053a1d0, nobody_there), STAND(407fc380, action_named);
+    STAND(405511d0, keys_off), STAND(405380a0, state_of), STAND(407ec1d0, acts), STAND(400fd1b0, in_hand), STAND(4053a1d0, nobody_there), STAND(407fc380, action_named);
     STAND(407f9380, name_of_action), STAND(407fa670, attack_by_index), STAND(408bcca0, text_of), STAND(4035faa0, mission), STAND(40537ed0, number_in_battle), STAND(400d3430, any_sequence);
     STAND(400e2440, body_group), STAND(4006fa50, in_absorb), STAND(40029f70, want), STAND(403ac650, base_fails), STAND(403b8f50, hides), STAND(4002ba90, set_rate), STAND(40654540, not_breaking);
     STAND(403ad4f0, something_there), STAND(40152b00, the_boss), STAND(403ba0d0, base_broken), STAND(403b98d0, effect_of_break), STAND(403e1db0, nothing), STAND(401523e0, in_map);
@@ -337,7 +342,11 @@ static void arcana_battle() {
     start(ABSORB_BEGIN), check(boss->can_take && !boss->escaped && boss->held == NOBODY, "it can take a player");
     did.clear(), takes = true;
     check(hits(one, 0x8000000) == 500 && done(""), "not with a blow that cannot");
+    static void* weapon_methods[360];
+    static void* weapon_object[] = {weapon_methods};
+    weapon_methods[338] = reinterpret_cast<void*>(weapon_put_away), weapon_methods[340] = reinterpret_cast<void*>(weapon_shown), weapon = weapon_object;
     check(hits(one, 0) == 0 && done("took ValveBiped.Bip01 absorb_player;base took;1 at 7,8,9;") && boss->held == *handle_at(one, nullptr) && !boss->can_take, "it takes who it hits");
+    check(weapon_log == "hidden;", "whose weapon is not drawn, but stays in the hand"), weapon = nullptr;
     check(hits(two, 0) == 500 && done(""), "only one");
     work(ABSORB_BEGIN), check(done("complete;"), "the first part ends with a player");
     start(ABSORB_DURING), check(done("to 90,90,0 facing 0,221,0;"), "to its place");

@@ -43,7 +43,7 @@ SERVER(4010d210, void, __fastcall, (void* entity, void*, const Vector* angles));
 SERVER(407214a0, void, __fastcall, (void* player, void*, const Vector* angles));     // Where the player looks
 SERVER(405511d0, void, __fastcall, (void* player, void*, bool on));                  // The keys only count for the capture
 SERVER(405380a0, void*, __fastcall, (void* player, void*));                          // State of the actions
-SERVER(400f2b90, void, __fastcall, (void* player, void*, void* weapon));             // Puts this weapon, or the one in hand, away
+SERVER(400f2b90, void, __fastcall, (void* player, void*, float));                    // Sets one of the values kept scrambled
 SERVER(407e3cf0, void, __fastcall, (void* state, void*, void* keys, void* damage, bool strong));
 SERVER(407ef540, bool, __fastcall, (void* state, void*, const char* action, void* keys, bool));
 SERVER(408b4870, void*, __cdecl, (unsigned bytes));                                  // KeyValues
@@ -202,7 +202,7 @@ void throw_down(void* owner, void* player) {
     put_down(owner, player);
     void* state = server_405380a0(player, nullptr);
     if (!state) return;
-    server_400f2b90(player, nullptr, nullptr);
+    server_400f2b90(player, nullptr, 0.0f);
     alignas(8) unsigned char damage[DAMAGE_SIZE];
     server_402cacc0(damage, nullptr, owner, owner, 0.0f, 0, SUCCESS, 0);
     server_402ca0b0(damage, nullptr, player);
