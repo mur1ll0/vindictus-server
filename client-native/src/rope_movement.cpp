@@ -31,7 +31,7 @@ CLIENT(380bcb00, void, __cdecl, (void* prop, const char* name, int offset, int s
 CLIENT(380bcb50, void, __cdecl, (void* prop, const char* name, int offset, int size, int flags, void* proxy));  // whole number
 CLIENT_DATA(38e80afc, unsigned char);  // The properties of DT_HeroesPlayer
 CLIENT_DATA(38e7ec5c, RecvTable);
-constexpr int PROPS = 0x87, PROP_BYTES = 0x3c, ADDED = 6;
+constexpr int PROPS = 0x87, PROP_BYTES = 0x3c, ADDED = 7;
 static unsigned char props[PROPS + ADDED][PROP_BYTES];
 
 ORIGINAL(386ffd90, int, __cdecl, (void));
@@ -45,6 +45,7 @@ REPLACE(386ffd90, int, __cdecl, (void)) {
     client_380bcb00(added[3], "m_ropeMovingZVelcity", 0, 4, 0, reinterpret_cast<void*>(receive<&rope::Movement::speed_z>));
     client_380bcb00(added[4], "m_ropeTargetHeight", 0, 4, 0, reinterpret_cast<void*>(receive<&rope::Movement::target_height>));
     client_380bcb50(added[5], "m_polymorphSheet", 0, 4, 0, reinterpret_cast<void*>(receive<&rope::Movement::sheet>));
+    client_380bcb50(added[6], "m_isOnlyKickMovement", 0, 1, 0, reinterpret_cast<void*>(receive<&rope::Movement::only_kick>));  // 180ab9870
     client_380bc7d0(&data_38e7ec5c, nullptr, props, PROPS + ADDED, "DT_HeroesPlayer");
     return answer;
 }

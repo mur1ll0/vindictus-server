@@ -48,6 +48,51 @@ O interlúdio entre o EP6 e o EP7 (`S3EX01_M00` a `M08`, 9 batalhas `quest_s3_ex
 - **Reconstruído**: as salas das nove batalhas. O NA local só traz o conjunto e o objetivo de cada uma; usamos mapas do mesmo lugar com a disposição de batalhas que o 1.69 ou o EP5 já têm e os monstros trocados (`swap` em `stage_additions.json`). A `Refuge` usa o `3_14`, porque a arena do topo (`3_15`) abre com a cena do Lugh.
 - **De fora**: o pergaminho que percorre a história sozinho (`story_auto_progress_skip_interlude`, item pago por conta), o atalho para quem já terminou com outro personagem e a linha `S3EX01_Goodbye_Interlude`, que não tem texto nenhum.
 
+## 3c. Aes Sidhe (`npc_aessidhe`) — escrita (HK13, 24/12/2026); falta o cliente real
+
+Classes próprias no `server.dll`: a chefe (`server-native/src/aessidhe.cpp`, `aessidhe_parts.cpp`), a invocada `npc_aessidhe_summon` e a lança `prop_aessidhe_spear` (`aessidhe_summon.cpp`) e os destroços `prop_wide_atk_debris` (`wide_attack_debris.cpp`, que os roteiros de Romel, Sreng e Spinos também usam).
+
+O que o 1.69 não tinha e foi implementado como no NA, nas duas DLLs quando passa pela rede:
+
+| Recurso | No NA | No 1.69 |
+|---|---|---|
+| Largura do feixe (`m_hullSize` de `DT_RazeEntity`) | propriedade de rede, 20 por padrão | propriedade nova nas duas DLLs (`raze_hull.cpp` de cada lado); o traço do cliente usa o valor |
+| Soltar o alvo travado quando a invocada some | `180668160` | `locked_targets.cpp`, para Lynn e Arisha; as outras duas classes que o NA trata não existem no 1.69 |
+| Invocada que não gira depois de ativa | marca `+0x50a`, lida por `SetAbsAngles` (`18047cb10`) | marca na classe própria, lida em `4010cfe0` |
+| `player_height_checker` (mapas `3_24`, `3_24_ending`): quem cai da arena volta | `CPlayerHeightChecker`, `180702120` a `180702da0` | `height_checker.cpp`, com as mesmas chaves e entradas |
+| Dano na invocada contado para a chefe | `180be13c0`: só de jogador, e entra no registro de combate (`18053deb0`) | igual, pelo registro do 1.69 (`40685bc0`) |
+
+Sem efeito também no NA, por isso não portados: `set_target_origin_on_laser_end` (só aparece em linha comentada do roteiro) e `ent_aessidhe_portal` (entidade inerte).
+
+## 3d. Arcana (`npc_arcana`) — escrita (HK14, 24/12/2026); falta o cliente real
+
+Classes próprias nas duas DLLs: a chefe e a parede de energia `npc_soul_absorb` (`server-native/src/arcana.cpp`, `arcana_wall.cpp`, `arcana_effects.cpp`), os eventos de animação genéricos do EP8 (`generic_events_ep8.cpp`) e, no cliente, `arcana.cpp`, `arcana_keys.cpp` e `arcana_camera.cpp`.
+
+| Recurso | No NA | No 1.69 |
+|---|---|---|
+| Só chute (`m_isOnlyKickMovement`) | propriedade de rede de `DT_HeroesPlayer` (servidor `18068d950`, cliente `180ab9870`), com o filtro de teclas em `181513ab0` e `181513ce0` | propriedade nova nas duas DLLs e o mesmo filtro (`380efba0`, `380efa20`); cada comando de tecla volta a passar por ele |
+| Câmera fixa, tipo 13 | transição própria com giro, `180a6d3f0`; ordem em `180a63a10` | o mesmo passo; o gerente do 1.69 só tem lugar para uma transição, então a nossa faz os dois papéis |
+| Efeito do ponto fraco | `1809c7e70` procura a chefe pela classe | classes de rede `CNPC_Arcana` e `CNPC_SoulAbsorb` nas duas DLLs |
+
+Sem par no 1.69 e sem efeito nesta batalha, por isso fora:
+
+- `rebalanceGroupName` (`180248930`): nenhuma das 533 linhas de `MonsterRebalanceInfo` do NA é da Arcana ou da parede.
+- Fratura do Kalok e contra-ataque da Tessa contra a parede (virtual 414): as duas classes não existem no `server.dll` do 1.69. O caso da Lynn está feito.
+- Bloqueio de teclas com máscara (`18069cd50`): o resultado no NA é sempre o botão `0x26`, o único que o 1.69 já deixa (`381edc20`). Conclusão de leitura, não testada.
+- `AE_REMOVE_UNTHROWN_PROJECTIL` (o NA não o registra), `AE_MATE_TELEPORT_ENEMY` (só da companheira) e `AE_DETACH_ALL_ENTITY` (só a companheira e os bichos o usam).
+
+## 3e. Rupacitus (`npc_rupacitus`, EP9) — escrito (HK15, 24/12/2026); falta o cliente real
+
+Classe própria nas duas DLLs (`server-native/src/rupacitus.cpp`, `rupacitus_swim.cpp`, `rupacitus_pull.cpp`, `rupacitus_map.cpp`; `client-native/src/rupacitus.cpp`): as três fases, o nado pela trilha, o buraco que puxa e captura, a fúria com dardos, o medidor das bolhas e as oito entidades dos mapas `3_26l*` que o 1.69 não tem. `m_areaAttackPos` é propriedade de rede nas duas DLLs, como no NA; por isso as duas são publicadas juntas.
+
+| Diferença em relação ao NA | Por quê |
+|---|---|
+| Ritmo do jogador no buraco (`1806be870`, `1806bd020`) | o NA guarda dois fatores e multiplica; o 1.69 só tem a propriedade do produto. Os fatores ficam na classe e o produto vai na propriedade: mesmo valor no cliente |
+| Golpe de água na borda (`18073fe20`) | feito com os eventos `0xf7` e `0xf8` do 1.69; a equivalência foi lida no código, não jogada |
+| Listas de tamanho fixo (4 grupos, 6 ações, 16 pontos, 32 jogadores) | o conteúdo do NA cabe nelas |
+
+Fora, sem perda: o desenho de depuração do buraco (o NA nunca o liga) e `rupacitus_escape_water_track` (citado no roteiro, mas o NA não o registra nem o põe em mapa).
+
 ## 4. O que cada batalha do EP6 espera
 
 | Batalha | Mapas | Situação |
@@ -84,6 +129,6 @@ Comandos de mapa sem par: nenhum conhecido.
 
 ## 5. Substitutos postos antes desta regra
 
-Nenhum restante: as classes próprias e o `creta_group_wake` entraram no HK11. O Priest continua sobre `CNPC_NormalMonster`, o que equivale à classe dele no NA.
+Nenhum restante, também depois do EP8 e do EP9 (seções 3c a 3e, com as diferenças de implementação): as classes próprias e o `creta_group_wake` entraram no HK11. O Priest continua sobre `CNPC_NormalMonster`, o que equivale à classe dele no NA.
 
 Além disso, **todo** setor é reconstrução: o cliente do NA não traz a tabela `Sectors`.

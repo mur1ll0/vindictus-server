@@ -23,6 +23,8 @@ enum Id : int {
     IGNORE_STUCK_VELOCITY,
     MARK_PLAYER,
     TELEPORT_TO_MARKED,
+    PROP_SET_SEQUENCE,
+    SWIM_AREA_ATTACK,
 };
 
 struct Entry { const char* name; int id; unsigned kind; };
@@ -41,6 +43,8 @@ constexpr Entry EVENTS[] = {
     {"AE_IGNORE_STUCK_SOLVE_VELOCITY", IGNORE_STUCK_VELOCITY, SERVER_SIDE},
     {"AE_NPC_FIND_TELEPORT_PLAYER_AND_MARK", MARK_PLAYER, SERVER_SIDE},
     {"AE_NPC_TELEPORT_TO_MARK_PLAYER", TELEPORT_TO_MARKED, SERVER_SIDE},
+    {"AE_PROP_SET_SEQUENCE", PROP_SET_SEQUENCE, SERVER_SIDE},
+    {"AE_RUPACITUS_SWIM_CREATE_ANIMATING_AREA_ATTACK", SWIM_AREA_ATTACK, BOTH_SIDES},
 };
 
 struct Event { int id; const char* options; };  // Start of animevent_t

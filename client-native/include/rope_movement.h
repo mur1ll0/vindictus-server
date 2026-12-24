@@ -14,6 +14,7 @@ struct Movement {
     float speed_z = 0;              // m_ropeMovingZVelcity
     float target_height = 0;        // m_ropeTargetHeight
     int sheet = 0;                  // m_polymorphSheet, not of the rope: which character of the story he is (polymorph.h)
+    bool only_kick = false;         // m_isOnlyKickMovement, not of the rope: he can only move and kick (arcana.h)
     // Kept by each side.
     int last_sequence = -1;
     float leftover = 0;

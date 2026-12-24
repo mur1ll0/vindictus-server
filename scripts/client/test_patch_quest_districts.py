@@ -54,6 +54,7 @@ class LabCopyTest(unittest.TestCase):
         self.assertIn(34, qd.DISTRICTS)
         self.assertIn(35, qd.DISTRICTS)
         self.assertIn(36, qd.DISTRICTS)
+        self.assertIn(37, qd.DISTRICTS)
 
     def test_a_copy_with_the_older_list_ends_like_a_new_one(self):
         for older in qd.OLDER:

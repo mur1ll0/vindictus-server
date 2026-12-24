@@ -2,6 +2,7 @@
 #include "../include/entity169.h"
 #include "../include/polymorph_player.h"
 #include "../include/rope_player.h"
+#include "../include/arcana.h"
 
 namespace {
 using server::field;
@@ -57,6 +58,13 @@ void set_continuing(void* player, bool on) { change<&Movement::continuing>(playe
 void set_sequence(void* player, int sequence) { change<&Movement::sequence>(player, sequence); }
 void set_target_height(void* player, float height) { change<&Movement::target_height>(player, height); }
 void set_speed_z(void* player, float speed) { change<&Movement::speed_z>(player, speed); }
+void set_only_kick(void* player, bool on) {  // 1806be100
+    const Movement* known = movement(player);
+    if (!known || known->only_kick == on) return;
+    change<&Movement::only_kick>(player, on);
+    command(player, "cl_movementkeyclear");
+    command(player, "cl_attack_keyclear");
+}
 
 static void let_transformation_end(void* player, bool may) {
     void* transformation = &field<unsigned char>(player, TRANSFORMATION);
@@ -103,7 +111,7 @@ SERVER(40143ed0, void, __fastcall, (void* table, void*, void* props, int count, 
 SERVER_DATA(40e1d25c, unsigned char);  // The properties of DT_HeroesPlayer
 SERVER_DATA(40e1bb84, unsigned char);  // Its table
 SERVER_DATA(40cf9e04, const char*);    // Its name
-constexpr int PROPS = 0x89, PROP_BYTES = 0x4c, ADDED = 6;
+constexpr int PROPS = 0x89, PROP_BYTES = 0x4c, ADDED = 7;
 static unsigned char props[PROPS + ADDED][PROP_BYTES];
 
 static void __cdecl send_sheet(const void*, const void* player, const void*, void* out, int, int) { *static_cast<int*>(out) = polymorph::sheet_number(player); }
@@ -121,6 +129,7 @@ REPLACE(40536780, int, __cdecl, (void)) {
     server_40143f90(added[3], "m_ropeMovingZVelcity", 0, 4, 32, 0, 0.0f, NO_LIMIT, reinterpret_cast<void*>(send<&rope::Movement::speed_z>));
     server_40143f90(added[4], "m_ropeTargetHeight", 0, 4, 32, 0, 0.0f, NO_LIMIT, reinterpret_cast<void*>(send<&rope::Movement::target_height>));
     server_401442a0(added[5], "m_polymorphSheet", 0, 4, 32, 0, reinterpret_cast<void*>(send_sheet));
+    server_401442a0(added[6], "m_isOnlyKickMovement", 0, 1, 1, UNSIGNED, reinterpret_cast<void*>(send<&rope::Movement::only_kick>));  // 18068d950
     server_40143ed0(&data_40e1bb84, nullptr, props, PROPS + ADDED, data_40cf9e04);
     return answer;
 }

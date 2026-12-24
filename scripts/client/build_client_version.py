@@ -76,14 +76,15 @@ DLL_RESULTS = {
     1: {'client.dll': '57ea793688bcf97f', 'server.dll': 'd7727e182f6cdec1', 'engine.dll': '60c3f4aaf3da6b0a'},
     2: {'client.dll': 'bb6852295cff9642', 'server.dll': '651527214e9356a1', 'engine.dll': 'c4e97a77bd8b2c28'},
     3: {'client.dll': '59b60e7a1fd5cc74', 'server.dll': 'c5b976ab8efa490b', 'engine.dll': 'df6c70d2d66f52ed'},
-    4: {'client.dll': 'dda1d514347af9a3', 'server.dll': '3f840101d936a303', 'engine.dll': '3c230b3151905e4f'},
+    4: {'client.dll': '7d7654a4a5be79d3', 'server.dll': '80ea245872553358', 'engine.dll': '3c230b3151905e4f'},
 }
 # Stage results of before a step was added at the end of a chain, or of before patch_npc_entities.py got another
 # entity (it patches again from its own backup): only the missing step runs over them.
 STAGE_INPUTS = ({**DLL_RESULTS[4], 'client.dll': '2e524d6df1ae82c4'},  # before patch_trail_slots.py (22/12/2026)
                 {**DLL_RESULTS[4], 'server.dll': 'ac80b5eb7c5d8051'},  # before npc_worm (22/12/2026)
                 {**DLL_RESULTS[4], 'client.dll': '60147208b92b9753', 'server.dll': '8fc201fce4cf1001'},  # before region 35 and patch_na_map_commands.py (23/12/2026)
-                {**DLL_RESULTS[4], 'client.dll': '06998a3c488c4265', 'server.dll': '01113fb1e46fb79a'})  # before our C++, patch_native.py (23/12/2026)
+                {**DLL_RESULTS[4], 'client.dll': '06998a3c488c4265', 'server.dll': '01113fb1e46fb79a'},  # before our C++, patch_native.py (23/12/2026)
+                {**DLL_RESULTS[4], 'client.dll': 'dda1d514347af9a3', 'server.dll': '3f840101d936a303'})  # before region 37 and the classes of EP8 and EP9 (24/12/2026)
 
 
 def matches(path: str, globs: tuple[str, ...]) -> bool:
