@@ -117,8 +117,8 @@ Tabela completa de sintoma → causa: `docs/future/miri-class-port.md` 3.4. As q
 - **12 alças de rastro por arma** (`C_PlaneTrail` sem conferir o limite; queda `0x38828069`, MI24).
 - **Máscara 2047** nas linhas "todas as classes": sem o bit novo, a classe fica sem habilidades comuns (MI4) e sem histórias
   (`NullError,start_storyline`, MI25).
-- **Materiais PBS e código visual do NA**: o 1.69 não tem o *shader* `Heroes_PBS_Texture_Transition` (Dragon Knight branco em
-  *wireframe*, MI19); asas, olhos e dragão que o NA desenha em código precisam de caminho de dados ou de grupo novo.
+- **Materiais PBS e código visual do NA**: os *shaders* `Heroes_PBS*` só existem na nossa `stdshader_dx9.dll` (CS4); numa cópia
+  com a DLL original o material sai branco em *wireframe* (MI19); asas, olhos e dragão que o NA desenha em código precisam de caminho de dados ou de grupo novo.
 - **Modelo vestido sem os ossos de câmera** leva a câmera da animação para a origem (embaixo do barco, MI40).
 - **Teste de cidade pelo nome do nível engana** (`t01` na cidade, `lobby_multiplayer` no barco): use os predicados do
   `GameStateManager001` (`+0x20`, `+0x38`, `+0x40`). A seleção de personagens também cria uma entidade da classe, e o HUD dela

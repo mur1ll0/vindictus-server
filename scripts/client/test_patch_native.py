@@ -3,6 +3,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -32,7 +33,8 @@ class PatchNativeTest(unittest.TestCase):
         (self.tmp / 'copy/bin').mkdir(parents=True)
         self.dll = self.tmp / 'copy/bin/client.dll'
         self.dll.write_bytes(BEFORE)
-        (self.tmp / 'copy/bin/server.dll').write_bytes(BEFORE)
+        for name in native.DLLS[1:]:
+            (self.tmp / 'copy/bin' / name).write_bytes(BEFORE)
 
     def test_the_kept_result_goes_on_and_comes_off(self):
         native.pack('client.dll', BEFORE, AFTER, self.packed)
@@ -43,6 +45,19 @@ class PatchNativeTest(unittest.TestCase):
         self.assertTrue(native.patch(self.tmp / 'copy', 'client.dll', True, self.packed)['already_patched'])
         native.undo(self.tmp / 'copy', self.packed)
         self.assertEqual(self.dll.read_bytes(), BEFORE)
+
+    def test_the_shared_dlls_go_with_the_miri(self):
+        import build_client_version as recipe
+        for name in native.SHARED_DLLS:
+            native.pack(name, BEFORE, AFTER, self.packed)
+        copy = self.tmp / 'copy'
+        with mock.patch.object(native.patch, '__defaults__', (False, self.packed)), \
+                mock.patch.object(native.undo, '__defaults__', (self.packed, native.DLLS)):
+            self.assertEqual([s[0] for s in recipe.shared_native_steps(copy, ('delia', 'miri'))], list(native.SHARED_DLLS))
+            self.assertEqual([(copy / 'bin' / d).read_bytes() for d in native.DLLS], [BEFORE, BEFORE, AFTER, AFTER])
+            with mock.patch.object(native.without, '__defaults__', (self.packed,)):
+                self.assertEqual(recipe.shared_native_steps(copy, ('delia',)), [])
+        self.assertEqual([(copy / 'bin' / d).read_bytes() for d in native.DLLS], [BEFORE] * 4)
 
     def test_a_newer_code_replaces_an_older_one(self):
         native.pack('client.dll', BEFORE, AFTER, self.packed)

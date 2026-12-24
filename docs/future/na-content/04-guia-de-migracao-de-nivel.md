@@ -54,7 +54,7 @@ Cada peça diz o que é dado do NA, o que é escrito à mão e onde fica.
 - `scripts/client/stage_na_content.py`, entrada em `CONTENTS`: `keywords`/`needles`/`globs` (o que procurar pelo nome), `files` (caminhos explícitos), `maps`, `scripts`/`script_needles`/`shared` (mescla de scripts de texto), `text` (palavras das chaves de texto), `replace` (arquivo do 1.69 trocado pelo do NA). Saída em `.cache/private-assets/content/<slug>/` com `content-assets.json` (conferir `missing`) e `content-text.json`.
 - O preparador já faz sozinho, e não precisa ser repetido à mão:
   - modelos dos monstros pelas variações de `scripts/npc_variations.txt`, materiais e texturas de cada modelo;
-  - conversão `.mdl` v45 → v44 e troca do shader `heroes_pbs`;
+  - conversão `.mdl` v45 → v44 quando o nome cabe; materiais `heroes_pbs` vão como são, com o `$pbrmap` (CS4: exigem a nossa `stdshader_dx9.dll`, que a cópia e a receita já têm);
   - **padrão de texturas** (`texture_standard.py`: DXT1/DXT5, lado máximo 2048) — sem ele o cliente 32 bits fica sem espaço de endereços e fecha com "Global memory allocation failure";
   - mapas: lump de objetos estáticos no formato do 1.69 (60 bytes por entrada), arquivos citados no lump de entidades, arquivos embutidos no BSP (lump 40) e as bases dos materiais embutidos, estados de cidade desconhecidos (`cc_change_town_state`);
   - eventos de animação que o 1.69 não conhece são retirados (`stripped_events` no manifesto);
@@ -244,6 +244,8 @@ py -3.13 scripts/client/apply_lab_content_additions.py --client-copy .cache/play
 | Marcador cru no texto, `{0:rarityitem}` (achado na leitura dos arquivos, não visto no cliente) | o NA tem tipos de marcador que a `client.dll` do 1.69 não conhece: `rarityitem`, `name_relationship`, `time`, `craftskill`, `craftgrade` | os dois primeiros viram `item` e `name`; os outros não têm par e param a preparação até haver uma linha em `own_text`. Vale na preparação e, para classes, colaborações e histórias, na aplicação | `na_text.as_169`, `na_text.lost_markers` |
 | O `game` recusa o perfil inteiro, "invalid private minimum creation assets", depois de importar títulos do NA | os títulos do NA dão ATK, MATK, Balance e Critical, e o servidor só lia os sete atributos com coluna | título aceita qualquer atributo de `CharacterStats`; antes de publicar, ler o perfil inteiro com `inspect-minimum-creation-assets`, que não abre banco | `domain/progression.rs`, `private_n95_contents` |
 | `server` responde 503 enquanto o `game` está saudável | parar o `docker compose build` não para o BuildKit: a montagem abandonada terminou, tomou a etiqueta `:local` e aplicou uma migração mais nova que a do `server` | montar de uma cópia do commit, esperar `docker buildx history ls` sem montagem ativa e conferir a mesma imagem e a saúde de `server` **e** `game` | operação |
+| Modelo do NA sem malha, com `.vvd` e `.vtx` no pacote | nome com 68 caracteres ou mais, cortado no cabeçalho do `.mdl`; ou `.vvd` na versão 5, que o 1.69 recusava | nome longo da v45 e versão 5 lidos em C++ | `datacache-native/src/` |
+| Metal do NA fosco ou com brilho errado | o material `heroes_pbs` virava `Heroes_Armor` e perdia o mapa de metal e brilho | o shader do NA em C++, com os programas dele | `stdshader_dx9-native/src/heroes_pbs.cpp` |
 
 ## 8. O que muda na faixa do nível 100
 

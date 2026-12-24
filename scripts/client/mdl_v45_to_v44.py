@@ -11,6 +11,9 @@ the start of the file instead of from their own structure:
   - baseptr of every sequence and animation description (negative offset back to the header).
 The .vvd/.vtx/.phy files keep their versions (the same as 1.69) and the model checksum is untouched.
 
+The header keeps only the first 64 characters of the model's name, and the 1.69 opens the .vvd and .vtx by it: a
+model whose long name does not fit stays in version 45 (`for_169`), which our datacache.dll reads (datacache-native/).
+
   mdl_v45_to_v44.py <in.mdl> <out.mdl>
 """
 from __future__ import annotations
@@ -113,6 +116,21 @@ def convert(data: bytes) -> bytes:
         for k in range(count):
             at = index + k * strides.get(name, 0)
             put(out, at, -at)
+    return bytes(out)
+
+
+NAME, NAME_SIZE = 12, 64
+
+
+def for_169(data: bytes) -> bytes:
+    """An NA file as the client takes it: version 44, or 45 when the name only fits there (the short one, which the
+    messages show, then ends in a zero)."""
+    if not is_v45(data):
+        return data
+    if data[HEADER:HEADER + BLOCK].find(b'\0') < NAME_SIZE:
+        return convert(data)
+    out = bytearray(data)
+    out[NAME + NAME_SIZE - 1] = 0
     return bytes(out)
 
 

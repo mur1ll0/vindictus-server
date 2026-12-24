@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Our C++ (client-native/, server-native/) on the client.dll and server.dll of a client copy: the last step of
-both chains of a stage layer.
+"""Our C++ (<dll>-native/) on the DLLs of a client copy: client.dll and server.dll, the last step of both chains of a
+stage layer, and stdshader_dx9.dll (the PBS shaders of the NA) and datacache.dll (models of version 45), the only step
+of theirs, in every layer with the materials and models that need them (build_client_version.shared_native_steps).
 
 Linking needs the C++ compiler and the generated source of the 1.69 DLL (docs/client-source.md), which the
 container that builds the versions does not have. So `--pack` links it on the development machine, over the DLL the
@@ -26,7 +27,9 @@ from prepare_lab_client import PreparationError, reject_original  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKED = ROOT / '.cache/private-assets/native'
-DLLS = {'client.dll': 'client-native', 'server.dll': 'server-native'}
+STAGE_DLLS = ('client.dll', 'server.dll')
+SHARED_DLLS = ('stdshader_dx9.dll', 'datacache.dll')  # Patched straight over the original.
+DLLS = STAGE_DLLS + SHARED_DLLS
 GAP = 16  # Equal bytes that do not split a run.
 
 
@@ -106,8 +109,8 @@ def _write(path: Path, data: bytes) -> None:
     os.replace(partial, path)
 
 
-def undo(client_copy: Path, packed: Path = PACKED) -> None:
-    for dll in DLLS:
+def undo(client_copy: Path, packed: Path = PACKED, dlls: tuple[str, ...] = DLLS) -> None:
+    for dll in dlls:
         path = client_copy / 'bin' / dll
         data = path.read_bytes()
         before = without(dll, data, packed)
@@ -133,8 +136,9 @@ def link(dll: str, before: bytes) -> bytes:
     with tempfile.TemporaryDirectory(prefix='native-pack-') as tmp:
         source, out = Path(tmp) / 'in.dll', Path(tmp) / 'out.dll'
         source.write_bytes(before)
-        command = [sys.executable, str(ROOT / 'scripts/reverse/client_source/native.py'), '--in', str(source), '--out', str(out)]
-        run = subprocess.run(command + (['--server'] if dll == 'server.dll' else []), capture_output=True, text=True, timeout=300)
+        command = [sys.executable, str(ROOT / 'scripts/reverse/client_source/native.py'), '--module', Path(dll).stem,
+                   '--in', str(source), '--out', str(out)]
+        run = subprocess.run(command, capture_output=True, text=True, timeout=300)
         if run.returncode:
             raise NativePatchError(run.stderr.strip()[-500:])
         return out.read_bytes()
@@ -154,7 +158,7 @@ def chain_dlls(lab: Path) -> dict[str, bytes]:
         for name, source in sources.items():
             shutil.copyfile(lab / 'bin' / source, Path(tmp) / 'bin' / name)
         recipe.stage_dll_patches(Path(tmp))
-        return {dll: (Path(tmp) / 'bin' / dll).read_bytes() for dll in DLLS}
+        return {dll: (Path(tmp) / 'bin' / dll).read_bytes() for dll in STAGE_DLLS}
 
 
 def main() -> int:
@@ -168,7 +172,8 @@ def main() -> int:
         chain = chain_dlls(args.client_copy) if args.pack else {}
         for dll in DLLS:
             if args.pack:
-                for before in {without(dll, (args.client_copy / 'bin' / dll).read_bytes()), chain[dll]}:
+                own = without(dll, (args.client_copy / 'bin' / dll).read_bytes())
+                for before in {own, chain.get(dll, own)}:
                     after = link(dll, before)
                     out.append({'packed': pack(dll, before, after).name, 'after_sha256': digest(after)})
             out.append(patch(args.client_copy, dll, args.apply))

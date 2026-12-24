@@ -1,6 +1,6 @@
 """Stage the files of an NA stage content (monsters, maps, items) for the laboratory client (N95-1).
 
-The stage variant of stage_na_class.py: same copy rules (the 1.69 copy wins, NA studio models v45 -> v44,
+The stage variant of stage_na_class.py: same copy rules (the 1.69 copy wins, NA studio models v45 -> v44 when the name fits,
 `heroes_pbs` materials -> Heroes_Armor, closure over the materials, textures, models and effects each
 staged file needs), another selection:
   - the models of the content's monsters, read from the NA scripts/npc_variations.txt: every `model` of the
@@ -936,10 +936,8 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
             continue
         source_rel = sources.get(rel, rel)
         source = na[source_rel].read_bytes()
-        data = source
-        if mdl_v45_to_v44.is_v45(source):
-            data = mdl_v45_to_v44.convert(source)
-        data = sc.pbs_as_armor(rel, data)
+        data = mdl_v45_to_v44.for_169(source)
+        data = sc.pbs_material(rel, data, lambda p: p in lab or p in na)
         if rel.endswith('.vtf'):
             data = texture_standard.standardize(data)  # the import standard: DXT1/DXT5 within the side limit
         if rel.endswith('.bsp'):

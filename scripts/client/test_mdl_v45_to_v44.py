@@ -76,6 +76,19 @@ class ConvertTest(unittest.TestCase):
         with self.assertRaises(conv.ConversionError):
             conv.convert(bytes(source))
 
+    def test_a_name_that_does_not_fit_keeps_version_45(self):
+        source = bytearray(synthetic_v45())
+        for size, version in (63, 44), (64, 45), (90, 45):
+            source[conv.HEADER:conv.HEADER + conv.BLOCK] = (b'a' * (size - 4) + b'.mdl').ljust(conv.BLOCK, b'\0')
+            source[conv.NAME:conv.NAME + conv.NAME_SIZE] = b'a' * conv.NAME_SIZE
+            out = conv.for_169(bytes(source))
+            self.assertEqual(i32(out, 4), version, size)
+            if version == 45:
+                self.assertEqual(out[conv.NAME:conv.NAME + conv.NAME_SIZE], b'a' * 63 + b'\0')
+                self.assertEqual(out[conv.NAME + conv.NAME_SIZE:], source[conv.NAME + conv.NAME_SIZE:])
+        plain = conv.convert(synthetic_v45())
+        self.assertEqual(conv.for_169(plain), plain)
+
     def test_rejects_inconsistent_descriptions(self):
         source = bytearray(synthetic_v45())
         seq_at = i32(source, conv.COUNT_INDEX['localseq'][1])

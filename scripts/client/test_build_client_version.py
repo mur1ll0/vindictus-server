@@ -39,11 +39,15 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(class_layers.VERSIONS, {1: (), 2: ('delia',), 3: ('delia', 'miri'), 4: ('delia', 'miri')})
         self.assertEqual(class_layers.STAGE_VERSIONS, {4})
         self.assertEqual(set(recipe.DLL_RESULTS), set(class_layers.VERSIONS))
-        self.assertTrue(all(set(v) == {'client.dll', 'server.dll', 'engine.dll'} for v in recipe.DLL_RESULTS.values()))
+        self.assertTrue(all(set(v) == {'client.dll', 'server.dll', 'engine.dll', 'stdshader_dx9.dll', 'datacache.dll'} for v in recipe.DLL_RESULTS.values()))
         self.assertTrue(all(len(h) == 16 for v in recipe.DLL_RESULTS.values() for h in v.values()))
         # The stage layer adds a step to each chain of v3 (engine.dll since the hunk size, 22/12/2026).
         changed = {dll for dll, sha in recipe.DLL_RESULTS[4].items() if sha != recipe.DLL_RESULTS[3][dll]}
         self.assertEqual(changed, {'client.dll', 'server.dll', 'engine.dll'})
+        # The NA shaders and the models of version 45 come with the Miri.
+        for dll in 'stdshader_dx9.dll', 'datacache.dll':
+            shas = [recipe.DLL_RESULTS[v][dll] for v in (1, 2, 3, 4)]
+            self.assertEqual([sha == shas[0] for sha in shas], [True, True, False, False])
 
     def test_a_tree_is_raised_only_to_a_later_layer_of_the_same_classes(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -70,7 +74,8 @@ class RulesTest(unittest.TestCase):
         v3 = recipe.DLL_RESULTS[3]
         sources = {'client.dll': lab / f"client.dll.{v3['client.dll']}.pre-districts.bak",
                    'server.dll': lab / f"server.dll.{v3['server.dll']}.pre-npc.bak",
-                   'engine.dll': lab / f"engine.dll.{v3['engine.dll']}.pre-hunksize.bak"}
+                   'engine.dll': lab / f"engine.dll.{v3['engine.dll']}.pre-hunksize.bak",
+                   **{f'{name}.dll': recipe.ROOT / f'.cache/{name}-source/v169/{name}.dll' for name in ('stdshader_dx9', 'datacache')}}
         if not all(p.is_file() for p in sources.values()):
             self.skipTest('no laboratory copy with the v3 DLL backups')
         if not (recipe.ROOT / '.cache/private-assets/native').is_dir():

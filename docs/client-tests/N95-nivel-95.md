@@ -486,3 +486,14 @@ Pré-condição: conteúdos aplicados de novo na cópia depois de 2026-12-24. Po
 - [ ] Partir para uma batalha de cada episódio e entrar em Berbhe → a tela de carregamento mostra a figura do mapa, não a genérica. Sem figura no próprio NA: `3_19_ex` (raid do EP5), `3_26l_ds` e os mapas de cena com final `_ending`.
 - [ ] Dentro da batalha → o minimapa mostra o desenho do mapa e a posição do personagem confere. Sem minimapa no próprio NA: `3_22g_night` ("Impermanence") e os mapas `_ending`.
 - [ ] `3_20a`, `3_20h` e `3_26i` (vários andares) → o desenho muda ao trocar de andar.
+
+### N95-14 — Materiais de metal do NA e modelos de nome longo (CS4)
+Pré-condição: cópia de laboratório aplicada em 2026-12-24 (`stdshader_dx9.dll` `5bcce325…`, `datacache.dll` `d419197e…`), jogo aberto pelo `vindictus-launcher.exe` da cópia. Faça o passo 1 antes de qualquer outra entrada: as duas DLLs valem para o jogo inteiro.
+- [ ] 1. Entrar com uma personagem antiga e andar pela cidade → tudo igual a antes. **Pare e relate** se o cliente fechar ao abrir, ou se algo aparecer branco em linhas (*wireframe*), preto ou em xadrez roxo.
+- [ ] 2. Vestir a armadura e uma arma do Dullahan (pelo painel) e girar a personagem sob a luz → o metal reflete o ambiente e muda com o ângulo; antes era mais fosco. Mandar uma captura.
+- [ ] 3. Miri: transformar em Dragon Knight → a armadura aparece direto no aspecto final, com brilho de metal. A Draker também.
+- [ ] 4. Aes Sidhe e Arcana (o cavaleiro da morte que a acompanha) → as partes de metal com brilho, sem parte branca ou preta.
+- [ ] 5. Distorted Truth (`3_26l`) → a armadura dos goblins e as peças de metal do cenário com brilho.
+- [ ] 6. Batalhas de Donegal com o Deathfreeze → os monstros andam e atacam (animações com nome longo). **Relate** se um ficar parado de braços abertos.
+- [ ] 7. A mesma sala com vários jogadores ou monstros de metal → anotar se o jogo ficou mais lento que antes.
+**Para voltar atrás:** pedir ao Claude; as DLLs saem com `patch_native.undo` e os materiais anteriores estão guardados.

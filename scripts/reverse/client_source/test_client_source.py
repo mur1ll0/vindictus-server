@@ -120,14 +120,15 @@ class ReferenceTest(unittest.TestCase):
             self.assertEqual(built.read_bytes(), path.read_bytes(), dll)
 
 
-def build(source, out):
-    """32-bit program of a test source."""
+def build(source, out, x64=False):
+    """Program of a test source, 32-bit unless asked."""
+    machine = "x64" if x64 else "x86"
     tools = msvc().parents[1]
     version = sorted(p.name for p in (KITS / "Include").iterdir() if (p / "ucrt").exists())[-1]
     include = [tools / "include", *(KITS / "Include" / version / k for k in ("ucrt", "um", "shared"))]
-    library = [tools / "lib" / "x86", *(KITS / "Lib" / version / k / "x86" for k in ("ucrt", "um"))]
-    program = out / f"{source.stem}.exe"
-    run = subprocess.run([str(msvc() / "x86" / "cl.exe"), "/nologo", "/O2", "/EHsc", "/std:c++20", *(f"/I{i}" for i in include), f"/Fo{out}\\",
+    library = [tools / "lib" / machine, *(KITS / "Lib" / version / k / machine for k in ("ucrt", "um"))]
+    program = out / f"{source.stem}_{machine}.exe"
+    run = subprocess.run([str(msvc() / machine / "cl.exe"), "/nologo", "/O2", "/EHsc", "/std:c++20", *(f"/I{i}" for i in include), f"/Fo{out}\\",
                           f"/Fe{program}", str(source), "/link", *(f"/LIBPATH:{p}" for p in library)],
                          capture_output=True, text=True, errors="replace")
     if run.returncode:
@@ -224,6 +225,62 @@ class ReleaseTest(unittest.TestCase):
                 run = subprocess.run([str(program), str(dll), f"{LAB.parent};{LAB.parents[1]}"], capture_output=True, text=True, timeout=60)
                 self.assertEqual(run.returncode, 0, name + run.stdout + run.stderr)
                 self.assertRegex(run.stdout, r"\b\d{3,} (network classes|checks), 0 wrong")
+
+
+NA_BIN = DLLS["na"].parent
+
+
+@unittest.skipUnless(MODULE in ("stdshader_dx9", "datacache") and SOURCE.exists() and all(p.exists() for p in DLLS.values()), "needs both DLLs and the generated 1.69 source")
+class SameAsTheNaTest(unittest.TestCase):
+    """What the NA DLL does (x64) and what the 1.69 does with our C++ (x86): one program, built for each, one output."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory(prefix="native-same-", ignore_cleanup_errors=True)
+        cls.addClassCleanup(cls.tmp.cleanup)
+        cls.programs = {}
+        source = ROOT / f"{MODULE}-native" / "tests" / {"stdshader_dx9": "calls.cpp", "datacache": "paths.cpp"}[MODULE]
+        ours, _ = native.apply(DLLS["v169"].read_bytes(), sorted((ROOT / f"{MODULE}-native" / "src").glob("*.cpp")))
+        for side, folder, data in ("na", NA_BIN, DLLS["na"].read_bytes()), ("ours", DLLS["v169"].parent, ours), ("original", DLLS["v169"].parent, DLLS["v169"].read_bytes()):
+            out = Path(cls.tmp.name) / side
+            out.mkdir()
+            for name in "tier0.dll", "vstdlib.dll":
+                (out / name).write_bytes((folder / name).read_bytes())
+            (out / DLLS["v169"].name).write_bytes(data)
+            cls.programs[side] = build(source, out, side == "na"), out / DLLS["v169"].name
+
+    def output(self, side, *arguments):
+        program, dll = self.programs[side]
+        run = subprocess.run([str(program), str(dll), *arguments], capture_output=True, text=True, timeout=100)
+        self.assertEqual(run.returncode, 0, side + run.stdout[-400:])
+        return run.stdout.splitlines()
+
+    @unittest.skipUnless(MODULE == "stdshader_dx9", "shaders")
+    def test_the_pbs_shaders_make_the_same_calls(self):
+        for name in "Heroes_PBS", "Heroes_PBS_DX9", "Heroes_PBS_Texture_Transition", "Heroes_PBS_Texture_Transition_DX9":
+            with self.subTest(name):
+                na, ours = self.output("na", name, "3000"), self.output("ours", name, "3000")
+                self.assertEqual(next(((i, a, b) for i, (a, b) in enumerate(zip(na, ours)) if a != b), None), None)
+                self.assertEqual(len(na), len(ours))
+                if name.endswith("DX9"):  # The cases reach the draw, the height fog and the transition.
+                    for what in "pixel index", "height range", "load cube", "alpha test", *(["pixel c23"] if "Transition" in name else []):
+                        self.assertGreater(sum(what in line for line in ours), 200, what)
+
+    @unittest.skipUnless(MODULE == "datacache", "models")
+    def test_companion_files_of_long_names(self):
+        na, ours = self.output("na", "20000"), self.output("ours", "20000")
+        self.assertEqual(ours, na)
+        self.assertGreater(sum(line.startswith("45") and len(line) > 90 for line in ours), 5000)
+        self.assertEqual(self.output("original", "20000", "44"), self.output("ours", "20000", "44"))
+        self.assertNotEqual(self.output("original", "20000"), na)
+
+    @unittest.skipUnless(MODULE == "datacache", "models")
+    def test_vertex_files_of_version_5(self):
+        program = build(ROOT / "datacache-native/tests/vertices.cpp", Path(self.tmp.name))
+        ran = {side: subprocess.run([str(program), str(self.programs[side][1]), "500"], capture_output=True, text=True, timeout=60) for side in ("ours", "original")}
+        self.assertRegex(ran["ours"].stdout, r"^\d{4,} comparisons, 0 wrong")
+        self.assertEqual(ran["ours"].returncode, 0)
+        self.assertRegex(ran["original"].stdout, r"comparisons, 500 wrong")  # Refused: only the version 5 ones.
 
 
 if __name__ == "__main__":

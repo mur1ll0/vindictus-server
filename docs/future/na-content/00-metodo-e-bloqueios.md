@@ -63,10 +63,11 @@ Recomendação: **A primeiro, B por mecânica**, com checkpoint de cliente entre
 | Tipo | NA | 1.69 | Ação |
 |---|---|---|---|
 | `.bsp` | VBSP 20, lumps 7/9/27 versão 2, 8/10/56 versão 1, *game lump* `sprp` versão 7 ou 8 (entradas de 64 ou 72 bytes por objeto estático) | igual nos lumps; `sprp` versão 5 ou 6 (entradas de 60 bytes) | **converter o `sprp`**: o motor 1.69 lê 60 bytes por entrada em qualquer versão e fecha o jogo num modelo nulo (BB-1, 21/12/2026); o preparador grava o lump no formato do 1.69 (`stage_na_content.static_props_as_169`, bytes a mais no fim de cada entrada, validado em `3_15` e `3_19`) |
-| `.mdl` | v44 e v45 (589 de 2.340 modelos de monstro são v45) | só v44 | `scripts/client/mdl_v45_to_v44.py` |
+| `.mdl` | v44 e v45 (589 de 2.340 modelos de monstro são v45) | v44; v45 pela nossa `datacache.dll` | `mdl_v45_to_v44.for_169`: converte quando o nome cabe em 63 caracteres; senão fica v45 |
+| `.vvd` | v4 e v5 (267 arquivos, sobretudo cenário novo) | v4; v5 pela nossa `datacache.dll` | copiar |
 | `.vvd` / `.vtx` / `.phy` | v4 / v7 / 16 | iguais | copiar |
 | `.vtf` | 7.2 | 7.2 | copiar |
-| `.vmt` | shader `heroes_pbs` em 2.747 materiais (não existe no 1.69) | `heroes_armor`, `vertexlitgeneric`… | trocar por `Heroes_Armor`, como na Miri; o shader em si pode ser implementado na `stdshader_dx9.dll` (`docs/client-source.md`) |
+| `.vmt` | shader `heroes_pbs` em 2.747 materiais | o mesmo, pela nossa `stdshader_dx9.dll` (`docs/client-source.md`) | copiar com o `$pbrmap`; a transição vira o `Heroes_PBS` em que termina (`stage_na_class.pbs_material`) |
 | `.efx`, scripts `.txt` | texto | texto | copiar; scripts compartilhados por mescla (`scripts/client/kv_merge.py`) |
 | som | `.wav` | `.wav`, `.mp3` | copiar; entradas em `game_sounds_heroes_monster.txt` por mescla |
 | grafo `.ain` | o NA não tem nenhum | o 1.69 só tem 40, de mapas antigos e cidades | não é necessário |

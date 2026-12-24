@@ -135,7 +135,7 @@ Cada mudança de conteúdo da classe passa pelo mesmo ciclo. Os três primeiros 
 | Trilha da arma presa a `Spine2` no `jump_town` (arma nas costas) | `mdl_anim.pin_bone`; `stage_na_class.town_motion`; Delia por `ORIGINAL_FIXES` (M7e) |
 | `jump_town` da Fiona levado para outro esqueleto (Miri e Delia) | `mdl_anim.retarget` (M7f) |
 | Pasta de material trocada no lugar (`cdmaterials`, mesmo tamanho) e VMT de asa com `$nocull 1` | `stage_na_class.with_material_dir`, `knight_wing_vmt` (M8l) |
-| Materiais `Heroes_PBS*` (sem *shader* no 1.69) → `Heroes_Armor` com a textura final do `$transition_map` | `stage_na_class.pbs_as_armor` (M7p) |
+| Materiais `Heroes_PBS*`: desde 24/12/2026 vão com o shader do NA, escrito na `stdshader_dx9.dll` do 1.69 (CS4); a transição do Dragon Knight fica no aspecto final | `stdshader_dx9-native/`, `stage_na_class.pbs_material` (M7p usava `Heroes_Armor`) |
 | Assets nativos do NA sem o nome da classe (`heroes_metalchain_05`) e ícones dos itens importados | `stage_na_class.NATIVE_ASSETS`, `imported_icons` (M7f, M7p) |
 | Mesclagem KeyValues: só os nós do NA que citam a classe e faltam no 1.69; em conflito, fica o 1.69 | `scripts/client/kv_merge.py`; aplicador `class_merges`/`merge_packs` (M1c) |
 | Mesclagens nas tabelas lidas com `ExtremeMode` (`action_table_player_ex.txt`) | `stage_na_class.EXTREME_MERGES` (M7k) |
@@ -349,7 +349,7 @@ A ordem e os comandos estão na skill `new-class-port`. O que a Miri provou e va
 5. **Tabelas por classe no binário** (palavras-chave, lista de armas, `characterImageLabel` no GFx) precisam crescer. Procure cortes em `cmp X, 0xb`/`0xa`, além dos de 10 classes.
 6. **Arma**: subtipos `10100 + n` no script da entidade do 1.69 (*slot* 0 da lista de armas); rastros × largura ≤ 12.
 7. **Mecânica nativa do NA** (código, não *script*) vira grupo de patch: prefira campos de rede existentes e o servidor como autoridade única do estado que outros jogadores veem.
-8. **Dependências completas**: irmãos de `.mdl`, materiais de `.efx`, roupas por `CostumeType`, `onepiece`, ícones. Materiais PBS do NA viram `Heroes_Armor`.
+8. **Dependências completas**: irmãos de `.mdl`, materiais de `.efx`, roupas por `CostumeType`, `onepiece`, ícones. Materiais PBS do NA usam o shader da nossa `stdshader_dx9.dll` (CS4).
 9. **Modelo vestido que participa da câmera** precisa dos ossos de câmera (`Anim_Attachment_CAM`).
 10. **Estado do jogo pelos predicados do `GameStateManager001`**, nunca pelo nome do nível; a seleção de personagens também cria a classe.
 11. ***Stubs***: nada de *strings* no meio do código; reaplicar sempre a partir dos *backups* e conferir que a cópia corresponde ao código (`docs/client-dll-patches.md`).

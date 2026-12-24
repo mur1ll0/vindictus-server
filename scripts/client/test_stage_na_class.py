@@ -221,20 +221,28 @@ class StageTest(unittest.TestCase):
         self.assertEqual(stage.dependencies('effects/player/miri/sp3.efx', efx),
                          ['materials/effects/fire_ani_03.vmt', 'models/effects/x.mdl'])
 
-    def test_pbs_materials_become_heroes_armor(self):
+    def test_pbs_materials_keep_their_shader(self):
         vmt = (b'"Heroes_PBS_Texture_Transition"\r\n{\r\n\t"$basetexture" "m\\black"\r\n\t"$bumpmap" "m\\normal"\r\n'
-               b'\t"$alphatest" 1\r\n\t"$metallic" 0\r\n\t"$transition_map" "m\\knight"\r\n}\r\n'
+               b'\t"$alphatest" 1\r\n\t"$metallic" 0\r\n\t"$smoothness" 0.4\r\n\t"$transition_metallic" 0.8\r\n'
+               b'\t"$transition_map" "m\\knight"\r\n\t"$transitionpbrmap" "m\\knight_pbr"\r\n}\r\n'
                b'// "Heroes_Armor"\r\n// {\r\n//\t"$basetexture" "m\\old"\r\n// }\r\n')
-        out = stage.pbs_as_armor('materials/m/knight.vmt', vmt).decode()
-        self.assertTrue(out.startswith('"Heroes_Armor"'))
+        out = stage.pbs_material('materials/m/knight.vmt', vmt).decode()
+        self.assertTrue(out.startswith('"Heroes_PBS"\r\n'))  # the look a transition ends in
         self.assertIn('"$basetexture" "m\\knight"', out)
         self.assertIn('"$bumpmap" "m\\normal"', out)
         self.assertIn('"$alphatest" "1"', out)
-        self.assertNotIn('metallic', out)
+        self.assertIn('"$metallic" "0.8"', out)
+        self.assertIn('"$smoothness" "0"', out)
+        self.assertIn('"$pbrmap" "m\\knight_pbr"', out)
+        self.assertNotIn('ransition', out)
         self.assertNotIn('old', out)
-        plain = b'"Heroes_Armor"\r\n{\r\n}\r\n'
-        self.assertEqual(stage.pbs_as_armor('materials/m/a.vmt', plain), plain)
-        self.assertEqual(stage.pbs_as_armor('models/m/a.mdl', vmt), vmt)
+        self.assertEqual(sorted(stage.dependencies('materials/m/knight.vmt', out.encode())),
+                         ['materials/m/knight.vtf', 'materials/m/knight_pbr.vtf', 'materials/m/normal.vtf'])
+        plain = b'"Heroes_PBS"\r\n{\r\n\t"$pbrmap"\t"m\\a_pbr"\r\n\t"$metallic" 1\r\n}\r\n'
+        self.assertEqual(stage.pbs_material('materials/m/a.vmt', plain), plain)
+        self.assertEqual(stage.pbs_material('materials/m/a.vmt', plain, lambda p: p != 'materials/m/a_pbr.vtf'),
+                         b'"Heroes_PBS"\r\n{\r\n\t"$metallic" 1\r\n}\r\n')
+        self.assertEqual(stage.pbs_material('models/m/a.mdl', vmt), vmt)
 
     def test_the_dragon_knight_look_keeps_the_held_weapon(self):
         csf = (b'"costume"\r\n{\r\n\t"upper_body"\r\n\t{\r\n\t\t"sn"\t\t"500152"\r\n\t}\r\n'

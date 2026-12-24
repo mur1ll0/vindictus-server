@@ -72,11 +72,13 @@ PRESERVE_GLOBS = ('SAVE/*', 'cfg/config.cfg', 'cfg/config_env.cfg', 'cfg/config_
                   'cfg/config_*_ex.cfg')
 
 # SHA-256 (first 16 hex digits) of each DLL after its chain, per version (docs/client-dll-patches.md).
+_ORIGINAL = {'stdshader_dx9.dll': 'd3c49a2e315f7be2', 'datacache.dll': 'ccbc68af256431ce'}
+_NATIVE = {'stdshader_dx9.dll': '5bcce325d01c4d45', 'datacache.dll': 'd419197e4c4db540'}  # patch_native.py, with the Miri
 DLL_RESULTS = {
-    1: {'client.dll': '57ea793688bcf97f', 'server.dll': 'd7727e182f6cdec1', 'engine.dll': '60c3f4aaf3da6b0a'},
-    2: {'client.dll': 'bb6852295cff9642', 'server.dll': '651527214e9356a1', 'engine.dll': 'c4e97a77bd8b2c28'},
-    3: {'client.dll': '59b60e7a1fd5cc74', 'server.dll': 'c5b976ab8efa490b', 'engine.dll': 'df6c70d2d66f52ed'},
-    4: {'client.dll': 'a1dbc46b66fbce46', 'server.dll': '106ea83d8a8ec002', 'engine.dll': '3c230b3151905e4f'},
+    1: {'client.dll': '57ea793688bcf97f', 'server.dll': 'd7727e182f6cdec1', 'engine.dll': '60c3f4aaf3da6b0a', **_ORIGINAL},
+    2: {'client.dll': 'bb6852295cff9642', 'server.dll': '651527214e9356a1', 'engine.dll': 'c4e97a77bd8b2c28', **_ORIGINAL},
+    3: {'client.dll': '59b60e7a1fd5cc74', 'server.dll': 'c5b976ab8efa490b', 'engine.dll': 'df6c70d2d66f52ed', **_NATIVE},
+    4: {'client.dll': 'a1dbc46b66fbce46', 'server.dll': '106ea83d8a8ec002', 'engine.dll': '3c230b3151905e4f', **_NATIVE},
 }
 # Stage results of before a step was added at the end of a chain, or of before patch_npc_entities.py got another
 # entity (it patches again from its own backup): only the missing step runs over them.
@@ -172,7 +174,7 @@ def patch_dlls(out: Path, version: int, classes: tuple[str, ...]) -> dict:
     import patch_engine_class_flags
     import patch_engine_iocp_sign
     import patch_shop_list_limit
-    steps = {'client.dll': [], 'server.dll': [], 'engine.dll': []}
+    steps = {'client.dll': [], 'server.dll': [], 'engine.dll': [], 'stdshader_dx9.dll': [], 'datacache.dll': []}
 
     def step(dll: str, name: str, result: dict) -> None:
         steps[dll].append({'script': name, **{k: v for k, v in result.items()
@@ -190,6 +192,8 @@ def patch_dlls(out: Path, version: int, classes: tuple[str, ...]) -> dict:
     if classes:
         step('engine.dll', 'patch_engine_class_flags.py', patch_engine_class_flags.patch(out, True, classes))
     step('engine.dll', 'patch_engine_iocp_sign.py', patch_engine_iocp_sign.patch(out, True))
+    for dll, name, result in shared_native_steps(out, classes):
+        step(dll, name, result)
     if version in class_layers.STAGE_VERSIONS:
         for dll, name, result in stage_dll_steps(out):
             step(dll, name, result)
@@ -197,13 +201,26 @@ def patch_dlls(out: Path, version: int, classes: tuple[str, ...]) -> dict:
     return steps
 
 
+def shared_native_steps(out: Path, classes: tuple[str, ...]) -> list[tuple[str, str, dict]]:
+    """Our C++ on stdshader_dx9.dll and datacache.dll, for the NA materials and models that come with the Miri (v3 on);
+    a tree without her has the originals."""
+    import patch_native
+    try:
+        if 'miri' not in classes:
+            patch_native.undo(out, dlls=patch_native.SHARED_DLLS)
+            return []
+        return [(dll, 'patch_native.py', patch_native.patch(out, dll, True)) for dll in patch_native.SHARED_DLLS]
+    except patch_native.NativePatchError as error:
+        raise PreparationError(str(error)) from error
+
+
 def stage_dll_steps(out: Path) -> list[tuple[str, str, dict]]:
     """The DLL steps of a stage layer (v4): the patches (stage_dll_patches) and, over them, our C++ (patch_native.py)."""
     import patch_native
     try:
-        patch_native.undo(out)  # a tree that has it already: the patches run on the DLLs they know
+        patch_native.undo(out, dlls=patch_native.STAGE_DLLS)  # a tree that has it already: the patches run on the DLLs they know
         steps = stage_dll_patches(out)
-        return steps + [(dll, 'patch_native.py', patch_native.patch(out, dll, True)) for dll in patch_native.DLLS]
+        return steps + [(dll, 'patch_native.py', patch_native.patch(out, dll, True)) for dll in patch_native.STAGE_DLLS]
     except patch_native.NativePatchError as error:
         raise PreparationError(str(error)) from error
 
@@ -277,6 +294,9 @@ def refresh_dlls(out: Path, version: int) -> dict:
     if classes and any(not any(dll_sha(out, dll).startswith(known[dll]) for known in accepted)
                        for dll in ('client.dll', 'server.dll')):
         steps = rebuild_class_chains(out, classes)
+    for dll, name, result in shared_native_steps(out, classes):
+        steps.setdefault(dll, []).append({'script': name, **{k: v for k, v in result.items()
+                                                            if k in ('before_sha256', 'after_sha256', 'already_patched')}})
     if version in class_layers.STAGE_VERSIONS:
         for dll, name, result in stage_dll_steps(out):
             steps.setdefault(dll, []).append({'script': name, **{k: v for k, v in result.items()

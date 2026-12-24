@@ -322,7 +322,7 @@ def split_replacements(plain: bytes, replacements: list[tuple[str, Path, str]], 
 
 
 CLASS_MANIFEST = 'class-assets.json'
-CLASS_PREFIXES = ('models/', 'materials/', 'effects/', 'expressions/', 'csf/', 'scaleform/', 'sound/', 'scripts/')
+CLASS_PREFIXES = ('models/', 'materials/', 'effects/', 'expressions/', 'csf/', 'scaleform/', 'sound/', 'scripts/', 'shaders/fxc/')
 # Plain bytes per new pack part: few parts per folder (the 1.69 has at most 14) and packs the size of
 # the largest 1.69 ones (docs/future/miri-class-port.md 2.5).
 CLASS_PART_LIMIT = 192 * 2**20

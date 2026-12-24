@@ -386,14 +386,15 @@ def town_motion(path: str, data: bytes, donor: bytes | None = None) -> bytes:
 # Effects name their materials, models and sub-effects; without following them the Miri's skill effects
 # drew nothing (Blazing Spine's blue fire, effects/fire_ani_03; Slice and Dice, effects/dark_02; C4 MI20).
 EFX_REFERENCE = re.compile(rb'"(material|matname|sprite|model|effect|efx|sub_effect)"\s+"([^"]+)"', re.I)
-# NA physically based materials (a shader the 1.69 lacks) drew as a white wireframe (the Dragon Knight
-# armour, C4 MI20; the later Draker weapons): they become Heroes_Armor with the texture the player sees,
-# the parameters the 1.69 shader knows, and nothing of the PBS set.
+# NA physically based materials, a shader the 1.69 lacks: they drew as a white wireframe (the Dragon Knight armour,
+# C4 MI20; the later Draker weapons) and went as Heroes_Armor until stdshader_dx9-native/ brought the two shaders
+# (24/12/2026). Now Heroes_PBS goes as it is, with the compiled programs of the NA beside it. A transition starts with
+# the base texture and an animation event brings the second one; the class layer without our client.dll (v3) has nobody
+# to play it, so the material shows the second one, the look the operator approved (M7p).
 PBS_SHADERS = ('heroes_pbs', 'heroes_pbs_texture_transition')
-ARMOR_PARAMS = ('$bumpmap', '$envmap', '$envmapcontrast', '$envmaptint', '$normalmapalphaenvmapmask', '$nocull',
-                '$nodecal', '$alphatest', '$translucent', '$halflambert', '$rimlight_enable', '$rimlight_exp',
-                '$rimlight_boost', '$selfillum', '$selfillummask', '$phong_enable', '$phongexponent', '$phongboost',
-                '$surfaceprop')
+PBS_PROGRAMS = tuple(f'shaders/fxc/{name}.vcs' for name in ('heroes_pbs_ps30', 'heroes_pbs_vs30', 'pbs_tex_transition_ps30'))
+PBS_AFTER_TRANSITION = {'$transition_map': '$basetexture', '$transitionpbrmap': '$pbrmap', '$transition_metallic': '$metallic',
+                        '$transition_smoothness': '$smoothness', '$transition_dielectric': '$dielectric'}
 VMT_PARAM = re.compile(r'^\s*"(\$[A-Za-z0-9_]+)"\s+("[^"]*"|\S+)', re.M)
 
 
@@ -424,25 +425,38 @@ def inflated_armor(path: str, data: bytes, offset: float = ARMOR_INFLATE) -> byt
         struct.pack_into('<3f', out, at + 16, x + nx * offset, y + ny * offset, z + nz * offset)
     return bytes(out)
 
-def pbs_as_armor(path: str, data: bytes) -> bytes:
-    """A material of a PBS shader as Heroes_Armor; any other data unchanged."""
-    if not path.endswith('.vmt'):
+PBS_MAP = re.compile(rb'^[ \t]*"\$pbrmap"[ \t]+"([^"]+)"[^\n]*\n', re.I | re.M)
+
+
+def texture_path(name: str) -> str:
+    """A texture named with doubled slashes (`models//npc/cichol/...`) or with its extension
+    (`sprites/town_icon/berbe_bell.vtf`) is the same file to the engine."""
+    return 'materials/' + re.sub(r'/+', '/', name.replace('\\', '/').lower()).strip('/').removesuffix('.vtf') + '.vtf'
+
+
+def pbs_shader(path: str, data: bytes) -> str | None:
+    """The PBS shader of a material, in lower case."""
+    head = re.match(rb'\s*"?([A-Za-z0-9_]+)"?', data) if path.endswith('.vmt') else None
+    name = head.group(1).decode('ascii').lower() if head else ''
+    return name if name in PBS_SHADERS else None
+
+
+def pbs_material(path: str, data: bytes, known=lambda p: True) -> bytes:
+    """A PBS transition as the Heroes_PBS it ends in, and a PBS material without a map the NA itself does not have (some
+    costumes): the shader then takes the numbers, not the engine's error texture. Any other data unchanged."""
+    shader = pbs_shader(path, data)
+    if shader is None:
         return data
+    if shader == PBS_SHADERS[0]:
+        return PBS_MAP.sub(lambda m: m.group(0) if known(texture_path(m.group(1).decode('latin-1'))) else b'', data)
     text = data.decode('latin-1')
-    head = re.match(r'\s*"?([A-Za-z0-9_]+)"?', text)
-    if not head or head.group(1).lower() not in PBS_SHADERS:
-        return data
     live = '\n'.join(line for line in text.splitlines() if not line.lstrip().startswith('//'))
     params = {k.lower(): v for k, v in VMT_PARAM.findall(live)}
-    base = params.get('$transition_map') or params.get('$basetexture')
-    lines = ['"Heroes_Armor"', '{']
-    if base:
-        lines.append(f'\t"$basetexture" {base if base.startswith(chr(34)) else chr(34) + base + chr(34)}')
-    for key in ARMOR_PARAMS:
-        if key in params:
-            value = params[key]
-            lines.append(f'\t"{key}" {value if value.startswith(chr(34)) else chr(34) + value + chr(34)}')
-    lines.append('}')
+    if '$transition_map' not in params:
+        raise StageError(f'{path} has no second texture.')
+    after = {to: params.get(key, '0') for key, to in PBS_AFTER_TRANSITION.items() if key in params or not key.endswith('map')}
+    params = {k: v for k, v in params.items() if '$transition' not in k and k not in PBS_AFTER_TRANSITION.values()} | after
+    lines = ['"Heroes_PBS"', '{', *(f'\t"{k}" {v if v.startswith(chr(34)) else chr(34) + v + chr(34)}' for k, v in params.items()), '}']
     return ('\r\n'.join(lines) + '\r\n').encode('latin-1')
 
 
@@ -827,10 +841,7 @@ def dependencies(path: str, data: bytes, known=lambda p: False) -> list[str]:
         return wanted
     if path.endswith('.vmt'):
         text = data.decode('latin-1')
-        # a texture named with doubled slashes (`models//npc/cichol/...`) or with its extension
-        # (`sprites/town_icon/berbe_bell.vtf`) is the same file to the engine
-        wanted = ['materials/' + re.sub(r'/+', '/', name.replace('\\', '/').lower()).strip('/').removesuffix('.vtf') + '.vtf'
-                  for _, name in TEXTURE_PARAMS.findall(text) if name]
+        wanted = [texture_path(name) for _, name in TEXTURE_PARAMS.findall(text) if name]
         return wanted + [name.replace('\\', '/').lower() for name in INCLUDE_VMT.findall(text)]
     return []
 
@@ -846,7 +857,8 @@ def stage(class_name: str, weapon: str, na_root: Path, lab_root: Path, out: Path
     names = (class_name, weapon)
     queue = sorted({p for p in na if selected(p, names) and p not in lab}
                    | {p for p in NATIVE_ASSETS.get(weapon, ()) if p in na and p not in lab}
-                   | {p for p in imported_icons(class_name, na) if p not in lab})
+                   | {p for p in imported_icons(class_name, na) if p not in lab}
+                   | {p for p in PBS_PROGRAMS if p in na and p not in lab})
     costume_models = imported_costumes(class_name, na[COSTUME_SCRIPT].read_bytes()) if COSTUME_SCRIPT in na else set()
     if COSTUME_SCRIPT in lab_files and any(p.startswith(f'models/player/_anim/female/{class_name}/') for p in na):
         inherited = inherited_costumes(lab_files[COSTUME_SCRIPT].read_bytes())
@@ -867,11 +879,10 @@ def stage(class_name: str, weapon: str, na_root: Path, lab_root: Path, out: Path
         source = na[rel].read_bytes()
         data = source
         converted = mdl_v45_to_v44.is_v45(source)
-        if converted:
-            data = mdl_v45_to_v44.convert(source)
+        data = mdl_v45_to_v44.for_169(source)
         data = without_missing_includes(rel, data, lambda p: p in lab or (p in na and selected(p, names)))
         data = town_motion(rel, data, donor)
-        data = pbs_as_armor(rel, data)
+        data = pbs_material(rel, data, lambda p: p in lab or p in na)
         data = inflated_armor(rel, data)
         data = with_sp_reduce(rel, data, sp_checks)
         data = without_sprint_stop(rel, data)

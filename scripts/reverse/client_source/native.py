@@ -173,7 +173,7 @@ class Builder:
         """The declared convention must pop what the function it stands for pops, or the stack breaks at the first call."""
         m = NAME.match(name)
         size = re.search(r"@(\d+)$", name)
-        if not m or not re.match(r"[_@](replace|original|slot|client|server|engine)_", name):  # A name of the generated source has no convention.
+        if not m or not re.match(r"[_@](replace|original|slot|client|server|engine|stdshader|datacache|studiorender)_", name):  # A name of the generated source has no convention.
             return
         declared = 0 if not size else int(size[1]) if name[0] == "_" else max(int(size[1]) - 8, 0)
         rva = int(m[2], 16) - BASE
