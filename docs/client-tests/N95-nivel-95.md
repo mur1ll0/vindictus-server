@@ -419,6 +419,7 @@ Pré-condição: a comum; a batalha **comum** de mesmo nome já vencida pelo per
 - [ ] 5. Se no passo 3 o dano já for o normal do personagem, **pare e relate**: o modo não chegou a ligar.
 **Regras (depois do checkpoint):**
 - [ ] Vencer sem cair e com poucos golpes levados → medalha e selo no aviso; a lista mostra a medalha; relogar → continua lá.
+- [ ] Título do modo com ataque, ataque mágico, equilíbrio ou crítico (pelo painel, por exemplo o 420710: +6 de ataque e de ataque mágico) → a janela do personagem mostra o aumento; relogar → continua.
 - [ ] Entrar de novo na mesma batalha no mesmo dia, sem passe → recusa. Com passe → entra e o passe é gasto. Sair no meio → a jogada não volta.
 - [ ] Batalha cuja versão comum nunca foi vencida → recusa com o texto próprio.
 - [ ] Usar poção → recupera vida, e a marca "sem poção" não aparece na lista.
