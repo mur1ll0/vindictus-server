@@ -4846,3 +4846,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: N95-12d e N95-12e novos em `docs/client-tests/N95-nivel-95.md`; nada jogado.
 - Commits: `735696e`, `7346c87`, `b3344a9` e o deste registro.
 - Pendente / próxima ação: operador joga o N95-12c passos 1 a 5 pelo launcher da cópia; depois N95-12a a N95-12e e N95-13. Fator de dano segue provisório.
+
+## 2026-12-24 — Rascunho da versão 8 com o Ein Lacher inteiro
+- Feito: rascunho gerado de novo (trabalho 14: 367 arquivos novos ou alterados, 11 removidos), não publicado.
+- Verificação: as três DLLs do rascunho batem com `DLL_RESULTS[4]`; comparado com a cópia de laboratório, 3.875 arquivos iguais e 21 diferenças, todas da cidade de Berbhe (fora do rascunho de propósito) mais a `client.dll` da cópia. `server` e `game` saudáveis, sem reinício.
+- Cliente: não necessário.
+- Commits: o deste registro.
+- Pendente / próxima ação: a de MIGRATION.md (operador joga o N95-12c passos 1 a 5; decidir Berbhe na versão distribuída).
