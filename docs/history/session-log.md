@@ -4888,3 +4888,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: N95-16 em `docs/client-tests/N95-nivel-95.md` (checkpoint, antes das demais entradas); N95-15 passo 1 marcado pelo relato do operador.
 - Commits: ver o commit "fix(native): the conditions the NA adds get numbers past the set of the 1.69".
 - Pendente / próxima ação: com o jogo fechado, `py -3.13 scripts/client/patch_native.py --client-copy .cache/play-client --apply`; operador joga o N95-16; o rascunho da versão 8 do cliente ainda tem DLLs com defeito e precisa ser gerado de novo antes de publicar.
+
+## 2026-12-24 — N95-16: DLLs das condições aplicadas na cópia de laboratório
+- Feito: com o jogo fechado pelo operador, `patch_native.py --client-copy .cache/play-client --apply`: `client.dll` `71cd3568…` → `557a33b0b93b8c8d`, `server.dll` `0715aa0e…` → `3eac8d853e9c5c1b`; `stdshader_dx9.dll` e `datacache.dll` sem mudança.
+- Verificação: ReleaseTest do cliente e do servidor, agora com a etapa da cópia de laboratório, OK (`.cache/verification/cond-fix/release-*-lab.log`, `apply.json`). Não jogado.
+- Cliente: N95-16 em `docs/client-tests/N95-nivel-95.md`.
+- Commits: ver o commit "docs(n95): the DLLs of the conditions are in the laboratory copy".
+- Pendente / próxima ação: operador joga o N95-16 e segue a ordem do roteiro; o rascunho da versão 8 do cliente ainda tem DLLs com defeito e precisa ser gerado de novo antes de publicar.
