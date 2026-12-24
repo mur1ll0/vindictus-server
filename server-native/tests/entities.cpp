@@ -370,6 +370,7 @@ static void journey() {
 #include "goblin_bomber.h"
 #include "collision_box.h"
 #include "equal_quest.h"
+#include "miri_dragon_trace.h"
 
 int main(int argc, char** argv) {
     if (argc != 3) return 2;
@@ -458,6 +459,8 @@ int main(int argc, char** argv) {
     infected_ones();
     cretas();
     equalized_mode();
+    std::fflush(stdout);
+    miri_dragon_trace();
     std::fflush(stdout);
     random_enemy();  // Last: the tests before it count on the order of the random numbers
     std::printf("%d checks, %d wrong\n", count, wrong);

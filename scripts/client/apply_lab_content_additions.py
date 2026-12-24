@@ -32,6 +32,7 @@ import kv_merge  # noqa: E402
 import na_text  # noqa: E402
 import bsp_entities  # noqa: E402
 import gfx_patch  # noqa: E402
+import key_list  # noqa: E402
 import mdl_anim  # noqa: E402
 import lab_tests  # noqa: E402
 
@@ -672,7 +673,8 @@ DELIA_FIXES = {'models/player/_anim/female/delia/pc_delia_town_motion.mdl':
 MIRI_FIXES = {UI_ELEMENTS: lambda data, read: ui_elements_with_classes(data),
               SELECT_DIALOG: lambda data, read: select_dialog_with_classes(data),
               GRID_DIALOG: lambda data, read: grid_dialog_with_classes(data),
-              CREATION_SCENE: lambda data, read: creation_scene_with_classes(data)}
+              CREATION_SCENE: lambda data, read: creation_scene_with_classes(data),
+              key_list.PATH: lambda data, read: key_list.with_class_rows(data)}
 ORIGINAL_FIXES = {**DELIA_FIXES, **MIRI_FIXES}
 STORY_LIST = 'scaleform/storylinelist.gfx'
 # 1.69 files the NA stage content needs changed (stage layer, class_layers.STAGE_VERSIONS, and the lab copy

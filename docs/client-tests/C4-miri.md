@@ -588,3 +588,28 @@ Pré-condições: `server.dll` da cópia com o patch novo (`ac80b5eb…`, gravad
 - [ ] Deixar uma armadura quebrar (aviso de armadura quebrada) e transformar → traje completo; ao acabar, só a peça quebrada aparece rasgada.
 - [ ] Transformada, tomar golpes até quebrar uma armadura → o traje pode piscar um instante e continua completo.
 Relato: horário de cada transformação e captura se faltar alguma parte.
+
+### MI47 — Spineslash: marcas do dragão e stamina de volta no Parrying Attack (relato de 24/12)
+Causa (relato de 24/12/2026: "a stamina gasta muito rápido" com a Battle Respiration no máximo): a Battle Respiration está valendo; faltava a Spineslash (`skill_miri_dragon_mark`), que no NA devolve stamina quando a Miri defende um golpe. Estava aprendida e não fazia nada (passo M8p).
+Pré-condições: jogo fechado durante a aplicação; `server.dll` da cópia religada com `server-native/src/miri_dragon_trace.cpp`; pelo launcher, a versão do cliente que a traz; `MiriLab` com a Spineslash (rank 1) e Flamebreath com carga.
+- [ ] Numa fase, acertar um monstro com um golpe Fiery (Fiery Chainswing) → um efeito na Miri e o ícone da marca do dragão nos estados, nível 1.
+- [ ] Acertar mais golpes Fiery → a marca sobe até o nível 3 e para aí. Um golpe Fiery que não acerta ninguém não dá marca.
+- [ ] Gastar a stamina até menos da metade e, com 3 marcas, defender um golpe com o Parrying Attack (começar um golpe básico no instante em que o monstro bate) → a marca some, cinco explosões em cerca de meio segundo na frente da Miri, com dano em quem está perto, e a stamina volta quase toda (30 por explosão, mais 20 da defesa).
+- [ ] O mesmo com 1 marca → três explosões e cerca de 110 de stamina.
+- [ ] Defender sem marca → como antes: só os 20 de stamina, sem explosão.
+- [ ] Transformada (Dragon Knight) → o mesmo, com os efeitos do Dragon Knight.
+- [ ] Com marcas, ir ao setor seguinte e continuar lutando → sem queda; anotar se as marcas continuam.
+Limites conhecidos: os custos continuam os do NA (12 por *smash*, 15 por golpe Fiery e pelo Tab), mais altos que os das classes do 1.69 no `ExtremeMode`. Sem defender golpes, a stamina acaba tão rápido quanto antes.
+Relato: quantas marcas apareceram, quantas explosões, a stamina antes e depois e, numa queda, o horário e o `heroes_*.log` de `Documents\Vindictus EU GM\Report Error`.
+
+### MI48 — Teclas que sumiam ao aplicar as Opções: Tab, ENTER, `\` e t (relato de 24/12)
+Causa (relato de 24/12/2026: o Tab da Miri não esquivava): ao aplicar as Opções, o jogo desfaz todas as teclas e devolve só as que têm linha na lista de teclas; a Miri não tinha a do Tab, e ENTER, `\` e t não tinham linha para nenhuma classe (`docs/future/miri-class-port.md` 3.6).
+Pré-condições: jogo fechado durante a aplicação; `client.dll` da cópia religada com `client-native/src/key_options.cpp`; lista de teclas aplicada (`apply_lab_content_additions.py --apply`); `cfg/config_miri_ex.cfg` restaurado (2.883 bytes; o ruim ficou em `config_miri_ex.cfg.pre-tab.bak`); `MiriLab` com Fiery Evasion e o dragão com nível.
+- [ ] Antes de abrir as Opções, numa fase: Tab durante um ataque → esquiva.
+- [ ] Opções → teclas: em combate aparece a linha **The Guardian** com TAB; aparecem também **Chatting** com ENTER, **Supply Depot** com `\` e **Menu** com T.
+- [ ] Mudar uma opção qualquer (por exemplo, a mira automática) e aplicar → Tab ainda esquiva e ENTER ainda abre o chat.
+- [ ] Voltar às teclas → as quatro linhas continuam com as teclas delas. `\` e t: anotar se abrem alguma coisa (nenhuma DLL do 1.69 cita os dois comandos; podem já não fazer nada).
+- [ ] Repetir a mudança e o aplicar na cidade, logo depois de entrar, e testar o Tab na fase.
+- [ ] Sair do jogo e entrar de novo com a Miri → Tab e ENTER funcionam. Avisar antes de mexer em mais nada: eu confiro o `config_miri_ex.cfg` (TAB, ENTER, `\` e t presentes; o q sai, como nas classes do 1.69 sem linha para ele).
+- [ ] Com a Fiona: aplicar as Opções → ENTER continua abrindo o chat e o Tab dela continua como antes.
+Relato: a tecla que parar, a classe, e se foi na cidade ou na fase.

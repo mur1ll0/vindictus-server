@@ -225,6 +225,7 @@ static int rope(unsigned char* dll, const Class* found) {
 #include "raze_hull.h"
 #include "rupacitus.h"
 #include "equal_quest.h"
+#include "key_options.h"
 
 int main(int argc, char** argv) {
     if (argc != 3) return 2;
@@ -257,6 +258,7 @@ int main(int argc, char** argv) {
     wrong += raze_hull(dll);
     wrong += rupacitus(dll);
     wrong += equal_quest(dll);
+    wrong += key_options(dll);
     std::printf("%d network classes, %d wrong\n", classes, wrong);
     return wrong != 0;
 }

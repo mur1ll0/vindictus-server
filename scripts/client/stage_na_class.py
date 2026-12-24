@@ -49,7 +49,8 @@ INCLUDE_VMT = re.compile(r'"include"\s+"([^"]+)"', re.IGNORECASE)
 NAME = re.compile(r'^[a-z]{2,16}$')
 # Shared 1.69 scripts that get the class's lines (kv_merge.py), measured for Miri in
 # docs/future/miri-class-port.md 2.5. Left out: NPC, pet and relationship scripts, the voice emote
-# block of chat_commands.txt (every NA class) and the relationship precache of game_sounds_manifest.txt.
+# block of chat_commands.txt (every NA class) and the relationship precache of game_sounds_manifest.txt; and the
+# key list heroes_kb_act.lst, whose rows are not pairs (key_list.py, when the content is applied).
 # English text of the NA: the class's tokens (names, descriptions, UI) go into the 1.69 text packs.
 TEXT_SOURCE = 'resource/localized_text/english/heroes_text_english.txt'
 TEXT_TARGET = 'text/heroes_text_english.txt'
@@ -59,7 +60,7 @@ SHARED_SCRIPTS = (
     'scripts/animating_area_attack.txt', 'scripts/body_layer.txt', 'scripts/face_layer.txt',
     'scripts/game_sounds_heroes_effect.txt', 'scripts/game_sounds_heroes_env.txt', 'scripts/game_sounds_heroes_monster.txt',
     'scripts/game_sounds_heroes_player.txt', 'scripts/game_sounds_heroes_weapons.txt', 'scripts/game_sounds_items.txt',
-    'scripts/heroes_kb_act.lst', 'scripts/item_data.txt', 'scripts/player_costume.txt', 'scripts/projectile.txt',
+    'scripts/item_data.txt', 'scripts/player_costume.txt', 'scripts/projectile.txt',
     'scripts/skill/skill_actionstate_match_table.txt', 'scripts/translated_spskill.txt', 'scripts/weapon_meleebase.txt',
 )
 
