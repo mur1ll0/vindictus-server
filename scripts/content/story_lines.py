@@ -1,4 +1,4 @@
-"""Season 3 storylines of the NA (S3E03-S3E08) for the laboratory server and client (BB-4, BB-5, BB-6;
+"""Season 3 storylines of the NA (S3E03-S3E09) for the laboratory server and client (BB-4, BB-5, BB-6;
 docs/future/na-content/02-berbhe-cidade-e-historia.md, section 4).
 
 What the NA client has: StoryLineInfo and StoryGoalInfo (phases, whom to talk to, which battle to clear), the
@@ -30,7 +30,11 @@ EP8 has scenes in story sectors again (its goals say "if you missed the conversa
 the sectors of stage_additions.json (Sequence -1). Where the NA wrote another, shorter talk for whoever missed the scene
 (Caithleann's own lines), `missed` is that talk; elsewhere the town repeats the scene on the black background.
 
-Berbhe's storylines (EP6, EP7, EP8) come only with the town (npc_script_additions.active).
+EP9 has every scene of its battles in a story sector, and two storylines that wait for the same battle twice (the
+story sector is the storyline's, so each has its own). The first three lines of the next arc (SuicideSquad_lv2, which
+the NA counts apart) come with it: only they give quest_s3_ep9_story03. The fourth waits for the raid of Balor.
+
+Berbhe's storylines (EP6 to EP9) come only with the town (npc_script_additions.active).
 """
 from __future__ import annotations
 import argparse
@@ -53,11 +57,12 @@ BUILT = ROOT / '.cache/private-content/story/na-story.json'
 FORMAT = 1
 KEY = 'HEROES_STORYLINE_{line}_XML_PHASE_{phase}_'
 TOKEN_LINE = re.compile(r'^[ \t]*"([^"\r\n]+)"[ \t]+"((?:[^"\\\r\n]|\\.)*)"', re.M)
-PHASE_KEY = re.compile(r'(?:TALK_(?P<npc>.+?)_)?(?P<n>\d+)(?:_(?P<tail>[A-Z].*))?$')
+PHASE_KEY = re.compile(r'(?:TALK_(?P<npc>.+?)_|(?P<note>TELEPATHY)_)?(?P<n>\d+)(?:_(?P<tail>[A-Z].*))?$')
 NODE = additions.node
 BLACK = 'black.jpg'
+NOTE = '_TELEPATHY'  # the notes on the screen of a scene after a battle
 # Features the 1.69 lacks, or that open only at the client's CurrentVer (stage_additions.json, _doc_features).
-FEATURES = {'S3EP5': 'S3EP5_X1', 'S3EP6': 'S3EP6_X1'}
+FEATURES = {'S3EP5': 'S3EP5_X1', 'S3EP6': 'S3EP6_X1', 'SuicideSquad_lv2': 'S3EP9'}
 
 # The laboratory's NPC for one the 1.69 has no default script for: same building, always there.
 ALIAS = {'CICHOL': 'SEREUHA_TEMPLE'}
@@ -288,12 +293,57 @@ SCENES: dict[str, dict] = {
     'S3E08_EX_M02_Evidence': {'ends': ['S3E08_EX_M03_Roundabout'], 'phases': {}},
     'S3E08_EX_M03_Roundabout': {'ends': ['S3E08_EX_M04_BehindStage'], 'phases': {
         'F': {'seq': 'S1@BLANK S2-S7', 'sector': 'BRYN', 'stage': (18019, 'BRYN')}}},
-    'S3E08_EX_M04_BehindStage': {'ends': ['S3E08_EX_S01_Arcana'], 'phases': {
+    'S3E08_EX_M04_BehindStage': {'ends': ['S3E08_EX_S01_Arcana', 'S3E09_M01_Intro'], 'phases': {
         'B': {'seq': 'S1@BLANK S2-S17 S18@S3EP8_EX_CEARA_MACHA S19-S38 S39@BLANK S40@BLANK +storyitem_s3e08_ex_arcana_01 S41 S42',
               'sector': 'BRYN', 'stage': (18209, 'BRYN')}}},
     'S3E08_EX_S01_Arcana': {'ends': [], 'phases': {
         'A': {'seq': '1 2 -storyitem_s3e08_ex_arcana_01 3-5'},
         'B': {'seq': '1 -questitem_s3e08_ex_arcana_01 2-8', 'item': ('questitem_s3e08_ex_arcana_01', 5, '9')}}},
+    # EP9, Aidan. It goes on from the extra episode: its first talks speak of the way back from Jardin (EX_M03, M04) and
+    # of Ceara seen there. The spots and the triggers (Cichol's statue, his and Morrighan's shadows, the feather) are the
+    # maps'; which battle each map belongs to and when each trigger is touched are ours, from the lines.
+    'S3E09_M01_Intro': {'ends': ['S3E09_M01_Favor'], 'phases': {
+        'A': {'extra': {'CEARA': '1'}},
+        'E': {'seq': 'S1@BLANK S2-S26', 'sector': 'MACHINA', 'stage': (60919, 'MACHINA'), 'missed': '1 2'}}},
+    'S3E09_M01_Favor': {'ends': ['S3E09_M02_Captive'], 'phases': {
+        'A': {'seq': '1 2@S3EP8_SOLDIER_CHUCH 3-14 15@BLANK 16-21 22@MACHINA 23-29 30@BRYN_BERBE 31-35 36@BRYN_BERBE 37'},
+        'C': {'seq': 'S1@BLANK S2-S12', 'sector': 'BRYN_BERBE', 'stage': (60929, 'BRYN_BERBE')},
+        'D': {'seq': '1-9 10@RONAUN_BERBE'}}},
+    'S3E09_M02_Captive': {'ends': ['S3E09_M03_Mist'], 'phases': {
+        'B': {'seq': 'S1@BLANK S2-S7', 'sector': 'RONAUN_BERBE', 'stage': (19019, 'RONAUN_BERBE'), 'missed': '1'}}},
+    'S3E09_M03_Mist': {'ends': ['S3E09_M04_Struggle'], 'phases': {
+        'B': {'seq': '!trigger_cichol_statue_normal S1@BLANK S2-S8 !trigger_cichol_real_on S9-S17 !trigger_cichol_real_off S18-S25',
+              'sector': 'CICHOL', 'stage': (19029, 'RONAUN_BERBE'), 'missed': '1'}}},
+    'S3E09_M04_Struggle': {'ends': ['S3E09_M05_Cause'], 'phases': {
+        'B': {'seq': 'S1@BLANK S2-S26', 'sector': 'RONAUN_BERBE', 'stage': (19039, 'RONAUN_BERBE')}}},
+    'S3E09_M05_Cause': {'ends': ['S3E09_M06_Shelter'], 'phases': {
+        'B': {'seq': 'S1-S9 !trigger_cichol_on !trigger_morrighan_on S10-S30 !trigger_morrighan_off S31 !trigger_cichol_off S32-S37',
+              'sector': 'BLANK', 'stage': (19049, 'BRYN_BERBE'), 'missed': '1 2@BLANK 3@S3EP9_ILLUSION_CICHOL 4'}}},
+    'S3E09_M06_Shelter': {'ends': ['S3E09_M07_Guide'], 'phases': {
+        'B': {'seq': 'S1@BLANK S2-S44', 'sector': 'SPINOS', 'stage': (19059, 'RONAUN_BERBE')}}},
+    # back at the entrance, where the others stayed: the map of the first battle
+    'S3E09_M07_Guide': {'ends': ['S3E09_M08_Collide'], 'phases': {
+        'B': {'seq': 'S1@BLANK S2-S25', 'sector': 'SEREUHA', 'stage': (19069, 'MACHINA'), 'missed': '1'}}},
+    'S3E09_M08_Collide': {'ends': ['S3E09_M09_Oblivion'], 'phases': {
+        # 21 is the later version of 4 and 5
+        'B': {'seq': '!trigger_cichol_statue_broken S1-S3 S21 S6 S7 !trigger_cichol_on !trigger_morrighan_on S8-S15 '
+                     '!trigger_morrighan_off !trigger_cichol_off S16-S20',
+              'sector': 'BLANK', 'stage': (19028, 'BRYN_BERBE'), 'missed': '1-3'}}},
+    'S3E09_M09_Oblivion': {'ends': ['S3E09_M10_End'], 'phases': {
+        'B': {'seq': 'S1-S5 !trigger_cichol_on !trigger_morrighan_on S6-S16 !trigger_morrighan_off !trigger_cichol_off S17-S22 S23@BRYN_BERBE S24 S25',
+              'sector': 'BLANK', 'stage': (19079, 'BRYN_BERBE'), 'missed': '1-3'}}},
+    'S3E09_M10_End': {'ends': ['S3E09_M11_Epilogue'], 'phases': {
+        'B': {'seq': 'S1@BLANK S2 S3 !trigger_cichol_real_on S4-S22 !trig_show_feather S23-S28 !trigger_cichol_real_off !trig_show_feather_pc S29-S36',
+              'sector': 'CICHOL', 'stage': (19109, 'BRYN_BERBE'), 'missed': '1'}}},
+    # the moon that turns red is the NA's picture (npc_background/s3ep9_moon1, moon2)
+    'S3E09_M11_Epilogue': {'ends': ['SuicideSquad_lv2_M01_Intro'], 'phases': {
+        'B': {'seq': 'S1@BLANK S2-S23 S24@BRYN_BERBE S25-S34 %s3ep9_moon1 S35@S3EP8_CLAIRE %s3ep9_moon2 S36 % S37@BLANK',
+              'sector': 'SEREUHA', 'stage': (19068, 'SEREUHA')}}},
+    'SuicideSquad_lv2_M01_Intro': {'ends': ['SuicideSquad_lv2_M02_Jamaisvu'], 'phases': {}},
+    'SuicideSquad_lv2_M02_Jamaisvu': {'ends': ['SuicideSquad_lv2_M03_SecondMoon'], 'phases': {
+        'B': {'seq': '1-15 16@VOICE 17 18@VOICE 19 20@VOICE 21 22@VOICE 23-31 32@SS_LV2_BALOR 33 34@SS_LV2_BALOR 35-52'}}},
+    'SuicideSquad_lv2_M03_SecondMoon': {'ends': [], 'phases': {
+        'C': {'seq': 'S1@BLANK S2-S12 t1', 'sector': 'BRYN_BERBE', 'stage': (60939, 'BRYN_BERBE'), 'missed': '1 2 t1'}}},
 }
 
 KEPT = ('S3E03_M01_Intro', 'S3E03_M02_Summon', 'S3E03_M03_Bryn', 'S3E03_M04_Collapse')
@@ -364,7 +414,7 @@ def phase_lines(tokens: dict[str, str], line: str, phase: str) -> dict[str | Non
         found = PHASE_KEY.fullmatch(key[len(prefix):])
         if not found:
             raise StoryError(f'Unreadable story key {key}')
-        npc, number, tail = found['npc'], int(found['n']), found['tail'] or ''
+        npc, number, tail = found['npc'] or (found['note'] and NOTE), int(found['n']), found['tail'] or ''
         # GERENS1_10: the lazy name stops at GERENS when a digit follows; no NPC name ends in a separator
         out[npc][number] = (key, tail)
     return dict(out)
@@ -384,7 +434,7 @@ def goal_key(tokens: dict[str, str], line: str, phase: str) -> str:
 NO_GOAL = {'S3E05_S01_Bryn_Support': ('B',)}
 
 
-STEP = re.compile(r'!(?P<touch>\w+)|(?P<give>\+[\w]+)|(?P<title>\*\d+)|t(?P<tele>\d+)|(?P<take>-[a-z]\w+)|(?P<s>S?)(?P<a>\d+)(?:-S?(?P<b>\d+))?(?:@(?P<who>\w+))?')
+STEP = re.compile(r'!(?P<touch>\w+)|%(?P<back>\w*)|(?P<give>\+[\w]+)|(?P<title>\*\d+)|t(?P<tele>\d+)|(?P<take>-[a-z]\w+)|(?P<s>S?)(?P<a>\d+)(?:-S?(?P<b>\d+))?(?:@(?P<who>\w+))?')
 
 
 def steps(seq: str) -> list[tuple]:
@@ -392,6 +442,7 @@ def steps(seq: str) -> list[tuple]:
     ('title', id) | ('telepathy', number: a note on the screen, from the NPC's own `_TELEPATHY` lines).
     `!trigger`: touches a trigger of the map a staged talk is in (its cameras, its props) -> ('touch', name); the talk
     told in town leaves it out.
+    `%name`: the NA's picture npc_background/name.jpg behind the talk, `%` alone takes it away -> ('back', name or '').
     `( 4 5 | 6 7 )`: a choice, each branch opened by its first line (a button) -> ('choice', [steps, ...]). It ends the
     talk: what follows for both is written in both. A branch ends as the phase does, `~` leaves without moving the
     story, `>LINE` completes the storyline and starts that one."""
@@ -433,6 +484,8 @@ def steps(seq: str) -> list[tuple]:
             raise StoryError(f'Unreadable step {word!r}')
         if found['touch']:
             return [('touch', found['touch'])]
+        if found['back'] is not None:
+            return [('back', found['back'])]
         if found['give']:
             return [('give', found['give'][1:])]
         if found['take']:
@@ -474,7 +527,7 @@ class Script:
         the talk inside itself (as every Season 3 script of the 1.69), then `ending`, asked for once per end of the
         talk (a command id is never repeated in a line): with None, or with the storyline a branch jumps to.
         items: ('say', speaker, key), ('button', key), ('give', item), ('take', item), ('title', id),
-        ('telepathy', key), ('touch', trigger), ('choice', [items, ...]), ('leave',), ('jump', line)."""
+        ('telepathy', key), ('touch', trigger), ('back', picture or ''), ('choice', [items, ...]), ('leave',), ('jump', line)."""
         def part(items: list[tuple], current: str, reveal: bool, black: bool) -> list:
             root = top = NODE('Do')
             if black:
@@ -505,6 +558,8 @@ class Script:
                     top[3].append(NODE('telepathy', text=item[1]))
                 elif kind == 'touch':  # as the scenes of the 1.69 (S3E00_M03_Oblivion, trigger_see_cichol)
                     top[3].append(NODE('exe_console', text=f'force_start_touch {item[1]}'))
+                elif kind == 'back':
+                    top[3].append(NODE('set_bg', text=f'{item[1]}.jpg') if item[1] else NODE('set_bg', text=BLACK) if black else NODE('clear_bg'))
                 elif kind in ('leave', 'jump'):
                     top[3] += ending(item[1]) if kind == 'jump' else [NODE('button_set', text='endtalk')]
                     return root
@@ -522,7 +577,7 @@ def resolve(lines: dict, seq: str | None, npc: str, main: str, sector: str | Non
     """The steps of a talk with their keys: numbers of the NPC's lines, `S` numbers of the scene after the battle."""
     own, scene = lines.get(npc, {}), lines.get(None, {})
     wanted = steps(seq) if seq else [('line', not own, n, None) for n in sorted(own or scene)]
-    return keyed(wanted, own, scene, lines.get(f'{npc}_TELEPATHY', {}), npc, main, sector)
+    return keyed(wanted, own, scene, lines.get(f'{npc}{NOTE}') or lines.get(NOTE, {}), npc, main, sector)
 
 
 def keyed(wanted: list[tuple], own: dict, scene: dict, notes: dict, npc: str, main: str, sector: str | None) -> list[tuple]:
@@ -739,13 +794,18 @@ QUEST_AT_START = {
     'S3E06_M09_Trust': 'quest_s3_ep6_sixeye_free_battle', 'S3E07_M09_End': 'quest_s3_ep7_dullahan',
     'S3E07_S01_Guardian_Winter': 'quest_s3_ep7_ice_spell_free_battle',
     'S3E08_M07_Dogma': 'quest_s3_ep8_aessidhe', 'S3E08_EX_M04_BehindStage': 'quest_s3_ep8_extra_arcana',
+    'S3E09_M02_Captive': 'quest_s3_ep9_strong_free_battle', 'S3E09_M03_Mist': 'quest_s3_ep9_magic_free_battle',
+    'S3E09_M04_Struggle': 'quest_s3_ep9_icebound_free_battle', 'S3E09_M05_Cause': 'quest_s3_ep9_breeder_free_battle',
+    'S3E09_M06_Shelter': 'quest_s3_ep9_guardian_free_battle', 'S3E09_M07_Guide': 'quest_s3_ep9_glodarmor_free_battle',
+    'S3E09_M08_Collide': 'quest_s3_ep9_magic_free_battle', 'S3E09_M09_Oblivion': 'quest_s3_ep9_greed_free_battle',
+    'S3E09_M10_End': 'quest_s3_ep9_rupacitus', 'S3E09_M11_Epilogue': 'quest_s3_ep9_glodarmor_free_battle',
     'S3EX01_M06_Choice': 'quest_s3_ex06_through', 'S3EX01_M07_Chosen': 'quest_s3_ex08_temple',
 }
 
 
 # An episode published after characters had finished the one before: its first line and the one it goes on from. The end
 # of that one no longer runs for them, so the login opens it (login_openings). One row per episode.
-CONTINUES = {'S3E08_M01_Omen': 'S3E07_M09_End'}
+CONTINUES = {'S3E08_M01_Omen': 'S3E07_M09_End', 'S3E09_M01_Intro': 'S3E08_EX_M04_BehindStage'}
 
 
 def presence_tree(phases: dict[str, tuple]) -> list:
@@ -770,7 +830,7 @@ def info_row(na: dict, titles: set[int], feature: str | None = None) -> dict:
 
 
 def is_town_line(line: str) -> bool:
-    return line.startswith(('S3E06', 'S3EX01', 'S3E07', 'S3E08'))
+    return line.startswith(('S3E06', 'S3EX01', 'S3E07', 'S3E08', 'S3E09', 'SuicideSquad_lv2'))
 
 
 def generate(na: sqlite3.Connection, tokens: dict[str, str], playable: set[str], titles: set[int], town: bool = True) -> dict:

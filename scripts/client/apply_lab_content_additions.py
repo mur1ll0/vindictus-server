@@ -527,6 +527,8 @@ CLASS_UI_ELEMENTS = (
 # as in the NA; it does not move.
 STAGE_UI_ELEMENTS = (
     ('CocoonGauge', 'filename="BossCocoonGauge.gfx" align="Top" x="-1" y="105" width="-1" height="-1"', 'BossHPGauge', None),
+    # EP9: how many bubbles are left before Rupacitus lets go (HK15, client-native): the NA's own row
+    ('BossBubbleGauge', 'filename="BossBubbleGauge.gfx" align="Top" x="-310" y="140" width="-1" height="-1"', 'BossHPGauge', None),
 )
 UI_ELEMENTS = 'scaleform/uielements.xml'
 # Lists that hide an element when the game state changes, as the 1.69 does for ShipHPGauge (preloaded the

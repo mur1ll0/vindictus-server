@@ -324,3 +324,32 @@ O NA só traz a lista de itens por dificuldade, sem pesos. As tabelas de peso (`
 - Os pesos de drop, a sequência de setores e os spawns são reconstrução, não cópia: o NA não os publica no cliente.
 - `Feature` das linhas do NA usa nomes que o 1.69 não conhece (`S4EP4`, `EqualQuest`…); a conversão precisa escolher a linha da época do conteúdo.
 - Fases de raid dependem do multijogador (B5) para o grupo; solo já funciona pelo caminho do B2.
+
+## 12. O que foi preparado (24/12/2026)
+
+Conteúdo `s3-ep9-rupacitus` (a raid, as 7 batalhas livres e as 3 da história); nada foi jogado no cliente. Roteiro: N95-10a a N95-10k.
+
+- **Do NA:** fases, objetivos, EXP, quem pede cada uma, atributos dos 25 monstros (HP pela proporção do Lugh, 0,42), títulos 421224–421228, 421233 e 421236–421244, o efeito `rupacitus_bubble_prison` com o tipo `bubble_prison`, o lança-bomba `javelin_bomb`, a escama `rupacitus_etc`, e as falas da história. Dos mapas: pontos de nascimento, travas, pontes, elevador, ganchos, câmeras, cenas de abertura e os gatilhos das conversas.
+- **Qual mapa é de qual batalha:** só quatro têm prova no próprio mapa: `3_26k` (cena do Lubash), `3_26e` (estátua de Cichol, de que falam as duas conversas do Ergash), `3_26g_02` (sombras de Cichol e da Morrighan, conversa do Ruffman) e `3_26l` (Rupacitus). O resto é reconstrução:
+
+| Batalha | Mapas | Setores | História |
+|---|---|---|---|
+| `strong` (Antinoff) | `3_26a` → `3_26b` | 19011, 19012 | 19019 |
+| `magic` (Ergash) | `3_26h` → `3_26e` | 19021, 19022 | 19029 (`M03`), 19028 (`M08`) |
+| `icebound` (Shaban) | `3_26c` → `3_26g_01` | 19031, 19032 | 19039 |
+| `breeder` (Ruffman) | `3_26d` → `3_26g_02` | 19041, 19042 | 19049 |
+| `guardian` (Amos) | `3_26f` → `3_26g_03` | 19051, 19052 | 19059 |
+| `glodarmor` (Rashanad) | `3_26j` → `3_26g_04` | 19061, 19062 | 19069 (`M07`), 19068 (`M11`), no `3_26b` |
+| `greed` (Lubash) | `3_26i` → `3_26k` | 19071, 19072 | 19079 |
+| `rupacitus` | `3_26l` | 19100 | 19109, no `3_26l_ending` |
+| `story01` | `3_26a` | 60911 | 60919 |
+| `story02` | `3_26a_1` | 60921 | 60929 |
+| `story03` | `3_26a` → `3_26a_1` | 60931, 60932 | 60939 |
+
+- **Outras reconstruções:** quais monstros há em cada sala e quantos; pesos de drop (raid: a lista da Arcana, que é a do NA sem `underseal`, `truth` e a caixa do modo herói, mais a escama, que o NA não lista entre os itens da fase; chefes e comuns: as listas de Donegal); raid para 8 e fases reveladas no quadro; quando o elevador do `3_26i` anda; em que fala cada gatilho toca; no trecho de câmera de lado do `3_26g_01`, onde não se ataca, os três pontos do mapa junto às alavancas (`spawn_way02_a` a `_c`) ficam vazios, porque o NA não diz o que nasce ali; a lua da última cena (`npc_background/s3ep9_moon1` e `moon2`: a imagem é do NA, mas nenhum roteiro dele diz onde entra).
+- **Região 38 (Aidan):** como Jardin, acrescentada ao filme do quadro, abaixo de Berbhe e Jardin, com o desenho de Donegal.
+- **História:** as 12 linhas de `S3E09` e as três primeiras de `SuicideSquad_lv2`, porque só elas dão `quest_s3_ep9_story03`. A quarta (`M04_Reincarnation`) pede a raid do Balor e fica fora.
+- **Onde a história começa:** depois de `S3E08_EX_M04_BehindStage`, e não de `S3E08_M08_Heretics`. O NA não publica o que abre `S3E09_M01_Intro`, mas as falas dela contam a volta de Jardin e o encontro com a Ceara, que acontecem em `S3E08_EX_M02` a `M04`.
+- **Equipamento:** o NA não tem. `ItemClassInfo` só traz a escama, o chapéu de evento (e o avatar dele), a estampa e caixas de evento; `RecipeMaterialInfo`, as tabelas de Combine Craft e `SetInfo` não têm linha do Rupacitus nem do EP9.
+- **Nativo:** classe `npc_rupacitus` (HK15) e as faltas que o conteúdo achou (HK16): a bolha que prende, o lança-bomba e o `ammo_javelin_change_*` do mapa, `AE_GOBLIN_BOMB_CHECK`/`TRIGGER`, o projétil `generic_linked_bomb`, `AE_HEROES_RANDOM_CHOOSE_PLAYER_ENEMY`, o nome `npc_mimic` e `angle_fix_move_cam_start`/`end`. Os roteiros e os setores já os chamam. As 86 classes de entidade dos 18 mapas existem nas DLLs do laboratório.
+- **Fora:** `_equal` (Ein Lacher), Ancient Rupacitus (`3_26l_ds`: o mapa vai junto, a fase não), chapéu, estampa e caixas de evento.

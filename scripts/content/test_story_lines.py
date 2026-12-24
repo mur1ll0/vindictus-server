@@ -236,7 +236,7 @@ class StagingTest(unittest.TestCase):
         used = {}
         for line, scene in sl.SCENES.items():
             for spec in scene['phases'].values():
-                if 'stage' in spec and line.startswith('S3E08'):
+                if 'stage' in spec and line.startswith(('S3E08', 'S3E09', 'SuicideSquad_lv2')):
                     sector, there = spec['stage']
                     used[sector] = f'story_sector_talk {there} {line}'
         self.assertEqual(set(used), set(declared))

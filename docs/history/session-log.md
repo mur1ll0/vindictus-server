@@ -4782,3 +4782,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: entradas do EP9 no `N95-nivel-95.md`; nada foi jogado. As DLLs `80ea2458…` não devem ser testadas.
 - Commits: ver o commit desta entrada.
 - Pendente / próxima ação: conteúdo do EP9.
+
+## 2026-12-24 — N95-10 (EP9, Aidan)
+- Feito: conteúdo `s3-ep9-rupacitus` (11 batalhas, 18 mapas `3_26*`, monstros, drops, textos), região 38 no quadro, barra `BossBubbleGauge`, 12 linhas de história S3E09 e três `SuicideSquad_lv2` (só elas dão a `story03`); o EP9 abre depois de `S3E08_EX_M04_BehindStage` (conclusão pelas falas). O preparador passou a levar modelos citados por outras chaves além de `model`.
+- Verificação: leitura de volta da cópia: 5328 arquivos iguais, 35 roteiros mesclados, mais o quadro, a barra e os 18 mapas conferidos; 11 fases, 27 objetivos, 15 histórias e textos nas duas línguas. `audit_monsters` `{}`; Python de conteúdo 184 e de cliente 292; `private_story` 5/5 e `private_n95_contents` 7/7 em exportação à parte. `test_patch_class_routing` passou de 240 s e ficou sem resultado. Logs em `.cache/verification/n95-ep9/`.
+- Cliente: entradas N95-10 e N95-10a a N95-10k; nada foi jogado.
+- Commits: f0d9b25 (nativo) e o commit desta entrada.
+- Pendente / próxima ação: Peer into the Rift (`quest_suicidesquad_rock`).

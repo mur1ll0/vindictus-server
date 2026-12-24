@@ -9,6 +9,8 @@
   "S3EP7_X1",
   "S3EP8",
   "S3EP8_EX",
+  "S3EP9",
+  "S3EP9_X1",
   "S3EX1",
   "Miri"
  ],
@@ -429,6 +431,138 @@
    "_doc": "The extra episode of EP8: the raid Iron Fist, revealed on the board and for 8 players as the Dullahan's, and Hidden Path, which only its storyline gives (RequiredStoryLineID S3E08_EX_M03_Roundabout, phase E). npc_soul_absorb is the wall she stands between the players and the one she holds (no goal names it). confinement_player (only move and kick), infighter_player and arcana_def_weakness are the status effects her scripts and her class name and the 1.69 lacks."
   },
   {
+   "slug": "s3-ep9-rupacitus",
+   "quests": "^quest_s3_ep9_(rupacitus|(strong|magic|guardian|breeder|icebound|glodarmor|greed)_free_battle|story0[123])$",
+   "feature": "S3EP9_X1",
+   "monsters": [
+    [
+     "npc_goblin",
+     "wild_normal"
+    ],
+    [
+     "npc_goblin",
+     "wild_archer"
+    ],
+    [
+     "npc_goblin",
+     "wild_berserker"
+    ],
+    [
+     "npc_goblin",
+     "wild_bomber"
+    ],
+    [
+     "npc_goblin",
+     "wild_archer_low"
+    ],
+    [
+     "npc_goblin",
+     "wild_bomber_low"
+    ],
+    [
+     "npc_wisp",
+     "ice_stone"
+    ],
+    [
+     "npc_attackdog",
+     "wild_breeder_wolf"
+    ],
+    [
+     "npc_creta",
+     "cold_named"
+    ],
+    [
+     "npc_mimic",
+     "normal"
+    ],
+    [
+     "npc_mimic",
+     "coin"
+    ],
+    [
+     "npc_cragdigger",
+     "gold"
+    ],
+    [
+     "npc_deathfreeze",
+     "warrior_ep9"
+    ],
+    [
+     "npc_deathfreeze",
+     "valiant_ep9"
+    ],
+    [
+     "npc_deathfreeze",
+     "shaman_ep9"
+    ],
+    [
+     "npc_deathfreeze",
+     "assassin_ep9"
+    ]
+   ],
+   "scale_from": [
+    "npc_lughlamhfada",
+    "general"
+   ],
+   "items": "^(javelin_bomb|rupacitus_etc)$",
+   "category_map": {
+    "BURNITEM": {
+     "Category": "RAREITEM",
+     "TradeCategory": "MATERIAL",
+     "TradeCategorySub": "MATERIAL_ETC"
+    }
+   },
+   "status_effects": [
+    "rupacitus_bubble_prison"
+   ],
+   "titles": [
+    421224,
+    421225,
+    421226,
+    421227,
+    421228,
+    421236,
+    421237,
+    421238,
+    421239,
+    421240,
+    421241,
+    421242,
+    421243,
+    421244
+   ],
+   "set": {
+    "QuestInfo": {
+     "quest_s3_ep9_rupacitus": {
+      "AutoReveal": "True",
+      "MaxMemberCount": 8
+     },
+     "quest_s3_ep9_strong_free_battle": {
+      "AutoReveal": "True"
+     },
+     "quest_s3_ep9_magic_free_battle": {
+      "AutoReveal": "True"
+     },
+     "quest_s3_ep9_guardian_free_battle": {
+      "AutoReveal": "True"
+     },
+     "quest_s3_ep9_breeder_free_battle": {
+      "AutoReveal": "True"
+     },
+     "quest_s3_ep9_icebound_free_battle": {
+      "AutoReveal": "True"
+     },
+     "quest_s3_ep9_glodarmor_free_battle": {
+      "AutoReveal": "True"
+     },
+     "quest_s3_ep9_greed_free_battle": {
+      "AutoReveal": "True"
+     }
+    }
+   },
+   "_doc": "Aidan (N95-10): the raid Distorted Truth, revealed on the board and for 8 players as the Dullahan's, the seven free battles and the three quests only a storyline gives. The 16 monsters no goal names are listed; the boss calls the ice stones and the wolves himself. javelin_bomb is what the raid's map puts in the players' hands. The NA gives this boss no weapon, armour, ring, recipe nor Combine Craft part (ItemClassInfo, Recipe*, CombineCraft*, SetInfo): only his scale (BURNITEM in the NA, a rare item here as the other bosses' pieces), an outfit head sold in events and an inner armour pattern, both out. The `_equal` quests are another system and stay out."
+  },
+  {
    "slug": "s3-story",
    "quests": "(?!)",
    "feature": "S3EP6_X1",
@@ -440,9 +574,10 @@
     420994,
     421065,
     421149,
-    421156
+    421156,
+    421233
    ],
-   "_doc": "Items the Season 3 storylines give, take or ask for (BB-5, BB-6; scripts/content/story_lines.py). The storylines themselves are built by that script. `titles`: the rewards of S3E06_S06, M11, M07, S08, S3E07_M09, S3E08_M05 and S3E08_M08."
+   "_doc": "Items the Season 3 storylines give, take or ask for (BB-5, BB-6; scripts/content/story_lines.py). The storylines themselves are built by that script. `titles`: the rewards of S3E06_S06, M11, M07, S08, S3E07_M09, S3E08_M05, S3E08_M08 and S3E09_M11."
   },
   {
    "slug": "s3-interlude",
@@ -6013,6 +6148,2062 @@
      ]
     ]
    ]
+  },
+  {
+   "quest": "quest_s3_ep9_strong_free_battle",
+   "sequence": 1,
+   "sector": 19011,
+   "bsp": "3_26a",
+   "weight": 100,
+   "prop_items": [
+    6,
+    18
+   ],
+   "gold_total": 300,
+   "gold_per_prop": 11,
+   "_doc": "N95-10, reconstruction (the BSP gives the triggers, the points, the locks and their commands; the monsters and which map belongs to which battle are ours). The way in: 3_26a is the only map with a story spot that comes before the fort. The ones on the walls jump down and no door waits for them.",
+   "rooms": [
+    {
+     "trigger": "spawn_room01",
+     "spawns": [
+      "spawn_room01 npc_goblin wild_normal 4/2",
+      "spawn_room01 npc_goblin wild_archer 2"
+     ]
+    },
+    {
+     "trigger": "spawn_room01",
+     "spawns": [
+      "spawn_room01_top_a npc_goblin wild_archer_low 1",
+      "spawn_room01_top_b npc_goblin wild_bomber_low 1",
+      "spawn_room01_top_c npc_goblin wild_archer_low 1"
+     ]
+    },
+    {
+     "trigger": "spawn_way01",
+     "outputs": [
+      "command_lock_1,command,force_start_touch trig_lock_1,0,-1"
+     ],
+     "spawns": [
+      "spawn_way01_a npc_goblin wild_normal 1",
+      "spawn_way01_b npc_goblin wild_bomber 1",
+      "spawn_way01_c npc_goblin wild_normal 1"
+     ],
+     "clear": "lock_1"
+    },
+    {
+     "trigger": "spawn_room02",
+     "outputs": [
+      "command_lock_2,command,force_start_touch trig_lock_2,0,-1"
+     ],
+     "spawns": [
+      "spawn_room02 npc_goblin wild_normal 5/3",
+      "spawn_room02 npc_goblin wild_archer 3/2",
+      "spawn_room02 npc_goblin wild_berserker 1"
+     ],
+     "clear": "lock_2"
+    },
+    {
+     "trigger": "spawn_room02",
+     "spawns": [
+      "spawn_room02_top npc_goblin wild_archer_low 1"
+     ]
+    }
+   ],
+   "clear": {
+    "lock_1": [
+     "command_lock_break_1,command,force_start_touch trig_lock_break_1,0,-1"
+    ],
+    "lock_2": [
+     "command_lock_break_2,command,force_start_touch trig_lock_break_2,0,-1"
+    ]
+   }
+  },
+  {
+   "quest": "quest_s3_ep9_strong_free_battle",
+   "sequence": 2,
+   "sector": 19012,
+   "bsp": "3_26b",
+   "weight": 100,
+   "prop_items": [
+    6,
+    18
+   ],
+   "gold_total": 300,
+   "gold_per_prop": 11,
+   "_doc": "N95-10, reconstruction (the BSP gives the triggers, the points, the locks and their commands; the monsters and which map belongs to which battle are ours). Lock 3 is the way up behind the first four; the two side gates (trig_side_gate1, trig_side_gate2, disabled in the BSP) let one berserker each into the first yard. trig_last_gate is the way out after the battle: last sector, it stays shut.",
+   "rooms": [
+    {
+     "trigger": "spawn_room01",
+     "outputs": [
+      "command_lock_1,command,force_start_touch trig_lock_1,0,-1",
+      "trig_side_gate1,Enable,,6,-1",
+      "trig_side_gate2,Enable,,6,-1"
+     ],
+     "spawns": [
+      "spawn_room01 npc_goblin wild_normal 5/3",
+      "spawn_room01 npc_goblin wild_archer 2",
+      "spawn_room01 npc_goblin wild_bomber 1"
+     ],
+     "clear": "lock_1"
+    },
+    {
+     "trigger": "trig_side_gate1",
+     "start_disabled": "1",
+     "spawns": [
+      "spawn_room01_a npc_goblin wild_berserker 1"
+     ]
+    },
+    {
+     "trigger": "trig_side_gate2",
+     "start_disabled": "1",
+     "spawns": [
+      "spawn_room01_b npc_goblin wild_normal 2/1"
+     ]
+    },
+    {
+     "trigger": "spawn_room02",
+     "outputs": [
+      "command_lock_3,command,force_start_touch trig_lock_3,0,-1",
+      "command_lock_2,command,force_start_touch trig_lock_2,0,-1"
+     ],
+     "spawns": [
+      "spawn_way01 npc_goblin wild_normal 2",
+      "spawn_way01 npc_goblin wild_bomber 1"
+     ],
+     "clear": "lock_3"
+    },
+    {
+     "trigger": "spawn_room02",
+     "spawns": [
+      "spawn_room02 npc_goblin wild_normal 5/3",
+      "spawn_room02 npc_goblin wild_archer 3/2",
+      "spawn_room02_a npc_goblin wild_berserker 1"
+     ],
+     "clear": "lock_2"
+    },
+    {
+     "trigger": "spawn_room03",
+     "outputs": [
+      "command_lock_5,command,force_start_touch trig_lock_5,0,-1"
+     ],
+     "spawns": [
+      "spawn_room03_a npc_goblin wild_archer 1",
+      "spawn_room03_b npc_goblin wild_archer 1",
+      "spawn_room03 npc_goblin wild_normal 4/2"
+     ],
+     "boss": {
+      "spawn": "spawn_boss npc_goblin wild_strong 1",
+      "drop_item": 3,
+      "outputs": []
+     }
+    }
+   ],
+   "clear": {
+    "lock_1": [
+     "command_lock_break_1,command,force_start_touch trig_lock_break_1,0,-1"
+    ],
+    "lock_2": [
+     "command_lock_break_2,command,force_start_touch trig_lock_break_2,0,-1"
+    ],
+    "lock_3": [
+     "command_lock_break_3,command,force_start_touch trig_lock_break_3,0,-1"
+    ]
+   }
+  },
+  {
+   "quest": "quest_s3_ep9_magic_free_battle",
+   "sequence": 1,
+   "sector": 19021,
+   "bsp": "3_26h",
+   "weight": 100,
+   "prop_items": [
+    6,
+    18
+   ],
+   "gold_total": 300,
+   "gold_per_prop": 11,
+   "_doc": "N95-10, reconstruction (the BSP gives the triggers, the points, the locks and their commands; the monsters and which map belongs to which battle are ours). An inner yard, before the hall of the statue.",
+   "rooms": [
+    {
+     "trigger": "spawn_room01",
+     "outputs": [
+      "command_lock_1,command,force_start_touch trig_lock_1,0,-1"
+     ],
+     "spawns": [
+      "spawn_room01 npc_goblin wild_normal 4/2",
+      "spawn_room01_a npc_goblin wild_archer 1",
+      "spawn_room01_b npc_goblin wild_berserker 1",
+      "spawn_room01_c npc_goblin wild_bomber 1",
+      "spawn_room01_top npc_goblin wild_archer 1"
+     ],
+     "clear": "lock_1"
+    },
+    {
+     "trigger": "spawn_room02",
+     "outputs": [
+      "command_lock_2,command,force_start_touch trig_lock_2,0,-1"
+     ],
+     "spawns": [
+      "spawn_way01_a npc_goblin wild_normal 1",
+      "spawn_way01_c npc_goblin wild_normal 1",
+      "spawn_way01_d npc_goblin wild_bomber 1",
+      "spawn_way01_e npc_goblin wild_bomber 1",
+      "spawn_room02 npc_goblin wild_normal 3/2",
+      "spawn_room02 npc_goblin wild_archer 2"
+     ],
+     "clear": "lock_2"
+    },
+    {
+     "trigger": "spawn_room02",
+     "spawns": [
+      "spawn_room02_top_a npc_goblin wild_archer_low 1",
+      "spawn_room02_top_b npc_goblin wild_bomber_low 1",
+      "spawn_room02_top_c npc_goblin wild_archer_low 1"
+     ]
+    },
+    {
+     "trigger": "spawn_room03",
+     "outputs": [
+      "command_lock_3,command,force_start_touch trig_lock_3,0,-1"
+     ],
+     "spawns": [
+      "spawn_way02 npc_goblin wild_normal 2",
+      "spawn_way02 npc_goblin wild_archer 1",
+      "spawn_room03 npc_goblin wild_normal 5/3",
+      "spawn_room03 npc_goblin wild_bomber 2/1",
+      "spawn_room03_a npc_goblin wild_berserker 1"
+     ],
+     "clear": "lock_3"
+    }
+   ],
+   "clear": {
+    "lock_1": [
+     "command_lock_break_1,command,force_start_touch trig_lock_break_1,0,-1"
+    ],
+    "lock_2": [
+     "command_lock_break_2,command,force_start_touch trig_lock_break_2,0,-1"
+    ],
+    "lock_3": [
+     "command_lock_break_3,command,force_start_touch trig_lock_break_3,0,-1"
+    ]
+   }
+  },
+  {
+   "quest": "quest_s3_ep9_magic_free_battle",
+   "sequence": 2,
+   "sector": 19022,
+   "bsp": "3_26e",
+   "weight": 100,
+   "prop_items": [
+    6,
+    18
+   ],
+   "gold_total": 300,
+   "gold_per_prop": 11,
+   "_doc": "N95-10, reconstruction (the BSP gives the triggers, the points, the locks and their commands; the monsters and which map belongs to which battle are ours). The map has the statue of Cichol, whole and broken, and the two scenes of this quest (M03, M08) speak of it. The hook is on the way between the second room and lock 3. trig_side_gate1 is the way out after the battle: last sector, it stays shut.",
+   "rooms": [
+    {
+     "trigger": "spawn_way01",
+     "spawns": [
+      "spawn_way01 npc_goblin wild_normal 3",
+      "spawn_way01_b npc_goblin wild_bomber 1",
+      "spawn_way01_c npc_goblin wild_archer 1"
+     ]
+    },
+    {
+     "trigger": "spawn_room01",
+     "outputs": [
+      "command_lock_1,command,force_start_touch trig_lock_1,0,-1"
+     ],
+     "spawns": [
+      "spawn_room01_a npc_goblin wild_archer 2",
+      "spawn_room01_b npc_goblin wild_normal 4/2",
+      "spawn_room01_b npc_goblin wild_bomber 1"
+     ],
+     "clear": "lock_1"
+    },
+    {
+     "trigger": "spawn_room02",
+     "outputs": [
+      "command_lock_3,command,force_start_touch trig_lock_3,0,-1"
+     ],
+     "spawns": [
+      "spawn_way02 npc_goblin wild_normal 1",
+      "spawn_room02 npc_goblin wild_normal 4/2",
+      "spawn_room02 npc_goblin wild_archer 2",
+      "spawn_room02 npc_goblin wild_berserker 1"
+     ],
+     "clear": "lock_3"
+    },
+    {
+     "trigger": "spawn_way03",
+     "spawns": [
+      "spawn_way03 npc_goblin wild_normal 4/2",
+      "spawn_way03_a npc_goblin wild_berserker 1",
+      "spawn_way03_b npc_goblin wild_bomber 1",
+      "spawn_way03_c npc_goblin wild_bomber 1"
+     ]
+    },
+    {
+     "trigger": "spawn_room03",
+     "outputs": [
+      "command_lock_2,command,force_start_touch trig_lock_2,0,-1"
+     ]
+    },
+    {
+     "trigger": "trig_boss",
+     "spawns": [
+      "spawn_room03_a npc_goblin wild_normal 1",
+      "spawn_room03_b npc_goblin wild_archer 1",
+      "spawn_room03_c npc_goblin wild_normal 1",
+      "spawn_room03_d npc_goblin wild_archer 1"
+     ],
+     "boss": {
+      "spawn": "spawn_boss npc_goblin wild_magic 1",
+      "drop_item": 3,
+      "outputs": [
+       "bgm_boss,StopSound,1,0,1"
+      ]
+     }
+    }
+   ],
+   "clear": {
+    "lock_1": [
+     "command_lock_break_1,command,force_start_touch trig_lock_break_1,0,-1"
+    ],
+    "lock_3": [
+     "command_lock_break_3,command,force_start_touch trig_lock_break_3,0,-1"
+    ]
+   }
+  },
+  {
+   "quest": "quest_s3_ep9_icebound_free_battle",
+   "sequence": 1,
+   "sector": 19031,
+   "bsp": "3_26c",
+   "weight": 100,
+   "prop_items": [
+    6,
+    18
+   ],
+   "gold_total": 300,
+   "gold_per_prop": 11,
+   "_doc": "N95-10, reconstruction (the BSP gives the triggers, the points, the locks and their commands; the monsters and which map belongs to which battle are ours). trig_room1_bridge (nobody touches it in the BSP) breaks the ice and lets the ladders of the third room down, the only way to the hook: the third room does it when it is clear.",
+   "rooms": [
+    {
+     "trigger": "spawn_room01",
+     "spawns": [
+      "spawn_room01 npc_deathfreeze warrior_ep9 4/2",
+      "spawn_room01_a npc_deathfreeze assassin_ep9 2"
+     ]
+    },
+    {
+     "trigger": "spawn_room02",
+     "outputs": [
+      "command_lock_1,command,force_start_touch trig_lock_1,0,-1"
+     ],
+     "spawns": [
+      "spawn_room01_b npc_deathfreeze valiant_ep9 1",
+      "spawn_room02 npc_deathfreeze warrior_ep9 3/2",
+      "spawn_room02 npc_deathfreeze assassin_ep9 2",
+      "spawn_room02 npc_deathfreeze shaman_ep9 1"
+     ],
+     "clear": "lock_1"
+    },
+    {
+     "trigger": "spawn_room03",
+     "spawns": [
+      "spawn_room03 npc_deathfreeze warrior_ep9 4/2",
+      "spawn_room03 npc_deathfreeze assassin_ep9 3/2",
+      "spawn_room03_a npc_deathfreeze valiant_ep9 1"
+     ],
+     "clear": "room_3"
+    },
+    {
+     "trigger": "spawn_room04",
+     "outputs": [
+      "command_lock_2,command,force_start_touch trig_lock_2,0,-1"
+     ],
+     "spawns": [
+      "spawn_room04 npc_deathfreeze warrior_ep9 4/2",
+      "spawn_room04_a npc_deathfreeze shaman_ep9 1",
+      "spawn_room04_a npc_deathfreeze assassin_ep9 2"
+     ],
+     "clear": "lock_2"
+    }
+   ],
+   "clear": {
+    "lock_1": [
+     "command_lock_break_1,command,force_start_touch trig_lock_break_1,0,-1"
+    ],
+    "room_3": [
+     "command_lock_break_1,command,force_start_touch trig_room1_bridge,0,-1"
+    ],
+    "lock_2": [
+     "command_lock_break_2,command,force_start_touch trig_lock_break_2,0,-1"
+    ]
+   }
+  },
+  {
+   "quest": "quest_s3_ep9_icebound_free_battle",
+   "sequence": 2,
+   "sector": 19032,
+   "bsp": "3_26g_01",
+   "weight": 100,
+   "prop_items": [
+    6,
+    18
+   ],
+   "gold_total": 300,
+   "gold_per_prop": 11,
+   "_doc": "N95-10, reconstruction (the BSP gives the triggers, the points, the locks and their commands; the monsters and which map belongs to which battle are ours). Conall Coldheart (npc_creta cold_named, only named by the NA monster table) holds the hall before the boss. The bridge of the second way is the BSP's (switches A and B, angle_fix_move_cam_*). Under that camera nobody attacks, so the points beside the switches (spawn_way02_a, _b, _c) stay empty; the NA does not say what it puts there. trig_teleport takes who comes back later to the arena.",
+   "rooms": [
+    {
+     "trigger": "spawn_room01",
+     "outputs": [
+      "command_lock_1,command,force_start_touch trig_lock_1,0,-1"
+     ],
+     "spawns": [
+      "spawn_room01 npc_deathfreeze warrior_ep9 5/3",
+      "spawn_room01 npc_deathfreeze assassin_ep9 3/2",
+      "spawn_room01 npc_deathfreeze shaman_ep9 1"
+     ],
+     "clear": "lock_1"
+    },
+    {
+     "trigger": "spawn_room01",
+     "spawns": [
+      "spawn_room01_top_a npc_deathfreeze assassin_ep9 1",
+      "spawn_room01_top_b npc_deathfreeze assassin_ep9 1"
+     ]
+    },
+    {
+     "trigger": "spawn_way01",
+     "spawns": [
+      "spawn_way01 npc_deathfreeze warrior_ep9 3",
+      "spawn_way01 npc_deathfreeze assassin_ep9 2"
+     ]
+    },
+    {
+     "trigger": "spawn_way02",
+     "spawns": [
+      "spawn_way02 npc_deathfreeze warrior_ep9 2",
+      "spawn_way02 npc_deathfreeze valiant_ep9 1"
+     ]
+    },
+    {
+     "trigger": "spawn_way03",
+     "spawns": [
+      "spawn_way03 npc_deathfreeze warrior_ep9 2",
+      "spawn_way03 npc_deathfreeze assassin_ep9 3"
+     ]
+    },
+    {
+     "trigger": "spawn_room02",
+     "outputs": [
+      "command_lock_2,command,force_start_touch trig_lock_2,0,-1"
+     ],
+     "spawns": [
+      "spawn_room02 npc_deathfreeze warrior_ep9 3/2",
+      "spawn_room02_b npc_deathfreeze shaman_ep9 1",
+      "spawn_room02_d npc_deathfreeze valiant_ep9 1"
+     ],
+     "boss": {
+      "spawn": "spawn_room02_a npc_creta cold_named 1",
+      "drop_item": 1,
+      "outputs": []
+     },
+     "clear": "lock_2"
+    },
+    {
+     "trigger": "spawn_boss",
+     "outputs": [
+      "command_lock_3,command,force_start_touch trig_lock_3,0,-1",
+      "trig_teleport,Enable,,1,-1",
+      "bgm_boss,PlaySound,,0,-1"
+     ],
+     "boss": {
+      "spawn": "spawn_boss npc_ogre deathfreeze_icebound 1",
+      "drop_item": 3,
+      "outputs": [
+       "bgm_boss,StopSound,1,0,1"
+      ]
+     }
+    }
+   ],
+   "clear": {
+    "lock_1": [
+     "command_lock_break_1,command,force_start_touch trig_lock_break_1,0,-1"
+    ],
+    "lock_2": [
+     "command_lock_break_2,command,force_start_touch trig_lock_break_2,0,-1"
+    ]
+   }
+  },
+  {
+   "quest": "quest_s3_ep9_breeder_free_battle",
+   "sequence": 1,
+   "sector": 19041,
+   "bsp": "3_26d",
+   "weight": 100,
+   "prop_items": [
+    6,
+    18
+   ],
+   "gold_total": 300,
+   "gold_per_prop": 11,
+   "_doc": "N95-10, reconstruction (the BSP gives the triggers, the points, the locks and their commands; the monsters and which map belongs to which battle are ours). The machines. The BSP has the points and the lock of the third room and no trigger for it: it wakes with the door of the second.",
+   "rooms": [
+    {
+     "trigger": "spawn_room01",
+     "outputs": [
+      "command_lock_1,command,force_start_touch trig_lock_1,0,-1"
+     ],
+     "spawns": [
+      "spawn_room01 npc_goblin wild_normal 5/3",
+      "spawn_room01 npc_goblin wild_archer 2",
+      "spawn_room01_a npc_goblin wild_berserker 1",
+      "spawn_room01_b npc_goblin wild_normal 2",
+      "spawn_room01_b npc_goblin wild_bomber 2/1"
+     ],
+     "clear": "lock_1"
+    },
+    {
+     "trigger": "spawn_room02",
+     "outputs": [
+      "command_lock_2,command,force_start_touch trig_lock_2,0,-1"
+     ],
+     "spawns": [
+      "spawn_room02 npc_goblin wild_normal 4/2",
+      "spawn_room02_a npc_goblin wild_archer 1",
+      "spawn_room02_b npc_goblin wild_bomber 1",
+      "spawn_room02_c npc_goblin wild_archer 1",
+      "spawn_room02_e npc_goblin wild_berserker 1"
+     ],
+     "clear": "lock_2"
+    },
+    {
+     "trigger": "spawn_room02",
+     "spawns": [
+      "spawn_room02_top01 npc_goblin wild_bomber_low 1",
+      "spawn_room02_top02 npc_goblin wild_archer_low 1",
+      "spawn_room02_top03 npc_goblin wild_bomber_low 1",
+      "spawn_room02_top04 npc_goblin wild_archer_low 1"
+     ]
+    },
+    {
+     "trigger": "trig_lock_break_2",
+     "outputs": [
+      "command_lock_3,command,force_start_touch trig_lock_3,0,-1"
+     ],
+     "spawns": [
+      "spawn_room03 npc_goblin wild_normal 5/3",
+      "spawn_room03_a npc_goblin wild_berserker 1",
+      "spawn_room03_b npc_goblin wild_archer 1",
+      "spawn_room03_c npc_goblin wild_bomber 1"
+     ],
+     "clear": "lock_3"
+    }
+   ],
+   "clear": {
+    "lock_1": [
+     "command_lock_break_1,command,force_start_touch trig_lock_break_1,0,-1"
+    ],
+    "lock_2": [
+     "command_lock_break_2,command,force_start_touch trig_lock_break_2,0,-1"
+    ],
+    "lock_3": [
+     "command_lock_break_3,command,force_start_touch trig_lock_break_3,0,-1"
+    ]
+   }
+  },
+  {
+   "quest": "quest_s3_ep9_breeder_free_battle",
+   "sequence": 2,
+   "sector": 19042,
+   "bsp": "3_26g_02",
+   "weight": 100,
+   "prop_items": [
+    6,
+    18
+   ],
+   "gold_total": 300,
+   "gold_per_prop": 11,
+   "_doc": "N95-10, reconstruction (the BSP gives the triggers, the points, the locks and their commands; the monsters and which map belongs to which battle are ours). The map has the shadows of Cichol and Morrighan, who speak in the scene of this quest (M05). The trigger of the second way is called spawn_room03 in the BSP. The breeder calls his own wolves (npc_attackdog wild_breeder_wolf).",
+   "rooms": [
+    {
+     "trigger": "spawn_room01",
+     "outputs": [
+      "command_lock_1,command,force_start_touch trig_lock_1,0,-1"
+     ],
+     "spawns": [
+      "spawn_room01 npc_goblin wild_normal 6/3",
+      "spawn_room01 npc_goblin wild_archer 3/2",
+      "spawn_room01 npc_goblin wild_bomber 1"
+     ],
+     "clear": "lock_1"
+    },
+    {
+     "trigger": "spawn_room01",
+     "spawns": [
+      "spawn_room01_top_a npc_goblin wild_bomber_low 1",
+      "spawn_room01_top_b npc_goblin wild_archer_low 1"
+     ]
+    },
+    {
+     "trigger": "trig_lock_break_1",
+     "spawns": [
+      "spawn_way01 npc_goblin wild_normal 3/2",
+      "spawn_way01 npc_goblin wild_bomber 1"
+     ]
+    },
+    {
+     "trigger": "spawn_room03",
+     "spawns": [
+      "spawn_way02 npc_goblin wild_normal 3/2",
+      "spawn_way02 npc_goblin wild_archer 2"
+     ]
+    },
+    {
+     "trigger": "spawn_room02",
+     "outputs": [
+      "command_lock_2,command,force_start_touch trig_lock_2,0,-1"
+     ],
+     "spawns": [
+      "spawn_room02 npc_goblin wild_normal 4/2",
+      "spawn_room02_a npc_goblin wild_berserker 1",
+      "spawn_room02_b npc_goblin wild_archer 1",
+      "spawn_room02_c npc_goblin wild_archer 1"
+     ],
+     "clear": "lock_2"
+    },
+    {
+     "trigger": "spawn_boss",
+     "outputs": [
+      "command_lock_3,command,force_start_touch trig_lock_3,0,-1",
+      "bgm_boss,PlaySound,,0,-1"
+     ],
+     "boss": {
+      "spawn": "spawn_boss npc_goblin wild_breeder 1",
+      "drop_item": 3,
+      "outputs": [
+       "bgm_boss,StopSound,1,0,1"
+      ]
+     }
+    }
+   ],
+   "clear": {
+    "lock_1": [
+     "command_lock_break_1,command,force_start_touch trig_lock_break_1,0,-1"
+    ],
+    "lock_2": [
+     "command_lock_break_2,command,force_start_touch trig_lock_break_2,0,-1"
+    ]
+   }
+  },
+  {
+   "quest": "quest_s3_ep9_guardian_free_battle",
+   "sequence": 1,
+   "sector": 19051,
+   "bsp": "3_26f",
+   "weight": 100,
+   "prop_items": [
+    6,
+    18
+   ],
+   "gold_total": 300,
+   "gold_per_prop": 11,
+   "_doc": "N95-10, reconstruction (the BSP gives the triggers, the points, the locks and their commands; the monsters and which map belongs to which battle are ours). The store rooms: a chest or two of the gold (npc_mimic, npc_cragdigger gold) among the frozen. No door waits for a chest.",
+   "rooms": [
+    {
+     "trigger": "spawn_way01",
+     "spawns": [
+      "spawn_way01 npc_deathfreeze warrior_ep9 3/2",
+      "spawn_way01 npc_deathfreeze assassin_ep9 2"
+     ]
+    },
+    {
+     "trigger": "spawn_room01",
+     "outputs": [
+      "command_lock_1,command,force_start_touch trig_lock_1,0,-1"
+     ],
+     "spawns": [
+      "spawn_room01 npc_deathfreeze warrior_ep9 4/2",
+      "spawn_room01 npc_deathfreeze assassin_ep9 2",
+      "spawn_room01 npc_deathfreeze shaman_ep9 1"
+     ],
+     "clear": "lock_1"
+    },
+    {
+     "trigger": "spawn_room02",
+     "outputs": [
+      "command_lock_2,command,force_start_touch trig_lock_2,0,-1"
+     ],
+     "spawns": [
+      "spawn_room02 npc_deathfreeze warrior_ep9 4/2",
+      "spawn_room02_a npc_deathfreeze valiant_ep9 1",
+      "spawn_room02_b npc_deathfreeze assassin_ep9 2",
+      "spawn_room02_c npc_deathfreeze shaman_ep9 1"
+     ],
+     "clear": "lock_2"
+    },
+    {
+     "trigger": "spawn_room02",
+     "spawns": [
+      "spawn_way02 npc_deathfreeze assassin_ep9 1",
+      "spawn_way02_a npc_deathfreeze assassin_ep9 1",
+      "spawn_room02_e npc_mimic normal 1",
+      "spawn_room02_top npc_deathfreeze assassin_ep9 1",
+      "spawn_room02_top_a npc_deathfreeze assassin_ep9 1",
+      "spawn_room02_top_b npc_deathfreeze assassin_ep9 1"
+     ]
+    },
+    {
+     "trigger": "spawn_room03",
+     "outputs": [
+      "command_lock_3,command,force_start_touch trig_lock_3,0,-1"
+     ],
+     "spawns": [
+      "spawn_way03_a npc_deathfreeze warrior_ep9 1",
+      "spawn_room03 npc_deathfreeze warrior_ep9 4/2",
+      "spawn_room03 npc_deathfreeze assassin_ep9 2",
+      "spawn_room03_a npc_deathfreeze valiant_ep9 1"
+     ],
+     "clear": "lock_3"
+    },
+    {
+     "trigger": "spawn_room03",
+     "spawns": [
+      "spawn_room03 npc_cragdigger gold 1"
+     ]
+    }
+   ],
+   "clear": {
+    "lock_1": [
+     "command_lock_break_1,command,force_start_touch trig_lock_break_1,0,-1"
+    ],
+    "lock_2": [
+     "command_lock_break_2,command,force_start_touch trig_lock_break_2,0,-1"
+    ],
+    "lock_3": [
+     "command_lock_break_3,command,force_start_touch trig_lock_break_3,0,-1"
+    ]
+   }
+  },
+  {
+   "quest": "quest_s3_ep9_guardian_free_battle",
+   "sequence": 2,
+   "sector": 19052,
+   "bsp": "3_26g_03",
+   "weight": 100,
+   "prop_items": [
+    6,
+    18
+   ],
+   "gold_total": 300,
+   "gold_per_prop": 11,
+   "_doc": "N95-10, reconstruction (the BSP gives the triggers, the points, the locks and their commands; the monsters and which map belongs to which battle are ours). The hook and the bridge with its own camera (angle_fix_move_cam_*). He calls his ice stones himself (npc_wisp ice_stone). The two points under the third way (z -711) are a fall and stay empty.",
+   "rooms": [
+    {
+     "trigger": "spawn_room01",
+     "outputs": [
+      "command_lock_1,command,force_start_touch trig_lock_1,0,-1"
+     ],
+     "spawns": [
+      "spawn_room01 npc_deathfreeze warrior_ep9 5/3",
+      "spawn_room01 npc_deathfreeze assassin_ep9 2",
+      "spawn_room01 npc_deathfreeze shaman_ep9 1"
+     ],
+     "clear": "lock_1"
+    },
+    {
+     "trigger": "spawn_room01",
+     "spawns": [
+      "spawn_room01_top_a npc_deathfreeze assassin_ep9 1",
+      "spawn_room01_top_c npc_deathfreeze assassin_ep9 1",
+      "spawn_room01_top_e npc_deathfreeze assassin_ep9 1"
+     ]
+    },
+    {
+     "trigger": "trig_lock_break_1",
+     "spawns": [
+      "spawn_way01 npc_deathfreeze warrior_ep9 1",
+      "spawn_way01_a npc_deathfreeze warrior_ep9 1"
+     ]
+    },
+    {
+     "trigger": "spawn_way02",
+     "spawns": [
+      "spawn_way02 npc_deathfreeze warrior_ep9 3/2",
+      "spawn_way02 npc_deathfreeze assassin_ep9 2"
+     ]
+    },
+    {
+     "trigger": "spawn_way04",
+     "spawns": [
+      "spawn_way04 npc_deathfreeze warrior_ep9 4/2",
+      "spawn_way04 npc_deathfreeze valiant_ep9 1",
+      "spawn_way04 npc_deathfreeze shaman_ep9 1"
+     ]
+    },
+    {
+     "trigger": "spawn_room02",
+     "outputs": [
+      "command_lock_2,command,force_start_touch trig_lock_2,0,-1"
+     ],
+     "spawns": [
+      "spawn_room02 npc_deathfreeze warrior_ep9 4/2",
+      "spawn_room02 npc_deathfreeze assassin_ep9 3/2",
+      "spawn_room02_a npc_deathfreeze valiant_ep9 1",
+      "spawn_room02_d npc_deathfreeze shaman_ep9 1"
+     ],
+     "clear": "lock_2"
+    },
+    {
+     "trigger": "spawn_boss",
+     "outputs": [
+      "command_lock_3,command,force_start_touch trig_lock_3,0,-1",
+      "bgm_boss,PlaySound,,0,-1"
+     ],
+     "boss": {
+      "spawn": "spawn_boss npc_ogre deathfreeze_guardian 1",
+      "drop_item": 3,
+      "outputs": [
+       "bgm_boss,StopSound,1,0,1"
+      ]
+     }
+    }
+   ],
+   "clear": {
+    "lock_1": [
+     "command_lock_break_1,command,force_start_touch trig_lock_break_1,0,-1"
+    ],
+    "lock_2": [
+     "command_lock_break_2,command,force_start_touch trig_lock_break_2,0,-1"
+    ]
+   }
+  },
+  {
+   "quest": "quest_s3_ep9_glodarmor_free_battle",
+   "sequence": 1,
+   "sector": 19061,
+   "bsp": "3_26j",
+   "weight": 100,
+   "prop_items": [
+    6,
+    18
+   ],
+   "gold_total": 300,
+   "gold_per_prop": 11,
+   "_doc": "N95-10, reconstruction (the BSP gives the triggers, the points, the locks and their commands; the monsters and which map belongs to which battle are ours). The treasure halls. The points of the last room come in groups (h01-h03, g01-g03): the gold goes there and no door waits for it.",
+   "rooms": [
+    {
+     "trigger": "spawn_room01",
+     "spawns": [
+      "spawn_room01 npc_deathfreeze warrior_ep9 5/3",
+      "spawn_room01 npc_deathfreeze assassin_ep9 3/2",
+      "spawn_room01_a npc_deathfreeze valiant_ep9 1"
+     ]
+    },
+    {
+     "trigger": "spawn_room02",
+     "outputs": [
+      "command_lock_1,command,force_start_touch trig_lock_1,0,-1"
+     ],
+     "spawns": [
+      "spawn_room02 npc_deathfreeze warrior_ep9 5/3",
+      "spawn_room02_a npc_deathfreeze assassin_ep9 3/2",
+      "spawn_room02_c npc_deathfreeze shaman_ep9 1",
+      "spawn_room02_d npc_deathfreeze valiant_ep9 1"
+     ],
+     "clear": "lock_1"
+    },
+    {
+     "trigger": "spawn_room02",
+     "spawns": [
+      "spawn_room02_e npc_cragdigger gold 1",
+      "spawn_room02_f npc_mimic normal 1"
+     ]
+    },
+    {
+     "trigger": "spawn_room03",
+     "outputs": [
+      "command_lock_2,command,force_start_touch trig_lock_2,0,-1"
+     ],
+     "spawns": [
+      "spawn_room03_a npc_deathfreeze warrior_ep9 1",
+      "spawn_room03_b npc_deathfreeze valiant_ep9 1",
+      "spawn_room03_c npc_deathfreeze warrior_ep9 1",
+      "spawn_room03_d npc_deathfreeze shaman_ep9 1",
+      "spawn_room03_e npc_deathfreeze assassin_ep9 1",
+      "spawn_room03_f npc_deathfreeze assassin_ep9 1",
+      "spawn_room03_g npc_deathfreeze warrior_ep9 1"
+     ],
+     "clear": "lock_2"
+    },
+    {
+     "trigger": "spawn_room03",
+     "spawns": [
+      "spawn_room03_g01 npc_mimic coin 1",
+      "spawn_room03_g02 npc_mimic normal 1",
+      "spawn_room03_g03 npc_mimic coin 1",
+      "spawn_room03_h01 npc_cragdigger gold 1",
+      "spawn_room03_h02 npc_mimic coin 1",
+      "spawn_room03_h03 npc_cragdigger gold 1"
+     ]
+    }
+   ],
+   "clear": {
+    "lock_1": [
+     "command_lock_break_1,command,force_start_touch trig_lock_break_1,0,-1"
+    ],
+    "lock_2": [
+     "command_lock_break_2,command,force_start_touch trig_lock_break_2,0,-1"
+    ]
+   }
+  },
+  {
+   "quest": "quest_s3_ep9_glodarmor_free_battle",
+   "sequence": 2,
+   "sector": 19062,
+   "bsp": "3_26g_04",
+   "weight": 100,
+   "prop_items": [
+    6,
+    18
+   ],
+   "gold_total": 300,
+   "gold_per_prop": 11,
+   "_doc": "N95-10, reconstruction (the BSP gives the triggers, the points, the locks and their commands; the monsters and which map belongs to which battle are ours). The turning bridge, the hook and the pipe are the BSP's.",
+   "rooms": [
+    {
+     "trigger": "spawn_room01",
+     "outputs": [
+      "command_lock_1,command,force_start_touch trig_lock_1,0,-1"
+     ],
+     "spawns": [
+      "spawn_room01 npc_deathfreeze warrior_ep9 4/2",
+      "spawn_room01 npc_deathfreeze assassin_ep9 3/2",
+      "spawn_room01 npc_deathfreeze shaman_ep9 1"
+     ],
+     "clear": "lock_1"
+    },
+    {
+     "trigger": "trig_lock_break_1",
+     "spawns": [
+      "spawn_way01 npc_deathfreeze warrior_ep9 1",
+      "spawn_way01_a npc_deathfreeze assassin_ep9 1",
+      "spawn_way01_b npc_deathfreeze warrior_ep9 1"
+     ]
+    },
+    {
+     "trigger": "spawn_way02",
+     "spawns": [
+      "spawn_way02_a npc_deathfreeze warrior_ep9 1",
+      "spawn_way02_b npc_deathfreeze warrior_ep9 1",
+      "spawn_way02_c npc_deathfreeze assassin_ep9 1",
+      "spawn_way02_d npc_deathfreeze valiant_ep9 1"
+     ]
+    },
+    {
+     "trigger": "spawn_room02",
+     "spawns": [
+      "spawn_room02 npc_deathfreeze warrior_ep9 4/2",
+      "spawn_room02_a npc_deathfreeze assassin_ep9 3/2",
+      "spawn_room02_b npc_deathfreeze shaman_ep9 1",
+      "spawn_room02_b npc_cragdigger gold 2"
+     ]
+    },
+    {
+     "trigger": "spawn_way03",
+     "spawns": [
+      "spawn_way03 npc_deathfreeze warrior_ep9 3/2",
+      "spawn_way03 npc_mimic normal 1",
+      "spawn_way03 npc_mimic coin 2"
+     ]
+    },
+    {
+     "trigger": "spawn_room03",
+     "outputs": [
+      "command_lock_2,command,force_start_touch trig_lock_2,0,-1"
+     ],
+     "spawns": [
+      "spawn_room03 npc_deathfreeze warrior_ep9 3/2",
+      "spawn_room03_a npc_deathfreeze valiant_ep9 1",
+      "spawn_room03_b npc_deathfreeze shaman_ep9 1",
+      "spawn_room03_c npc_deathfreeze assassin_ep9 1"
+     ],
+     "clear": "lock_2"
+    },
+    {
+     "trigger": "spawn_boss",
+     "outputs": [
+      "command_lock_3,command,force_start_touch trig_lock_3,0,-1",
+      "bgm_boss,PlaySound,,0,-1"
+     ],
+     "boss": {
+      "spawn": "spawn_boss npc_ogre deathfreeze_glodarmor 1",
+      "drop_item": 3,
+      "outputs": [
+       "bgm_boss,StopSound,1,0,1"
+      ]
+     }
+    }
+   ],
+   "clear": {
+    "lock_1": [
+     "command_lock_break_1,command,force_start_touch trig_lock_break_1,0,-1"
+    ],
+    "lock_2": [
+     "command_lock_break_2,command,force_start_touch trig_lock_break_2,0,-1"
+    ]
+   }
+  },
+  {
+   "quest": "quest_s3_ep9_greed_free_battle",
+   "sequence": 1,
+   "sector": 19071,
+   "bsp": "3_26i",
+   "weight": 100,
+   "prop_items": [
+    6,
+    18
+   ],
+   "gold_total": 300,
+   "gold_per_prop": 11,
+   "_doc": "N95-10, reconstruction (the BSP gives the triggers, the points, the locks and their commands; the monsters and which map belongs to which battle are ours). The lift. The BSP carries the players to the platform (trig_ele_start) and to the hall below (trig_ele_stop) and nobody touches either: the first touch at the door starts it, the fifth wave (trig_01 to trig_05 are 30 s apart) being clear stops it (the ones that jump on board do not count), or 90 seconds after it at most. The sky arrows on the way are the map's.",
+   "rooms": [
+    {
+     "trigger": "ele_start",
+     "outputs": [
+      "command_ele_start,Command,force_start_touch trig_ele_start,0,-1"
+     ]
+    },
+    {
+     "trigger": "trig_00",
+     "spawns": [
+      "spawn_room01 npc_goblin wild_normal 3",
+      "spawn_room01 npc_goblin wild_archer 1"
+     ],
+     "clear": "waves"
+    },
+    {
+     "trigger": "trig_01",
+     "start_disabled": "1",
+     "spawns": [
+      "spawn_room01 npc_goblin wild_normal 2",
+      "spawn_room01 npc_goblin wild_bomber 1"
+     ],
+     "clear": "waves"
+    },
+    {
+     "trigger": "trig_02",
+     "start_disabled": "1",
+     "spawns": [
+      "spawn_room01_top_a npc_goblin wild_archer_low 1",
+      "spawn_room01_top_c npc_goblin wild_normal 1",
+      "spawn_room01_top_e npc_goblin wild_archer_low 1",
+      "spawn_room01_top_g npc_goblin wild_normal 1"
+     ]
+    },
+    {
+     "trigger": "trig_03",
+     "start_disabled": "1",
+     "spawns": [
+      "spawn_room01 npc_goblin wild_berserker 1",
+      "spawn_room01 npc_goblin wild_archer 2"
+     ],
+     "clear": "waves"
+    },
+    {
+     "trigger": "trig_04",
+     "start_disabled": "1",
+     "spawns": [
+      "spawn_room01_top_b npc_goblin wild_bomber_low 1",
+      "spawn_room01_top_d npc_goblin wild_normal 1",
+      "spawn_room01_top_f npc_goblin wild_bomber_low 1",
+      "spawn_room01_top_h npc_goblin wild_normal 1"
+     ]
+    },
+    {
+     "trigger": "trig_05",
+     "start_disabled": "1",
+     "outputs": [
+      "command_ele_stop,Command,force_start_touch trig_ele_stop,90,-1"
+     ],
+     "spawns": [
+      "spawn_room01 npc_goblin wild_berserker 1",
+      "spawn_room01 npc_goblin wild_normal 2"
+     ],
+     "clear": "waves"
+    },
+    {
+     "trigger": "spawn_room02",
+     "spawns": [
+      "spawn_room02 npc_goblin wild_normal 5/3",
+      "spawn_room02 npc_goblin wild_bomber 1",
+      "spawn_room02_a npc_goblin wild_berserker 1",
+      "spawn_room02_b npc_goblin wild_archer 1",
+      "spawn_room02_c npc_goblin wild_archer 1"
+     ]
+    },
+    {
+     "trigger": "spawn_room02",
+     "spawns": [
+      "spawn_room02 npc_cragdigger gold 1"
+     ]
+    }
+   ],
+   "clear": {
+    "waves": [
+     "command_ele_stop,Command,force_start_touch trig_ele_stop,2,-1"
+    ]
+   }
+  },
+  {
+   "quest": "quest_s3_ep9_greed_free_battle",
+   "sequence": 2,
+   "sector": 19072,
+   "bsp": "3_26k",
+   "weight": 100,
+   "prop_items": [
+    6,
+    18
+   ],
+   "gold_total": 300,
+   "gold_per_prop": 11,
+   "_doc": "N95-10, reconstruction (the BSP gives the triggers, the points, the locks and their commands; the monsters and which map belongs to which battle are ours). Which map is his is the NA's: it has his scene (s3_ch3_ep1_greed_start, trig_greed_start), whose end or skip touches trig_boss. trig_teleport takes who comes back later to the arena.",
+   "rooms": [
+    {
+     "trigger": "spawn_room01",
+     "outputs": [
+      "command_lock_1,command,force_start_touch trig_lock_1,0,-1"
+     ],
+     "spawns": [
+      "spawn_room01 npc_goblin wild_normal 5/3",
+      "spawn_room01 npc_goblin wild_bomber 2/1",
+      "spawn_room01_a npc_goblin wild_berserker 1",
+      "spawn_room01_b02 npc_goblin wild_archer 1",
+      "spawn_room01_b04 npc_goblin wild_archer 1"
+     ],
+     "clear": "lock_1"
+    },
+    {
+     "trigger": "spawn_room01",
+     "spawns": [
+      "spawn_room01_top_a01 npc_goblin wild_bomber_low 1",
+      "spawn_room01_top_a02 npc_goblin wild_archer_low 1",
+      "spawn_room01_top_a03 npc_goblin wild_bomber_low 1",
+      "spawn_room01_top_a04 npc_goblin wild_archer_low 1"
+     ]
+    },
+    {
+     "trigger": "trig_lock_break_1",
+     "spawns": [
+      "spawn_way01_a npc_cragdigger gold 1",
+      "spawn_way01_b npc_mimic normal 1",
+      "spawn_way01_c npc_goblin wild_normal 1",
+      "spawn_way01_d npc_goblin wild_normal 1"
+     ]
+    },
+    {
+     "trigger": "spawn_room02",
+     "outputs": [
+      "command_lock_2,command,force_start_touch trig_lock_2,0,-1"
+     ],
+     "spawns": [
+      "spawn_room02 npc_goblin wild_berserker 1"
+     ],
+     "clear": "lock_2"
+    },
+    {
+     "trigger": "spawn_room02",
+     "spawns": [
+      "spawn_room02_top_a01 npc_goblin wild_archer_low 1",
+      "spawn_room02_top_a02 npc_goblin wild_bomber_low 1",
+      "spawn_room02_top_a03 npc_goblin wild_archer_low 1",
+      "spawn_room02_top_a04 npc_goblin wild_bomber_low 1",
+      "spawn_room02_top_a05 npc_goblin wild_archer_low 1",
+      "spawn_room02_top_a06 npc_goblin wild_bomber_low 1",
+      "spawn_room02_top_a07 npc_goblin wild_archer_low 1",
+      "spawn_room02_top_a08 npc_goblin wild_bomber_low 1"
+     ]
+    },
+    {
+     "trigger": "trig_greed_start",
+     "outputs": [
+      "command_lock_3,command,force_start_touch trig_lock_3,0,-1"
+     ]
+    },
+    {
+     "trigger": "trig_boss",
+     "outputs": [
+      "trig_teleport,Enable,,1,-1",
+      "bgm_boss,PlaySound,,0,-1"
+     ],
+     "boss": {
+      "spawn": "spawn_boss npc_goblin wild_greed 1",
+      "drop_item": 3,
+      "outputs": [
+       "bgm_boss,StopSound,1,0,1"
+      ]
+     }
+    }
+   ],
+   "clear": {
+    "lock_1": [
+     "command_lock_break_1,command,force_start_touch trig_lock_break_1,0,-1"
+    ],
+    "lock_2": [
+     "command_lock_break_2,command,force_start_touch trig_lock_break_2,0,-1"
+    ]
+   }
+  },
+  {
+   "quest": "quest_s3_ep9_rupacitus",
+   "sequence": 1,
+   "sector": 19100,
+   "bsp": "3_26l",
+   "weight": 100,
+   "_doc": "3_26l lump (NA): the scene (trig_rupacitus_start) ends, or is skipped, on trig_boss; boss_spawn (0 163 107), bgm_boss, trig_raid_teleport_assist (disabled: gives who comes back later the javelins and the music). The bomb javelins, the swimming tracks, the water and the jump points are the BSP's and the class's. 3_26l_ds is the same map for the dedicated server.",
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_boss"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "npc_boss,Enable,0,0,-1"
+     ],
+     [
+      "OnStartTouch",
+      "bgm_boss,PlaySound,,0,-1"
+     ],
+     [
+      "OnStartTouch",
+      "trig_raid_teleport_assist,Enable,0,0,-1"
+     ]
+    ],
+    [
+     [
+      "classname",
+      "npc_template_maker"
+     ],
+     [
+      "targetname",
+      "npc_boss"
+     ],
+     [
+      "StartDisabled",
+      "1"
+     ],
+     [
+      "TemplateName",
+      "npc_rupacitus general"
+     ],
+     [
+      "DestinationGroup",
+      "boss_spawn"
+     ],
+     [
+      "MaxNPCCount",
+      "1"
+     ],
+     [
+      "MaxLiveChildren",
+      "1"
+     ],
+     [
+      "SpawnFrequency",
+      "0.8"
+     ],
+     [
+      "SpawnElite",
+      "0"
+     ],
+     [
+      "GroupNumber",
+      "0"
+     ],
+     [
+      "RespawnTime",
+      "300"
+     ],
+     [
+      "WakeUpDistance",
+      "2000"
+     ],
+     [
+      "WakeUpHeight",
+      "-1"
+     ],
+     [
+      "DropItem",
+      "4"
+     ],
+     [
+      "OnAllSpawnedDead",
+      "bgm_boss,StopSound,1,0,1"
+     ]
+    ]
+   ]
+  },
+  {
+   "quest": "quest_s3_ep9_story01",
+   "sequence": 1,
+   "sector": 60911,
+   "bsp": "3_26a",
+   "same_as": 19011,
+   "swap": [
+    [
+     "npc_goblin wild_berserker",
+     "npc_creta ice_ep9"
+    ]
+   ],
+   "_doc": "N95-10, reconstruction (the BSP gives the triggers, the points, the locks and their commands; the monsters and which map belongs to which battle are ours). The goal is Conall Ancient (npc_creta ice_ep9), who takes the place of the berserker of the yard."
+  },
+  {
+   "quest": "quest_s3_ep9_story02",
+   "sequence": 1,
+   "sector": 60921,
+   "bsp": "3_26a_1",
+   "weight": 100,
+   "prop_items": [
+    6,
+    18
+   ],
+   "gold_total": 300,
+   "gold_per_prop": 11,
+   "_doc": "N95-10, reconstruction (the BSP gives the triggers, the points, the locks and their commands; the monsters and which map belongs to which battle are ours). The other half of the way in, with the story spot at its end. The goal (npc_creta ice_ep9) waits at the last door.",
+   "rooms": [
+    {
+     "trigger": "spawn_room01",
+     "outputs": [
+      "command_lock_1,command,force_start_touch trig_lock_1,0,-1"
+     ],
+     "spawns": [
+      "spawn_room01 npc_deathfreeze warrior_ep9 4/2",
+      "spawn_room01 npc_deathfreeze assassin_ep9 2"
+     ],
+     "clear": "lock_1"
+    },
+    {
+     "trigger": "spawn_room02",
+     "outputs": [
+      "command_lock_2,command,force_start_touch trig_lock_2,0,-1"
+     ],
+     "spawns": [
+      "spawn_room02 npc_deathfreeze warrior_ep9 4/2",
+      "spawn_room02 npc_deathfreeze assassin_ep9 2",
+      "spawn_room02 npc_deathfreeze valiant_ep9 1"
+     ],
+     "clear": "lock_2"
+    },
+    {
+     "trigger": "spawn_room02",
+     "spawns": [
+      "spawn_room02_top01 npc_deathfreeze assassin_ep9 1",
+      "spawn_room02_top02 npc_deathfreeze assassin_ep9 1"
+     ]
+    },
+    {
+     "trigger": "spawn_way01",
+     "spawns": [
+      "spawn_way01 npc_deathfreeze warrior_ep9 2",
+      "spawn_way01 npc_deathfreeze shaman_ep9 1"
+     ]
+    },
+    {
+     "trigger": "spawn_room03",
+     "outputs": [
+      "command_lock_3,command,force_start_touch trig_lock_3,0,-1"
+     ],
+     "spawns": [
+      "spawn_room03 npc_deathfreeze warrior_ep9 4/2",
+      "spawn_room03_a npc_deathfreeze assassin_ep9 2",
+      "spawn_room03_a npc_deathfreeze shaman_ep9 1"
+     ],
+     "boss": {
+      "spawn": "spawn_room03_b npc_creta ice_ep9 1",
+      "drop_item": 3,
+      "outputs": []
+     },
+     "clear": "lock_3"
+    }
+   ],
+   "clear": {
+    "lock_1": [
+     "command_lock_break_1,command,force_start_touch trig_lock_break_1,0,-1"
+    ],
+    "lock_2": [
+     "command_lock_break_2,command,force_start_touch trig_lock_break_2,0,-1"
+    ],
+    "lock_3": [
+     "command_lock_break_3,command,force_start_touch trig_lock_break_3,0,-1"
+    ]
+   }
+  },
+  {
+   "quest": "quest_s3_ep9_story03",
+   "sequence": 1,
+   "sector": 60931,
+   "bsp": "3_26a",
+   "same_as": 19011,
+   "_doc": "N95-10, reconstruction (the BSP gives the triggers, the points, the locks and their commands; the monsters and which map belongs to which battle are ours). The whole way in, both maps."
+  },
+  {
+   "quest": "quest_s3_ep9_story03",
+   "sequence": 2,
+   "sector": 60932,
+   "bsp": "3_26a_1",
+   "same_as": 60921,
+   "_doc": "N95-10: the second half, with the goal (npc_creta ice_ep9)."
+  },
+  {
+   "quest": "quest_s3_ep9_story01",
+   "sequence": -1,
+   "sector": 60919,
+   "bsp": "3_26a",
+   "_doc": "Story sector (Sequence -1), as the 1.69's 60219: the start of the map teleports to the spot of the talk. The names are the BSP's; which scene uses it is ours, from the text.",
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_start_story"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "command,Command,scaleform_fade_in 3,3,-1"
+     ],
+     [
+      "OnStartTouch",
+      "teleport_story,Teleport,0,3,-1"
+     ]
+    ],
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trigger_npc_talk"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "command,Command,story_sector_talk MACHINA S3E09_M01_Intro,0,-1"
+     ]
+    ]
+   ]
+  },
+  {
+   "quest": "quest_s3_ep9_story02",
+   "sequence": -1,
+   "sector": 60929,
+   "bsp": "3_26a_1",
+   "_doc": "Story sector (Sequence -1), as the 1.69's 60219: the start of the map teleports to the spot of the talk. The names are the BSP's; which scene uses it is ours, from the text.",
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_start_story"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "command,Command,scaleform_fade_in 3,3,-1"
+     ],
+     [
+      "OnStartTouch",
+      "teleport_story,Teleport,0,3,-1"
+     ]
+    ],
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trigger_npc_talk"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "command,Command,story_sector_talk BRYN_BERBE S3E09_M01_Favor,0,-1"
+     ]
+    ]
+   ]
+  },
+  {
+   "quest": "quest_s3_ep9_story03",
+   "sequence": -1,
+   "sector": 60939,
+   "bsp": "3_26a_1",
+   "_doc": "Story sector (Sequence -1), as the 1.69's 60219: the start of the map teleports to the spot of the talk. The names are the BSP's; which scene uses it is ours, from the text.",
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_start_story"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "command,Command,scaleform_fade_in 3,3,-1"
+     ],
+     [
+      "OnStartTouch",
+      "teleport_story,Teleport,0,3,-1"
+     ]
+    ],
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trigger_npc_talk"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "command,Command,story_sector_talk BRYN_BERBE SuicideSquad_lv2_M03_SecondMoon,0,-1"
+     ]
+    ]
+   ]
+  },
+  {
+   "quest": "quest_s3_ep9_strong_free_battle",
+   "sequence": -1,
+   "sector": 19019,
+   "bsp": "3_26b",
+   "_doc": "Story sector (Sequence -1), as the 1.69's 60219: the start of the map teleports to the spot of the talk. The names are the BSP's; which scene uses it is ours, from the text.",
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_start_story"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "command,Command,scaleform_fade_in 3,3,-1"
+     ],
+     [
+      "OnStartTouch",
+      "teleport_story,Teleport,0,3,-1"
+     ]
+    ],
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trigger_npc_talk"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "command,Command,story_sector_talk RONAUN_BERBE S3E09_M02_Captive,0,-1"
+     ]
+    ]
+   ]
+  },
+  {
+   "quest": "quest_s3_ep9_magic_free_battle",
+   "sequence": -1,
+   "sector": 19029,
+   "bsp": "3_26e",
+   "_doc": "Story sector (Sequence -1), as the 1.69's 60219: the start of the map teleports to the spot of the talk. The names are the BSP's; which scene uses it is ours, from the text.",
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_start_story"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "command,Command,scaleform_fade_in 3,3,-1"
+     ],
+     [
+      "OnStartTouch",
+      "teleport_story,Teleport,0,3,-1"
+     ]
+    ],
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trigger_npc_talk"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "command,Command,story_sector_talk RONAUN_BERBE S3E09_M03_Mist,0,-1"
+     ]
+    ]
+   ]
+  },
+  {
+   "quest": "quest_s3_ep9_magic_free_battle",
+   "sequence": -1,
+   "sector": 19028,
+   "bsp": "3_26e",
+   "_doc": "Story sector (Sequence -1), as the 1.69's 60219: the start of the map teleports to the spot of the talk. The names are the BSP's; which scene uses it is ours, from the text. The second scene of this battle: the storyline picks the sector.",
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_start_story"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "command,Command,scaleform_fade_in 3,3,-1"
+     ],
+     [
+      "OnStartTouch",
+      "teleport_story,Teleport,0,3,-1"
+     ]
+    ],
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trigger_npc_talk"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "command,Command,story_sector_talk BRYN_BERBE S3E09_M08_Collide,0,-1"
+     ]
+    ]
+   ]
+  },
+  {
+   "quest": "quest_s3_ep9_icebound_free_battle",
+   "sequence": -1,
+   "sector": 19039,
+   "bsp": "3_26g_01",
+   "_doc": "Story sector (Sequence -1), as the 1.69's 60219: the start of the map teleports to the spot of the talk. The names are the BSP's; which scene uses it is ours, from the text.",
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_start_story"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "command,Command,scaleform_fade_in 3,3,-1"
+     ],
+     [
+      "OnStartTouch",
+      "teleport_story,Teleport,0,3,-1"
+     ]
+    ],
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trigger_npc_talk"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "command,Command,story_sector_talk RONAUN_BERBE S3E09_M04_Struggle,0,-1"
+     ]
+    ]
+   ]
+  },
+  {
+   "quest": "quest_s3_ep9_breeder_free_battle",
+   "sequence": -1,
+   "sector": 19049,
+   "bsp": "3_26g_02",
+   "_doc": "Story sector (Sequence -1), as the 1.69's 60219: the start of the map teleports to the spot of the talk. The names are the BSP's; which scene uses it is ours, from the text.",
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_start_story"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "command,Command,scaleform_fade_in 3,3,-1"
+     ],
+     [
+      "OnStartTouch",
+      "teleport_story,Teleport,0,3,-1"
+     ]
+    ],
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trigger_npc_talk"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "command,Command,story_sector_talk BRYN_BERBE S3E09_M05_Cause,0,-1"
+     ]
+    ]
+   ]
+  },
+  {
+   "quest": "quest_s3_ep9_guardian_free_battle",
+   "sequence": -1,
+   "sector": 19059,
+   "bsp": "3_26g_03",
+   "_doc": "Story sector (Sequence -1), as the 1.69's 60219: the start of the map teleports to the spot of the talk. The names are the BSP's; which scene uses it is ours, from the text.",
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_start_story"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "command,Command,scaleform_fade_in 3,3,-1"
+     ],
+     [
+      "OnStartTouch",
+      "teleport_story,Teleport,0,3,-1"
+     ]
+    ],
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trigger_npc_talk"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "command,Command,story_sector_talk RONAUN_BERBE S3E09_M06_Shelter,0,-1"
+     ]
+    ]
+   ]
+  },
+  {
+   "quest": "quest_s3_ep9_glodarmor_free_battle",
+   "sequence": -1,
+   "sector": 19069,
+   "bsp": "3_26b",
+   "_doc": "Story sector (Sequence -1), as the 1.69's 60219: the start of the map teleports to the spot of the talk. The names are the BSP's; which scene uses it is ours, from the text. Told at the entrance of the fort, where the others wait: the map of the first battle.",
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_start_story"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "command,Command,scaleform_fade_in 3,3,-1"
+     ],
+     [
+      "OnStartTouch",
+      "teleport_story,Teleport,0,3,-1"
+     ]
+    ],
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trigger_npc_talk"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "command,Command,story_sector_talk MACHINA S3E09_M07_Guide,0,-1"
+     ]
+    ]
+   ]
+  },
+  {
+   "quest": "quest_s3_ep9_glodarmor_free_battle",
+   "sequence": -1,
+   "sector": 19068,
+   "bsp": "3_26b",
+   "_doc": "Story sector (Sequence -1), as the 1.69's 60219: the start of the map teleports to the spot of the talk. The names are the BSP's; which scene uses it is ours, from the text. The second scene of this battle, at the same entrance.",
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_start_story"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "command,Command,scaleform_fade_in 3,3,-1"
+     ],
+     [
+      "OnStartTouch",
+      "teleport_story,Teleport,0,3,-1"
+     ]
+    ],
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trigger_npc_talk"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "command,Command,story_sector_talk SEREUHA S3E09_M11_Epilogue,0,-1"
+     ]
+    ]
+   ]
+  },
+  {
+   "quest": "quest_s3_ep9_greed_free_battle",
+   "sequence": -1,
+   "sector": 19079,
+   "bsp": "3_26k",
+   "_doc": "Story sector (Sequence -1), as the 1.69's 60219: the start of the map teleports to the spot of the talk. The names are the BSP's; which scene uses it is ours, from the text.",
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_start_story"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "command,Command,scaleform_fade_in 3,3,-1"
+     ],
+     [
+      "OnStartTouch",
+      "teleport_story,Teleport,0,3,-1"
+     ]
+    ],
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trigger_npc_talk"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "command,Command,story_sector_talk BRYN_BERBE S3E09_M09_Oblivion,0,-1"
+     ]
+    ]
+   ]
+  },
+  {
+   "quest": "quest_s3_ep9_rupacitus",
+   "sequence": -1,
+   "sector": 19109,
+   "bsp": "3_26l_ending",
+   "_doc": "Story sector (Sequence -1), as the 1.69's 60219: the start of the map teleports to the spot of the talk. The names are the BSP's; which scene uses it is ours, from the text.",
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_start_story"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "command,Command,scaleform_fade_in 3,3,-1"
+     ],
+     [
+      "OnStartTouch",
+      "teleport_story,Teleport,0,3,-1"
+     ]
+    ],
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trigger_npc_talk"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "command,Command,story_sector_talk BRYN_BERBE S3E09_M10_End,0,-1"
+     ]
+    ]
+   ]
   }
  ],
  "drops": [
@@ -6499,6 +8690,146 @@
    "_doc": "The common monsters of the EP6 battles: the list of the 1.69 Season 3 warrior (768).",
    "template": 768,
    "keep": "."
+  },
+  {
+   "monster": 1088,
+   "_doc": "Rupacitus: the list of Arcana's raid (N95-9), with his scale (NA BURNITEM); the NA has no drop weights.",
+   "template": 781,
+   "extra": [
+    [
+     "combine_wpart2_lv95_5_1",
+     340
+    ],
+    [
+     "combine_wpart3_lv95_5_1",
+     340
+    ],
+    [
+     "combine_wpart4_lv95_5_1",
+     340
+    ],
+    [
+     "combine_wpart5_lv95_5_1",
+     340
+    ],
+    [
+     "combine_apart2_lv95_5_1",
+     340
+    ],
+    [
+     "combine_apart3_lv95_5_1",
+     340
+    ],
+    [
+     "spellbook_material_fomorbook_s3ep7",
+     800
+    ],
+    [
+     "enchant_scroll[PREFIX:remember]",
+     110
+    ],
+    [
+     "enchant_scroll[PREFIX:repeatsay]",
+     110
+    ],
+    [
+     "enchant_scroll[PREFIX:time]",
+     110
+    ],
+    [
+     "enchant_scroll[PREFIX:injustice]",
+     110
+    ],
+    [
+     "enchant_scroll[PREFIX:justice]",
+     110
+    ],
+    [
+     "enchant_scroll[PREFIX:fresh]",
+     110
+    ],
+    [
+     "enchant_scroll[PREFIX:undead]",
+     110
+    ],
+    [
+     "enchant_scroll[PREFIX:delicate]",
+     110
+    ],
+    [
+     "enchant_scroll[SUFFIX:expedition]",
+     110
+    ],
+    [
+     "enchant_scroll[SUFFIX:echo]",
+     110
+    ],
+    [
+     "enchant_scroll[SUFFIX:stigma]",
+     110
+    ],
+    [
+     "enchant_scroll[SUFFIX:judgment]",
+     110
+    ],
+    [
+     "enchant_scroll[SUFFIX:convict]",
+     110
+    ],
+    [
+     "rupacitus_etc",
+     800
+    ]
+   ]
+  },
+  {
+   "monsters": [
+    1068,
+    1069,
+    1070,
+    1071,
+    1083,
+    1084,
+    1085,
+    1099
+   ],
+   "_doc": "The seven bosses of the Aidan free battles and Conall Ancient (N95-10): the list of the Donegal ones (790, level 95 parts).",
+   "template": 790,
+   "replace": [
+    [
+     "_lv90_",
+     "_lv95_"
+    ]
+   ],
+   "keep": "^(skillenhance_|enhance_stone_|skin_|cloth_)"
+  },
+  {
+   "monsters": [
+    1064,
+    1065,
+    1066,
+    1067,
+    1090,
+    1091,
+    1094,
+    1095,
+    1096,
+    1097,
+    1098
+   ],
+   "_doc": "The common monsters of the same battles: the list of the Donegal ones (768).",
+   "template": 768,
+   "keep": "^(skillenhance_|enhance_stone_|skin_|cloth_)"
+  },
+  {
+   "monsters": [
+    1093,
+    1101,
+    1102
+   ],
+   "_doc": "The small ones of the same battles: the list of the small colorful spider (789).",
+   "template": 789,
+   "keep": "^(skillenhance_|enhance_stone_|skin_|cloth_)"
   }
  ],
  "feature_rows": [
@@ -6531,6 +8862,16 @@
    "Feature": "S3EP8_EX",
    "template": "S3EP4_X1",
    "_doc": "the extra episode: Arcana (S3EP8_EX&&!S4EP4), Hidden Path and its storylines"
+  },
+  {
+   "Feature": "S3EP9",
+   "template": "S3EP4_X1",
+   "_doc": "Aidan: the free battles, the storylines and their quests (N95-10)"
+  },
+  {
+   "Feature": "S3EP9_X1",
+   "template": "S3EP4_X1",
+   "_doc": "the Rupacitus raid (QuestInfo S3EP9_X1&&!S4EP4 in the NA)"
   },
   {
    "Feature": "S3EX1",

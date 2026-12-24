@@ -350,6 +350,7 @@ class ApplyLabHfsTest(unittest.TestCase):
         for name, times in (('MiriSkillDialog', 3), ('CocoonGauge', 2)):
             self.assertEqual(out.count(f'"{name}"') + out.count(f'>{name}<'), times)
         self.assertIn('BossCocoonGauge.gfx', out)
+        self.assertIn('BossBubbleGauge.gfx', out)
         root = self.assets / 'classes/miri'
         (root / 'merge/scripts').mkdir(parents=True)
         na = COSTUME.replace(b'"hair"', b'"miri"\r\n{\r\n\t"default"\t"11"\r\n}\r\n"hair"').replace(

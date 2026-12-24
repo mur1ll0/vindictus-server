@@ -94,6 +94,71 @@ fn private_export_has_the_battles_of_episode_8() {
     }
 }
 
+/// Aidan (stage_additions.json, N95-10): the raid, the seven free battles and the three quests of the storylines, with
+/// every monster their rooms and the bosses call.
+#[test]
+#[ignore = "requires the private export .cache/private-content/npc-scripts.json"]
+fn private_export_has_the_battles_of_episode_9() {
+    let p = profile();
+    let mission = p.mission.as_ref().unwrap();
+    for quest in [
+        "quest_s3_ep9_rupacitus",
+        "quest_s3_ep9_strong_free_battle",
+        "quest_s3_ep9_magic_free_battle",
+        "quest_s3_ep9_icebound_free_battle",
+        "quest_s3_ep9_breeder_free_battle",
+        "quest_s3_ep9_guardian_free_battle",
+        "quest_s3_ep9_glodarmor_free_battle",
+        "quest_s3_ep9_greed_free_battle",
+        "quest_s3_ep9_story01",
+        "quest_s3_ep9_story02",
+        "quest_s3_ep9_story03",
+    ] {
+        assert!(mission.builder(quest).is_some(), "{quest}");
+        mission
+            .check_supported(quest, 1)
+            .unwrap_or_else(|e| panic!("{quest}: {e:?}"));
+    }
+    for (template, identifier) in [
+        ("npc_goblin wild_normal", 1064),
+        ("npc_goblin wild_archer", 1065),
+        ("npc_goblin wild_berserker", 1066),
+        ("npc_goblin wild_bomber", 1067),
+        ("npc_goblin wild_strong", 1068),
+        ("npc_goblin wild_breeder", 1069),
+        ("npc_goblin wild_magic", 1070),
+        ("npc_goblin wild_greed", 1071),
+        ("npc_ogre deathfreeze_guardian", 1083),
+        ("npc_ogre deathfreeze_icebound", 1084),
+        ("npc_ogre deathfreeze_glodarmor", 1085),
+        ("npc_rupacitus general", 1088),
+        ("npc_creta cold_named", 1090),
+        ("npc_mimic normal", 1091),
+        ("npc_mimic coin", 1093),
+        ("npc_cragdigger gold", 1094),
+        ("npc_deathfreeze warrior_ep9", 1095),
+        ("npc_deathfreeze valiant_ep9", 1096),
+        ("npc_deathfreeze shaman_ep9", 1097),
+        ("npc_deathfreeze assassin_ep9", 1098),
+        ("npc_creta ice_ep9", 1099),
+        ("npc_goblin wild_archer_low", 1101),
+        ("npc_goblin wild_bomber_low", 1102),
+    ] {
+        assert!(has_template(mission.entities(), template), "{template}");
+        let info = mission.monster_info(template, 1).unwrap();
+        assert_eq!(info.identifier, identifier, "{template}");
+        assert!(info.hp1 > 0, "{template}");
+    }
+    // the bosses call these themselves: no room has them
+    for (template, identifier) in [
+        ("npc_wisp ice_stone", 1087),
+        ("npc_attackdog wild_breeder_wolf", 1089),
+    ] {
+        let info = mission.monster_info(template, 1).unwrap();
+        assert_eq!(info.identifier, identifier, "{template}");
+    }
+}
+
 /// The battles of EP4, EP5 and EP6 whose rooms are ours (stage_additions.json, N95-8a to 8c).
 #[test]
 #[ignore = "requires the private export .cache/private-content/npc-scripts.json"]

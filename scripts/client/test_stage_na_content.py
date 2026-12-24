@@ -41,6 +41,10 @@ VARIATIONS = b'''"npc_variations"
 		{
 			"base"	"base"
 			"model"	"models/monster/kobold/kobold3_saw.mdl"
+			"accessory"
+			{
+				"crown"	"models\\monster\\kobold\\kobold3_crown.mdl"
+			}
 		}
 		"other"
 		{
@@ -246,7 +250,8 @@ class VariationTest(unittest.TestCase):
     def test_whole_class_or_used_variations_with_their_base(self):
         models = snc.variation_models(VARIATIONS, {'npc_dullahan': None, 'npc_kobold': {'saw'}})
         self.assertEqual(models, {'models/monster/dullahan/dullahan.mdl', 'models/monster/dullahan/dullahan_general.mdl',
-                                  'models/monster/kobold/kobold.mdl', 'models/monster/kobold/kobold3_saw.mdl'})
+                                  'models/monster/kobold/kobold.mdl', 'models/monster/kobold/kobold3_saw.mdl',
+                                  'models/monster/kobold/kobold3_crown.mdl'})
 
 
 class StageTest(unittest.TestCase):

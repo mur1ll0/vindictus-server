@@ -130,9 +130,10 @@ CONTENTS = {
                                 # 1.69 files the NA copy replaces: the NA board movie has the Donegal area
                                 # (MC_Area36) and calls the client.dll the 1.69 way (N95-4, 2026-12-20)
                                 'replace': (BOARD_FILM, 'scaleform/questdistrictselection_i*.dds'),
-                                # region 37, Jardin (Arcana, EP8): the NA film stops at 36, its later client has another
-                                # board. Beside Donegal, with Donegal's picture (N95-9e, 2026-12-24)
-                                'fixes': {BOARD_FILM: lambda data: gfx_patch.with_board_region(data, 37, 36, (725, 250))}},
+                                # regions 37, Jardin (Arcana, EP8), and 38, Aidan (EP9): the NA film stops at 36, its
+                                # later client has another board. With Donegal's picture (N95-9e, N95-10, 2026-12-24)
+                                'fixes': {BOARD_FILM: lambda data: gfx_patch.with_board_region(
+                                    gfx_patch.with_board_region(data, 37, 36, (725, 250)), 38, 37, (625, 365))}},
     # EP8 (N95-9, 2026-12-24): Aes Sidhe, his summons (models of the Braha and the kraken under his own names) and the
     # Morrighan of the ending map. `braha_aessidhe` materials and the glasgavelen_2_aessidhe come by the keyword.
     's3-ep8-aes-sidhe': {'keywords': ('aessidhe', 's3_ch2_ep4'), 'maps': ('3_24', '3_24_ending'),
@@ -160,6 +161,32 @@ CONTENTS = {
                       'text': ('npc_arcana', 'message_arcana', 's3_ep8_ex', 's3ep8_ex', 'infighter', 'arcana_def_weakness',
                                'arcana_01', 'arcana_escape', 'arcana_kick', 'arcana_broken', 'arcana_prison',
                                'soul_absorb', 'confinement_player')},
+    # EP9, Aidan (N95-10, 2026-12-24). HK15: Rupacitus with his own class, his swimming (npc_flyer.txt) and the gauge of
+    # the bubbles; HK16: the bubble that holds a player, the bomb javelins of the map and the goblins' bombs. His outfit
+    # head, sold in events, comes with no keyword: the folders are named instead.
+    's3-ep9-rupacitus': {'keywords': ('s3_ch3_ep1', 'monster/rupacitus', 's3_rupacitus'), 'maps': ('3_26?', '3_26?_*'),
+                         'needles': ('rupacitus', 'goblin4', 'wild_', 'deathfreeze', 'ogre3', 'creta_ice', 'creta_cold', 'ice_stone',
+                                     'mimic', 'cragdigger', 'berserker_wave', 'goblin_attack_meat', 's3_ch3_ep1', 'generic_linked_bomb'),
+                         'files': ('maps/vcd/s3_ch3_ep1_greed_start.vcd', 'maps/vcd/s3_ch3_ep1_rupacitus_start.vcd',
+                                   'scaleform/bossbubblegauge.gfx', 'scaleform/bossbubblegauge_i4.dds'),
+                         'globs': ('models/weapon/_subweapon/rupacitus_water_wall*', 'materials/models/weapon/_subweapon/rupacitus*',
+                                   'models/weapon/_subweapon/rakiora_poison*', 'models/weapon/_subweapon/bolt_normal*',
+                                   'models/weapon/_subweapon/javelin_boom*',
+                                   # the moon of the last scene (S3E09_M11), which turns red
+                                   'scaleform/npc_background/s3ep9_moon?.jpg'),
+                         'scripts': ('scripts/npc_flyer.txt', 'scripts/npc_flyer_action.txt', 'scripts/monster_bone_flinch.txt',
+                                     'scripts/status_effect.txt'),
+                         'script_needles': {'scripts/npc_flyer.txt': ('"npc_rupacitus"',),
+                                            'scripts/monster_bone_flinch.txt': ('"npc_rupacitus"',),
+                                            'scripts/npc_flyer_action.txt': ('rupacitus', 'swimming_'),
+                                            'scripts/status_effect.txt': ('"bubble_prison"',)},
+                         # not the word alone: the events and outfits named after him are in Korean in the NA
+                         'text': ('npc_rupacitus_general', 'message_rupacitus', 'gameui_heroes_rupacitus', 'title_rupacitus',
+                                  'rupacitus_etc', 's3_ep9', 's3ep9', 'javelin_bomb', 'quest_set_38', 'quest_set_level_38'),
+                         # the NA left the name of the bubble's effect in Korean and its description empty: its own
+                         # English of the same thing
+                         'text_as': {'HEROES_STATUS_NAME_RUPACITUS_BUBBLE_PRISON_1': 'HEROES_TITLE_NAME_TITLE_RUPACITUS_BUBBLE_PRISON',
+                                     'HEROES_STATUS_DESC_RUPACITUS_BUBBLE_PRISON_1': 'HEROES_MESSAGE_RUPACITUS_SWIM_BUBBLE'}},
 }
 # Laboratory test contents (lab_tests.py): applied only to a client copy that asked for them, never distributed.
 # BB-2: Berbhe as a town of its own. The NA map `t04.bsp`, the town's block of scripts/section_data2.txt (in the
@@ -205,9 +232,11 @@ CONTENTS['lab-berbhe-town'] = {
 STORY_NPCS = ('gertrud', 'enok', 'spinos', 'deathfreeze', 'furymace', 'harkish', 'johanus', 'sixeye', 'soldier_ex',
               'ice_crystal', 'gremlin_kid', 'berbhe_temple', 'berbhe_blacksmith', 'berbhe_inn', 'berbhe_store', 'blawin_berbe',
               'reshau', '3_16_sample',
-              's3ep8_', 'claire', 'templeknight', 'ceara_macha')  # EP8: the blocks S3EP8_*, and their portraits below
+              's3ep8_', 'claire', 'templeknight', 'ceara_macha',  # EP8: the blocks S3EP8_*, and their portraits below
+              's3ep9_', 'ss_lv2_')  # EP9 and the first lines of the next arc
 STORY_PORTRAITS = STORY_NPCS + ('common_soldier_gray', 'role_gray', *(f'{name}_gray' for name in (
-    'ruderek', 'ronaun', 'gillespie', 'enok', 'meer_human', 'bryn')))
+    'ruderek', 'ronaun', 'gillespie', 'enok', 'meer_human', 'bryn', 'spinos', 'claire')),
+                                    'balor', 'balor_oneeye')
 CONTENTS['s3-story'] = {
     'keywords': (), 'maps': (), 'needles': STORY_NPCS, 'shared': False,
     'scripts': ('scripts/npc_talk_menu.txt', 'scripts/page_menu.txt'),
@@ -581,7 +610,8 @@ def weapon_entry(script: bytes, kind: str) -> list[str]:
 
 
 def variation_models(script: bytes, wanted: dict[str, set | None]) -> set[str]:
-    """`model` paths of npc_variations.txt: a whole class block (None) or the named variations and their bases."""
+    """Model paths of npc_variations.txt (`model`, and what a monster wears or carries under names of its own: `crown`,
+    `barrel`): a whole class block (None) or the named variations and their bases."""
     out = set()
     for node in variation_nodes(kv_merge.parse(script), wanted):
         stack = [node]
@@ -589,7 +619,7 @@ def variation_models(script: bytes, wanted: dict[str, set | None]) -> set[str]:
             for c in stack.pop().children:
                 if c.block:
                     stack.append(c)
-                elif c.key.lower() == 'model' and c.value:
+                elif c.value and (c.key.lower() == 'model' or c.value.lower().endswith('.mdl')):
                     out.add(c.value.replace('\\', '/').lower())
     return out
 

@@ -21,6 +21,8 @@ Trilha paralela `docs/future/na-content/01-nivel-95-dullahan.md` (etapas N95-1 a
 6. **N95-7a a N95-7g:** as sete batalhas livres de Donegal, na ordem das entradas (a do Eviscerator primeiro).
 7. **N95-9b e N95-9c (checkpoints):** as raids do Aes Sidhe e da Arcana. Se o cliente fechar no mapa ou quando o chefe nascer, pare e relate.
 8. **N95-9e**, depois **N95-9d** (a história, que passa por **N95-9a**).
+9. **N95-10a e N95-10h (checkpoints):** a primeira batalha livre de Aidan e a raid do Rupacitus; depois **N95-10b a N95-10g**.
+10. **N95-10j** (a história, que passa por **N95-10i**).
 
 ## Como relatar
 Para cada linha: ID da entrada e número da linha (ex.: `N95-2a-3`), o que apareceu na tela (captura se possível), se o cliente fechou ou travou, o horário aproximado e o nome do relatório de queda. Num checkpoint que falhar, pare e relate.
@@ -225,7 +227,7 @@ Limites conhecidos: a raid da Abominação não existe no laboratório (classe n
 Pré-condição: DLLs da cópia com as classes `npc_aessidhe`, `npc_aessidhe_summon` e `npc_arcana`, e o `client.dll` com a região 37 na lista (`patch_quest_districts.py`); os conteúdos `s3-ep8-aes-sidhe`, `s3-ep8-arcana`, `s3-ep7-donegal-dullahan` (o quadro), `s3-linkrope` (o chute da Fiona) e `s3-story` preparados **depois** dessas DLLs (o preparador retira dos roteiros os eventos que as DLLs não conhecem) e aplicados na cópia; perfis republicados e `game` reiniciado (setores 18011–18209 e os de história 16039, 17059, 17069, 17109); personagem de nível 95 (painel → progressão).
 - **Dado do NA:** nome, nível, objetivos e EXP das fases; atributos dos chefes (HP escalado pela proporção do Lugh, 0,42: 5.462.185 para os dois); pontos de nascimento dos chefes e das invocações; cenas de abertura; itens que caem; falas da história.
 - **Reconstrução (comparar com o que o operador lembra do NA):** os pesos dos drops (os do Dullahan); as raids para 8 jogadores e já reveladas no quadro (como a do Dullahan; o NA diz 4); os mapas e as salas de Hidden Path; em qual mapa cada conversa da história acontece; em cada par de portais, qual Braha é o jovem e qual é o velho; o lugar e o desenho de Jardin no quadro.
-- **Classes nativas (HK13 e HK14), diferenças conhecidas em relação ao NA:** nenhuma que se espere ver nesta batalha; o que ficou de fora por não existir no 1.69 está em `05-recursos-nativos.md`, seções 3c e 3d, para o operador decidir. DLLs da cópia: `client.dll` `1bdb8e7b846aa89b`, `server.dll` `80ea245872553358`.
+- **Classes nativas (HK13 e HK14), diferenças conhecidas em relação ao NA:** nenhuma que se espere ver nesta batalha; o que ficou de fora por não existir no 1.69 está em `05-recursos-nativos.md`, seções 3c e 3d, para o operador decidir. DLLs da cópia: `client.dll` `10e32721f3facfd8`, `server.dll` `0aa9f66f7d037160` (as de 24/12 com `80ea2458…` tinham um defeito que podia derrubar a batalha: não testar com elas).
 - **Pare e relate** se o cliente fechar ao carregar um mapa ou quando um dos chefes nascer, com o mapa e o momento.
 Limites conhecidos: as variantes `_equal` (Ein Lacher) ficam fora; os pergaminhos `underseal` e `truth` também (o `EnchantInfo` do NA tem outro formato), e a caixa do modo herói.
 
@@ -281,3 +283,77 @@ Pré-condição: a comum; `sealed_power_s3ep8` ("Aes Sidhe's Essence"), 2 `combi
 - [ ] Equipar o anel → os atributos mudam (STR 140 ou INT 180, DEX 70, WILL 80, HP 125) e continuam depois de relogar.
 - [ ] Peças de combinação das duas raids no Combine Craft → servem para as armas e armaduras do Dullahan (N95-6b).
 Limites conhecidos: o NA **não tem** arma, armadura nem conjunto próprios do Aes Sidhe ou da Arcana; as roupas, o pet e a companheira da Arcana são itens de loja paga e ficam de fora.
+
+### N95-10 — EP9: Aidan, Rupacitus e a história S3E09 (comum às entradas N95-10a a N95-10k)
+Pré-condição: DLLs da cópia com a classe `npc_rupacitus` (HK15), as faltas do HK16 (bolha que prende, lança-bomba, bombas dos goblins, câmera das pontes) e a região 38 na lista (`patch_quest_districts.py`); os conteúdos `s3-ep9-rupacitus`, `s3-ep7-donegal-dullahan` (o quadro) e `s3-story` preparados **depois** dessas DLLs, com `stripped_events` só com `AE_REMOVE_UNTHROWN_PROJECTIL`, e aplicados na cópia; perfis republicados e `game` reiniciado (setores 19011–19109 e 60911–60939); personagem de nível 95 (painel → progressão).
+- **Dado do NA:** nome, nível, objetivos, EXP e quem pede cada fase; atributos dos monstros (HP escalado pela proporção do Lugh, 0,42); nos mapas, os pontos de nascimento, as travas, as pontes, o elevador, as câmeras e as cenas de abertura; falas da história e títulos.
+- **Reconstrução (comparar com o que o operador lembra do NA):** quais monstros há em cada sala e quantos; qual mapa é de qual batalha, menos os do Lubash (`3_26k`), do Ergash (`3_26e`), do Ruffman (`3_26g_02`) e do Rupacitus (`3_26l`), que o próprio mapa indica; pesos dos drops; raid para 8 jogadores e fases já reveladas no quadro; em qual mapa cada conversa acontece e em que fala cada gatilho toca; o lugar e o desenho de Aidan no quadro.
+- **Pare e relate** se o cliente fechar ao carregar um mapa ou quando um chefe nascer, com o mapa e o momento.
+Limites conhecidos: as variantes `_equal` (Ein Lacher) e o Ancient Rupacitus ficam fora; os pergaminhos `underseal` e `truth` e a caixa do modo herói também.
+Em toda batalha livre, conferir: banner e retrato de quem pede, objetivos em inglês, portas que abrem quando a sala fica limpa, nenhum monstro invisível, parado ou em pose T, golpes com dano e som, chefe com nome e barra de vida, drops, e relogar com os itens na bolsa.
+
+### N95-10a — Fort of Oblivion (`quest_s3_ep9_strong_free_battle`): `3_26a` → `3_26b`
+Pré-condição: a comum. Checkpoint dos mapas de Aidan e dos goblins novos.
+- [ ] Quadro da Temporada 3 → uma região a mais, **Aidan** ("Lv. 95 - 100"), abaixo de Berbhe e Jardin, acesa; o nome e a imagem aparecem (a imagem é a de Donegal, de propósito).
+- [ ] Aidan → sete batalhas livres e a raid, nível 95.
+- [ ] `3_26a`: goblins de Aidan (normal, arqueiro, bombardeiro, berserker) nas salas; os de cima dos muros pulam para baixo.
+- [ ] `3_26b`: os portões laterais soltam um berserker cada; no fim, o **Striker Antinoff**.
+- [ ] Quebrar 5 armaduras conta o objetivo extra.
+
+### N95-10b — Supply Lines (`quest_s3_ep9_magic_free_battle`): `3_26h` → `3_26e`
+- [ ] `3_26h` se joga até o fim; `3_26e` tem a estátua de Cichol inteira e o ponto de gancho antes da última trava.
+- [ ] **Quartermaster Ergash**: magias com efeito, dano e som.
+
+### N95-10c — Cold Comfort (`quest_s3_ep9_icebound_free_battle`): `3_26c` → `3_26g_01`
+- [ ] `3_26c`: limpar a terceira sala quebra o gelo e desce as escadas; só depois se chega ao gancho.
+- [ ] `3_26g_01`: a ponte do segundo caminho (alavancas A e B) se passa com a câmera de lado, que volta no fim. Com ela não se ataca nem se usa arma secundária (como no NA), e não há monstro nesse trecho. Um Conall de gelo guarda o salão antes do chefe.
+- [ ] **Cold Shaban**: golpes de gelo e pisão. Matar 7 soldados de gelo com ataque normal conta o objetivo extra.
+
+### N95-10d — Repeated Alert (`quest_s3_ep9_breeder_free_battle`): `3_26d` → `3_26g_02`
+- [ ] A terceira sala de `3_26d` acorda com a porta da segunda.
+- [ ] **Trainer Ruffman** chama os lobos, que atacam e morrem.
+- [ ] Matar 3 goblins com lança e pegar "magic_powder" contam os objetivos extras.
+
+### N95-10e — Light's Warning (`quest_s3_ep9_guardian_free_battle`): `3_26f` → `3_26g_03`
+- [ ] Baús entre os soldados de gelo: o que é mímico acorda quando se chega perto ou se bate, com nome próprio; o monte de ouro também se mexe.
+- [ ] **Holy Warrior Amos** chama as pedras de gelo e arremessa o escudo.
+
+### N95-10f — Broken Interdiction (`quest_s3_ep9_glodarmor_free_battle`): `3_26j` → `3_26g_04`
+- [ ] `3_26j`: salas do tesouro, com moedas, mímicos e ouro na última. Nenhuma porta espera por eles.
+- [ ] `3_26g_04`: ponte giratória, gancho e cano funcionam. **Guardian Rashanad** luta com o martelo.
+
+### N95-10g — Greed's End (`quest_s3_ep9_greed_free_battle`): `3_26i` → `3_26k`
+Checkpoint do elevador.
+- [ ] `3_26i`: ao entrar, o elevador leva o grupo; vêm cinco ondas, umas a cada 30 segundos, e goblins que pulam das bordas. Depois da quinta onda ele chega ao salão de baixo. Se ele não parar, esperar 90 segundos e relatar.
+- [ ] `3_26k`: a cena de abertura do Lubash toca; no fim dela, ou ao pular, nasce o **Lubash the Usurper**, com a coroa.
+- [ ] Quebrar o ponto fraco conta o objetivo extra.
+
+### N95-10h — Distorted Truth (`quest_s3_ep9_rupacitus`, mapa `3_26l`)
+Pré-condição: a comum. Checkpoint do mapa `3_26l` e da classe `npc_rupacitus`.
+- [ ] Cena de abertura → no fim dela, ou ao pular, o Rupacitus nasce, com nome, barra de vida e música.
+- [ ] Ele entra na água → aviso "Attack the swimming Rupacitus with spears to force it out of water."; nada pelas trilhas do mapa; acertar lanças o tira da água e conta o objetivo "Force Rupacitus Out of Water (P)".
+- [ ] Lança-bomba ("Spear Bomb") do mapa: aparece na mão com ícone, é arremessada, gruda e explode.
+- [ ] Bolhas → o jogador atingido sobe preso na bolha; uma lança a estoura e o solta. Aviso "You can pop the bubbles using spears…".
+- [ ] Ele come ouro → aviso e contador "Greed block count" na tela; bater na boca ou na cabeça com lança interrompe. Sem interromper, ele fica mais violento.
+- [ ] Morrer e renascer → volta para a arena com as lanças e a música, sem ficar preso.
+- [ ] Ele morre → fase completa, "Break Off Part of Rupacitus" se a parte quebrou, drops (a lista da Arcana e "Rupacitus Scale"). Relogar → itens preservados.
+
+### N95-10i — The Birch Forest, Forest Edge e Back to the Forest (`quest_s3_ep9_story01` a `03`)
+Pré-condição: a comum, com a história na fase que dá cada uma. **Não** aparecem no quadro antes disso. As três ficam sem banner: o NA também não tem.
+- [ ] `story01` (`3_26a`) e `story02` (`3_26a_1`): o objetivo é o **Conall Ancient**; `story03` passa pelos dois mapas.
+- [ ] No fim, a tela escurece e abre na conversa, dentro da missão.
+
+### N95-10j — História S3E09 (12 principais) e as três primeiras do arco seguinte
+Pré-condição: a comum; servidor e perfis publicados juntos.
+- [ ] Personagem que **já tinha terminado** `S3E08_EX_M04` (Hidden Path e a raid da Arcana) antes desta versão → ao entrar, a primeira do EP9 está aberta. Sair e entrar → continua uma só.
+- [ ] Personagem que não terminou o episódio extra → ao entrar, nada do EP9 aparece.
+- [ ] As doze seguem sozinhas, na ordem: The Birch Forest, Forest Edge, Antinoff, Ergash, Shaban, Ruffman, Amos, Rashanad, Ergash de novo, Lubash, Rupacitus, Rashanad de novo. Cada batalha termina numa conversa **dentro da missão**. Anotar tela preta que não sai, NPC sem modelo ou conversa que não abre.
+- [ ] Ergash (1ª vez): a estátua de Cichol inteira; ele aparece no meio da conversa e some. (2ª vez): a estátua quebrada e as sombras dele e da Morrighan.
+- [ ] Ruffman e Lubash: as sombras de Cichol e da Morrighan aparecem e somem durante a conversa.
+- [ ] Rupacitus: Cichol aparece, entrega a pena da deusa (ela aparece no chão) e some.
+- [ ] Última (`S3E09_M11`): a lua branca atrás da conversa fica vermelha em "The moon slowly turns red."; título do fim do episódio e uma cápsula de AP na bolsa.
+- [ ] Sair da missão antes da conversa → a Caithleann, em Berbhe, conta a cena ou tem fala própria, e a história segue.
+- [ ] Depois do EP9: três conversas novas, com a Bryn, o Meer e a Sereuha; a terceira dá "Back to the Forest" e termina com o aviso de que se pode seguir a história. O arco **para aí** (a próxima pede a raid do Balor).
+
+### N95-10k — Equipamento do EP9
+Não há o que testar: o NA **não tem** arma, armadura, conjunto, anel, receita nem peça de Combine Craft do Rupacitus ou do EP9. As peças de nível 95 que a raid derruba servem ao equipamento do Dullahan (N95-6b).

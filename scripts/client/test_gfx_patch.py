@@ -69,6 +69,17 @@ class BoardRegionTest(unittest.TestCase):
         with self.assertRaises(g.GfxError):
             g.with_board_region(self.movie('other'), 37, 36, (725, 250))
 
+    def test_the_next_region_goes_after_the_added_one(self):
+        out = g.with_board_region(g.with_board_region(self.movie(), 37, 36, (725, 250)), 38, 37, (625, 365))
+        data, _, first = g._open(out)
+        top = list(g._tags(data, first, len(data)))
+        _, area = g._named_place(data, top, 'MC_Area38')
+        self.assertEqual((area['character'], area['matrix']), (175, g._translate(625, 365)))
+        self.assertIn(b'\x96\x07\x00\x08\x00\x07\x09\0\0\0\x3c', data)
+        boss = next((b, l) for c, _, b, l in top if c == 39 and data[b:b + 2] == b'\x3c\0')
+        labels = [data[b:b + l] for c, _, b, l in g._tags(data, boss[0] + 4, sum(boss)) if c == 43]
+        self.assertEqual(labels[-3:], [b'questSet_36\0', b'questSet_37\0', b'questSet_38\0'])
+
 
 class GfxPatchTest(unittest.TestCase):
     def test_a_class_frame_copies_the_donor_onto_a_new_atlas(self):

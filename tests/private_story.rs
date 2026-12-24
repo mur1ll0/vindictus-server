@@ -1,5 +1,5 @@
-//! Season 3 storylines made from the NA (scripts/content/story_lines.py, BB-4 to BB-10, N95-9d): a character
-//! plays them from S3E03 to the end of S3E08 on the private export. Skipped without it.
+//! Season 3 storylines made from the NA (scripts/content/story_lines.py, BB-4 to BB-10, N95-9d, N95-10): a character
+//! plays them from S3E03 to the end of S3E09 on the private export. Skipped without it.
 use std::collections::{BTreeMap, BTreeSet};
 use vindictus_server::domain::{
     npc_script::{NpcScripts, Progress, QuestFinished},
@@ -9,12 +9,20 @@ use vindictus_server::domain::{
 };
 use vindictus_server::infrastructure::npc_scripts::Profile;
 
-/// S3E03 to S3E08, main and side lines.
-const MADE: [&str; 7] = [
-    "S3E03_M", "S3E04", "S3E05", "S3E06", "S3EX01", "S3E07", "S3E08",
+/// S3E03 to S3E09, main and side lines, and the first three of the arc after it.
+const MADE: [&str; 9] = [
+    "S3E03_M",
+    "S3E04",
+    "S3E05",
+    "S3E06",
+    "S3EX01",
+    "S3E07",
+    "S3E08",
+    "S3E09",
+    "SuicideSquad_lv2",
 ];
 const FIRST: &str = "S3E03_M01_Intro";
-const LAST: &str = "S3E08_EX_M04_BehindStage";
+const LAST: &str = "SuicideSquad_lv2_M03_SecondMoon";
 const BRYN: &str = "S3E05_S01_Bryn";
 const BRYN_SUPPORT: &str = "S3E05_S01_Bryn_Support";
 const SAMPLE: &str = "storyitem_s3e05_e01_sample";
@@ -368,7 +376,7 @@ fn arrive_at_episode_3(p: &Profile, class: i32, state: &mut StoryState) {
 
 #[test]
 #[ignore = "requires the private export .cache/private-content/npc-scripts.json"]
-fn a_character_plays_the_story_from_episode_3_to_the_end_of_episode_8() {
+fn a_character_plays_the_story_from_episode_3_to_the_end_of_episode_9() {
     let p = profile();
     let asked = [
         ("S3E03_M04_Collapse", "storyitem_s3e03_lightshade", 5),
@@ -540,13 +548,20 @@ fn the_login_gives_episode_8_to_who_had_finished_episode_7() {
             match q.story_line.as_str() {
                 "S3E06_Goodbye_Berbhe" => q.phase = Some("F".to_owned()),
                 "S3E07_Goodbye_Berbhe_Knights" => q.phase = Some("E".to_owned()),
+                // back at the inn since Season 1 (E10M_06_kadan)
+                "S9NT_99_Sereuha" => q.phase = Some("B".to_owned()),
                 _ => {}
             }
         }
         let hidden: Vec<String> = progress.iter().map(|q| q.story_line.clone()).collect();
         let played: Vec<&str> = lines(&p.scripts)
             .into_iter()
-            .filter(|l| !l.starts_with("S3E08") && !hidden.iter().any(|h| h == l))
+            .filter(|l| {
+                !["S3E08", "S3E09", "SuicideSquad_lv2"]
+                    .iter()
+                    .any(|p| l.starts_with(p))
+                    && !hidden.iter().any(|h| h == l)
+            })
             .collect();
         assert!(played.contains(&BEFORE));
         progress.extend(played.iter().map(|l| row(l, None)));
@@ -586,6 +601,8 @@ fn the_login_gives_episode_8_to_who_had_finished_episode_7() {
             "quest_s3_ep8_aessidhe",
             "quest_s3_ep8_ex_story01",
             "quest_s3_ep8_extra_arcana",
+            "quest_s3_ep9_rupacitus",
+            "quest_s3_ep9_story03",
         ] {
             assert!(battles.iter().any(|b| b == quest), "{quest}");
         }
@@ -616,6 +633,29 @@ fn the_login_gives_episode_8_to_who_had_finished_episode_7() {
             assert!(rows.iter().any(|q| q.story_line == NEXT));
             assert!(names(&rows).iter().all(|l| !l.starts_with("S3E08")));
         }
+    }
+}
+
+/// Whoever had finished the extra episode before EP9 was published gets Aidan's first storyline at login, once.
+#[test]
+#[ignore = "requires the private export .cache/private-content/npc-scripts.json"]
+fn the_login_gives_episode_9_to_who_had_finished_the_extra_episode() {
+    const BEFORE: &str = "S3E08_EX_M04_BehindStage";
+    const NEXT: &str = "S3E09_M01_Intro";
+    let p = profile();
+    let row = |line: &str, phase: Option<&str>| Progress {
+        story_line: line.to_owned(),
+        phase: phase.map(str::to_owned),
+        status: 1,
+    };
+    let given = |progress: &[Progress]| {
+        let opened = p.scripts.login_openings(progress, 95, 1).unwrap();
+        opened.iter().filter(|q| q.story_line == NEXT).count()
+    };
+    assert_eq!(given(&[row(BEFORE, Some("A"))]), 0);
+    assert_eq!(given(&[row(BEFORE, None)]), 1);
+    for phase in [Some("B"), None] {
+        assert_eq!(given(&[row(BEFORE, None), row(NEXT, phase)]), 0);
     }
 }
 
@@ -739,11 +779,7 @@ fn the_town_knows_ceara() {
 }
 
 fn lines(scripts: &NpcScripts) -> Vec<&str> {
-    let later = |id: &str| {
-        ["S3E04", "S3E05", "S3E06", "S3EX01", "S3E07", "S3E08"]
-            .iter()
-            .any(|p| id.starts_with(p))
-    };
+    let later = |id: &str| MADE[1..].iter().any(|p| id.starts_with(p));
     scripts
         .story_lines
         .iter()
