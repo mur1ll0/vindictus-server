@@ -24,9 +24,7 @@ Trilha paralela `docs/future/na-content/01-nivel-95-dullahan.md` (etapas N95-1 a
 9. **N95-10a e N95-10h (checkpoints):** a primeira batalha livre de Aidan e a raid do Rupacitus; depois **N95-10b a N95-10g**.
 10. **N95-10j** (a história, que passa por **N95-10i**).
 11. **N95-11a**, depois **N95-11b** (a fenda de Berbhe; na ordem da história vem logo depois do EP6, antes do interlúdio da Ceara).
-
-## Falta conhecida
-Falta conhecida nos mapas do NA já importados (EP4 ao EP9 e Berbhe): a figura da tela de carregamento e o minimapa ainda não foram levados para o cliente. Não é preciso relatar.
+12. **N95-12c, passos 1 a 5 (checkpoint do Ein Lacher)**; depois **N95-12a**, **N95-12b** e o restante do **N95-12c**. O **N95-13** é visto junto com qualquer batalha.
 
 ## Como relatar
 Para cada linha: ID da entrada e número da linha (ex.: `N95-2a-3`), o que apareceu na tela (captura se possível), se o cliente fechou ou travou, o horário aproximado e o nome do relatório de queda. Num checkpoint que falhar, pare e relate.
@@ -231,7 +229,7 @@ Limites conhecidos: a raid da Abominação não existe no laboratório (classe n
 Pré-condição: DLLs da cópia com as classes `npc_aessidhe`, `npc_aessidhe_summon` e `npc_arcana`, e o `client.dll` com a região 37 na lista (`patch_quest_districts.py`); os conteúdos `s3-ep8-aes-sidhe`, `s3-ep8-arcana`, `s3-ep7-donegal-dullahan` (o quadro), `s3-linkrope` (o chute da Fiona) e `s3-story` preparados **depois** dessas DLLs (o preparador retira dos roteiros os eventos que as DLLs não conhecem) e aplicados na cópia; perfis republicados e `game` reiniciado (setores 18011–18209 e os de história 16039, 17059, 17069, 17109); personagem de nível 95 (painel → progressão).
 - **Dado do NA:** nome, nível, objetivos e EXP das fases; atributos dos chefes (HP escalado pela proporção do Lugh, 0,42: 5.462.185 para os dois); pontos de nascimento dos chefes e das invocações; cenas de abertura; itens que caem; falas da história.
 - **Reconstrução (comparar com o que o operador lembra do NA):** os pesos dos drops (os do Dullahan); as raids para 8 jogadores e já reveladas no quadro (como a do Dullahan; o NA diz 4); os mapas e as salas de Hidden Path; em qual mapa cada conversa da história acontece; em cada par de portais, qual Braha é o jovem e qual é o velho; o lugar e o desenho de Jardin no quadro.
-- **Classes nativas (HK13 e HK14), diferenças conhecidas em relação ao NA:** nenhuma que se espere ver nesta batalha; o que ficou de fora por não existir no 1.69 está em `05-recursos-nativos.md`, seções 3c e 3d, para o operador decidir. DLLs da cópia: `client.dll` `10e32721f3facfd8`, `server.dll` `033444a7cdb5de95` (as de 24/12 com `80ea2458…` tinham um defeito que podia derrubar a batalha: não testar com elas).
+- **Classes nativas (HK13 e HK14), diferenças conhecidas em relação ao NA:** nenhuma que se espere ver nesta batalha; o que ficou de fora por não existir no 1.69 está em `05-recursos-nativos.md`, seções 3c e 3d, para o operador decidir. DLLs da cópia: `client.dll` `2c7420aa2df40821`, `server.dll` `106ea83d8a8ec002` (as de 24/12 com `80ea2458…` tinham um defeito que podia derrubar a batalha: não testar com elas).
 - **Pare e relate** se o cliente fechar ao carregar um mapa ou quando um dos chefes nascer, com o mapa e o momento.
 Limites conhecidos: as variantes `_equal` (Ein Lacher) ficam fora; os pergaminhos `underseal` e `truth` também (o `EnchantInfo` do NA tem outro formato), e a caixa do modo herói.
 
@@ -388,7 +386,7 @@ Pré-condição: a 3ª história na fase da batalha. Antes disso ela **não** ap
 - [ ] Relogar → história e itens preservados; a batalha pode ser repetida pelo quadro.
 
 ### N95-12 — Ein Lacher: loja, história e as 28 batalhas igualadas (comum às entradas N95-12a a N95-12c)
-Pré-condição: conteúdos `ein-lacher` e `s3-story` preparados e aplicados na cópia; perfis republicados e `game` reiniciado; `Feature` `EqualQuest` ligada no banco do cliente e no do servidor; personagem de nível 90 ou mais. Os selos ("Honor Medal", `equalquest_stamp`) são dados pelo painel de administração enquanto as batalhas não puderem ser abertas.
+Pré-condição: conteúdos `ein-lacher` e `s3-story` preparados e aplicados na cópia; perfis republicados e `game` reiniciado; `Feature` `EqualQuest` ligada no banco do cliente e no do servidor; personagem de nível 90 ou mais. Para a loja, os selos ("Honor Medal", `equalquest_stamp`) podem ser dados pelo painel de administração.
 - **Dado do NA:** as 28 batalhas até o nível 95, um jogador, 30 minutos, e o objetivo de cada uma; o chefe na dificuldade 999 (HP 423.000 e defesa 4.000, **sem** a escala do laboratório); a arma secundária barrada; as falas; os preços e a ordem da loja; o gatilho que leva o jogador direto ao chefe.
 - **Reconstrução:** os setores (o último mapa da batalha comum, só com o chefe); o que as quatro histórias dão (o título "Enter the Fog" na primeira, o emblema da medalha em cada cerimônia); a ordem de algumas falas; a frase do vendedor, que o NA só tem em coreano.
 Limites conhecidos: os efeitos de comida não existem no servidor, por isso as duas poções de bônus do modo não funcionariam (a de EXP não é vendida; a de AP, como no NA, é trocada por uma cápsula de AP). Só 39 dos 160 títulos do modo podem ser alcançados com estas 28 batalhas.
@@ -412,7 +410,20 @@ Pré-condição: a comum; nenhum selo na mochila.
 - [ ] Relogar → histórias e título preservados.
 
 ### N95-12c — As 28 batalhas
-**Ainda não testável:** estas batalhas não aparecem no quadro comum (como no NA) e só abrem pela lista "Ein Lacher", que ainda não existe no cliente. Esta parte ganha os passos da lista, do menu "Partir" e das medalhas quando ela existir.
+Pré-condição: a comum; a batalha **comum** de mesmo nome já vencida pelo personagem; entrar pelo `start-lab.bat` (quem entra pelo launcher ainda recebe a lista vazia). Só um conjunto sorteado aceita entrada gratuita a cada dia, que vira às 7:00 UTC; nas outras, é preciso o "Ein Lacher Special Pass" (N95-12a).
+**Checkpoint, antes de tudo (uma batalha só):**
+- [ ] 1. Menu inicial ou barra de baixo → botão novo "Depart" → a janela abre com "Quest", os barcos e **"Ein Lacher"** aceso. "Quest" ainda abre o mapa de missões, e os botões antigos de missões e barcos continuam iguais.
+- [ ] 2. "Ein Lacher" → a lista com as batalhas, os níveis, as estrelas por classe, as liberadas hoje e as medalhas (vazias).
+- [ ] 3. Criar o barco de uma batalha liberada (a nº 73, se estiver no dia; senão, com o passe) e começar → o personagem aparece junto do chefe. Anotar o dano de um golpe comum e o de um golpe do chefe.
+- [ ] 4. Terminar, voltar à cidade e fazer a batalha **comum** do mesmo chefe → o dano volta ao normal do personagem. Se continuar igual ao do passo 3, **pare e relate**: o modo não desligou.
+- [ ] 5. Se no passo 3 o dano já for o normal do personagem, **pare e relate**: o modo não chegou a ligar.
+**Regras (depois do checkpoint):**
+- [ ] Vencer sem cair e com poucos golpes levados → medalha e selo no aviso; a lista mostra a medalha; relogar → continua lá.
+- [ ] Entrar de novo na mesma batalha no mesmo dia, sem passe → recusa. Com passe → entra e o passe é gasto. Sair no meio → a jogada não volta.
+- [ ] Batalha cuja versão comum nunca foi vencida → recusa com o texto próprio.
+- [ ] Usar poção → recupera vida, e a marca "sem poção" não aparece na lista.
+- [ ] **Calibração (provisória):** anotar, por batalha, a classe, a arma, o tempo até vencer e se o dano do chefe pareceu justo. O tempo de referência é de 3 minutos. Os três números de cada fase mudam no painel → Ajustes de jogo.
+**Diferenças conhecidas do NA:** o barco usa a janela do 1.69; sem painel de conquistas nem ranking (entregas seguintes); a guilda vai para a última posição do menu inicial; o nome do item no aviso não abre a dica.
 Em todas: aparecer já junto do chefe, sem inimigos comuns no caminho; vida e dano iguais para qualquer equipamento; arma secundária de arremesso barrada; sem drops; voltar à cidade no fim. Primeiro uma só (nº 73); as outras depois que ela passar.
 
 | | Nº | Batalha | Fase (`quest_…_equal`) | Chefe | Mapa | Diferença |

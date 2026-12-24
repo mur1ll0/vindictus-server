@@ -25,6 +25,9 @@ pub struct Overlay {
     /// EnchantInfo Min/MaxSuccessRatio (percent) by EnchantClass.
     #[serde(default)]
     pub enchant_ratios: BTreeMap<String, [i32; 2]>,
+    /// Ein Lacher: `equal_quest_factor` a, b and c by `equal_quest::factor_key`.
+    #[serde(default)]
+    pub equal_factors: BTreeMap<String, [f64; 3]>,
     /// Item editor: items hidden by the panel leave every NPC shop (their rows and the items
     /// characters own stay). The other item parts reach the game through the host's re-export.
     #[serde(default)]
@@ -235,7 +238,16 @@ impl Overlay {
             }) && self
                 .enchant_ratios
                 .iter()
-                .all(|(k, [min, max])| text(k, 128) && (0..=*max).contains(min) && *max <= 100);
+                .all(|(k, [min, max])| text(k, 128) && (0..=*max).contains(min) && *max <= 100)
+                && self.equal_factors.len() <= 20_000
+                && self.equal_factors.iter().all(|(k, [a, b, c])| {
+                    let factor = super::equal_quest::Factor {
+                        a: *a,
+                        b: *b,
+                        c: *c,
+                    };
+                    text(k, 128) && super::equal_quest::is_factor_key(k) && factor.valid()
+                });
         let hidden_ok = self.hidden_items.len() + self.removed_items.len() <= 4000
             && self
                 .hidden_items
@@ -470,7 +482,8 @@ mod tests {
             "format_version": 1, "version": 3, "shop_rows": [], "cash_prices": {}, "cash_default": null,
             "features": {"ExpRate_Combat": 200, "GuildStorageRequiredMember": 2, "GuildStorage": 1},
             "quest_drops": {"Q": [1, 2]},
-            "enhance_ratios": {"5#5": 0.5}, "enchant_ratios": {"simple": [10, 20]}
+            "enhance_ratios": {"5#5": 0.5}, "enchant_ratios": {"simple": [10, 20]},
+            "equal_factors": {"q_equal#*#0": [39, 30.21, 7143], "q_equal#Fiona#2": [1, 0.5, 0]}
         }))
         .unwrap();
         assert!(ok.validate().is_ok());
@@ -481,6 +494,9 @@ mod tests {
             serde_json::json!({"quest_drops": {"Q": [3, 2]}}),
             serde_json::json!({"enhance_ratios": {"5": 0.5}}),
             serde_json::json!({"enchant_ratios": {"simple": [10, 101]}}),
+            serde_json::json!({"equal_factors": {"q_equal": [1, 1, 0]}}),
+            serde_json::json!({"equal_factors": {"q_equal#*#0": [0.9, 1, 0]}}),
+            serde_json::json!({"equal_factors": {"q_equal#*#0": [1, 0, 0]}}),
         ] {
             let mut value = serde_json::json!({
                 "format_version": 1, "version": 1, "shop_rows": [], "cash_prices": {}, "cash_default": null

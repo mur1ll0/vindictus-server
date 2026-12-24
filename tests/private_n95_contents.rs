@@ -173,6 +173,103 @@ fn private_export_has_the_battle_of_the_rift() {
     assert_eq!((info.identifier, info.hp1), (905, 430_252));
 }
 
+/// Ein Lacher (N95-12): its 28 battles up to level 95 (without `quest_` and `_equal`) and the boss of each, at the
+/// difficulty of the mode, 999: the same HP for every one, the NA's and not scaled.
+const EIN_LACHER: [(&str, &str); 28] = [
+    ("s3_ep1_regina", "npc_regina queen"),
+    (
+        "s3_ep3_ancient_glasgavelen",
+        "npc_ancient_glasgavelen general",
+    ),
+    ("s3_ep4_lughlamhfada", "npc_lughlamhfada general"),
+    ("s3_ep1_woodenelf_free_battle", "npc_woodenelf general"),
+    ("s3_ep2_woodenelf_free_battle", "npc_woodenelf akadus"),
+    ("s3_ep4_woodenelf_free_battle", "npc_creta capitan"),
+    ("s3_ep6_captain_free_battle", "npc_goblin captain"),
+    ("s3_ep6_cook_free_battle", "npc_kobold cook"),
+    ("s3_ep6_doctor_free_battle", "npc_kobold doctor"),
+    (
+        "s3_ep6_special_forces_free_battle",
+        "npc_goblin special_forces",
+    ),
+    ("s3_ep6_sixeye_free_battle", "npc_ogre sixeye"),
+    ("s3_ep7_saw_free_battle", "npc_kobold saw"),
+    ("s3_ep7_dubanak_free_battle", "npc_deathfreeze dubanak"),
+    ("s3_ep7_cannon_free_battle", "npc_kobold cannon"),
+    ("s3_ep7_arcbard_free_battle", "npc_deathfreeze arcbard"),
+    ("s3_ep7_johanus_free_battle", "npc_deathfreeze johanus"),
+    ("s3_ep4_01", "npc_gnoll ancient_wolf"),
+    ("s3_ep8_aessidhe", "npc_aessidhe general"),
+    ("s3_ep7_dullahan", "npc_dullahan general"),
+    ("s3_ep8_extra_arcana", "npc_arcana general"),
+    ("s3_ep9_rupacitus", "npc_rupacitus general"),
+    ("s3_ep9_strong_free_battle", "npc_goblin wild_strong"),
+    ("s3_ep9_magic_free_battle", "npc_goblin wild_magic"),
+    (
+        "s3_ep9_guardian_free_battle",
+        "npc_ogre deathfreeze_guardian",
+    ),
+    ("s3_ep9_breeder_free_battle", "npc_goblin wild_breeder"),
+    (
+        "s3_ep9_icebound_free_battle",
+        "npc_ogre deathfreeze_icebound",
+    ),
+    (
+        "s3_ep9_glodarmor_free_battle",
+        "npc_ogre deathfreeze_glodarmor",
+    ),
+    ("s3_ep9_greed_free_battle", "npc_goblin wild_greed"),
+];
+
+#[test]
+#[ignore = "requires the private export .cache/private-content/npc-scripts.json"]
+fn private_export_has_the_battles_of_ein_lacher() {
+    const DIFFICULTY: i32 = 999;
+    let p = profile();
+    let mission = p.mission.as_ref().unwrap();
+    for (battle, boss) in EIN_LACHER {
+        let quest = format!("quest_{battle}_equal");
+        assert!(mission.builder(&quest).is_some(), "{quest}");
+        mission
+            .check_supported(&quest, DIFFICULTY)
+            .unwrap_or_else(|e| panic!("{quest}: {e:?}"));
+        // the second weapon is held back (QuestSettingsInfo), as the NA client says
+        let settings = mission.settings(&quest, DIFFICULTY).unwrap();
+        assert!(
+            settings.iter().any(|(k, _)| k == "SetSubWeaponLimit"),
+            "{quest}"
+        );
+        assert!(has_template(mission.entities(), boss), "{boss}");
+        let info = mission.monster_info(boss, DIFFICULTY).unwrap();
+        assert_eq!(info.hp1, 423_000, "{boss}");
+        // the ordinary battle keeps the monster it had
+        let ordinary = mission.monster_info(boss, 1).unwrap();
+        assert_eq!(ordinary.identifier, info.identifier, "{boss}");
+        assert_ne!(ordinary.hp1, info.hp1, "{boss}");
+    }
+}
+
+/// The shop of Ein Lacher at the two seal sellers: 16 of the NA's 23 rows, the pass at ten seals.
+#[test]
+#[ignore = "requires the private export .cache/private-content/npc-scripts.json"]
+fn private_export_has_the_shop_of_ein_lacher() {
+    let p = profile();
+    let rows: Vec<_> = p
+        .shop_rows
+        .iter()
+        .filter(|r| r.shop_id.eq_ignore_ascii_case("MINISHOP_EQUALQUEST_Shop"))
+        .collect();
+    assert_eq!(rows.len(), 16);
+    let pass = rows
+        .iter()
+        .find(|r| r.item_class == "ticket_equalquest")
+        .unwrap();
+    assert_eq!(
+        (pass.price_item_class.as_str(), pass.price_count),
+        ("equalquest_stamp", 10)
+    );
+}
+
 /// The battles of EP4, EP5 and EP6 whose rooms are ours (stage_additions.json, N95-8a to 8c).
 #[test]
 #[ignore = "requires the private export .cache/private-content/npc-scripts.json"]

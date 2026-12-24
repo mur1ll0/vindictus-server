@@ -576,6 +576,8 @@ pub async fn digest_constraint(
             .await?,
         };
     let form = super::minimum_story::active_form(&mut tx, &npc.scripts, cid).await?;
+    let is_equal = assets.equal_quest_phase(quest).is_some();
+    let equal = super::equal_quest::refusal(&mut tx, assets, cid, quest, practice, &quests).await?;
     tx.commit().await?;
     if form.is_some() && form.as_deref() != story.and_then(|(line, _)| npc.scripts.form_of(line)) {
         return Ok(Some(DURING_POLYMORPH));
@@ -586,11 +588,12 @@ pub async fn digest_constraint(
         cafe: false,
         raid_coupons: coupons,
     };
+    // An Ein Lacher battle has its own daily limit, checked in `refusal`.
     let result = quests
-        .check_constraint(ctx, quest, difficulty, practice)
+        .check_constraint(ctx, quest, difficulty, practice || is_equal)
         .map_err(|_| fail())?;
     let name = match result {
-        Constraint::Success => None,
+        Constraint::Success => equal,
         Constraint::InvalidQuest => Some("InvalidQuest"),
         Constraint::NoSuchDifficulty => Some("NoSuchDifficulty"),
         Constraint::LevelConstraintFail => Some("LevelConstraintFail"),

@@ -40,8 +40,8 @@ impl Facts for Hero<'_> {
     fn level(&self) -> i32 {
         95
     }
-    fn title_acquired(&self, _: i32) -> bool {
-        false
+    fn title_acquired(&self, title: i32) -> bool {
+        self.titles.contains(&title)
     }
     fn base_skill_rank(&self, _: &str) -> i32 {
         -1
@@ -802,6 +802,68 @@ fn the_choices_of_the_interlude_lead_where_the_na_leads() {
     }
     let (hero, phase, _) = play(MARREC, Some("C"), &[0, 1]);
     assert_eq!((hero.titles.len(), phase.as_deref()), (0, Some("C")));
+}
+
+/// Ein Lacher (N95-12): its storyline opens by itself at level 90 and ends with a seal in the bag; the ceremony of each
+/// medal ends for who has its title.
+#[test]
+#[ignore = "requires the private export .cache/private-content/npc-scripts.json"]
+fn the_story_of_ein_lacher_ends_with_a_seal_and_each_medal_with_its_title() {
+    const LINE: &str = "ADD_EqualQuest";
+    let p = profile();
+    let given = |level| {
+        let opened = p.scripts.login_openings(&[], level, 1).unwrap();
+        opened.iter().filter(|q| q.story_line == LINE).count()
+    };
+    assert_eq!((given(89), given(90)), (0, 1));
+    // the talk of the phase the line is in; its next phase
+    let talk = |line: &str, hero: &mut Hero<'_>, state: &mut StoryState| {
+        let id = state.progress[0].phase.clone().unwrap();
+        let script = p.scripts.story_line(line).unwrap();
+        let at = &script.phase(&id).unwrap().talks[0].key;
+        let said = converse(&p, hero, state, &at.0, &at.1, line);
+        assert!(said.iter().any(|e| e.command == "talk"), "{line} {id}");
+        assert!(said.iter().all(|e| e.command != "Error"), "{said:?}");
+        state.progress[0].phase.clone()
+    };
+    let start = |line: &str| {
+        let row = p
+            .scripts
+            .open_story_line(p.scripts.story_line(line).unwrap())
+            .unwrap();
+        let hero = Hero {
+            class: 1,
+            bag: BTreeMap::new(),
+            titles: Vec::new(),
+            quests: p.quests.as_ref(),
+        };
+        let state = StoryState {
+            progress: vec![row],
+            ..Default::default()
+        };
+        (hero, state)
+    };
+    let (mut hero, mut state) = start(LINE);
+    for phase in [Some("B"), Some("C"), Some("C")] {
+        assert_eq!(talk(LINE, &mut hero, &mut state).as_deref(), phase);
+    }
+    hero.bag.insert("equalquest_stamp".to_owned(), 1);
+    assert_eq!(talk(LINE, &mut hero, &mut state), None);
+    // the seal is shown, not taken
+    assert_eq!(hero.titles, [420_927]);
+    assert_eq!(hero.item_count("equalquest_stamp"), 1);
+    for (medal, title) in [("gold", 420_872), ("silver", 420_873), ("bronze", 420_874)] {
+        let line = format!("EqualQuest_{medal}");
+        let emblem = format!("randomitem_pattern_equalquest_{medal}");
+        let (mut hero, mut state) = start(&line);
+        for phase in [Some("B"), Some("B")] {
+            assert_eq!(talk(&line, &mut hero, &mut state).as_deref(), phase);
+        }
+        assert_eq!(hero.item_count(&emblem), 0);
+        hero.titles.push(title);
+        assert_eq!(talk(&line, &mut hero, &mut state), None);
+        assert_eq!(hero.item_count(&emblem), 1);
+    }
 }
 
 /// Transformed into Ceara, the NPCs talk to her and only offer the storylines of the interlude.

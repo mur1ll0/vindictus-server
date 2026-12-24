@@ -383,7 +383,7 @@ Passos 1, 3, 9, 10, 11 e 12. Sem a chave `equal_quest` no perfil privado nada di
 | Exportador do perfil `equal-quest.json` | `scripts/content/export_equal_quest.py`; entra em `refresh_item_content.py` quando existe `stage-imports/ein-lacher.db3` |
 | Painel | Ajustes de jogo → Ein Lacher (provisório); `docs/content-tuning.md` |
 
-**Chaves do perfil privado:** `equal_quest` (caminho do `equal-quest.json`) liga o sistema; `equal_quest_panel_messages` (desligada por padrão) manda a lista do dia, as medalhas e o aviso de selo. A segunda só com as DLLs novas em todos os clientes: os outros lançam exceção no GUID desconhecido.
+**Chaves do perfil privado:** `equal_quest` (caminho do `equal-quest.json`) liga o sistema. `equal_quest_panel_messages` diz quem recebe a lista do dia, as medalhas e o aviso de selo: `"off"` (padrão), `"typed_login"` (só quem entra digitando o nome, o cliente de laboratório) ou `"all"`. Um cliente com a `client.dll` antiga lança exceção no GUID desconhecido, e o launcher instala a versão publicada: `"all"` só depois de publicar uma versão com a DLL nova e torná-la a mínima.
 
 **Escolhas nossas** (o NA não mostra a regra do servidor):
 

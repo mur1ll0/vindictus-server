@@ -34,6 +34,7 @@ pub mod dormant_rewards;
 pub mod enchant;
 pub mod enhance;
 pub mod enhance_item;
+pub mod equal_quest;
 pub mod event_schedule;
 pub mod give_item;
 pub mod guild;

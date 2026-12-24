@@ -118,6 +118,14 @@ pub enum EditRequest {
         min: i32,
         max: i32,
     },
+    /// Ein Lacher: the three damage numbers of a battle, for one weapon (1 or 2) of a class or,
+    /// without a class and with weapon 0, for the whole battle. No factor restores the default.
+    EqualFactor {
+        quest: String,
+        class: Option<String>,
+        weapon: u8,
+        factor: Option<EqualFactorValues>,
+    },
     /// A FeatureMatrix event switch on or off (laboratory extension).
     Event {
         key: String,
@@ -274,6 +282,41 @@ pub struct GuildSettingView {
     pub switch: bool,
 }
 
+/// `equal_quest_factor` of Ein Lacher. The defaults are PROVISIONAL (domain::equal_quest).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EqualFactorValues {
+    /// The player's whole damage coefficient: 1 to 1000, only the integer part counts.
+    pub a: f64,
+    /// The base of the damage taken: above 0, to 1000.
+    pub b: f64,
+    /// The reference health of the damage taken: 0 (no health scale) to 1000000.
+    pub c: f64,
+}
+impl From<crate::domain::equal_quest::Factor> for EqualFactorValues {
+    fn from(f: crate::domain::equal_quest::Factor) -> Self {
+        Self {
+            a: f.a,
+            b: f.b,
+            c: f.c,
+        }
+    }
+}
+
+/// One row of the Ein Lacher table: a battle (weapon 0) or one weapon of a class in it.
+#[derive(Debug, Serialize, utoipa::ToSchema)]
+pub struct EqualFactorView {
+    pub quest: String,
+    pub title: Option<String>,
+    pub class: Option<String>,
+    pub weapon: u8,
+    /// EquipItemInfo.EquipClass of the weapon.
+    pub equip_class: Option<String>,
+    pub current: EqualFactorValues,
+    /// The numbers without this row's own edit.
+    pub default: EqualFactorValues,
+}
+
 #[derive(Debug, Serialize, utoipa::ToSchema)]
 pub struct QuestDropView {
     pub quest: String,
@@ -308,6 +351,8 @@ pub struct TuningView {
     pub quests: Vec<QuestDropView>,
     pub enhance: Vec<EnhanceRatioView>,
     pub enchants: Vec<EnchantRatioView>,
+    /// Ein Lacher's damage numbers; empty while the system is off.
+    pub equal_factors: Vec<EqualFactorView>,
     pub events: Vec<EventView>,
     pub packs: Vec<EventPackView>,
 }
@@ -493,6 +538,31 @@ pub fn tuning(
         ),
         None => (Vec::new(), Vec::new()),
     };
+    let equal_factors = assets
+        .equal_quest()
+        .map(|system| {
+            system
+                .phases()
+                .iter()
+                .flat_map(|phase| {
+                    std::iter::once(None)
+                        .chain(system.weapons().iter().map(Some))
+                        .map(move |w| {
+                            let weapon = w.map(|w| (w.class.as_str(), w.weapon));
+                            EqualFactorView {
+                                quest: phase.quest.clone(),
+                                title: names.quest_title(&phase.quest),
+                                class: w.map(|w| w.class.clone()),
+                                weapon: w.map_or(0, |w| w.weapon),
+                                equip_class: w.map(|w| w.equip_class.clone()),
+                                current: system.factor(phase, weapon).into(),
+                                default: system.inherited(phase, weapon).into(),
+                            }
+                        })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
     let current = assets.feature_version().to_owned();
     let events = assets
         .event_switches()
@@ -543,6 +613,7 @@ pub fn tuning(
         quests,
         enhance,
         enchants,
+        equal_factors,
         events,
         packs,
     })
@@ -893,6 +964,47 @@ fn validate(
                 Some(serde_json::json!({ "min": min, "max": max })),
             ))
         }
+        EditRequest::EqualFactor {
+            quest,
+            class,
+            weapon,
+            factor,
+        } => {
+            let system = assets.equal_quest().ok_or(AdminError::ContentUnavailable)?;
+            let phase = system.phase(quest).ok_or(AdminError::NotFound)?;
+            let weapon = match (class.as_deref(), *weapon) {
+                (None, 0) => None,
+                (Some(class), n)
+                    if system
+                        .weapons()
+                        .iter()
+                        .any(|w| w.class == class && w.weapon == n) =>
+                {
+                    Some((class, n))
+                }
+                _ => return Err(AdminError::NotFound),
+            };
+            let value = match factor {
+                None => serde_json::json!({ "default": true }),
+                Some(EqualFactorValues { a, b, c }) => {
+                    let factor = crate::domain::equal_quest::Factor {
+                        a: *a,
+                        b: *b,
+                        c: *c,
+                    }
+                    .rounded();
+                    if !factor.valid() {
+                        return Err(AdminError::InvalidInput);
+                    }
+                    serde_json::json!(EqualFactorValues::from(factor))
+                }
+            };
+            Ok((
+                "equal_factor",
+                crate::domain::equal_quest::factor_key(&phase.quest, weapon),
+                Some(value),
+            ))
+        }
         EditRequest::Event { key, enabled } => {
             if !assets.event_switches().iter().any(|x| &x.key == key) {
                 return Err(AdminError::NotFound);
@@ -1096,6 +1208,39 @@ pub async fn save_market_auto(
     Ok(market_auto_view(state, runtime))
 }
 
+/// The content edits of a tuning save, checked against the loaded content.
+#[derive(Debug)]
+pub struct TuningRows {
+    /// Kind, target and value, as `content_edits::publish_now` takes them.
+    pub rows: Vec<(&'static str, String, Option<serde_json::Value>)>,
+    pub client_refresh: bool,
+    pub relog: bool,
+}
+pub fn tuning_rows(assets: &Assets, edits: &[EditRequest]) -> Result<TuningRows, AdminError> {
+    if edits.is_empty() || edits.len() > MAX_TUNING_EDITS {
+        return Err(AdminError::InvalidInput);
+    }
+    let mut out = TuningRows {
+        rows: Vec::with_capacity(edits.len()),
+        client_refresh: false,
+        relog: false,
+    };
+    for edit in edits {
+        match edit {
+            EditRequest::Feature { .. }
+            | EditRequest::QuestDrop { .. }
+            | EditRequest::EqualFactor { .. } => {}
+            EditRequest::EnhanceRatio { .. } | EditRequest::EnchantRatio { .. } => {
+                out.client_refresh = true;
+            }
+            EditRequest::Event { .. } => out.relog = true,
+            _ => return Err(AdminError::InvalidInput),
+        }
+        out.rows.push(validate(assets, edit)?);
+    }
+    Ok(out)
+}
+
 /// Save tuning values (admin): FeatureMatrix rates, quest drop counts, Enhance and Enchant
 /// chances are read by the server when used, so they publish as their own version and the
 /// game reloads its contents at once. Shop and cash edits keep the pending/maintenance cycle.
@@ -1110,23 +1255,11 @@ pub async fn apply_tuning(
     let assets = runtime
         .minimum_assets()
         .ok_or(AdminError::ContentUnavailable)?;
-    if edits.is_empty() || edits.len() > MAX_TUNING_EDITS {
-        return Err(AdminError::InvalidInput);
-    }
-    let mut rows = Vec::with_capacity(edits.len());
-    let mut client_refresh = false;
-    let mut relog = false;
-    for edit in edits {
-        match edit {
-            EditRequest::Feature { .. } | EditRequest::QuestDrop { .. } => {}
-            EditRequest::EnhanceRatio { .. } | EditRequest::EnchantRatio { .. } => {
-                client_refresh = true;
-            }
-            EditRequest::Event { .. } => relog = true,
-            _ => return Err(AdminError::InvalidInput),
-        }
-        rows.push(validate(&assets, edit)?);
-    }
+    let TuningRows {
+        rows,
+        client_refresh,
+        relog,
+    } = tuning_rows(&assets, edits)?;
     drop(assets);
     let record = audit(actor, "content.tuning", "content", "tuning");
     let version =

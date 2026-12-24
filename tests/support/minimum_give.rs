@@ -11157,3 +11157,5 @@ async fn minimum_mission_gathering_rock_gives_its_item_and_the_ability_bonus() {
     minimum_selection::disconnect(&p, 1).await.unwrap();
     cleanup_game_pool(a, p, s).await;
 }
+#[path = "equal_quest.rs"]
+mod equal_quest;

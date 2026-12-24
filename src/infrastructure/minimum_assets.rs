@@ -46,6 +46,13 @@ struct Files {
     npc_scripts: Option<PathBuf>,
     #[serde(default)]
     enhance: Option<PathBuf>,
+    /// Ein Lacher (scripts/content/export_equal_quest.py); without it the system is off.
+    #[serde(default)]
+    equal_quest: Option<PathBuf>,
+    /// Who gets the medal and daily lists of the client panel: "off", "typed_login" or "all". Any
+    /// client without the DLLs that handle them throws on the unknown messages.
+    #[serde(default)]
+    equal_quest_panel_messages: super::equal_quest::PanelMessages,
     #[serde(default)]
     random_item: Option<PathBuf>,
     /// DyeAmpleSession sidecar (DyeCashCursor and dye.displace).
@@ -116,6 +123,8 @@ pub struct Assets {
     pub(super) npc: Option<super::npc_scripts::Profile>,
     /// Enhance dictionaries and EnhanceType bound to `catalog`.
     pub(super) enhance: Option<super::item_enhance::Contents>,
+    /// Ein Lacher; None leaves the server as it is without the system.
+    pub(super) equal_quest: Option<super::equal_quest::EqualQuests>,
     /// RandomItemContents bound to `catalog`.
     pub(super) random_item: Option<super::random_item::Contents>,
     /// DyeAmpleSession contents bound to `catalog`.
@@ -489,6 +498,13 @@ impl Assets {
             assets = assets.with_enhance(super::item_enhance::Profile::read(open(&path)?)?)?;
             assets.enhance = assets.enhance.take().map(|e| e.with_overlay(overlay));
         }
+        if let Some(path) = f.equal_quest {
+            assets = assets.with_equal_quest(
+                super::equal_quest::EqualQuests::read(open(&path)?)?
+                    .with_edits(&overlay.equal_factors)
+                    .with_panel_messages(f.equal_quest_panel_messages),
+            );
+        }
         if let Some(path) = f.random_item {
             assets = assets.with_random_item(super::random_item::Profile::read(open(&path)?)?)?;
         }
@@ -521,6 +537,7 @@ impl Assets {
             pets: std::sync::OnceLock::new(),
             npc: None,
             enhance: None,
+            equal_quest: None,
             random_item: None,
             dye: None,
             random_item_random: Mutex::new(ColorRandom::from_seed(time_seed())),
@@ -642,6 +659,20 @@ impl Assets {
     ) -> Result<Self, MinimumError> {
         self.enhance = Some(profile.bind(&self.catalog)?);
         Ok(self)
+    }
+    pub fn with_equal_quest(mut self, system: super::equal_quest::EqualQuests) -> Self {
+        self.equal_quest = Some(system);
+        self
+    }
+    pub fn equal_quest(&self) -> Option<&super::equal_quest::EqualQuests> {
+        self.equal_quest.as_ref()
+    }
+    /// The Ein Lacher battle of a quest, when the system is on.
+    pub(super) fn equal_quest_phase(
+        &self,
+        quest: &str,
+    ) -> Option<&crate::domain::equal_quest::Phase> {
+        self.equal_quest.as_ref()?.phase(quest)
     }
     pub fn with_random_item(
         mut self,

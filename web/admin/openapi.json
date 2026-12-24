@@ -5683,6 +5683,47 @@
           },
           {
             "type": "object",
+            "description": "Ein Lacher: the three damage numbers of a battle, for one weapon (1 or 2) of a class or,\nwithout a class and with weapon 0, for the whole battle. No factor restores the default.",
+            "required": [
+              "quest",
+              "weapon",
+              "kind"
+            ],
+            "properties": {
+              "class": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "factor": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EqualFactorValues"
+                  }
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "equal_factor"
+                ]
+              },
+              "quest": {
+                "type": "string"
+              },
+              "weapon": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              }
+            }
+          },
+          {
+            "type": "object",
             "description": "A FeatureMatrix event switch on or off (laboratory extension).",
             "required": [
               "key",
@@ -5944,6 +5985,79 @@
           "ratio": {
             "type": "number",
             "format": "float"
+          }
+        }
+      },
+      "EqualFactorValues": {
+        "type": "object",
+        "description": "`equal_quest_factor` of Ein Lacher. The defaults are PROVISIONAL (domain::equal_quest).",
+        "required": [
+          "a",
+          "b",
+          "c"
+        ],
+        "properties": {
+          "a": {
+            "type": "number",
+            "format": "double",
+            "description": "The player's whole damage coefficient: 1 to 1000, only the integer part counts."
+          },
+          "b": {
+            "type": "number",
+            "format": "double",
+            "description": "The base of the damage taken: above 0, to 1000."
+          },
+          "c": {
+            "type": "number",
+            "format": "double",
+            "description": "The reference health of the damage taken: 0 (no health scale) to 1000000."
+          }
+        },
+        "additionalProperties": false
+      },
+      "EqualFactorView": {
+        "type": "object",
+        "description": "One row of the Ein Lacher table: a battle (weapon 0) or one weapon of a class in it.",
+        "required": [
+          "quest",
+          "weapon",
+          "current",
+          "default"
+        ],
+        "properties": {
+          "class": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "current": {
+            "$ref": "#/components/schemas/EqualFactorValues"
+          },
+          "default": {
+            "$ref": "#/components/schemas/EqualFactorValues",
+            "description": "The numbers without this row's own edit."
+          },
+          "equip_class": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "EquipItemInfo.EquipClass of the weapon."
+          },
+          "quest": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "weapon": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
           }
         }
       },
@@ -8994,7 +9108,7 @@
             "items": {
               "$ref": "#/components/schemas/EditRequest"
             },
-            "description": "feature, quest_drop, enhance_ratio or enchant_ratio edits (1–300)."
+            "description": "feature, quest_drop, enhance_ratio, enchant_ratio, equal_factor or event edits (1–300)."
           },
           "operation_id": {
             "type": "string",
@@ -9011,6 +9125,7 @@
           "quests",
           "enhance",
           "enchants",
+          "equal_factors",
           "events",
           "packs"
         ],
@@ -9026,6 +9141,13 @@
             "items": {
               "$ref": "#/components/schemas/EnhanceRatioView"
             }
+          },
+          "equal_factors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EqualFactorView"
+            },
+            "description": "Ein Lacher's damage numbers; empty while the system is off."
           },
           "events": {
             "type": "array",

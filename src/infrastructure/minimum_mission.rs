@@ -487,7 +487,7 @@ pub fn recommend_ships(
     }))?])
 }
 /// BattleServiceProxy.SendErrorMessage(Dialog, key, error).
-fn general_fail(key: &str, error: &str) -> Result<Vec<OutgoingPacket>, MinimumError> {
+pub(super) fn general_fail(key: &str, error: &str) -> Result<Vec<OutgoingPacket>, MinimumError> {
     let text = if error == super::minimum_quest::DURING_POLYMORPH {
         "GameUI_Heroes_Cannot_Launch_Ship_During_Polymorph".to_owned()
     } else {
@@ -566,6 +566,10 @@ pub struct Mission {
     pub story_drops: Vec<domain::StoryDropData>,
     /// MicroPlayer.AbilityList (QueryPlayerInfo: Gear.ToAbilityInfo of the equipment).
     pub abilities: Vec<i32>,
+    /// Gear.ToEquippedItemInfos: the ItemClass of every equipped part.
+    pub equipped: Vec<String>,
+    /// The started run of an Ein Lacher battle; None in every other one.
+    pub equal: Option<super::equal_quest::Run>,
     /// MicroPlayer.HasTitles: the WhoIs titles in the Acquired state.
     pub titles: Vec<i32>,
     /// MicroPlayer.GatheringExp: WhoIs ManufactureExpDic["gathering"] (-1 without it),
@@ -1114,6 +1118,8 @@ fn new_mission(
         base_character: 1,
         story_drops: Vec::new(),
         abilities: Vec::new(),
+        equipped: Vec::new(),
+        equal: None,
         titles: Vec::new(),
         gathering_exp: -1,
         consumables: Vec::new(),
@@ -1184,6 +1190,7 @@ async fn add_player(
     mission.base_character = u8::try_from(class).map_err(|_| MinimumError::Conflict)?;
     mission.story_drops = story_drop_data(pool, contents, cid, &mission.quest).await?;
     mission.consumables = consumables(&member.join);
+    mission.equipped = equipped(&member.join);
     // AbilityBonus reads MicroPlayer.AbilityList and HasTitles.
     mission.abilities = member.join.ability_list.clone().unwrap_or_default();
     mission.titles = sqlx::query_scalar(
@@ -1383,6 +1390,11 @@ pub async fn join_ship(
     })
 }
 
+fn equipped(join: &JoinMember) -> Vec<String> {
+    let items = join.equipped_items.0.iter().flatten();
+    items.filter_map(|(_, class)| class.clone()).collect()
+}
+
 /// MicroPlayer.BattleInventory as part → (ItemClass, BringNum, UsedNum, DraftNum).
 fn consumables(join: &JoinMember) -> Vec<(i32, String, i32, i32, i32)> {
     join.battle_inventory
@@ -1439,6 +1451,7 @@ pub async fn refresh_member(
     )
     .await?;
     mission.consumables = consumables(&member.join);
+    mission.equipped = equipped(&member.join);
     // EquipmentObserver: MicroPlayer.AbilityList follows the new equipment.
     mission.abilities = member.join.ability_list.clone().unwrap_or_default();
     mission.party.set_bonus(
@@ -1471,6 +1484,13 @@ pub fn register_server(
     mission.broadcast()
 }
 
+/// GameStartingProcessor's conditions: InShip, and every member Ready unless it is a hunting
+/// quest.
+pub fn can_start(mission: &Mission) -> bool {
+    mission.state == party_state::IN_SHIP
+        && (mission.digest.is_hunting_quest || mission.party.all_ready(mission.party_id))
+}
+
 /// ShipHost StartGameMessage: GameStarting (Starting) → CheckCoinPaid →
 /// QueryMicroPlayInfo(InitItemDropEntities) → GameStartGranted → GameStarted (InGame).
 pub fn start_game(
@@ -1478,10 +1498,7 @@ pub fn start_game(
     contents: &MissionContents,
     random: &mut dyn MissionRandom,
 ) -> Result<Vec<OutgoingPacket>, MinimumError> {
-    // GameStartingProcessor: InShip, and every member Ready unless it is a hunting quest.
-    if mission.state != party_state::IN_SHIP
-        || (!mission.digest.is_hunting_quest && !mission.party.all_ready(mission.party_id))
-    {
+    if !can_start(mission) {
         return general_fail("StartGame", "GameStartingFail");
     }
     mission.set_state(party_state::STARTING);
@@ -1852,6 +1869,9 @@ pub fn player_killed(mission: &mut Mission, tag: i32) -> bool {
         return false;
     }
     mission.alive = false;
+    if let Some(run) = mission.equal.as_mut() {
+        run.falls += 1;
+    }
     mission
         .events
         .push((mission.completion.cid, "player_dead".to_owned()));

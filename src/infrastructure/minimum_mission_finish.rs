@@ -882,6 +882,14 @@ async fn reward(
     if mission.pet_usable() {
         packets.extend(end_pets(mission, rc, true, now).await);
     }
+    // Ein Lacher: the medal, the stamps and the titles of a completed run.
+    if success && !practice {
+        let last = kind != RewardKind::MainGoal;
+        match super::equal_quest::finish(mission, rc, ids, now, last).await {
+            Ok(more) => packets.extend(more),
+            Err(_) => tracing::error!("equal quest finish failed; values omitted"),
+        }
+    }
     let c = &mut mission.completion;
     match kind {
         RewardKind::MainGoal => {

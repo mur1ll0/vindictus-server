@@ -65,6 +65,7 @@ export const KIND_LABEL: Record<string, string> = {
   quest_drop: 'Drops da fase',
   enhance_ratio: 'Chance de Enhance',
   enchant_ratio: 'Chance de Enchant',
+  equal_factor: 'Ein Lacher: dano igualado',
   item: 'Item adicionado (criar/editar)',
   item_override: 'Item base (sobreposição)',
   item_hide: 'Item (ocultar/mostrar)',

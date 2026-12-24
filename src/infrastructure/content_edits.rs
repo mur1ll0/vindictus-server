@@ -256,6 +256,7 @@ pub async fn overlay(pool: &PgPool) -> Result<serde_json::Value, sqlx::Error> {
     let mut quest_drops = std::collections::BTreeMap::new();
     let mut enhance_ratios = std::collections::BTreeMap::new();
     let mut enchant_ratios = std::collections::BTreeMap::new();
+    let mut equal_factors = std::collections::BTreeMap::new();
     let mut events = std::collections::BTreeMap::new();
     let mut event_since = std::collections::BTreeMap::new();
     // Item editor: added items by class, base overrides, hidden and removed classes.
@@ -294,6 +295,17 @@ pub async fn overlay(pool: &PgPool) -> Result<serde_json::Value, sqlx::Error> {
             }
             "enchant_ratio" => {
                 enchant_ratios.insert(target, serde_json::json!([value["min"], value["max"]]));
+            }
+            "equal_factor" => {
+                // Back to the default: the server's own numbers.
+                if value["default"] == serde_json::json!(true) {
+                    equal_factors.remove(&target);
+                } else {
+                    equal_factors.insert(
+                        target,
+                        serde_json::json!([value["a"], value["b"], value["c"]]),
+                    );
+                }
             }
             "event" => {
                 // A switch keeps the time it was turned on while it stays on.
@@ -361,6 +373,7 @@ pub async fn overlay(pool: &PgPool) -> Result<serde_json::Value, sqlx::Error> {
         "quest_drops": quest_drops,
         "enhance_ratios": enhance_ratios,
         "enchant_ratios": enchant_ratios,
+        "equal_factors": equal_factors,
         "events": events,
         "event_since": event_since,
         "items": items.into_values().collect::<Vec<_>>(),

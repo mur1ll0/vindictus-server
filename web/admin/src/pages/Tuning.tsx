@@ -435,14 +435,29 @@ type Item = {
   current: number[];
   /** What the value changes, under the key. */
   hint?: string;
+  /** The values without this row's own edit; saving them again removes the edit. */
+  defaults?: number[];
+  /** Between the numbers (a range by default). */
+  separator?: string;
+  /** Checks of the row besides 0 to `max`. */
+  check?: (values: number[]) => string | null;
   fromPending: (value: Record<string, number>) => number[];
   build: (values: number[]) => EditRequest;
 };
 
-type Tab = 'rates' | 'guild' | 'pvp' | 'missions' | 'drops' | 'enhance' | 'enchant' | 'market' | 'events' | 'schedule';
+type Tab = 'rates' | 'guild' | 'pvp' | 'missions' | 'drops' | 'enhance' | 'enchant' | 'equal' | 'market' | 'events' | 'schedule';
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
-const show = (values: number[], unit: string) => values.map((v) => `${v}${unit}`).join('–');
+const show = (values: number[], item: Item) => values.map((v) => `${v}${item.unit}`).join(item.separator ?? '–');
+const same = (a: number[], b: number[]) => a.length === b.length && a.every((v, i) => v === b[i]);
+
+/** Limits of Ein Lacher's three numbers, as the server validates them. */
+function equalProblem([a = 0, b = 0, c = 0]: number[]) {
+  if (a < 1 || a > 1000) return 'A: use 1 a 1000 (0 deixaria o chefe imune).';
+  if (b < 0.001 || b > 1000) return 'B: use mais que 0, até 1000.';
+  if (c < 0 || c > 1_000_000) return 'C: use 0 a 1000000 (0 desliga a escala de vida).';
+  return null;
+}
 
 /** The page's items; `key` is "<edit kind>|<edit target>", as the content edits store it. */
 function items(t: Tuning): Record<Exclude<Tab, 'market' | 'events' | 'schedule'>, Item[]> {
@@ -530,12 +545,35 @@ function items(t: Tuning): Record<Exclude<Tab, 'market' | 'events' | 'schedule'>
       fromPending: (v) => [v.min ?? 0, v.max ?? 0],
       build: ([min, max]) => ({ kind: 'enchant_ratio', class: e.class, min: min ?? 0, max: max ?? 0 }),
     })),
+    equal: t.equal_factors.map((f) => {
+      const defaults = [f.default.a, f.default.b, f.default.c];
+      return {
+        key: `equal_factor|${f.quest}#${f.class ?? '*'}#${f.weapon}`,
+        title: `${f.title ?? f.quest}: ${f.class ? `${f.class}, arma ${f.weapon} (${f.equip_class})` : 'fase toda'}`,
+        detail: f.quest,
+        unit: '',
+        labels: ['A: dano dado', 'B: dano recebido', 'C: vida de referência'],
+        max: 1_000_000,
+        step: 'any',
+        separator: ' / ',
+        current: [f.current.a, f.current.b, f.current.c],
+        defaults,
+        check: equalProblem,
+        fromPending: (v: Record<string, number>) => (v.default ? defaults : [v.a ?? 0, v.b ?? 0, v.c ?? 0]),
+        build: (values: number[]): EditRequest => {
+          const [a = 0, b = 0, c = 0] = values;
+          return { kind: 'equal_factor', quest: f.quest, class: f.class, weapon: f.weapon, factor: same(values, defaults) ? null : { a, b, c } };
+        },
+      };
+    }),
   };
 }
 
 /** Why a draft cannot be saved, if it cannot. */
 function invalid(item: Item, values: number[]) {
   if (values.some((v) => !Number.isFinite(v) || v < 0 || v > item.max)) return `${item.title}: use 0 a ${item.max}.`;
+  const problem = item.check?.(values);
+  if (problem) return `${item.title}: ${problem}`;
   if (values.length === 2 && (values[0] ?? 0) > (values[1] ?? 0)) return `${item.title}: o mínimo passa do máximo.`;
   return null;
 }
@@ -566,7 +604,7 @@ function Row({
         <div className="flex items-center gap-1.5">
           {values.map((v, i) => (
             <div key={item.labels[i]} className="flex items-center gap-1">
-              {i > 0 && <span className="text-muted">–</span>}
+              {i > 0 && <span className="text-muted">{item.separator?.trim() ?? '–'}</span>}
               <Input
                 aria-label={`${item.title}: ${item.labels[i]}`}
                 title={item.labels[i]}
@@ -586,15 +624,20 @@ function Row({
       </div>
       {changed && (
         <p className="mt-1 text-xs">
-          Atual {show(item.current, item.unit)} → novo <span className="font-semibold">{show(values.map(Number), item.unit)}</span>{' '}
+          Atual {show(item.current, item)} → novo <span className="font-semibold">{show(values.map(Number), item)}</span>{' '}
           (clique em Salvar para aplicar)
         </p>
+      )}
+      {editable && item.defaults && !same(values.map(Number), item.defaults) && (
+        <button type="button" className="mt-1 text-xs text-accent underline" onClick={() => onChange((item.defaults ?? []).map(String))}>
+          Restaurar o padrão ({show(item.defaults, item)})
+        </button>
       )}
       {pending && (
         <p className="mt-1 flex items-center gap-1 text-xs text-accent">
           <Clock className="size-3.5 shrink-0" />
           <span>
-            Pendente: {show(item.current, item.unit)} → <span className="font-semibold">{show(pending, item.unit)}</span>; publique a
+            Pendente: {show(item.current, item)} → <span className="font-semibold">{show(pending, item)}</span>; publique a
             versão em Conteúdo para valer
           </span>
         </p>
@@ -661,6 +704,7 @@ export function TuningPage() {
     { id: 'drops', label: 'Drops por fase', n: all?.drops.length },
     { id: 'enhance', label: 'Enhance', n: all?.enhance.length },
     { id: 'enchant', label: 'Enchant', n: all?.enchant.length },
+    { id: 'equal', label: 'Ein Lacher (provisório)', n: all?.equal.length },
     { id: 'market', label: 'Mercado automático', n: undefined },
     { id: 'events', label: 'Eventos', n: data.data?.events.length },
     { id: 'schedule', label: 'Agenda', n: undefined },
@@ -746,6 +790,22 @@ export function TuningPage() {
             Limite de viagens das fases que têm limite (as raids, em geral 1 por dia). Salvar aplica no jogo na hora, na próxima tentativa
             de partir; as viagens já feitas hoje continuam contadas.
           </p>
+        </Card>
+      )}
+      {tab === 'equal' && (
+        <Card>
+          <p className="flex items-start gap-2 text-sm text-muted">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-accent" />
+            <span>
+              <span className="font-medium text-fg">Valores provisórios:</span> o padrão é uma estimativa nossa, ainda não conferida no
+              jogo. No Ein Lacher o equipamento não conta: <span className="font-medium text-fg">A</span> é o dano que o jogador dá
+              (só a parte inteira; maior = chefe cai mais rápido), <span className="font-medium text-fg">B</span> o dano que recebe
+              (maior = apanha mais) e <span className="font-medium text-fg">C</span> a vida de referência (menor = perde uma parte maior
+              da vida; 0 desliga essa escala). A linha &quot;fase toda&quot; vale para as classes e armas sem valor próprio. Vale na
+              próxima partida.
+            </span>
+          </p>
+          {all?.equal.length === 0 && <p className="mt-2 text-sm text-muted">O sistema está desligado: o servidor não tem o perfil do Ein Lacher.</p>}
         </Card>
       )}
       {tab !== 'rates' && tab !== 'guild' && tab !== 'pvp' && tab !== 'missions' && tab !== 'enhance' && tab !== 'market' && tab !== 'events' && (

@@ -1754,6 +1754,14 @@ export interface components {
             /** Format: int32 */
             min: number;
         } | {
+            class?: string | null;
+            factor?: null | components["schemas"]["EqualFactorValues"];
+            /** @enum {string} */
+            kind: "equal_factor";
+            quest: string;
+            /** Format: int32 */
+            weapon: number;
+        } | {
             enabled: boolean;
             key: string;
             /** @enum {string} */
@@ -1840,6 +1848,37 @@ export interface components {
             level: number;
             /** Format: float */
             ratio: number;
+        };
+        /** @description `equal_quest_factor` of Ein Lacher. The defaults are PROVISIONAL (domain::equal_quest). */
+        EqualFactorValues: {
+            /**
+             * Format: double
+             * @description The player's whole damage coefficient: 1 to 1000, only the integer part counts.
+             */
+            a: number;
+            /**
+             * Format: double
+             * @description The base of the damage taken: above 0, to 1000.
+             */
+            b: number;
+            /**
+             * Format: double
+             * @description The reference health of the damage taken: 0 (no health scale) to 1000000.
+             */
+            c: number;
+        };
+        /** @description One row of the Ein Lacher table: a battle (weapon 0) or one weapon of a class in it. */
+        EqualFactorView: {
+            class?: string | null;
+            current: components["schemas"]["EqualFactorValues"];
+            /** @description The numbers without this row's own edit. */
+            default: components["schemas"]["EqualFactorValues"];
+            /** @description EquipItemInfo.EquipClass of the weapon. */
+            equip_class?: string | null;
+            quest: string;
+            title?: string | null;
+            /** Format: int32 */
+            weapon: number;
         };
         /** @description What an event switch brings (the panel's description of Ajustes de jogo → Eventos). */
         EventDetailView: {
@@ -2887,7 +2926,7 @@ export interface components {
             version: number;
         };
         TuningSave: {
-            /** @description feature, quest_drop, enhance_ratio or enchant_ratio edits (1–300). */
+            /** @description feature, quest_drop, enhance_ratio, enchant_ratio, equal_factor or event edits (1–300). */
             edits: components["schemas"]["EditRequest"][];
             /** Format: uuid */
             operation_id: string;
@@ -2896,6 +2935,8 @@ export interface components {
         TuningView: {
             enchants: components["schemas"]["EnchantRatioView"][];
             enhance: components["schemas"]["EnhanceRatioView"][];
+            /** @description Ein Lacher's damage numbers; empty while the system is off. */
+            equal_factors: components["schemas"]["EqualFactorView"][];
             events: components["schemas"]["EventView"][];
             features: components["schemas"]["FeatureView"][];
             /** @description The guild values (Ajustes de jogo → Guilda). */

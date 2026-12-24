@@ -52,6 +52,8 @@ EXPORTS = (
     # Imported classes add skills; a learned skill missing here refuses the selection (Miri MI4).
     ('export_skill_profile.py', 'skill-profile-v5.json', ('--all-skills',)),
 )
+# Ein Lacher (docs/future/na-content/ein-lacher-desenho.md): exported once its content import exists.
+EQUAL_QUEST = PRIVATE / 'stage-imports/ein-lacher.db3'
 EXPORT_TIMEOUT = 900
 LOG = ROOT / '.cache/verification/refresh-item-content.log'
 
@@ -78,8 +80,15 @@ def current_stamp(stamp: pathlib.Path = STAMP) -> dict:
         return {}
 
 
+def exports(equal_quest: pathlib.Path = EQUAL_QUEST) -> tuple:
+    if not equal_quest.is_file():
+        return EXPORTS
+    return (*EXPORTS, ('export_equal_quest.py', 'equal-quest.json', ()))
+
+
 def run_exports(log) -> None:
-    for script, output, arguments in EXPORTS:
+    chosen = exports()
+    for script, output, arguments in chosen:
         partial = PRIVATE / (output + '.partial')
         partial.unlink(missing_ok=True)
         command = [sys.executable, str(SCRIPTS / script), '--output', str(partial), *arguments]
@@ -88,7 +97,7 @@ def run_exports(log) -> None:
         done = subprocess.run(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, timeout=EXPORT_TIMEOUT)
         if done.returncode != 0 or not partial.is_file():
             raise RuntimeError(f'{script} failed (see {LOG})')
-    for _, output, _ in EXPORTS:
+    for _, output, _ in chosen:
         os.replace(PRIVATE / (output + '.partial'), PRIVATE / output)
 
 
@@ -104,7 +113,7 @@ def backup() -> None:
     if BACKUP.exists():
         shutil.rmtree(BACKUP)
     BACKUP.mkdir(parents=True)
-    for _, output, _ in EXPORTS:
+    for _, output, _ in exports():
         if (PRIVATE / output).is_file():
             shutil.copy2(PRIVATE / output, BACKUP / output)
     for extra in (STAMP, PRIVATE / 'content-edits.json'):

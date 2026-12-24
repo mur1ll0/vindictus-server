@@ -64,6 +64,20 @@ py -3.13 scripts/client/apply_original_content.py --client-copy .cache/play-clie
 docker compose up -d --build --wait
 ```
 
+## Ein Lacher: os três números do dano (PROVISÓRIO)
+
+No modo igualado o dano não vem do equipamento, vem de três números por fase, classe e arma. A Nexon os guardava só no servidor dela, então os nossos são uma **estimativa que o operador ainda não confirmou** (`docs/future/na-content/ein-lacher-desenho.md`, 3.3). Ficam em **Ajustes de jogo → Ein Lacher (provisório)**, que só tem linhas com o perfil `equal-quest.json` ligado.
+
+| Número | O que faz | Aceito | Valor inicial |
+|---|---|---|---|
+| `a` | coeficiente do dano do jogador; só a parte inteira conta | 1 a 1.000 | vida do chefe ÷ (180 s × rendimento), entre 1 e 100 |
+| `b` | base do dano que o jogador recebe | 0,001 a 1.000 | a fórmula normal do 1.69 com o ataque do chefe e uma defesa de referência |
+| `c` | vida de referência do dano recebido; 0 desliga a escala | 0 a 1.000.000 | 7.143 |
+
+- As constantes de referência (180 s, rendimento 60, defesa 12.000, vida 7.143, limites de `a`) estão todas em `src/domain/equal_quest.rs`, módulo `reference`. Não há medida por classe nem por arma: o valor inicial é o mesmo para todas na mesma fase.
+- Edição do tipo `equal_factor` (migração `0072_equal_quest.sql`), alvo `<fase>#<classe>#<1 ou 2>` ou `<fase>#*#0` para a fase inteira. A linha da arma vence a da fase, que vence o valor inicial; **Restaurar o padrão** apaga a edição.
+- Publicada e recarregada na hora; vale na próxima partida. Para calibrar, `equal_quest_runs` guarda segundos, quedas e golpes de cada partida terminada.
+
 ## Chaves de evento no painel (extensão do laboratório)
 
 Não existe no jogo original: em **Ajustes de jogo → Eventos** um admin liga ou desliga as chaves de evento do FeatureMatrix da região (EN-EU-X-GM). O exportador de economia (`scripts/content/export_item_economy.py`, seção `events`) lista as chaves que começam com `Event`, sem token de outra região (`kokr`, `jajp`, `zhcn`, `zhtw`, `cntw`, `thth`…), cujo valor é vazio, `1` ou uma versão (inteiros e caminhos são parâmetros de evento) e que alguma linha do conteúdo usa, mais as chaves gerais `BoostEvent` (todas as linhas de `PeriodicEventInfo`) e `AllUserGoalEvent` (todas as de `AllUserGoalInfo`): 231 chaves, com as linhas por tabela.

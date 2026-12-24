@@ -624,6 +624,10 @@ struct Connection {
     /// (Unix seconds) pushes were sent up to.
     goal_at: Option<tokio::time::Instant>,
     goal_sent: i64,
+    /// The next change of the Ein Lacher day (7:00 UTC).
+    equal_at: Option<tokio::time::Instant>,
+    /// The game login came with a launcher ticket (the client the launcher installs).
+    launcher_login: bool,
     /// ItemOwner.TradeSearchOverheadChecker of the selected character.
     trade_search: crate::domain::marketplace::SearchOverhead,
     /// ItemOwner.TradeProxy: created (GetMyThings) by the first ProcessDailyItem.
@@ -662,6 +666,8 @@ impl Connection {
             story_at: None,
             goal_at: None,
             goal_sent: 0,
+            equal_at: None,
+            launcher_login: false,
             trade_search: Default::default(),
             trade_proxy: false,
             party_notices: None,
@@ -679,7 +685,12 @@ impl Connection {
         if let Some(mut m) = self.mission.take() {
             self.leave_pets(runtime, pool, &mut m).await;
             let elected = self.leave_play(runtime, &m);
-            if super::minimum_mission::play_open(&m) && !elected && runtime.party.combat_rejoin() {
+            // Whoever leaves an Ein Lacher battle cannot come back to it.
+            if super::minimum_mission::play_open(&m)
+                && m.equal.is_none()
+                && !elected
+                && runtime.party.combat_rejoin()
+            {
                 runtime
                     .party
                     .remember_disconnect(m.completion.cid, m.party_id, m.member.slot);
@@ -701,6 +712,7 @@ impl Connection {
         self.story_at = None;
         self.goal_at = None;
         self.goal_sent = 0;
+        self.equal_at = None;
         self.mail_timeline.clear();
         self.trade_search = Default::default();
         self.trade_proxy = false;
@@ -783,6 +795,7 @@ impl Connection {
         // D-L6 (operator decision 2026-11-03): without the profile's development mode, a typed
         // login or allowlisted name is refused; only a launcher ticket logs in.
         let typed_login = runtime.profile.typed_login();
+        self.launcher_login = ticket.is_some();
         let account_game = match (&ticket, message.passport) {
             (Some(ticket), _) => {
                 super::game_links::redeem_launcher_ticket(pool, &ticket.digest(), self.peer)
@@ -1745,17 +1758,53 @@ impl Connection {
                             .host_restarted(m.party_id, cid, register.info.clone());
                     m.host_info = register.info;
                     tracing::info!(restarted, "mission host restarted; values omitted");
-                    return Ok(());
+                    // The mode's variables belong to the new host's process.
+                    super::equal_quest::mode_packets(assets, m)
+                        .map_err(|_| RuntimeError::Operation)?
+                } else {
+                    let mut packets = mission::register_server(m, register.info)
+                        .map_err(|_| RuntimeError::Operation)?;
+                    packets.extend(
+                        super::equal_quest::mode_packets(assets, m)
+                            .map_err(|_| RuntimeError::Operation)?,
+                    );
+                    packets
                 }
-                mission::register_server(m, register.info).map_err(|_| RuntimeError::Operation)?
             }
             Message::StartGame => {
                 let Some(m) = self.mission.as_mut() else {
                     return Ok(());
                 };
                 let contents = assets.mission().ok_or(RuntimeError::Profile)?;
+                let mut begun = Vec::new();
+                if mission::can_start(m) {
+                    use super::equal_quest::Begin;
+                    match super::equal_quest::begin(
+                        pool,
+                        &owner,
+                        assets,
+                        cid,
+                        m,
+                        self.launcher_login,
+                    )
+                    .await
+                    {
+                        Ok(Begin::Ready(packets)) => begun = packets,
+                        Ok(Begin::Refused) => {
+                            tracing::info!("equal quest without plays left; values omitted");
+                            for packet in mission::general_fail("StartGame", "CheckCoinPaidFail")
+                                .map_err(|_| RuntimeError::Operation)?
+                            {
+                                send(stream, sender, packet.category, &packet.body).await?;
+                            }
+                            return Ok(());
+                        }
+                        Err(_) => return Err(RuntimeError::Operation),
+                    }
+                }
                 let packets = match mission::pay_required_item(pool, &owner, assets, cid, m).await {
                     Ok(Ok(mut paid)) => {
+                        paid.extend(begun);
                         paid.extend(
                             mission::start_game(m, contents, &mut mission::OsMissionRandom)
                                 .map_err(|_| RuntimeError::Operation)?,
@@ -2046,6 +2095,10 @@ impl Connection {
                     tracing::info!("mission consumable use refused; values omitted");
                     return Ok(());
                 };
+                if let Some(row) = state.consumables.iter().find(|r| r.0 == used.part) {
+                    let class = row.1.clone();
+                    super::equal_quest::note_consumable(assets, state, &class);
+                }
                 if let Some(class) = destroy {
                     match mission::destroy_consumable(pool, &owner, assets, cid, &class).await {
                         Ok(more) => packets.extend(more),
@@ -5373,6 +5426,82 @@ impl Connection {
             Err(_) => tracing::warn!("minimum daily story process rejected; values omitted"),
         }
     }
+    /// Ein Lacher of the entered character: the day's list, its plays and the next day change.
+    #[allow(clippy::too_many_arguments)]
+    async fn equal_quest_enter(
+        equal_at: &mut Option<tokio::time::Instant>,
+        runtime: &Runtime,
+        pool: &PgPool,
+        owner: &super::character_lobby::UserKey<'_>,
+        assets: &super::minimum_assets::Assets,
+        cid: i64,
+        journal: i64,
+        launcher: bool,
+    ) -> Vec<crate::domain::map_partition::OutgoingPacket> {
+        *equal_at = None;
+        if assets.equal_quest().is_none() {
+            return Vec::new();
+        }
+        let Ok(growth) = runtime.growth_context(journal) else {
+            return Vec::new();
+        };
+        match super::equal_quest::enter(pool, owner, assets, cid, growth, launcher).await {
+            Ok((packets, left)) => {
+                *equal_at = left.map(|n| tokio::time::Instant::now() + n + Duration::from_secs(1));
+                packets
+            }
+            Err(_) => {
+                tracing::warn!("equal quest entry rejected; values omitted");
+                *equal_at = Some(tokio::time::Instant::now() + Duration::from_secs(60));
+                Vec::new()
+            }
+        }
+    }
+    /// The Ein Lacher day changed: the new list, and the quest progress with the plays at zero.
+    async fn equal_quest_day(
+        &mut self,
+        runtime: &Runtime,
+        pool: &PgPool,
+        stream: &mut TcpStream,
+        sender: &mut LegacySender,
+    ) -> Result<(), RuntimeError> {
+        self.equal_at = None;
+        let (Some(selected), Ok(id), Some(password), Some(minimum)) = (
+            self.selected.as_ref(),
+            self.frontend.accepted_identity(),
+            self.password.as_ref(),
+            runtime.minimum.as_ref(),
+        ) else {
+            return Ok(());
+        };
+        let (cid, journal) = (selected.cid, selected.log_journal);
+        let owner = super::character_lobby::UserKey {
+            uid: id.nexon_sn,
+            name: &id.nexon_id,
+            revision: password.revision(),
+        };
+        let assets = &minimum.assets.current();
+        let mut packets = Self::equal_quest_enter(
+            &mut self.equal_at,
+            runtime,
+            pool,
+            &owner,
+            assets,
+            cid,
+            journal,
+            self.launcher_login,
+        )
+        .await;
+        let clock = runtime.quest_clock();
+        match super::minimum_quest::query_progress(pool, &owner, assets, cid, clock).await {
+            Ok(progress) => packets.extend(progress),
+            Err(_) => tracing::warn!("equal quest progress rejected; values omitted"),
+        }
+        for packet in &packets {
+            send(stream, sender, packet.category, &packet.body).await?;
+        }
+        Ok(())
+    }
     fn mission_timer(&self) -> Option<tokio::time::Instant> {
         let at = super::minimum_mission_finish::next_job(self.mission.as_deref()?)?;
         Some(tokio::time::Instant::from_std(at))
@@ -5700,6 +5829,24 @@ impl Connection {
                         if assets.npc.is_some() {
                             let cid = self.selected.as_ref().ok_or(RuntimeError::Operation)?.cid;
                             if assets.npc.as_ref().is_some_and(|n| n.quests.is_some()) {
+                                let journal = self
+                                    .selected
+                                    .as_ref()
+                                    .ok_or(RuntimeError::Operation)?
+                                    .log_journal;
+                                entered.extend(
+                                    Self::equal_quest_enter(
+                                        &mut self.equal_at,
+                                        runtime,
+                                        pool,
+                                        &owner,
+                                        assets,
+                                        cid,
+                                        journal,
+                                        self.launcher_login,
+                                    )
+                                    .await,
+                                );
                                 match super::minimum_quest::daily_process(
                                     pool,
                                     &owner,
@@ -7541,7 +7688,17 @@ impl Connection {
                             .await
                             {
                                 Ok(Some(member)) => {
-                                    send(stream, sender, member.category, &member.body).await?
+                                    send(stream, sender, member.category, &member.body).await?;
+                                    // The numbers of the mode depend on the weapon.
+                                    if assets.equal_quest_phase(&mission.quest).is_some() {
+                                        for packet in
+                                            super::equal_quest::mode_packets(assets, mission)
+                                                .map_err(|_| RuntimeError::Operation)?
+                                        {
+                                            send(stream, sender, packet.category, &packet.body)
+                                                .await?;
+                                        }
+                                    }
                                 }
                                 Ok(None) => {}
                                 Err(_) => tracing::warn!(
@@ -8944,6 +9101,7 @@ pub async fn connection(
    let boost=state.boost_at;
    let story=state.story_at;
    let goal=state.goal_at;
+   let equal=state.equal_at;
    let party_notice=async{match state.party_notices.as_mut(){Some(rx)=>rx.recv().await,None=>std::future::pending().await}};
    let count=tokio::select!{
     _=shutdown.changed()=>return Ok(()),
@@ -8956,6 +9114,7 @@ pub async fn connection(
     _=tokio::time::sleep_until(boost.unwrap_or(deadline)),if boost.is_some()&&state.close_at.is_none()=>{state.boost_event(&runtime,&pool,&mut stream,&mut sender).await?;continue;}
     _=tokio::time::sleep_until(story.unwrap_or(deadline)),if story.is_some()&&state.close_at.is_none()=>{state.story_periods(&runtime,&pool).await;continue;}
     _=tokio::time::sleep_until(goal.unwrap_or(deadline)),if goal.is_some()&&state.close_at.is_none()=>{state.goal_pushes(&runtime,&mut stream,&mut sender).await?;continue;}
+    _=tokio::time::sleep_until(equal.unwrap_or(deadline)),if equal.is_some()&&state.close_at.is_none()=>{state.equal_quest_day(&runtime,&pool,&mut stream,&mut sender).await?;continue;}
     Some(notice)=party_notice=>{state.party_notice(&runtime,&pool,&mut stream,&mut sender,notice).await?;continue;}
     notice=notices.recv()=>{
      // ShutDownProcessor.SendNoticeShutDownMessage: every client, NoticeShutDownMessage{Delay}.

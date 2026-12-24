@@ -165,7 +165,7 @@ pub(super) struct OperationQuery {
 #[derive(Deserialize, ToSchema)]
 pub(super) struct TuningSave {
     operation_id: Uuid,
-    /// feature, quest_drop, enhance_ratio or enchant_ratio edits (1–300).
+    /// feature, quest_drop, enhance_ratio, enchant_ratio, equal_factor or event edits (1–300).
     edits: Vec<EditRequest>,
 }
 
