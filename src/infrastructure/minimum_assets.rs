@@ -49,14 +49,10 @@ struct Files {
     /// Ein Lacher (scripts/content/export_equal_quest.py); without it the system is off.
     #[serde(default)]
     equal_quest: Option<PathBuf>,
-    /// Who gets the medal and daily lists of the client panel: "off", "typed_login" or "all". Any
-    /// client without the DLLs that handle them throws on the unknown messages.
+    /// Who gets the messages of the client's Ein Lacher windows: "off", "announced" (each client
+    /// up to the level it says it handles) or "all". A client.dll without them throws on them.
     #[serde(default)]
     equal_quest_panel_messages: super::equal_quest::PanelMessages,
-    /// Whether they also get the title progress, which only a later client.dll handles: with the
-    /// one of the lists alone the client throws on it.
-    #[serde(default)]
-    equal_quest_title_messages: bool,
     #[serde(default)]
     random_item: Option<PathBuf>,
     /// DyeAmpleSession sidecar (DyeCashCursor and dye.displace).
@@ -506,8 +502,7 @@ impl Assets {
             assets = assets.with_equal_quest(
                 super::equal_quest::EqualQuests::read(open(&path)?)?
                     .with_edits(&overlay.equal_factors)
-                    .with_panel_messages(f.equal_quest_panel_messages)
-                    .with_title_messages(f.equal_quest_title_messages),
+                    .with_panel_messages(f.equal_quest_panel_messages),
             );
         }
         if let Some(path) = f.random_item {

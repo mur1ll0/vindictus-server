@@ -203,6 +203,7 @@ pub mod all_user_goal;
 pub mod whisper;
 
 pub mod equal_quest;
+pub mod equal_quest_rank;
 
 pub mod guild;
 

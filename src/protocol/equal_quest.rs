@@ -22,6 +22,9 @@ pub const DAILY: Uuid = Uuid::from_u128(0x078e7ee3_914f_3f88_8cd6_8a8186e72cdf);
 pub const REWARD: Uuid = Uuid::from_u128(0x9dc0a58f_17d8_3585_bd53_4bbe0e2db29f);
 /// The NA title progress (client.dll 180fa4500).
 pub const TITLES: Uuid = Uuid::from_u128(0xe3844a8c_d77b_34c6_bd7a_9cc3153e66e4);
+/// Ours, not of the NA: the client.dll of the project says which messages of the mode it handles
+/// (domain::equal_quest::PanelLevel).
+pub const ANNOUNCE: Uuid = Uuid::from_u128(0x5b0c6a1e_3d7f_4c52_9a64_e1f0b7c2d893);
 /// The console queue drops a longer line without a warning.
 pub const MAX_COMMAND: usize = 1023;
 
@@ -72,7 +75,7 @@ object!(Title {
     on_account
 });
 
-fn unregistered(
+pub(super) fn unregistered(
     type_id: Uuid,
     fields: &dyn Fn(&mut Writer) -> Result<(), PayloadError>,
     limit: usize,
@@ -86,6 +89,25 @@ fn unregistered(
     w.append(&[1])?;
     fields(&mut w)?;
     Ok(w.bytes)
+}
+
+/// Whether the message is the client's announcement.
+pub fn is_announcement(category: i32, body: &[u8]) -> bool {
+    category == UNREGISTERED && body.starts_with(ANNOUNCE.as_bytes())
+}
+
+/// The number announced in `body`, from the type GUID on: a present object with one integer.
+pub fn announced(body: &[u8]) -> Result<Option<i32>, PayloadError> {
+    let r = &mut Reader { remaining: body };
+    if r.fixed::<16>()? != *ANNOUNCE.as_bytes() || r.byte()? == 0 {
+        return Ok(None);
+    }
+    let value = Wire::read(r)?;
+    if r.remaining.is_empty() {
+        Ok(Some(value))
+    } else {
+        Err(PayloadError::TrailingBytes)
+    }
 }
 
 /// The body of a ClientCmdMessage (category [`CLIENT_CMD`]).
@@ -156,6 +178,27 @@ mod tests {
             client_cmd(&"x".repeat(MAX_COMMAND + 1), LIMIT),
             Err(PayloadError::TooLarge)
         );
+    }
+
+    #[test]
+    fn an_announcement_is_one_present_integer() {
+        #[rustfmt::skip]
+        let body = [
+            0x5b, 0x0c, 0x6a, 0x1e, 0x3d, 0x7f, 0x4c, 0x52, 0x9a, 0x64, 0xe1, 0xf0, 0xb7, 0xc2, 0xd8, 0x93, 1,
+            0, 0, 0, 3,
+        ];
+        assert!(is_announcement(UNREGISTERED, &body) && !is_announcement(CLIENT_CMD, &body));
+        assert!(!is_announcement(UNREGISTERED, &body[1..]));
+        assert_eq!(announced(&body), Ok(Some(3)));
+        for short in [0, 15, 16, 17, 20] {
+            assert_eq!(announced(&body[..short]), Err(PayloadError::Truncated));
+        }
+        assert_eq!(
+            announced(&[&body[..], &[0]].concat()),
+            Err(PayloadError::TrailingBytes)
+        );
+        // A null object.
+        assert_eq!(announced(&[&body[..16], &[0]].concat()), Ok(None));
     }
 
     #[test]

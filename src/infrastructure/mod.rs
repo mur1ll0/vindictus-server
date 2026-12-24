@@ -31,6 +31,7 @@ pub mod character_export;
 pub mod characters;
 pub mod dormant_items;
 pub mod equal_quest;
+pub mod equal_quest_rank;
 pub mod event_scheduler;
 pub mod item_catalog;
 pub mod item_economy;

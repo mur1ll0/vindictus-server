@@ -76,6 +76,31 @@ async fn batch_ng_and_unlisted_login_consumes_both_frames_without_database_acces
     assert!(task.await.unwrap().is_ok());
 }
 #[tokio::test]
+async fn an_equal_quest_announcement_before_the_login_never_answers_nor_closes() {
+    use vindictus_server::protocol::equal_quest::{ANNOUNCE, UNREGISTERED};
+    let r = runtime();
+    let (mut client, task, stop, mut rx, mut tx) = open(r.clone(), no_database()).await;
+    let level = |level: i32| [&ANNOUNCE.as_bytes()[..], &[1], &level.to_be_bytes()].concat();
+    let good = level(3);
+    // Cut, null, with a byte left over, no level at all, and repeated.
+    let mut bodies = vec![good[..16].to_vec(), good[..19].to_vec()];
+    bodies.push([&good[..16], &[0]].concat());
+    bodies.push([&good[..], &[0]].concat());
+    bodies.extend([level(0), level(i32::MIN), level(i32::MAX)]);
+    bodies.extend(std::iter::repeat_n(good, 40));
+    for body in &bodies {
+        send(&mut client, &mut tx, UNREGISTERED, body).await;
+    }
+    client
+        .write_all(&login("unlisted_synthetic", &mut tx))
+        .await
+        .unwrap();
+    let failure = read(&mut client, &mut rx).await;
+    assert_eq!(failure.category_id, LOGIN_FAIL_MESSAGE_CATEGORY);
+    stop.send(true).unwrap();
+    assert!(task.await.unwrap().is_ok());
+}
+#[tokio::test]
 async fn fragmented_null_login_closes_without_reservation_or_database() {
     let r = runtime();
     let (mut client, task, _stop, _rx, mut tx) = open(r.clone(), no_database()).await;

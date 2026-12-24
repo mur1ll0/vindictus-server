@@ -9,7 +9,8 @@ use crate::{
     domain::{
         character_class,
         equal_quest::{
-            self as rules, Entry, Factor, Phase, Record, Stamp, TitleProgress, TitleReward, Weapon,
+            self as rules, Entry, Factor, PanelLevel, Phase, Record, Stamp, TitleProgress,
+            TitleReward, Weapon,
         },
         map_partition::OutgoingPacket,
         quest::QuestOwner,
@@ -22,7 +23,7 @@ use sqlx::{PgPool, Postgres, Transaction};
 use std::{
     collections::{BTreeMap, BTreeSet},
     io::Read,
-    time::Instant,
+    time::{Duration, Instant},
 };
 
 const FORMAT_VERSION: u32 = 1;
@@ -39,7 +40,7 @@ fn fail() -> MinimumError {
 fn utf16(s: &str) -> Vec<u8> {
     s.encode_utf16().flat_map(u16::to_le_bytes).collect()
 }
-fn unix_now() -> Result<i64, MinimumError> {
+pub(super) fn unix_now() -> Result<i64, MinimumError> {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_err(|_| fail())?;
@@ -61,15 +62,53 @@ struct File {
 }
 
 /// Which connections get the messages of the client's Ein Lacher windows. A client whose DLL does
-/// not handle them throws on the unknown message, and the launcher keeps installing the published
-/// version: `typed_login` leaves its players out until a version with the new DLL is the minimum.
+/// not handle them throws on the unknown message, and every client comes in by the launcher.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PanelMessages {
     #[default]
     Off,
-    TypedLogin,
+    /// Who announced it, up to the announced level.
+    Announced,
+    /// The first level even to who announced nothing: only to diagnose, with clients that are
+    /// known to handle it.
     All,
+}
+
+/// A repeated announcement gets the lists again no sooner than this after the last time.
+const RESEND: Duration = Duration::from_secs(30);
+
+/// What the client of a connection announced and what it got. It belongs to the connection, not
+/// to the character: another one entered by the same client gets the same messages.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Announcement {
+    level: PanelLevel,
+    /// The highest level the lists went out with, and the last time they did.
+    sent: Option<(PanelLevel, Instant)>,
+}
+impl Announcement {
+    pub fn level(&self) -> PanelLevel {
+        self.level
+    }
+    /// Takes the announced number. None when it is not a level; otherwise how long an entered
+    /// character waits for its lists: a level not sent yet goes out at once, a repeated one does
+    /// not make the server send at the client's pace.
+    pub fn receive(&mut self, value: i32, now: Instant) -> Option<Duration> {
+        self.level = PanelLevel::announced(value)?;
+        Some(match self.sent {
+            Some((highest, at)) if self.level <= highest => {
+                (at + RESEND).saturating_duration_since(now)
+            }
+            _ => Duration::ZERO,
+        })
+    }
+    /// The lists of `level` go out at `now`.
+    pub fn sending(&mut self, level: PanelLevel, now: Instant) {
+        if level > PanelLevel::None {
+            let highest = self.sent.map_or(level, |(highest, _)| highest.max(level));
+            self.sent = Some((highest, now));
+        }
+    }
 }
 
 /// The loaded system: the profile, the panel's factor edits and who gets the client panel's
@@ -84,7 +123,6 @@ pub struct EqualQuests {
     weapons: Vec<Weapon>,
     edits: BTreeMap<String, [f64; 3]>,
     panel_messages: PanelMessages,
-    title_messages: bool,
 }
 
 impl EqualQuests {
@@ -147,7 +185,6 @@ impl EqualQuests {
             weapons: file.weapons,
             edits: BTreeMap::new(),
             panel_messages: PanelMessages::Off,
-            title_messages: false,
         })
     }
     /// The published `equal_factor` edits of the panel.
@@ -159,21 +196,15 @@ impl EqualQuests {
         self.panel_messages = who;
         self
     }
-    /// Whether the connections of [`Self::panel_for`] get the title progress too
-    /// (`equal_quest_title_messages`).
-    pub fn with_title_messages(mut self, on: bool) -> Self {
-        self.title_messages = on;
-        self
-    }
     fn stamp(&self, reward_type: i16) -> Option<&Stamp> {
         self.stamps.iter().find(|s| s.reward_type == reward_type)
     }
-    /// Whether a connection gets the panel's messages; `launcher`: it logged in with a ticket.
-    pub fn panel_for(&self, launcher: bool) -> bool {
+    /// The messages a connection gets, from the level its client announced.
+    pub fn level_for(&self, announced: PanelLevel) -> PanelLevel {
         match self.panel_messages {
-            PanelMessages::Off => false,
-            PanelMessages::TypedLogin => !launcher,
-            PanelMessages::All => true,
+            PanelMessages::Off => PanelLevel::None,
+            PanelMessages::Announced => announced,
+            PanelMessages::All => announced.max(PanelLevel::Lists),
         }
     }
     pub fn phases(&self) -> &[Phase] {
@@ -223,8 +254,8 @@ pub struct Run {
     /// The moment the goal was met: the scene and the reward after it are not in the time.
     pub cleared: Option<Instant>,
     pub finished: bool,
-    /// The player's connection gets the panel's messages (EqualQuests::panel_for).
-    pub panel: bool,
+    /// The messages the player's connection gets (EqualQuests::level_for).
+    pub panel: PanelLevel,
 }
 
 fn client_cmd(command: &str) -> Result<OutgoingPacket, MinimumError> {
@@ -408,7 +439,7 @@ pub async fn begin(
     assets: &Assets,
     cid: i64,
     mission: &mut Mission,
-    launcher: bool,
+    announced: PanelLevel,
 ) -> Result<Begin, MinimumError> {
     let Some((system, phase)) = assets
         .equal_quest
@@ -471,7 +502,7 @@ pub async fn begin(
         potion: false,
         cleared: None,
         finished: false,
-        panel: system.panel_for(launcher),
+        panel: system.level_for(announced),
     });
     // The play is already counted: a boss kill does not count it again.
     mission.completion.play_count_updated = true;
@@ -558,16 +589,12 @@ async fn give_titles(
     Ok((packets, progress))
 }
 
-/// The title progress of the client's achievement panel; nothing unless its message is on. The
-/// panel counts every title it gets, so the ones the content does not have stay out.
+/// The title progress of the client's achievement panel. The panel counts every title it gets, so
+/// the ones the content does not have stay out.
 fn title_packet(
     assets: &Assets,
-    system: &EqualQuests,
     progress: &[TitleProgress],
-) -> Result<Option<OutgoingPacket>, MinimumError> {
-    if !system.title_messages {
-        return Ok(None);
-    }
+) -> Result<OutgoingPacket, MinimumError> {
     let npc = assets.npc.as_ref().ok_or_else(fail)?;
     let progression = npc.progression.as_ref().ok_or_else(fail)?;
     let int = |v: i64| i32::try_from(v).unwrap_or(i32::MAX);
@@ -583,10 +610,10 @@ fn title_packet(
             on_account: p.on_account && p.account_goal.is_some(),
         })
         .collect();
-    Ok(Some(OutgoingPacket {
+    Ok(OutgoingPacket {
         category: wire::UNREGISTERED,
         body: wire::titles(&rows, DEFAULT_MAX_BODY).map_err(|_| fail())?,
-    }))
+    })
 }
 
 /// A line of the NA texts in the chat window (the staged content `ein-lacher` carries them).
@@ -595,11 +622,11 @@ fn notice(text: &str, parameters: &[String]) -> Result<OutgoingPacket, MinimumEr
     super::minimum_shop::system_message(super::minimum_shop::SYSTEM, &key, parameters)
 }
 
-/// The notice of a delivered stamp. With the client panel's messages on, the NA message, whose
-/// text the client writes; otherwise the same text as a system message.
-fn stamp_notice(panel: bool, stamp: &Stamp) -> Result<OutgoingPacket, MinimumError> {
+/// The notice of a delivered stamp. To a client that handles it, the NA message, whose text the
+/// client writes; otherwise the same text as a system message.
+fn stamp_notice(panel: PanelLevel, stamp: &Stamp) -> Result<OutgoingPacket, MinimumError> {
     let kind = stamp.reward_type;
-    if panel {
+    if panel >= PanelLevel::Lists {
         return Ok(OutgoingPacket {
             category: wire::UNREGISTERED,
             body: wire::reward(i32::from(kind), &stamp.item, stamp.count, DEFAULT_MAX_BODY)
@@ -621,7 +648,7 @@ async fn give_stamp(
     tx: &mut Transaction<'_, Postgres>,
     rc: &RewardContext<'_>,
     stamp: Option<&Stamp>,
-    panel: bool,
+    panel: PanelLevel,
     cid: i64,
     ids: &mut (dyn Iterator<Item = i64> + Send),
     packets: &mut Vec<OutgoingPacket>,
@@ -798,9 +825,11 @@ pub async fn finish(
         let (given, progress) =
             give_titles(&mut tx, rc.owner, rc.assets, system, cid, rc.growth).await?;
         packets.extend(given);
-        if run.panel {
+        if run.panel >= PanelLevel::Lists {
             packets.extend(medal_packets(&mut tx, cid).await?);
-            packets.extend(title_packet(rc.assets, system, &progress)?);
+        }
+        if run.panel >= PanelLevel::Titles {
+            packets.push(title_packet(rc.assets, &progress)?);
         }
         tracing::info!(medal, "equal quest finished; other values omitted");
     }
@@ -831,16 +860,16 @@ async fn medal_packets(
     }])
 }
 
-/// The character entered, or the day changed: the day's list and the plays shown to the client,
-/// the titles another character's medals brought within reach and, when the client panel's
-/// messages are on, its lists. The second value is the time left of the day.
+/// The character entered, its client announced itself, or the day changed: the day's list and the
+/// plays shown to the client, the titles another character's medals brought within reach and the
+/// lists the client handles. The second value is the time left of the day.
 pub async fn enter(
     pool: &PgPool,
     owner: &UserKey<'_>,
     assets: &Assets,
     cid: i64,
     growth: GrowthContext,
-    launcher: bool,
+    announced: PanelLevel,
 ) -> Result<(Vec<OutgoingPacket>, Option<std::time::Duration>), MinimumError> {
     let Some(system) = assets.equal_quest.as_ref() else {
         return Ok((Vec::new(), None));
@@ -852,7 +881,8 @@ pub async fn enter(
     let battles = day_battles(&mut tx, system, day).await?;
     sync_play_counts(&mut tx, system, cid, day).await?;
     let (mut packets, progress) = give_titles(&mut tx, owner, assets, system, cid, growth).await?;
-    if system.panel_for(launcher) {
+    let level = system.level_for(announced);
+    if level >= PanelLevel::Lists {
         let rows: Vec<(i32, wire::Daily)> = system
             .phases
             .iter()
@@ -871,7 +901,9 @@ pub async fn enter(
             body: wire::daily(&rows, DEFAULT_MAX_BODY).map_err(|_| fail())?,
         });
         packets.extend(medal_packets(&mut tx, cid).await?);
-        packets.extend(title_packet(assets, system, &progress)?);
+    }
+    if level >= PanelLevel::Titles {
+        packets.push(title_packet(assets, &progress)?);
     }
     tx.commit().await?;
     Ok((packets, Some(std::time::Duration::from_secs(left))))
@@ -901,17 +933,24 @@ mod tests {
     #[test]
     fn reads_the_exported_profile_and_keeps_the_client_messages_off() {
         let system = read(&profile()).unwrap();
-        assert!(!system.panel_for(false) && !system.panel_for(true));
-        let typed = system
-            .clone()
-            .with_panel_messages(PanelMessages::TypedLogin);
-        assert!(typed.panel_for(false) && !typed.panel_for(true));
-        let all = system.clone().with_panel_messages(PanelMessages::All);
-        assert!(all.panel_for(false) && all.panel_for(true));
-        assert_eq!(
-            serde_json::from_str::<PanelMessages>("\"typed_login\"").unwrap(),
-            PanelMessages::TypedLogin
-        );
+        let levels = [
+            PanelLevel::None,
+            PanelLevel::Lists,
+            PanelLevel::Titles,
+            PanelLevel::Ranks,
+        ];
+        let read_as = |who: PanelMessages| {
+            let system = system.clone().with_panel_messages(who);
+            levels.map(|announced| system.level_for(announced))
+        };
+        assert_eq!(levels.map(|l| system.level_for(l)), [PanelLevel::None; 4]);
+        assert_eq!(read_as(PanelMessages::Announced), levels);
+        let mut all = levels;
+        all[0] = PanelLevel::Lists;
+        assert_eq!(read_as(PanelMessages::All), all);
+        let key = |name: &str| serde_json::from_value::<PanelMessages>(json!(name));
+        assert_eq!(key("announced").unwrap(), PanelMessages::Announced);
+        assert!(key("typed_login").is_err());
         assert_eq!(system.phase("quest_a_equal").map(|p| p.id), Some(28));
         assert!(system.phase("quest_a").is_none());
         let phase = &system.phases()[1];
@@ -923,6 +962,39 @@ mod tests {
         assert_eq!(system.factor(phase, Some(("Fiona", 2))).a, 2.0);
         assert_eq!(system.inherited(phase, Some(("Fiona", 2))).a, 2.0);
         assert_eq!(system.inherited(phase, None).a, 100.0);
+    }
+
+    #[test]
+    fn an_announcement_brings_the_lists_once_and_repeats_slowly() {
+        let start = Instant::now();
+        let after = |seconds| start + Duration::from_secs(seconds);
+        let now = Some(Duration::ZERO);
+
+        // Before the character enters nothing went out; the entry then sends with its level.
+        let mut before = Announcement::default();
+        assert_eq!(before.receive(2, start), now);
+        assert_eq!(before.level(), PanelLevel::Titles);
+        before.sending(before.level(), after(5));
+        assert_eq!(before.receive(2, after(6)), Some(Duration::from_secs(29)));
+
+        // After it: the entry of a silent client sent nothing, so the lists go out at once.
+        let mut late = Announcement::default();
+        late.sending(late.level(), start);
+        assert_eq!(late.receive(1, after(1)), now);
+        late.sending(late.level(), after(1));
+        // A higher level is news; the same, or a lower one, waits, however often it comes.
+        assert_eq!(late.receive(i32::MAX, after(2)), now);
+        assert_eq!(late.level(), PanelLevel::Ranks);
+        late.sending(late.level(), after(2));
+        for value in [3, 1, 3, 2, 3] {
+            assert_eq!(late.receive(value, after(2)), Some(RESEND));
+        }
+        assert_eq!(late.receive(3, after(40)), now);
+        // What is not a level changes nothing.
+        for value in [0, -1, i32::MIN] {
+            assert_eq!(late.receive(value, after(41)), None);
+        }
+        assert_eq!(late.level(), PanelLevel::Ranks);
     }
 
     #[test]

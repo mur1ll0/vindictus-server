@@ -232,7 +232,7 @@ Os nomes não estão nos arquivos: só o GUID, os campos lidos e quem trata.
 | S→C fases com posição perdida | `99ab3c76-b8b3-3127-a28c-111bc68d1091` | `180fa41e0` | int classe, string arma, conjunto de fases | c |
 | S→C classificação da fase | `40c7404d-ecef-3a92-8438-7949d3967d3a` | `180fa3b50` | int fase, int classe, string arma, lista de linhas, linha própria | c |
 | S→C total, histórico | `ab757ab9-5db5-32d2-8788-d7096caf8bed` | `180fa3d40` | lista de linhas, lista de {string classe, int, int} | c |
-| S→C total, tempo real | `8cdbb305-d307-306b-8fab-0140a06d499e` | `180fa4330` | int página, int páginas, lista de linhas | c |
+| S→C total, tempo real | `8cdbb305-d307-306b-8fab-0140a06d499e` | `180fa4330` | int página, int total de linhas (corrigido, ver 5.4), lista de linhas | c |
 | S→C erro | `014e0aba-6377-3e0c-a41e-ce735f978b03` | `180fa3f20` | string (chave do texto) | c |
 | S→C não identificada | `fa29de15-acb6-3d32-a3c5-766ef08d7de8` | `180fa4900` | lista de strings; pode não ser do Ein Lacher | – |
 | C→S classificação da fase | `25177b49-9e5e-3dfc-9289-c9257f878725` | `180483680` | int fase, int classe, string arma, int quantidade (15) | c |
@@ -256,7 +256,7 @@ Fato: o protocolo do 1.69 aceita mensagem **sem número de categoria**: categori
 
 | Sentido | Como | Por quê |
 |---|---|---|
-| Servidor → painel | mensagens do NA (medalhas e lista do dia na (a)), categoria 0 | sem o limite de 8 KB da fila do console e sem texto passando por comando. Mandar só **depois** do login e com o tratador registrado na carga da `client-native`: GUID desconhecido lança exceção na `engine.dll` (`42470397`–`424703d4`) |
+| Servidor → painel | mensagens do NA (medalhas e lista do dia na (a)), categoria 0 | sem o limite de 8 KB da fila do console e sem texto passando por comando. Mandar só **depois** do login e a quem anunciou que tem o tratador (13.5): GUID desconhecido lança exceção na `engine.dll` (`42470397`–`424703d4`) |
 | Batalha → servidor | nada novo: `CombatRecord` já traz `death` e `hit_take`. Para as quedas, somar também os `PlayerKilled`, porque no modo os contadores não sobrevivem ao renascer (2.3) | `src/protocol/mission.rs` |
 | Painel → servidor na (a) | não é preciso: a lista vai no login, depois de cada fase e na troca do dia; a partida usa a criação de barco | – |
 | Painel → servidor na (c) | as quatro consultas do NA (`25177b49…`, `9eb0074b…`, `91642a56…`, `2481c637…`), categoria 0 | recurso do NA portado como é |
@@ -284,7 +284,7 @@ Inteiros de 4 bytes, o mais significativo primeiro. Exemplo de medalhas {28, our
 - A ordem entre as duas não importa: qualquer uma redesenha o painel aberto.
 - Mensagem cortada, malformada ou com mais de 255 linhas é ignorada e nada muda.
 - Os três GUIDs são registrados no construtor `383aaae0`, junto dos outros do personagem.
-- **Aviso de prêmio**, `9dc0a58f-17d8-3585-bd53-4bbe0e2db29f` (tratador `180fa39d0`, mostrado por `180fae710`), sob a mesma chave das outras duas. Corpo: byte 1 (objeto presente), i32 com o tipo e um dicionário item → quantidade: contagem (n + 1) e, em cada par, texto (tamanho + 1 e UTF-8) e i32. Exemplo, tipo 0 e `{"a_b": 260}`: `01 | 00 00 00 00 | 02 | 04 61 5f 62 | 00 00 01 04`. O nosso leitor aceita até 16 itens e nomes de até 127 bytes; o que não couber ou não estiver inteiro não mostra nada.
+- **Aviso de prêmio**, `9dc0a58f-17d8-3585-bd53-4bbe0e2db29f` (tratador `180fa39d0`, mostrado por `180fae710`), no mesmo nível anunciado das outras duas (13.5). Corpo: byte 1 (objeto presente), i32 com o tipo e um dicionário item → quantidade: contagem (n + 1) e, em cada par, texto (tamanho + 1 e UTF-8) e i32. Exemplo, tipo 0 e `{"a_b": 260}`: `01 | 00 00 00 00 | 02 | 04 61 5f 62 | 00 00 01 04`. O nosso leitor aceita até 16 itens e nomes de até 127 bytes; o que não couber ou não estiver inteiro não mostra nada.
   - Tipo 0 (batalha concluída): o mesmo aviso de um item entregue por NPC, com linha no chat, som e figura do item (`383c7260` do 1.69). O texto `_ItemReward_0` existe no NA, mas este caminho não o usa.
   - Outro tipo (1 a 3 e 999): uma linha no chat com `GameUI_Heroes_EqualQuest_ItemReward_<tipo>`, o item e a quantidade.
   - Quem a envia não envia também a linha por mensagem de sistema, ou o aviso sai duas vezes. Diferença: no NA o nome do item na linha é também um atalho para a sua dica; no 1.69 nenhuma linha do chat montada assim o usa.
@@ -312,7 +312,7 @@ Exemplo, título 420726, 30 de 50, meta da conta 25, com bônus: GUID `01 02 | 0
 
 **Quais títulos.** Só os que o conteúdo tem em `TitleInfo`: hoje 39 dos 160 (12 de ouro, 15 de prata, 12 de bronze). O NA conta no total todo título recebido, então mandar os outros 121 mostraria metas que as 28 fases não alcançam e linhas sem nome. Título que o cliente não conhece é ignorado.
 
-**Quando mandar.** Sempre a lista inteira, que substitui a anterior (no NA só acumula; o motivo é o de 5.2): na entrada do personagem e depois de cada fase vencida e na troca do dia, nesta ordem: dia, medalhas, títulos. Precisa das duas chaves: `equal_quest_panel_messages`, a mesma das outras, e `equal_quest_title_messages`, só desta, porque a `client.dll` da (a) lança exceção neste GUID. Sem elas o painel abre vazio.
+**Quando mandar.** Sempre a lista inteira, que substitui a anterior (no NA só acumula; o motivo é o de 5.2): na entrada do personagem e depois de cada fase vencida e na troca do dia, nesta ordem: dia, medalhas, títulos. Só para quem anunciou o nível 2 ou mais (13.5), porque a `client.dll` da (a) lança exceção neste GUID. Sem ela o painel abre vazio.
 
 **O que fica na DLL.** Grupo e grau de cada título (`EqualQuestTitleReward.ID` e `Grade`), porque a mensagem não os traz e a `engine.dll` do 1.69 não lê essa tabela. Nome, textos e atributos vêm de `TitleInfo` e `TitleStatInfo`, que o 1.69 já lê.
 
@@ -335,9 +335,9 @@ Exemplo, título 420726, 30 de 50, meta da conta 25, com bônus: GUID `01 02 | 0
 
 ### 5.4 Mensagens da (c), só leitura
 
-Lidas para o servidor ser desenhado uma vez; nada disto está escrito. Mesmo envelope. `texto` = tamanho + 1 e UTF-8; `lista` = contagem + 1.
+Lidas para o servidor ser desenhado uma vez; conferidas e corrigidas em 2026-12-24, ao portar as janelas (seção 13). Mesmo envelope. `texto` = tamanho + 1 e UTF-8; `lista` = contagem + 1.
 
-**Linha de classificação** (`180fa5300`), objeto com byte de presença: i32 sem leitor achado, i32 categoria (chave da aba na total), texto (sem leitor achado), i32 posição, i32 posição anterior, i32 nota, texto nome, i32 tempo.
+**Linha de classificação** (`180fa5300`), objeto com byte de presença: i32 sem leitor achado, i32 **classe**, texto **arma** (o histórico descarta a linha cuja arma não é a da aba, `180485b20`), i32 posição, i32 posição anterior (0 ou menos aparece como "novo"), i32 nota (inteira, o filme a mostra como chega), texto nome, i32 tempo em centésimos de segundo. Os filmes usam a posição como chave: duas linhas da mesma lista não podem ter a mesma.
 
 **Linha própria** (`180fa5c70`; em lista, `180fa5180`), objeto com byte de presença: i32, texto arma, i32 posição, i32 nota, i32 tempo.
 
@@ -345,7 +345,7 @@ Lidas para o servidor ser desenhado uma vez; nada disto está escrito. Mesmo env
 |---|---|
 | S→C fase, `40c7404d…` (`180f95d80`, tratador `180fa3b50`) | i32 fase, i32 classe, texto arma, i32 lido e sem uso no tratador, lista de linhas de classificação, linha própria |
 | S→C total histórico, `ab757ab9…` (`180f95f80`, `180fa3d40`) | lista de linhas de classificação, lista de linhas próprias (uma por arma) |
-| S→C total em tempo real, `8cdbb305…` (`180f96360`, `180fa4330`) | i32 página (a primeira é 1), i32 total de páginas, lista de linhas de classificação |
+| S→C total em tempo real, `8cdbb305…` (`180f96360`, `180fa4330`) | i32 página (a primeira é 1), i32 **total de linhas** da classificação, não de páginas: o filme divide por 7 (`ArrangeRealtimeRankItem` → `initPage`), lista de linhas de classificação |
 | S→C posição perdida, `99ab3c76…` (`180f96160`, `180fa41e0`) | i32 classe, texto arma, dicionário i32 fase → i32; valor negativo = perdeu posição (`180485210`) |
 | S→C erro, `014e0aba…` (`180fa3f20`) | texto: fim da chave `GameUI_Heroes_EqaulQuestRank_<texto>`; existem `NotExistsName`, `NotExistsRank`, `QueryFailed` e `QueryHistoryFailed` |
 | C→S fase, `25177b49…` (`180483680`) | i32 fase, i32 classe, texto arma, i32 quantidade (15) |
@@ -354,8 +354,8 @@ Lidas para o servidor ser desenhado uma vez; nada disto está escrito. Mesmo env
 | C→S por nome, `2481c637…` (`1804867c0`) | i32 classe, texto arma, texto nome, i32 linhas por página |
 
 - `EqualQuestDialog_LevelRank` (`1812b54c0`, `1812b8730`): pede ao abrir e ao trocar a arma; guarda a resposta por `EqualQuest_CacheInterval` segundos (padrão 10). `AddLevelRankList(posição, nome, tempo, nota)` e `SetMyRecord(tempo, nota)` com a linha própria.
-- `EqualQuestTotalRankDialog` (`1808f9f30`): `QeuryHistoryRank`, `QeuryRealtimeRank` e `QeuryRankByName`. O histórico não tem pedido: o servidor o manda sozinho. O tempo real e a busca bloqueiam a lista até a resposta ou o erro.
-- "Arma" é o nome do tipo de arma na `client.dll` (`180485c90` monta a tabela a partir do gerenciador de conteúdo, virtual 59, texto em +0xf0, mais o índice 1 ou 2 da arma na classe). Os nomes exatos ficam para conferir na (c).
+- `EqualQuestTotalRankDialog` (`1808f9f30`): `QeuryHistoryRank`, `QeuryRealtimeRank` e `QeuryRankByName`. O histórico não tem pedido: o servidor o manda sozinho, e ao chegar ele apaga as respostas guardadas de fase e de posição perdida (`180485320`). Quem bloqueia a lista é o filme, ao trocar de aba ou de categoria; a troca de página e a busca não bloqueiam. Só a resposta ou o erro libera, então **todo pedido tem de ser respondido**, mesmo vazio.
+- "Arma" é o nome do tipo de arma na `client.dll` (`180485c90` monta a tabela a partir do gerenciador de conteúdo, virtual 59, texto em +0xf0, mais o índice 1 ou 2 da arma na classe). O índice sai de `EquipItemInfo.CostumeType` (`18026bdf0`: 10000–19999 é a primeira, 20000–29999 a segunda). Os nomes são os de `EquipItemInfo.EquipClass`, os mesmos de `WEAPONS` em `scripts/content/export_equal_quest.py` (`LONGSWORD`, `HAMMER`…).
 
 ## 6. Dados
 
@@ -449,7 +449,7 @@ Passos 1, 3, 9, 10, 11 e 12. Sem a chave `equal_quest` no perfil privado nada di
 | Exportador do perfil `equal-quest.json` | `scripts/content/export_equal_quest.py`; entra em `refresh_item_content.py` quando existe `stage-imports/ein-lacher.db3` |
 | Painel | Ajustes de jogo → Ein Lacher (provisório); `docs/content-tuning.md` |
 
-**Chaves do perfil privado:** `equal_quest` (caminho do `equal-quest.json`) liga o sistema. `equal_quest_panel_messages` diz quem recebe a lista do dia, as medalhas e o aviso de selo: `"off"` (padrão), `"typed_login"` (só quem entra digitando o nome, o cliente de laboratório) ou `"all"`. Um cliente com a `client.dll` antiga lança exceção no GUID desconhecido, e o launcher instala a versão publicada: `"all"` só depois de publicar uma versão com a DLL nova e torná-la a mínima.
+**Chaves do perfil privado:** `equal_quest` (caminho do `equal-quest.json`) liga o sistema. `equal_quest_panel_messages` diz quem recebe as mensagens das janelas: `"off"` (padrão), `"announced"` (cada cliente até o nível que ele anuncia, 10.3) ou `"all"` (igual, mas quem não se anunciou recebe o nível 1; só para diagnóstico). Um cliente sem o tratador lança exceção no GUID desconhecido.
 
 **Escolhas nossas** (o NA não mostra a regra do servidor):
 
@@ -466,7 +466,7 @@ Passos 1, 3, 9, 10, 11 e 12. Sem a chave `equal_quest` no perfil privado nada di
 | "Sem poção" | qualquer consumível da categoria `POTION` tira a marca; pena de fênix não |
 | Selo do tipo 0 | um por fase vencida, até 20 por dia, contado no nosso banco em vez do item `equalquest_stamp_limit` |
 | Selos 1 a 3 | uma vez por fase e por medalha. Não é escolha: o texto do NA diz "for earning your first Gold Medal in this battle" (`GameUI_Heroes_EqualQuest_ItemReward_1` a `_3`) |
-| Avisos na janela de conversa | mensagem de sistema com a chave do NA: `GameUI_Heroes_EqualQuest_Medal_1` a `_3` (só a medalha da partida; a de ouro leva o número 3) e `_ItemReward_0` a `_3` (1 a 3 levam item e quantidade). No NA quem escreve os de selo é o cliente (`180fae710`), ao receber uma terceira mensagem (GUID `9dc0a58f-17d8-3585-bd53-4bbe0e2db29f`, tratador `180fa39d0`: int tipo e dicionário item → quantidade). Com `equal_quest_panel_messages` ligada o servidor manda essa mensagem no lugar do `_ItemReward_`; desligada, só o texto, para o aviso não sair em dobro. As chaves vêm no texto do conteúdo `ein-lacher`; o 1.69 não conhece `{0:rarityitem}`, então o preparador troca por `{0:item}` e o nome sai sem a cor da raridade |
+| Avisos na janela de conversa | mensagem de sistema com a chave do NA: `GameUI_Heroes_EqualQuest_Medal_1` a `_3` (só a medalha da partida; a de ouro leva o número 3) e `_ItemReward_0` a `_3` (1 a 3 levam item e quantidade). No NA quem escreve os de selo é o cliente (`180fae710`), ao receber uma terceira mensagem (GUID `9dc0a58f-17d8-3585-bd53-4bbe0e2db29f`, tratador `180fa39d0`: int tipo e dicionário item → quantidade). Para o cliente de nível 1 ou mais o servidor manda essa mensagem no lugar do `_ItemReward_`; para os outros, só o texto, para o aviso não sair em dobro. As chaves vêm no texto do conteúdo `ein-lacher`; o 1.69 não conhece `{0:rarityitem}`, então o preparador troca por `{0:item}` e o nome sai sem a cor da raridade |
 | Selo fora do catálogo | fica devendo e sai na próxima vitória da fase |
 
 **Falta ver no jogo:** a ordem dos comandos no cliente (3.2), se `death` e `hit_take` chegam certos no modo, os textos de recusa e a calibração dos três números.
@@ -474,7 +474,7 @@ Passos 1, 3, 9, 10, 11 e 12. Sem a chave `equal_quest` no perfil privado nada di
 ### 10.1 Entrega (b): progresso dos títulos
 
 - A mensagem de 5.3 sai na entrada do personagem, na troca do dia e no fim de cada fase vencida, só com os títulos que o conteúdo tem ligados em `TitleInfo`.
-- **Chave própria:** `equal_quest_title_messages` (`true` ou `false`, padrão `false`), que só vale para quem já recebe as listas por `equal_quest_panel_messages`. Motivo: a `client.dll` da (a) lança exceção neste GUID. Ligar só com a `client.dll` da (b).
+- Sai só para o cliente que anunciou o nível 2 ou mais (10.3): a `client.dll` da (a) lança exceção neste GUID.
 - O byte do bônus só vai ligado quando o título tem meta da conta: o cliente (`180fb3270`) compara com a meta da conta sem olhar se ela é 0, e daria o título por cumprido.
 - **Atributos dos títulos:** 22 títulos dão ATK, MATK, Balance ou Critical, que não têm coluna no personagem. Como no original (`StatManager.CalculateBaseStat` soma `TitleManager.GetTitleStats` inteiro), entram no atributo base e são recalculados a cada entrada; os de outro personagem da conta passam por `AccountTitleStatRatio`, com truncamento (`src/domain/character_base_stats.rs`, `src/domain/progression.rs`).
 - Medalhas por tipo, totais, pontos e "sem poção" não pedem coluna nova: saem de `equal_quest_medals` e do perfil.
@@ -506,7 +506,63 @@ FROM (SELECT DISTINCT ON(equal_id,cid) equal_id,cid,score,finished_at FROM equal
       ORDER BY equal_id,cid,clear_centis,finished_at) b GROUP BY cid ORDER BY position LIMIT 30;
 ```
 
-**Falta para a (c):** a regra "entrou nos últimos 30 dias" não tem dado: nenhum código atualiza `game_last_connect_info.last_connect_date_units300` depois da criação do personagem. O retrato diário das 7h UTC (histórico e posição anterior) pede uma tabela.
+O retrato diário e a data da última entrada, que faltavam, estão em 10.3.
+
+### 10.3 Entrega (c): classificação por fase e total
+
+Nada disto foi visto em jogo.
+
+| Peça | Onde |
+|---|---|
+| Formato dos quatro pedidos e das cinco respostas | `src/protocol/equal_quest_rank.rs` |
+| Limites, páginas, 30 dias, pontos | `src/domain/equal_quest.rs` |
+| Consultas, retrato do dia, respostas | `src/infrastructure/equal_quest_rank.rs` |
+| Índice `equal_quest_runs_rank`, tabelas `equal_quest_rank_days` e `equal_quest_ranks` | `migrations/0074_equal_quest_ranks.sql` |
+| Última entrada | `record_connection` em `src/infrastructure/characters.rs`, chamada só na entrada do personagem |
+
+**Anúncio do cliente** (mensagem **nossa**, não do NA): o servidor não tem como saber qual `client.dll` está do outro lado, e todos entram pelo launcher. Por isso a DLL diz o que trata.
+
+| | |
+|---|---|
+| Sentido e envelope | cliente → servidor, categoria 0, GUID `5b0c6a1e-3d7f-4c52-9a64-e1f0b7c2d893` |
+| Corpo | `01` e i32 na ordem da rede: 1 = lista do dia, medalhas e aviso de selo; 2 = também o progresso dos títulos; 3 = também a classificação |
+| Valor | abaixo de 1 é ignorado; acima de 3 vale 3. Corpo cortado ou com sobra é ignorado, sem derrubar a conexão |
+| Quando | a qualquer momento da conexão, até antes do login. As listas saem uma vez quando há personagem **e** anúncio |
+| Repetido | nível maior que o já enviado sai na hora; igual ou menor espera 30 s desde o último envio, e vários pedidos no intervalo dão um envio só |
+| Alcance | a **conexão**. Este servidor não troca de personagem dentro dela: a volta à lista abre outra, e o cliente tem de anunciar de novo em **cada** conexão |
+
+Com `equal_quest_panel_messages` em `"off"` ou sem anúncio, nada da classificação é enviado, os pedidos são ignorados e nenhum retrato é gravado. As chaves `equal_quest_title_messages` e `equal_quest_rank_messages` e o valor `"typed_login"` deixaram de existir: um perfil privado com elas não carrega.
+
+**Do NA** (textos e `client.dll`):
+
+| Regra | Fonte |
+|---|---|
+| Fase: 15 primeiros, só ouro, 300 menos os segundos, duas casas guardadas e não mostradas, empate para quem venceu primeiro | texto de ajuda |
+| Total: soma das notas de todas as fases, em tempo real, 30 primeiros por arma de cada personagem | texto de ajuda |
+| Histórico: a total às 7h UTC, 10 primeiros por arma de cada personagem; o cliente não o pede | texto de ajuda e `client.dll` |
+| Só aparece quem entrou nos últimos 30 dias | aviso da janela da total |
+| Linha própria sempre presente, total de linhas (não de páginas) no tempo real, posição anterior 0 = "novo", valor negativo = perdeu posição, textos de erro | `client.dll` e filmes |
+
+**Do original recuperado:** `DailyItemController.OnLogIn` chama `UpdateLastConnectInfo(utcNow)` com as outras datas vazias; fora a criação do personagem, é o único lugar que grava `LastConnectDate`. O servidor grava no mesmo momento, depois dos efeitos de entrada e antes dos processos diários; linha que não existe nasce com as outras datas em 2000-01-01. A mesma data aparece na lista de membros da guilda e nos efeitos de conta inativa, que antes viam a da criação. Quem não entrou desde esta mudança conta pela data antiga até entrar.
+
+**Escolhas nossas** (o NA não mostra a regra do servidor):
+
+| Ponto | Escolha |
+|---|---|
+| Momento do retrato | na primeira necessidade depois das 7h UTC, uma vez, só com as partidas terminadas antes das 7h. Difere de um tirado às 7h em ponto só em quem mudou de estado no intervalo (entrou depois de 30 dias fora, foi apagado) |
+| O que se guarda | a classificação inteira, por fase e total, dos dois últimos retratos |
+| "Retrato anterior" | na fase e na total em tempo real, o das 7h de hoje; no histórico, o último antes dele, mesmo com dias sem ninguém |
+| Posição perdida | posição no retrato menos a de agora, por fase; sai só para quem está nos dois |
+| 30 dias e personagem apagado | valem também na classificação por fase; o aviso do NA está só na janela da total |
+| Empate na total | quem completou primeiro a soma; depois, o menor `cid`. A posição nunca se repete |
+| Tempo na total | soma dos melhores tempos; não achamos a janela da total mostrando esse campo |
+| Envio do histórico | na entrada do personagem (ou no anúncio, se vier depois) e na troca do dia, mesmo vazio: é ele que abre a classificação no cliente. Se a leitura falhar, tenta de novo em 60 s. O NA tem o texto `EQUALQUESTRANK_DAILYHISTORYUPDATED`, sem evidência de quem o mostra: não é enviado |
+| Pedido fora do limite | quantidade e página são trazidas para dentro do limite; fase, classe ou arma fora do perfil: fase, total e busca com `QueryFailed`, porque a janela espera; posição perdida sem resposta |
+| Busca por nome | entre os 30 mostrados, sem diferenciar maiúsculas; personagem que existe fora deles é `NotExistsRank`, nome que não existe é `NotExistsName` |
+| Campos sem leitor | 0; na resposta da fase, o número de linhas |
+| Classificação vazia | resposta com lista vazia, página 1 e total 0 |
+
+**Falta:** ver em jogo, com a `client.dll` da (c) que envie o anúncio.
 
 ## 11. Escrito na `server.dll`
 
@@ -547,3 +603,85 @@ Registradas em 2026-12-24 e deixadas de fora desta entrega. O conteúdo está em
 | Multiplicadores de AP e de EXP do modo | `FoodInfo`: `potion_quest_bonus_ap_10` → `equalquest_10_ap_multiplier` e `potion_quest_bonus_exp_10` → `equalquest_10_quest_exp_multiplier`, 86.400 s, dez níveis. É efeito de servidor (`ServerEffect1`) | nada em `src/` lê esses dois efeitos. As linhas já existem no 1.69, com valores menores nos níveis altos | `StatusEffectGroupInfo` dos dois bancos |
 | Consequência hoje | o NA aposentou a poção de AP (o texto dela manda trocar por "AP 1000 Capsule (Gift)") e tirou a de EXP da loja com `Stamp_Renewal` | a de AP é trocada pela cápsula; a de EXP não é vendida | `HEROES_ITEM_DESC_POTION_QUEST_BONUS_AP_10`; `ShopInfo`, ordem 6 |
 | Itens de atalho | sem limite próprio encontrado | sem limite; só a arma secundária é barrada | `QuestSettingsInfo`, dificuldade 999 |
+
+## 13. Classificação na `client.dll` (entrega c)
+
+Escrita em 2026-12-24, sem teste no jogo e sem empacotar. Fonte: `client-native/src/equal_quest_rank.cpp`; ligações em `equal_quest.cpp` e `equal_quest_achievement.cpp`; leitura de texto e envio em `include/message169.h`; testes em `client-native/tests/equal_quest_rank.h`. Formatos em 5.4, já corrigidos.
+
+### 13.1 Lido no NA e portado
+
+| Peça | Regra |
+|---|---|
+| Abrir a da fase | `ShowQuestDetail` da lista escolhe {fase, classe, arma do jogador}, pede 15 linhas, marca a fase como vista (`MarkQuestRankDownIcon`) e mostra o filme, só com o estado "em jogo" (`1812b5da0`, `1812b8be0`) |
+| Fechar a da fase | sai com o detalhe, com o filtro, com a lista e quando o painel de medalhas abre. Ao fechar o detalhe as medalhas voltam (`1812b8c60`), menos com o painel de barco aberto |
+| Troca de arma na da fase | resposta com menos de 10 s é reusada; senão pede e bloqueia a lista (`180486d70`) |
+| Total | categorias por classe e arma, dados próprios, histórico (abre nele), tempo real por página, busca por nome (`1808f9a80`, `1808fa600`, `1808fa4b0`, `1808fa7d0`) |
+| Página | o filme conta de 0; o pedido e a resposta, de 1 |
+| Medalha do histórico | `RankerIconInfo`, `EqualQuestRank`: 1–2 ouro, 3–5 prata, 6–10 bronze |
+| Posição perdida | pedida ao abrir a lista e no filtro enquanto não há resposta; o ícone some depois de a fase ser vista e volta com um histórico novo |
+| Histórico novo | apaga respostas de fase, posições perdidas e marcas de "vista" (`180485320`) |
+| Troca de arma do jogador | refaz a lista e os dados próprios do total (`180add070`; no 1.69, o proxy da propriedade em `38e82938`) |
+| Erro | libera a lista e mostra `GameUI_Heroes_EqaulQuestRank_<texto>` |
+
+### 13.2 Reconstrução nossa
+
+- **Disponível** = chegou inteira qualquer mensagem de classificação. Antes disso o botão fica apagado, a janela da fase não abre com o detalhe e **nenhum pedido sai**. Com um servidor sem a (c), a única mudança visível é a volta das medalhas ao fechar o detalhe.
+- Tipo 3 em `(3, posição, classe)` = `EqualQuestRank`: deduzido da ordem dos tipos na tabela, não lido no código.
+- Envio como `383a2fa0`: `381e6e80`, `381e4f70`, corpo, virtual 17 da rede recebida em `383aaae0`, `381e6b10` para liberar. Só com conexão (13.5).
+- Nome do personagem pela cadeia de `38340e30`; relógio em `38c8f09c`.
+
+### 13.3 Diferenças do NA mantidas
+
+| Ponto | Efeito |
+|---|---|
+| Guardam-se 8 respostas de fase, não todas | a mais antiga é pedida de novo |
+| Limites: 15 linhas por fase, 32 por página, 512 no histórico, 64 linhas próprias, nome de até 63 bytes | mensagem maior é ignorada inteira |
+| Relógio que voltou (mapa novo) vence a resposta guardada | o NA usaria uma resposta velha |
+| O erro também libera a janela da fase | no NA ela fica esperando |
+| Comando que não vira pedido libera a lista do total | no NA os botões ficariam presos |
+| Só entram nas categorias as classes que a DLL nomeia e cuja arma está em `equal_quest_data.h` | nenhuma das classes daqui fica fora |
+| `ShowInventory` não faz nada | igual ao NA: o tratador exige três partes e o filme manda duas (`1808f9f30`) |
+| Uma linha só em `MoveableDialogs` para a da fase (vizinha do detalhe); o NA tem outra para a lista | posição a conferir no jogo |
+
+### 13.4 Obrigações do servidor
+
+- Mandar o histórico, mesmo vazio, assim que o personagem estiver dentro e o nível 3 anunciado: é o que liga o resto.
+- Responder **todo** pedido, com lista vazia ou erro: a janela não tem prazo de espera.
+- O segundo inteiro do tempo real é o total de **linhas** (5.4).
+- Nenhuma posição repetida na mesma lista.
+
+### 13.5 Anúncio do cliente
+
+Mensagem **nossa**, não do NA: a DLL diz o que entende e só então o servidor manda. Fonte: `equal_quest.cpp`, `announce`.
+
+| Campo | Valor |
+|---|---|
+| Sentido, categoria, GUID | cliente → servidor, 0, `5b0c6a1e-3d7f-4c52-9a64-e1f0b7c2d893` |
+| Corpo | `01`, i32 nível. Esta DLL manda 3: `01 00000003` |
+| Nível 1 | lista do dia, medalhas e aviso de selo |
+| Nível 2 | + progresso dos títulos (5.3) |
+| Nível 3 | + classificação (5.4) |
+
+Quem recebe é decidido por `equal_quest_panel_messages`: `"off"`, `"announced"` ou `"all"`.
+
+**Quando sai:** no fim das duas ações do evento `EnterGameSent_OK` na tabela de estados do cliente (`38ca5cc8`): `38522140` (personagem escolhido, estados 6 e 0x2a) e `38522040` (personagem recém-criado, estado 0xd). Uma vez por entrada de personagem, logo também uma vez em cada conexão nova.
+
+**Por que é seguro** (lido no 1.69):
+
+- **Não é no meio da seleção.** O evento sai do tratador da LoginOk (`e301ee14…`: `3851e470` → `3851e190` → `3851cf50`), e só os três estados de "entrada enviada" o aceitam. Quando a batalha pendente ou o `UserCare` pedem confirmação antes, ele sai depois dela.
+- **A conexão existe.** A LoginOk acabou de chegar por ela. Além disso, todo envio nosso pergunta antes ao virtual 11 da `EndPointNetwork` (`423249c0` na `engine.dll`: ponteiro da conexão e estado ativo). O virtual 17, que envia, é protegido e não pôde ser lido: por isso a guarda é nossa.
+- **Os tratadores já estão registrados.** As duas ações começam por `38224cd0`, que cria a fachada, e o construtor dela chama `383aaae0`. O envio vem depois e só com a rede guardada no fim do registro.
+
+**Não sai no registro** (`383aaae0`): a fachada é criada no primeiro uso, uma só vez por processo, e pode ser antes de haver conexão. Por isso os tratadores não são registrados de novo ao trocar de personagem ou voltar à cidade. A troca de personagem anuncia de novo, pela LoginOk; a volta à cidade não passa por esse evento nem anuncia de novo, então o servidor guarda o nível enquanto a conexão durar.
+
+**Sem conexão:** nada sai e nada trava. O próximo ponto é a próxima LoginOk, por onde toda conexão nova passa.
+
+### 13.6 Ordem para ligar
+
+1. Servidor com o anúncio e `equal_quest_panel_messages` em `"announced"`. Pode vir antes da DLL: quem não anuncia não recebe nada.
+2. Empacotar a `client.dll` com a (b), a (c) e o anúncio. Quem empacota aplica também o conteúdo com `apply_lab_content_additions.py`, que declara os dois filmes no `UIElements.xml`; com uma DLL sem a (c) nada os abre.
+3. Entrar pelo launcher, o único login.
+
+`"all"` manda o nível 1 também a quem não anunciou. A DLL anterior à (a) lança exceção no GUID sem tratador: só para diagnóstico, com clientes conhecidos.
+
+**Só o jogo mostra:** o anúncio chegar, a exceção não acontecer, o servidor receber os quatro pedidos, os dois filmes abrirem no 1.69 e no lugar certo, os textos, o bloqueio da lista e a volta das medalhas.

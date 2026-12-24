@@ -1,7 +1,11 @@
 //! Ein Lacher: refusals, the start and end of a run, medals, stamps, passes and the day change.
 use super::*;
 use vindictus_server::{
-    domain::{character_stats::Arithmetic, equal_quest::day, map_partition::OutgoingPacket},
+    domain::{
+        character_stats::Arithmetic,
+        equal_quest::{PanelLevel, day},
+        map_partition::OutgoingPacket,
+    },
     infrastructure::{
         character_lobby::{QueryConfig, UserKey},
         equal_quest::{self, Begin, EqualQuests},
@@ -203,16 +207,17 @@ async fn equal_quest_is_absent_without_its_profile() {
             .unwrap()
             .is_empty()
     );
-    let Begin::Ready(packets) = equal_quest::begin(&p, &owner, &assets, 1, &mut mission, false)
-        .await
-        .unwrap()
+    let Begin::Ready(packets) =
+        equal_quest::begin(&p, &owner, &assets, 1, &mut mission, PanelLevel::Titles)
+            .await
+            .unwrap()
     else {
         panic!("ready expected")
     };
     assert!(packets.is_empty() && mission.equal.is_none());
     assert!(!mission.completion.play_count_updated);
     let growth = growth();
-    let (packets, left) = equal_quest::enter(&p, &owner, &assets, 1, growth, false)
+    let (packets, left) = equal_quest::enter(&p, &owner, &assets, 1, growth, PanelLevel::Ranks)
         .await
         .unwrap();
     assert!(packets.is_empty() && left.is_none());
@@ -246,14 +251,9 @@ async fn equal_quest_plays_give_medals_stamps_and_titles_once() {
     let assets = base().await.with_equal_quest(
         system()
             .with_edits(&edits)
-            .with_panel_messages(equal_quest::PanelMessages::TypedLogin)
-            .with_title_messages(true),
+            .with_panel_messages(equal_quest::PanelMessages::Announced),
     );
-    // Clients that handle the lists but not the title progress.
-    let lists = base()
-        .await
-        .with_equal_quest(system().with_panel_messages(equal_quest::PanelMessages::TypedLogin));
-    // A server whose clients do not have the panel's handlers.
+    // A server that sends the panel's messages to nobody.
     let quiet = base().await.with_equal_quest(system());
     let owner = super::super::initial_inventory::key();
     minimum_selection::select(&p, &owner, &assets, 0, config(), Arithmetic::FrameworkX64)
@@ -285,7 +285,7 @@ async fn equal_quest_plays_give_medals_stamps_and_titles_once() {
         Some("InvalidQuest")
     );
     // The entry draws the day's list once and sends every list.
-    let (packets, left) = equal_quest::enter(&p, &owner, &assets, 1, growth(), false)
+    let (packets, _) = equal_quest::enter(&p, &owner, &assets, 1, growth(), PanelLevel::Titles)
         .await
         .unwrap();
     let progress = |first: i32, bonus: bool| {
@@ -305,14 +305,14 @@ async fn equal_quest_plays_give_medals_stamps_and_titles_once() {
     assert_eq!(packets.len(), 3);
     assert!(is_list(&packets[0], wire::DAILY) && is_list(&packets[1], wire::MEDALS));
     assert_eq!(packets[2].body, progress(0, false));
-    let (packets, _) = equal_quest::enter(&p, &owner, &lists, 1, growth(), false)
+    let (packets, left) = equal_quest::enter(&p, &owner, &assets, 1, growth(), PanelLevel::Lists)
         .await
         .unwrap();
     assert_eq!(packets.len(), 2);
     assert!(packets.iter().all(|p| !is_list(p, wire::TITLES)));
     assert!((1..=86_400).contains(&left.unwrap().as_secs()));
-    // A launcher player still has the published client: none of the unknown messages.
-    let (none, _) = equal_quest::enter(&p, &owner, &assets, 1, growth(), true)
+    // A client that announced nothing: none of the messages it may not know.
+    let (none, _) = equal_quest::enter(&p, &owner, &assets, 1, growth(), PanelLevel::None)
         .await
         .unwrap();
     assert!(none.is_empty());
@@ -342,7 +342,7 @@ async fn equal_quest_plays_give_medals_stamps_and_titles_once() {
     mission.equipped.clear();
     macro_rules! begin {
         () => {
-            equal_quest::begin(&p, &owner, &assets, 1, &mut mission, false)
+            equal_quest::begin(&p, &owner, &assets, 1, &mut mission, PanelLevel::Titles)
                 .await
                 .unwrap()
         };
@@ -471,7 +471,7 @@ async fn equal_quest_plays_give_medals_stamps_and_titles_once() {
         .execute(&p)
         .await
         .unwrap();
-    mission.equal.as_mut().unwrap().panel = false;
+    mission.equal.as_mut().unwrap().panel = PanelLevel::None;
     let packets = finish!(quiet_rc);
     assert!(packets.iter().all(|p| p.category != wire::UNREGISTERED));
     assert_eq!(
@@ -549,7 +549,7 @@ async fn equal_quest_plays_give_medals_stamps_and_titles_once() {
     .execute(&p)
     .await
     .unwrap();
-    let (packets, _) = equal_quest::enter(&p, &owner, &assets, 1, growth(), false)
+    let (packets, _) = equal_quest::enter(&p, &owner, &assets, 1, growth(), PanelLevel::Titles)
         .await
         .unwrap();
     assert_eq!(packets.last().unwrap().body, progress(1, true));

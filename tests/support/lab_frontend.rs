@@ -874,3 +874,180 @@ async fn actual_tcp_account_login_enters_its_game_name_and_claimed_or_disabled_a
     assert_eq!(r.active_count().unwrap(), 0);
     cleanup_game_pool(admin, pool, schema).await;
 }
+
+/// The type GUIDs of the Ein Lacher messages the server sends until it is quiet.
+async fn equal_quest_messages(
+    client: &mut tokio::net::TcpStream,
+    rx: &mut vindictus_server::protocol::transport::LegacyReceiver,
+) -> Vec<uuid::Uuid> {
+    use vindictus_server::protocol::{equal_quest as lists, equal_quest_rank as ranks};
+    let known = [
+        lists::DAILY,
+        lists::MEDALS,
+        lists::TITLES,
+        ranks::HISTORY,
+        ranks::PHASE,
+    ];
+    let mut seen = Vec::new();
+    while let Ok(frame) = tokio::time::timeout(Duration::from_millis(1500), read(client, rx)).await
+    {
+        if frame.category_id == 0
+            && let Some(id) = known.iter().find(|k| frame.body.starts_with(k.as_bytes()))
+        {
+            seen.push(*id);
+        }
+    }
+    seen
+}
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL"]
+async fn actual_tcp_equal_quest_lists_follow_the_announcement_of_each_connection() {
+    use vindictus_server::{
+        infrastructure::equal_quest::{EqualQuests, PanelMessages},
+        protocol::{
+            character_creation as create, equal_quest as lists, equal_quest_rank as ranks,
+            minimum_map as map,
+        },
+    };
+    let (admin, pool, schema) = isolated_game_pool().await;
+    super::minimum_character::setup(&pool).await;
+    sqlx::query("DELETE FROM game_characters")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let c = content(&[
+        ("DeleteCharacterDelay", Some("1440")),
+        ("DormantAccount", None),
+    ]);
+    let proof = super::name_check_common::value(&c);
+    let path = std::env::temp_dir().join(format!(
+        "vindictus-equal-quest-proof-{}.json",
+        uuid::Uuid::new_v4()
+    ));
+    std::fs::write(&path, serde_json::to_vec(&proof).unwrap()).unwrap();
+    let phase = serde_json::json!({"id":28,"quest":"quest_gnoll_watchman","normal_quest":"quest_gnoll_shadowfang","probability":1,"boss":{"hp":1,"attack":1,"defence":0,"level":1},"title_checks":[]});
+    let system = serde_json::json!({"format_version":1,"ticket":"ticket","phases":[phase],"stamps":[],"titles":[],"weapons":[{"class":"Fiona","weapon":1,"equip_class":"LONGSWORD"}]});
+    // The character is created by the first server; the second one needs its skills.
+    let mut servers = Vec::new();
+    for ready in [false, true] {
+        let mut assets = if ready {
+            let system = EqualQuests::read(system.to_string().as_bytes()).unwrap();
+            super::minimum_give::skill_assets(&pool, 0)
+                .await
+                .with_npc_scripts(super::minimum_give::npc_profile_p3(None))
+                .unwrap()
+                .with_equal_quest(system.with_panel_messages(PanelMessages::Announced))
+        } else {
+            std::sync::Arc::try_unwrap(super::minimum_character::assets())
+                .unwrap_or_else(|_| panic!("assets unexpectedly shared"))
+        };
+        assets.initializer =
+            super::fiona_inventory_delivery::profile_with_base(false, [29, 18, 18, 43, 901, 140]);
+        assets.channel = Some((
+            "127.0.0.1:0".parse().unwrap(),
+            minimum_selection::topology(),
+        ));
+        let c = content(&[
+            ("DeleteCharacterDelay", Some("1440")),
+            ("DormantAccount", None),
+        ]);
+        let name_check = super::name_check_common::proof(&c);
+        let runtime = Runtime::new(profile(&c, false), c)
+            .unwrap()
+            .with_name_check(Some(name_check))
+            .with_minimum_creation(
+                pool.clone(),
+                assets,
+                std::path::Path::new("in-memory-assets"),
+                &path,
+            )
+            .unwrap();
+        let r = std::sync::Arc::new(runtime);
+        if !ready {
+            let (mut client, task, _stop, mut rx, mut tx) = open(r.clone(), pool.clone()).await;
+            client.write_all(&login(PASSPORT, &mut tx)).await.unwrap();
+            lobby(&mut client, &mut rx).await;
+            let set = PMessage::Set(Some("123456"));
+            assert!(password(&mut client, &mut tx, &mut rx, set).await.passed);
+            let body = super::minimum_character::body();
+            send(&mut client, &mut tx, create::Kind::Create.category(), &body).await;
+            assert_eq!(read(&mut client, &mut rx).await.category_id, 479);
+            client.shutdown().await.unwrap();
+            assert!(task.await.unwrap().is_ok());
+        }
+        servers.push(r);
+    }
+    std::fs::remove_file(path).unwrap();
+    let r = &servers[1];
+    let level = |level: i32| [&lists::ANNOUNCE.as_bytes()[..], &[1], &level.to_be_bytes()].concat();
+
+    // The ranking of the battle 28 for the class 1 and LONGSWORD, 15 rows.
+    let query = uuid::Uuid::from_u128(0x25177b49_9e5e_3dfc_9289_c9257f878725);
+    let mut ranking = [&query.as_bytes()[..], &[1, 0, 0, 0, 28, 0, 0, 0, 1, 10]].concat();
+    ranking.extend(b"LONGSWORD");
+    ranking.extend([0, 0, 0, 15]);
+    sqlx::query("UPDATE game_last_connect_info SET last_connect_date_units300=0")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    // Announced before the login, after the entry, and not at all: it is never taken from the
+    // connection before.
+    for early in [Some(2), None, None] {
+        let (mut client, task, _stop, mut rx, mut tx) = open(r.clone(), pool.clone()).await;
+        if let Some(early) = early {
+            send(&mut client, &mut tx, lists::UNREGISTERED, &level(early)).await;
+        }
+        client.write_all(&login(PASSPORT, &mut tx)).await.unwrap();
+        while read(&mut client, &mut rx).await.category_id != 479 {}
+        let check = pwd::encode(
+            PKind::Check,
+            Some(&PMessage::Check(Some("123456"))),
+            DEFAULT_MAX_BODY,
+        );
+        let (check, select) = (check.unwrap(), map::Message::SelectCharacter { index: 0 });
+        send(&mut client, &mut tx, PKind::Check.category(), &check).await;
+        let select_body = map::encode(select.kind(), Some(&select), DEFAULT_MAX_BODY).unwrap();
+        send(&mut client, &mut tx, select.kind().category(), &select_body).await;
+        let entered = equal_quest_messages(&mut client, &mut rx).await;
+        if early.is_some() {
+            assert_eq!(entered, [lists::DAILY, lists::MEDALS, lists::TITLES]);
+            // The rankings are of the next level.
+            send(&mut client, &mut tx, lists::UNREGISTERED, &ranking).await;
+            assert!(equal_quest_messages(&mut client, &mut rx).await.is_empty());
+        } else {
+            assert!(entered.is_empty());
+            let good = level(1);
+            for bad in [&good[..18], &[&good[..], &[0]].concat(), &level(0)] {
+                send(&mut client, &mut tx, lists::UNREGISTERED, bad).await;
+            }
+            assert!(equal_quest_messages(&mut client, &mut rx).await.is_empty());
+            send(&mut client, &mut tx, lists::UNREGISTERED, &good).await;
+            let sent = equal_quest_messages(&mut client, &mut rx).await;
+            assert_eq!(sent, [lists::DAILY, lists::MEDALS]);
+            // A higher level brings its lists; repeated, they wait.
+            for _ in 0..5 {
+                send(&mut client, &mut tx, lists::UNREGISTERED, &level(3)).await;
+            }
+            let all = [lists::DAILY, lists::MEDALS, lists::TITLES, ranks::HISTORY];
+            assert_eq!(equal_quest_messages(&mut client, &mut rx).await, all);
+            send(&mut client, &mut tx, lists::UNREGISTERED, &ranking).await;
+            let sent = equal_quest_messages(&mut client, &mut rx).await;
+            assert_eq!(sent, [ranks::PHASE]);
+        }
+        client.shutdown().await.unwrap();
+        assert!(task.await.unwrap().is_ok());
+    }
+    // Every login records the connection.
+    let recorded: bool = sqlx::query_scalar(
+        "SELECT bool_and(last_connect_date_units300>0) FROM game_last_connect_info",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert!(recorded);
+    for r in servers {
+        r.shutdown_minimum().await.unwrap();
+    }
+    cleanup_game_pool(admin, pool, schema).await;
+}

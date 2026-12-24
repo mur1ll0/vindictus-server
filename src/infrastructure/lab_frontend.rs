@@ -11,7 +11,7 @@ use crate::{
         user_login::UserLoginOutcome,
     },
     domain::{
-        game_user::LegacyNameKey, legacy_user_data::SqlDateTime2,
+        equal_quest::PanelLevel, game_user::LegacyNameKey, legacy_user_data::SqlDateTime2,
         login_effects::EffectClockSamples, login_policy::ApplicationClockSamples,
         passport::LoginRejection, second_password::ClockSamples,
         user_login_composition::TokenProfile, user_login_return::UserLoginReturn,
@@ -626,8 +626,8 @@ struct Connection {
     goal_sent: i64,
     /// The next change of the Ein Lacher day (7:00 UTC).
     equal_at: Option<tokio::time::Instant>,
-    /// The game login came with a launcher ticket (the client the launcher installs).
-    launcher_login: bool,
+    /// The Ein Lacher messages the client said it handles.
+    equal_announcement: super::equal_quest::Announcement,
     /// ItemOwner.TradeSearchOverheadChecker of the selected character.
     trade_search: crate::domain::marketplace::SearchOverhead,
     /// ItemOwner.TradeProxy: created (GetMyThings) by the first ProcessDailyItem.
@@ -667,7 +667,7 @@ impl Connection {
             goal_at: None,
             goal_sent: 0,
             equal_at: None,
-            launcher_login: false,
+            equal_announcement: Default::default(),
             trade_search: Default::default(),
             trade_proxy: false,
             party_notices: None,
@@ -795,7 +795,6 @@ impl Connection {
         // D-L6 (operator decision 2026-11-03): without the profile's development mode, a typed
         // login or allowlisted name is refused; only a launcher ticket logs in.
         let typed_login = runtime.profile.typed_login();
-        self.launcher_login = ticket.is_some();
         let account_game = match (&ticket, message.passport) {
             (Some(ticket), _) => {
                 super::game_links::redeem_launcher_ticket(pool, &ticket.digest(), self.peer)
@@ -1785,7 +1784,7 @@ impl Connection {
                         assets,
                         cid,
                         m,
-                        self.launcher_login,
+                        self.equal_announcement.level(),
                     )
                     .await
                     {
@@ -5426,38 +5425,143 @@ impl Connection {
             Err(_) => tracing::warn!("minimum daily story process rejected; values omitted"),
         }
     }
-    /// Ein Lacher of the entered character: the day's list, its plays and the next day change.
+    /// Ein Lacher of the entered character: the day's list, its plays, what its client handles of
+    /// the windows, and the next day change.
     #[allow(clippy::too_many_arguments)]
     async fn equal_quest_enter(
         equal_at: &mut Option<tokio::time::Instant>,
+        announcement: &mut super::equal_quest::Announcement,
         runtime: &Runtime,
         pool: &PgPool,
         owner: &super::character_lobby::UserKey<'_>,
         assets: &super::minimum_assets::Assets,
         cid: i64,
         journal: i64,
-        launcher: bool,
     ) -> Vec<crate::domain::map_partition::OutgoingPacket> {
         *equal_at = None;
-        if assets.equal_quest().is_none() {
+        let Some(system) = assets.equal_quest() else {
             return Vec::new();
-        }
+        };
+        let announced = announcement.level();
+        announcement.sending(system.level_for(announced), std::time::Instant::now());
+        let retry = || Some(tokio::time::Instant::now() + Duration::from_secs(60));
         let Ok(growth) = runtime.growth_context(journal) else {
             return Vec::new();
         };
-        match super::equal_quest::enter(pool, owner, assets, cid, growth, launcher).await {
-            Ok((packets, left)) => {
+        match super::equal_quest::enter(pool, owner, assets, cid, growth, announced).await {
+            Ok((mut packets, left)) => {
                 *equal_at = left.map(|n| tokio::time::Instant::now() + n + Duration::from_secs(1));
+                let history = match super::equal_quest::unix_now() {
+                    Ok(now) => {
+                        super::equal_quest_rank::history(pool, assets, cid, announced, now).await
+                    }
+                    Err(e) => Err(e),
+                };
+                match history {
+                    Ok(history) => packets.extend(history),
+                    Err(_) => {
+                        // Without it the client keeps its rankings closed.
+                        tracing::warn!("equal quest history rejected; values omitted");
+                        *equal_at = retry();
+                    }
+                }
                 packets
             }
             Err(_) => {
                 tracing::warn!("equal quest entry rejected; values omitted");
-                *equal_at = Some(tokio::time::Instant::now() + Duration::from_secs(60));
+                *equal_at = retry();
                 Vec::new()
             }
         }
     }
-    /// The Ein Lacher day changed: the new list, and the quest progress with the plays at zero.
+    /// The client says which Ein Lacher messages it handles. It may come before or after the
+    /// character enters: here the lists go out only in the second case.
+    async fn equal_quest_announced(
+        &mut self,
+        runtime: &Runtime,
+        pool: &PgPool,
+        stream: &mut TcpStream,
+        sender: &mut LegacySender,
+        category: i32,
+        body: &[u8],
+    ) -> Result<(), RuntimeError> {
+        let wait = crate::protocol::equal_quest::announced(body)
+            .ok()
+            .flatten()
+            .and_then(|v| {
+                self.equal_announcement
+                    .receive(v, std::time::Instant::now())
+            });
+        let Some(wait) = wait else {
+            self.log_unhandled(category, body);
+            return Ok(());
+        };
+        let level = runtime.minimum.as_ref().and_then(|m| {
+            let assets = m.assets.current();
+            Some(
+                assets
+                    .equal_quest()?
+                    .level_for(self.equal_announcement.level()),
+            )
+        });
+        let Some(level) = level.filter(|l| *l > PanelLevel::None) else {
+            return Ok(());
+        };
+        if self.selected.is_none() {
+            return Ok(());
+        }
+        // The end of a battle already begun follows it too.
+        if let Some(run) = self.mission.as_mut().and_then(|m| m.equal.as_mut()) {
+            run.panel = level;
+        }
+        if wait.is_zero() {
+            return self.equal_quest_day(runtime, pool, stream, sender).await;
+        }
+        let at = tokio::time::Instant::now() + wait;
+        self.equal_at = Some(self.equal_at.map_or(at, |next| next.min(at)));
+        Ok(())
+    }
+    /// The ranking requests of the Ein Lacher windows. They change nothing, so one that cannot be
+    /// read is only logged, like all of them while the connection does not get the rankings.
+    async fn equal_quest_rank(
+        &mut self,
+        runtime: &Runtime,
+        pool: &PgPool,
+        stream: &mut TcpStream,
+        sender: &mut LegacySender,
+        category: i32,
+        body: &[u8],
+    ) -> Result<(), RuntimeError> {
+        use crate::protocol::equal_quest_rank as wire;
+        let in_game = self
+            .password
+            .as_ref()
+            .is_some_and(|p| p.selection_allowed(&self.frontend));
+        let assets = runtime.minimum.as_ref().map(|m| m.assets.current());
+        let asked = self
+            .selected
+            .as_ref()
+            .filter(|_| in_game)
+            .map(|s| s.cid)
+            .zip(assets.as_ref().filter(|a| {
+                a.equal_quest().is_some_and(|s| {
+                    s.level_for(self.equal_announcement.level()) >= PanelLevel::Ranks
+                })
+            }))
+            .zip(wire::decode(body).ok().flatten());
+        let (Some(((cid, assets), request)), Ok(now)) = (asked, super::equal_quest::unix_now())
+        else {
+            self.log_unhandled(category, body);
+            return Ok(());
+        };
+        if let Some(packet) = super::equal_quest_rank::answer(pool, assets, cid, request, now).await
+        {
+            send(stream, sender, packet.category, &packet.body).await?;
+        }
+        Ok(())
+    }
+    /// The Ein Lacher day changed, or the client announced itself: the lists, and the quest
+    /// progress with the plays of the day.
     async fn equal_quest_day(
         &mut self,
         runtime: &Runtime,
@@ -5483,13 +5587,13 @@ impl Connection {
         let assets = &minimum.assets.current();
         let mut packets = Self::equal_quest_enter(
             &mut self.equal_at,
+            &mut self.equal_announcement,
             runtime,
             pool,
             &owner,
             assets,
             cid,
             journal,
-            self.launcher_login,
         )
         .await;
         let clock = runtime.quest_clock();
@@ -5639,6 +5743,11 @@ impl Connection {
         ) {
             return self
                 .login(runtime, pool, stream, sender, category, body)
+                .await;
+        }
+        if crate::protocol::equal_quest::is_announcement(category, body) {
+            return self
+                .equal_quest_announced(runtime, pool, stream, sender, category, body)
                 .await;
         }
         for kind in [PasswordKind::Check, PasswordKind::Set] {
@@ -5837,13 +5946,13 @@ impl Connection {
                                 entered.extend(
                                     Self::equal_quest_enter(
                                         &mut self.equal_at,
+                                        &mut self.equal_announcement,
                                         runtime,
                                         pool,
                                         &owner,
                                         assets,
                                         cid,
                                         journal,
-                                        self.launcher_login,
                                     )
                                     .await,
                                 );
@@ -6004,6 +6113,15 @@ impl Connection {
                             "minimum character selected; optional services deferred; values omitted"
                         );
                         self.schedule_effects(runtime, pool).await;
+                        // DailyItemController.OnLogIn, after the login effects that read the
+                        // previous connection and before the daily procedures.
+                        if let Some(cid) = self.selected.as_ref().map(|s| s.cid)
+                            && super::characters::record_connection(pool, cid)
+                                .await
+                                .is_err()
+                        {
+                            tracing::warn!("last connection not recorded; values omitted");
+                        }
                         self.daily_items(runtime, pool, stream, sender).await?;
                         // PeriodicEventScheduler.OnLogOn: AddEvent when PeriodicEventWaiting.
                         self.boost_at = super::minimum_periodic_event::period(assets)
@@ -6375,6 +6493,11 @@ impl Connection {
                     .rank_message(runtime, pool, stream, sender, category, body, message)
                     .await;
             }
+        }
+        if crate::protocol::equal_quest_rank::is_request(category, body) {
+            return self
+                .equal_quest_rank(runtime, pool, stream, sender, category, body)
+                .await;
         }
         // Goddess's Grace and the direct cash purchase in a battle (251, 252).
         if let Some(kind) = crate::protocol::goddess_protection::ingress_kind(category, body) {

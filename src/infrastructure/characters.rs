@@ -477,6 +477,20 @@ pub async fn get_latest_connected_date(
     let mut connection = pool.acquire().await?;
     get_latest_connected_date_on_connection(&mut connection, uid).await
 }
+/// DailyItemController.OnLogIn: UpdateLastConnectInfo(utcNow) with the other dates null. The
+/// login of a character is the only place the source writes it after the creation. A missing
+/// row is created with the other dates at 2000-01-01.
+pub async fn record_connection(pool: &PgPool, id: i64) -> Result<(), Error> {
+    sqlx::query(
+        "INSERT INTO game_last_connect_info(id,last_connect_date_units300,last_cafe_bonus_units300,last_cafe_login_units300,last_cafe_logout_units300,last_home_cafe_login_units300,last_home_cafe_logout_units300,last_logout_units300) \
+         SELECT $1,floor((extract(epoch FROM clock_timestamp())+2208988800)*300+0.5)::BIGINT,d,d,d,d,d,d FROM (VALUES(946702080000)) v(d) \
+         ON CONFLICT(id) DO UPDATE SET last_connect_date_units300=excluded.last_connect_date_units300",
+    )
+    .bind(id)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
 pub(crate) async fn get_latest_connected_date_on_connection(
     connection: &mut PgConnection,
     uid: i32,

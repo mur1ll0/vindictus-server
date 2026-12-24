@@ -159,6 +159,83 @@ pub fn score(clear_centis: i32) -> i32 {
     MAX_SCORE.saturating_sub(clear_centis).clamp(0, MAX_SCORE)
 }
 
+/// The messages of the mode a client.dll handles, each level with the ones before it. The client
+/// says its own in a message of ours: one it does not know makes it throw.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub enum PanelLevel {
+    /// It announced nothing.
+    #[default]
+    None,
+    /// The day's list, the medals and the notice of a stamp.
+    Lists,
+    /// The title progress.
+    Titles,
+    /// The rankings.
+    Ranks,
+}
+impl PanelLevel {
+    /// The announced number: a later client's is taken as the last one known here, and one below
+    /// the first is not a level.
+    pub fn announced(value: i32) -> Option<Self> {
+        match value {
+            ..=0 => None,
+            1 => Some(Self::Lists),
+            2 => Some(Self::Titles),
+            3.. => Some(Self::Ranks),
+        }
+    }
+}
+
+/// Rows of the ranking of a battle (the NA help text).
+pub const PHASE_RANKS: i32 = 15;
+/// Rows of the current total ranking of a weapon (the NA help text).
+pub const TOTAL_RANKS: i32 = 30;
+/// Rows of the Hall of Honor, the total at the start of the day, of a weapon (the NA help text).
+pub const HISTORY_RANKS: i32 = 10;
+/// The rankings show who logged in within these days (the NA notice).
+const ACTIVE_DAYS: i64 = 30;
+
+/// The Unix time of the oldest login still ranked at `unix`.
+pub fn active_since(unix: i64) -> i64 {
+    unix - ACTIVE_DAYS * DAY
+}
+/// The points the client shows: the decimals are kept but not displayed (the NA help text).
+pub fn points(score: i32) -> i32 {
+    score / 100
+}
+/// One page of the total ranking.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Page {
+    /// From 1 on.
+    pub number: i32,
+    /// Rows of all the pages.
+    pub ranked: i32,
+    /// Positions `first..=last`; none when `last < first`.
+    pub first: i32,
+    pub last: i32,
+}
+impl Page {
+    /// The page `number` of `size` rows out of `ranked`, both taken from a client and brought into
+    /// range. An empty ranking has one empty page.
+    pub fn new(ranked: i32, number: i32, size: i32) -> Self {
+        let ranked = ranked.clamp(0, TOTAL_RANKS);
+        let size = size.clamp(1, TOTAL_RANKS);
+        let pages = ((ranked + size - 1) / size).max(1);
+        let number = number.clamp(1, pages);
+        Self {
+            number,
+            ranked,
+            first: (number - 1) * size + 1,
+            last: (number * size).min(ranked),
+        }
+    }
+    /// The page with `position`, which the ranking has.
+    pub fn with(ranked: i32, position: i32, size: i32) -> Self {
+        let size = size.clamp(1, TOTAL_RANKS);
+        Self::new(ranked, (position - 1).max(0) / size + 1, size)
+    }
+}
+
 /// The best results of one character in one battle.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Record {
@@ -516,6 +593,28 @@ mod tests {
         assert_eq!(score(0), 30_000);
         assert_eq!(score(9_512), 20_488);
         assert_eq!((score(30_000), score(i32::MAX)), (0, 0));
+        assert_eq!((points(20_488), points(99)), (204, 0));
+    }
+
+    #[test]
+    fn a_page_is_always_inside_the_ranking() {
+        let page = |number, ranked, first, last| Page {
+            number,
+            ranked,
+            first,
+            last,
+        };
+        assert_eq!(Page::new(16, 1, 7), page(1, 16, 1, 7));
+        assert_eq!(Page::new(16, 3, 7), page(3, 16, 15, 16));
+        // Past both ends, a size out of range, more than the ranking shows, and nobody ranked.
+        assert_eq!(Page::new(16, i32::MAX, 7), page(3, 16, 15, 16));
+        assert_eq!(Page::new(16, i32::MIN, 7), page(1, 16, 1, 7));
+        assert_eq!(Page::new(16, 1, i32::MAX), page(1, 16, 1, 16));
+        assert_eq!(Page::new(3, 2, i32::MIN), page(2, 3, 2, 2));
+        assert_eq!(Page::new(500, 9, 7), page(5, 30, 29, 30));
+        assert_eq!(Page::new(0, 4, 7), page(1, 0, 1, 0));
+        assert_eq!(Page::with(16, 8, 7), page(2, 16, 8, 14));
+        assert_eq!(Page::with(16, 7, 0), page(7, 16, 7, 7));
     }
 
     #[test]

@@ -409,7 +409,7 @@ mod equipment_fixture {
 pub(super) async fn skill_assets(p: &sqlx::PgPool, price: i32) -> Assets {
     use vindictus_server::infrastructure::{equipment_profile, skill_profile};
     let stored: Vec<(Vec<u8>, i32)> =
-        sqlx::query_as("SELECT skill_utf16,rank FROM game_skills WHERE cid=1 ORDER BY row_id")
+        sqlx::query_as("SELECT skill_utf16,rank FROM game_skills WHERE cid=(SELECT min(id) FROM game_characters) ORDER BY row_id")
             .fetch_all(p)
             .await
             .unwrap();
@@ -645,7 +645,7 @@ fn npc_profile_taking(
     }))
 }
 /// The test scripts with an optional phase "p3" running the given FERGHUS commands.
-fn npc_profile_p3(
+pub(super) fn npc_profile_p3(
     p3: Option<Vec<(&str, String)>>,
 ) -> vindictus_server::infrastructure::npc_scripts::Profile {
     npc_profile_from(npc_export_p3(p3))
@@ -11159,3 +11159,5 @@ async fn minimum_mission_gathering_rock_gives_its_item_and_the_ability_bonus() {
 }
 #[path = "equal_quest.rs"]
 mod equal_quest;
+#[path = "equal_quest_rank.rs"]
+mod equal_quest_rank;
