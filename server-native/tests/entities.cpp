@@ -333,6 +333,7 @@ static void journey() {
 #include "javelin_bomb.h"
 #include "goblin_bomber.h"
 #include "collision_box.h"
+#include "equal_quest.h"
 
 int main(int argc, char** argv) {
     if (argc != 3) return 2;
@@ -419,6 +420,8 @@ int main(int argc, char** argv) {
     std::fflush(stdout);
     infected_ones();
     cretas();
+    equalized_mode();
+    std::fflush(stdout);
     random_enemy();  // Last: the tests before it count on the order of the random numbers
     std::printf("%d checks, %d wrong\n", count, wrong);
     std::fflush(stdout);

@@ -3,6 +3,7 @@
 // one of the character, with another look; in a battle it is born already with the class of the sheet, and the effect fills it.
 // The NA hands that class over to the next map in the variable cl_polymorph_playerclass; here the state itself does it, for it
 // lives as long as the DLL.
+#include "../include/equal_quest.h"
 #include "../include/linkrope.h"
 #include "../include/npc169.h"
 #include "../include/polymorph_player.h"
@@ -67,6 +68,8 @@ SERVER_DATA(40cfa1b0, Names);          // Classes
 ORIGINAL(4054ecf0, void, __fastcall, (void* player, void*, int number));
 ORIGINAL(40539060, int, __fastcall, (void* player, void*));
 ORIGINAL(40532920, int, __fastcall, (void* player, void*, int stat));
+extern "C" void* _ReturnAddress(void);
+#pragma intrinsic(_ReturnAddress)
 
 namespace {
 constexpr unsigned CLASS = 0x1400, COSTUME = 0x156c, BUST = 0xb70, SKILLS = 0x2ee0, SLOTS = 0x31b8, EDICT = 0x178, HELD = 0x21c, SENT_MAX = 0x80, KEYS_BYTES = 0x28;
@@ -255,6 +258,7 @@ using polymorph::is;
 REPLACE(40539060, int, __fastcall, (void* player, void*)) { return is(player) ? state.look : original_40539060(player, nullptr); }
 REPLACE(40532920, int, __fastcall, (void* player, void*, int stat)) {
     constexpr int BALANCE = 19, NO_CLASS_BALANCE = 0x50;
+    if (int equal; equal_quest::number_changes(player, stat, _ReturnAddress(), &equal)) return equal;
     if (stat < 0 || stat >= polymorph::STATS || !is(player)) return original_40532920(player, nullptr, stat);
     if (stat == BALANCE && !server_4081f010(player, nullptr)) return NO_CLASS_BALANCE;
     return state.sheet.stats[stat] > 0 ? state.sheet.stats[stat] : 0;
