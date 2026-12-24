@@ -1,7 +1,8 @@
 """Which DLL the tools work on, and MSVC (ml, ml64, cl) on many files with a bounded number of processes.
 
-Every tool handles client.dll; `--server` anywhere in its command line, or SOURCE_MODULE=server in the environment, makes
-it handle server.dll (the local game server the client loads), with a work folder of its own.
+Every tool handles client.dll; `--module <name>` anywhere in its command line, or SOURCE_MODULE=<name> in the
+environment, makes it handle another DLL of MODULES, with a work folder of its own. `--server` is `--module server`
+(the local game server the client loads).
 """
 import os
 import re
@@ -11,12 +12,29 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-if "--server" in sys.argv[1:]:
-    sys.argv.remove("--server")
-    os.environ["SOURCE_MODULE"] = "server"  # The environment takes the choice to the worker processes.
-MODULE = os.environ.get("SOURCE_MODULE", "client")
-if MODULE not in ("client", "server"):
-    raise SystemExit(f"SOURCE_MODULE must be client or server, not {MODULE}")
+MODULES = {  # Name: image base in the 1.69. Another DLL of bin/ needs only a line here.
+    "client": 0x38000000, "server": 0x40000000, "engine": 0x42000000, "stdshader_dx9": 0x10000000,
+    "datacache": 0x10000000, "studiorender": 0x2C000000,
+}
+
+
+def chosen(arguments):
+    """Takes the choice of the DLL out of a command line; None when it makes none."""
+    if "--server" in arguments:
+        arguments.remove("--server")
+        return "server"
+    if "--module" in arguments:
+        at = arguments.index("--module")
+        name = arguments[at + 1] if at + 1 < len(arguments) else "nothing"
+        del arguments[at:at + 2]
+        return name
+    return None
+
+
+MODULE = chosen(sys.argv) or os.environ.get("SOURCE_MODULE", "client")
+if MODULE not in MODULES:
+    raise SystemExit(f"the DLL must be one of {', '.join(MODULES)}, not {MODULE}")
+os.environ["SOURCE_MODULE"] = MODULE  # The environment takes the choice to the worker processes.
 WORK = ROOT / ".cache" / f"{MODULE}-source"
 JOBS = 4  # AGENTS.md: builds must not saturate the operator's machine.
 DLLS = {

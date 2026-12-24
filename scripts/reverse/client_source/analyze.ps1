@@ -1,9 +1,9 @@
-# Imports one client.dll (or, with -Module server, server.dll) into a Ghidra project and runs the whole analysis (hours of one low-priority job).
+# Imports one client.dll (or another DLL, with -Module <name>) into a Ghidra project and runs the whole analysis (hours of one low-priority job).
 # Example: ./analyze.ps1 -Name na -Dll .cache/bin_x64/client.dll
 param(
     [Parameter(Mandatory)][ValidateSet('na', 'v169')][string]$Name,
     [Parameter(Mandatory)][string]$Dll,
-    [ValidateSet('client', 'server')][string]$Module = 'client',
+    [ValidatePattern('^\w+$')][string]$Module = 'client',
     [string]$Ghidra = $(if ($env:GHIDRA_INSTALL_DIR) { $env:GHIDRA_INSTALL_DIR } else { 'D:\PROJETOS\VindictusPrivate\Tools\ghidra\ghidra_12.1.4_PUBLIC' }),
     [string]$MaxMemory = '8G',
     [int]$MaxCpu = 4

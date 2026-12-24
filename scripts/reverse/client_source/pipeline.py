@@ -1,4 +1,4 @@
-"""Regenerates the source of both builds of one DLL, step by step: `pipeline.py [--server] [--from <step>] [--to <step>]`.
+"""Regenerates the source of both builds of one DLL, step by step: `pipeline.py [--module <name>] [--from <step>] [--to <step>]`.
 
 One step at a time, at low priority; the heavy ones (Ghidra, the assembler, several processes) start only when no cargo,
 rustc or docker build runs on the machine. Logs and the time of each step go to .cache/verification/<module>-source. Stops at the first step that fails; --from resumes.
@@ -21,7 +21,8 @@ BUSY = ("Get-CimInstance Win32_Process | Where-Object { $_.Name -in 'cargo.exe',
 
 
 def ghidra(script, dll, *more):
-    return ["pwsh", "-NoProfile", "-File", str(HERE / script), "-Name", dll, "-Module", MODULE, *more]
+    memory = [] if MODULE in ("client", "server") else ["-MaxMemory", "5G"]  # The other DLLs are much smaller.
+    return ["pwsh", "-NoProfile", "-File", str(HERE / script), "-Name", dll, "-Module", MODULE, *memory, *more]
 
 
 def python(script, *more):

@@ -4860,3 +4860,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: `docs/client-tests/N95-nivel-95.md`, N95-12 (personagem de teste); refazer a progressão é ação do operador no painel.
 - Commits: o desta entrada.
 - Pendente / próxima ação: operador refaz a progressão da MiriLab até 95 e joga N95-12c (passos 1 a 5), depois N95-9 a N95-13; decisão sobre Berbhe na versão 8.
+
+## 2026-12-24 — CS3 fonte da `engine.dll` e das outras DLLs que pedem mudança
+- Feito: pedido do operador: repetir na `engine.dll`, e em outra DLL que precise mudar, o que foi feito com `client.dll` e `server.dll`. Ferramentas de `scripts/reverse/client_source` com `--module <nome>` (lista em `MODULES`); fonte recuperado, pseudo-C, pares e `rules.tsv` de `engine`, `stdshader_dx9` (shader `heroes_pbs` do NA), `datacache` (`.mdl` v45) e `studiorender` (candidata; nenhuma mudança necessária achada), em `.cache/<nome>-source`. `engine-native/` com `engine169.h` e o exemplo `buffer.cpp`. `export.ps1` deixou de filtrar por nome (o Ghidra diferencia `StudioRender.dll` de `studiorender.dll`).
+- Verificação: as oito DLLs (NA e 1.69) refeitas idênticas byte a byte; testes das ferramentas verdes nos seis módulos (19 cada; pulados: engine 2, client 2, server 1, 7 em cada uma das outras três, sem exemplo em C++) e `test_patch_native`; C++ na `engine.dll` original e na do laboratório, 20.008 comparações sem erro, 6 de 6 mutações apanhadas; pares da `engine.dll`: 19 de 19 comandos certos, 22 de 30.858 slots fora de ordem. O NA reserva 128 MB de memória de mapa, como o `patch_engine_hunk_size.py`. Logs em `.cache/verification/<nome>-source/`.
+- Cliente: não necessário (nenhuma DLL da cópia de laboratório mudou).
+- Commits: o deste registro.
+- Pendente / próxima ação: `heroes_pbs` na `stdshader_dx9.dll` do 1.69 (falta confirmar que ele aceita os `.vcs` do NA), se o operador quiser; a ação retomável do `MIGRATION.md` segue a mesma.

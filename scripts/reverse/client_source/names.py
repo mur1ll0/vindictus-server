@@ -72,7 +72,7 @@ class Namer:
         path = WORK / dll / "class_pairs.tsv"
         if path.exists():
             self.renamed = dict(line.split("\t")[:2] for line in path.read_text("utf-8").splitlines())
-        if dll == "na" and MODULE == "server":  # The published source of client.dll was generated without this rule.
+        if dll == "na" and MODULE != "client":  # The published source of client.dll was generated without this rule.
             self.renamed |= self.spoken()
 
     def spoken(self, first_slots=20):

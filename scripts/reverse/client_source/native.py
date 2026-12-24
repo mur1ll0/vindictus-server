@@ -1,7 +1,7 @@
-"""Replaces functions of the 1.69 client.dll or server.dll by C++ of ours: `native.py [--server] --in <dll> --out <dll>`.
+"""Replaces functions of a 1.69 DLL by C++ of ours: `native.py [--module <name>] --in <dll> --out <dll>`.
 
-Compiles client-native/src/*.cpp (server-native/src/*.cpp) for x86 and links the objects into a new section of the given
-DLL (the original or one already patched by scripts/client). A function defined with REPLACE(address, ...) takes the
+Compiles <module>-native/src/*.cpp (client-native, server-native, engine-native) for x86 and links the objects into a
+new section of the given DLL (the original or one already patched by scripts/client). A function defined with REPLACE(address, ...) takes the
 place of the one at that address: the original entry becomes a jump. One defined with SLOT(address, ...) takes the place
 of the function pointer stored at that address: a slot of a virtual table, a callback, an entry of the table of global
 constructors (where new classes register themselves). Names ending in an address resolve to it, so the C++ calls the
@@ -22,13 +22,13 @@ import coff
 import masm
 from link import PIECE
 from pe import Image, reloc_blocks
-from toolchain import DLLS, LOW_PRIORITY, MODULE, ROOT, WORK, msvc
+from toolchain import DLLS, LOW_PRIORITY, MODULE, MODULES, ROOT, WORK, msvc
 
 SOURCES = ROOT / f"{MODULE}-native"
 SECTION = b".hsrc"
 FLAGS = 0xE0000060  # Code and data, read, write, execute: one section holds everything.
 NAME = re.compile(r"^[_@]?(?:(replace|original|slot)_|\w*?_?)([0-9a-f]{8})(?:@\d+)?$")
-BASE = {"client": 0x38000000, "server": 0x40000000}[MODULE]
+BASE = MODULES[MODULE]
 
 
 class NativeError(RuntimeError):
@@ -173,7 +173,7 @@ class Builder:
         """The declared convention must pop what the function it stands for pops, or the stack breaks at the first call."""
         m = NAME.match(name)
         size = re.search(r"@(\d+)$", name)
-        if not m or not re.match(r"[_@](replace|original|slot|client|server)_", name):  # A name of the generated source has no convention.
+        if not m or not re.match(r"[_@](replace|original|slot|client|server|engine)_", name):  # A name of the generated source has no convention.
             return
         declared = 0 if not size else int(size[1]) if name[0] == "_" else max(int(size[1]) - 8, 0)
         rva = int(m[2], 16) - BASE
@@ -291,12 +291,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--in", dest="source", type=Path, default=DLLS["v169"], help="DLL to patch (default: the original 1.69)")
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("sources", nargs="*", type=Path, help="default: src/*.cpp of client-native or server-native")
+    parser.add_argument("sources", nargs="*", type=Path, help="default: src/*.cpp of <module>-native")
     args = parser.parse_args()
     if args.out.resolve() in {p.resolve() for p in (*DLLS.values(), args.source)}:
         parser.error("--out must not overwrite the input or a reference DLL")
     before = args.source.read_bytes()
-    after, replaced = apply(before, args.sources or sorted((SOURCES / "src").glob("*.cpp")))
+    sources = args.sources or sorted((SOURCES / "src").glob("*.cpp"))
+    if not sources:
+        parser.error(f"no C++ in {SOURCES / 'src'}")
+    after, replaced = apply(before, sources)
     args.out.write_bytes(after)
     digest = lambda raw: hashlib.sha256(raw).hexdigest()
     print(json.dumps({"before_sha256": digest(before), "after_sha256": digest(after), "replaced": replaced}, indent=1))

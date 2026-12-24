@@ -2,7 +2,7 @@
 param(
     [Parameter(Mandatory)][ValidateSet('na', 'v169')][string]$Name,
     [Parameter(Mandatory)][ValidateSet('ExportMap.java', 'ExportPseudoC.java', 'CreateMissed.java')][string]$Script,
-    [ValidateSet('client', 'server')][string]$Module = 'client',
+    [ValidatePattern('^\w+$')][string]$Module = 'client',
     [string]$Ghidra = $(if ($env:GHIDRA_INSTALL_DIR) { $env:GHIDRA_INSTALL_DIR } else { 'D:\PROJETOS\VindictusPrivate\Tools\ghidra\ghidra_12.1.4_PUBLIC' }),
     [string]$MaxMemory = '6G',
     [int]$MaxCpu = 4
@@ -13,7 +13,8 @@ $log = Join-Path $root ".cache\verification\$Module-source\$([IO.Path]::GetFileN
 [string[]]$access = if ($Script -ne 'CreateMissed.java') { '-readOnly' }
 $env:GHIDRA_HEADLESS_MAXMEM = $MaxMemory
 [System.Diagnostics.Process]::GetCurrentProcess().PriorityClass = 'BelowNormal'
-& "$Ghidra\support\analyzeHeadless.bat" (Join-Path (Split-Path $root) "Tools\ghidra-work\$Module-source") $Name -process "$Module.dll" -noanalysis @access `
+# -process takes no file name: a project holds one DLL, and Ghidra compares the case (StudioRender.dll).
+& "$Ghidra\support\analyzeHeadless.bat" (Join-Path (Split-Path $root) "Tools\ghidra-work\$Module-source") $Name -process -noanalysis @access `
     -scriptPath "$PSScriptRoot\ghidra" -postScript $Script (Join-Path $root ".cache\$Module-source\$Name\export") -max-cpu $MaxCpu *> $log
 "exit=$LASTEXITCODE log=$log"
 exit $LASTEXITCODE

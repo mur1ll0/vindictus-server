@@ -90,6 +90,27 @@ py -3.13 scripts/reverse/client_source/native.py --server --in .cache/play-clien
 ```
 `server-native/src` tem o gancho e a plataforma `func_move_shuttle` (HK1, HK2). O mapa do que falta para o gancho, a Abominação e a transformação está em `docs/future/na-content/06-mapa-server-dll.md`.
 
+## `engine.dll` e as outras DLLs (24/12/2026)
+Mesmas ferramentas e mesmo formato. Todo comando aceita `--module <nome>` (`--server` é o atalho de `--module server`; no ambiente, `SOURCE_MODULE=<nome>`), e cada DLL tem a sua pasta `.cache/<nome>-source` e o seu projeto do Ghidra. A lista está em `MODULES` (`toolchain.py`): outra DLL de `bin/` pede só uma linha lá, com a base dela no 1.69, e depois `pipeline.py --module <nome>`.
+
+| `--module` | NA (x64) | 1.69 (x86) | Refeita a partir do fonte | Funções NA / 1.69 (falhas) | Pares | Por que está aqui |
+|---|---|---|---|---|---|---|
+| `engine` | `14c707bc60ab7ef2` | `a3add9742f7fa03c`, base `0x42000000` | **idênticas** | 83.320 (1) / 96.533 (2) | 11.510 | já leva três patches nossos (`client-dll-patches.md`) |
+| `stdshader_dx9` | `753ed08939b7edbc` | `d3c49a2e315f7be2`, base `0x10000000` | **idênticas** | 7.711 (0) / 8.458 (0) | 559 | `heroes_pbs`, `Heroes_PBS_Texture_Transition` e `HeroesColorGrading` do NA não existem no 1.69 |
+| `datacache` | `3117aebd5862c6fd` | `ccbc68af256431ce`, base `0x10000000` | **idênticas** | 1.502 (0) / 1.433 (0) | 223 | é onde o NA separa o `.mdl` v44 do v45 |
+| `studiorender` | `dfe73404918dc8a3` | `92207c153232390b`, base `0x2c000000` | **idênticas** | 6.079 (0) / 3.195 (0) | 260 | desenha os modelos; **nenhuma mudança necessária foi achada** até agora |
+
+```powershell
+py -3.13 scripts/reverse/client_source/compare.py --module engine 421ebf10
+```
+Esse exemplo é o tamanho da memória de mapa: `0x3000000` no 1.69 e `0x8000000` no NA, o mesmo valor do `patch_engine_hunk_size.py`.
+
+- **Confiança nos pares da `engine.dll`**: 1.801 com pontuação ≥ 2, 3.225 de 1 a 2 e 6.484 abaixo de 1 (pista). De 57 comandos de console presentes nas duas, 19 pareados, todos certos. Nas tabelas virtuais, 22 de 30.858 slots pareados fora de ordem. Nas DLLs pequenas a maior parte das funções não tem par: procure pelo texto com `refs.py`.
+- **C++ na `engine.dll` 1.69**: `engine-native/` com `engine169.h` (`ENGINE`, `ENGINE_DATA`, mais `REPLACE`, `ORIGINAL` e `SLOT`). Exemplo que roda na original e na do laboratório: `engine-native/tests/buffer.cpp`. Ainda não há `engine-native/src`; os três patches de bytes continuam valendo. Quando houver, falta incluir a DLL em `DLLS` do `patch_native.py`, que hoje só empacota `client.dll` e `server.dll`.
+- **C++ nas demais**: `native.py --module <nome>` lê `<nome>-native/`; os nomes `CLIENT(endereço, …)` de `client169.h` valem para qualquer uma. Sem exemplo nem teste próprio ainda.
+- **`heroes_pbs`** (2.747 materiais do NA, hoje trocados por `Heroes_Armor`): classe `Heroes_PBS::CShader` no NA (`c/class/Heroes_PBS_CShader.c`; a função que escolhe os programas é `0x180035100`), molde no 1.69 em `Heroes_Armor::CShader` (`0x10038060`). Os programas compilados para DX9 (`heroes_pbs_vs30.vcs`, `heroes_pbs_ps30.vcs`, `pbs_tex_transition_ps30.vcs`) estão em `F:\Games\vindictus\hfsExtracted\shaders`. **Hipótese:** o carregador de `.vcs` do 1.69 os aceita; não verificado.
+- **`.mdl` v45**: oito pares da `datacache.dll` testam no NA a versão 44 e o cabeçalho de 408 bytes, e no 1.69 não (`rules.tsv`, `cmp 44`). Na `engine.dll` aparece um só. Sem mudar a DLL, vale a conversão de `mdl_v45_to_v44.py`.
+
 ## Regenerar do zero (cerca de 1 h; sempre um trabalho pesado por vez)
 Ordem, em `scripts/reverse/client_source/`, para cada DLL (`na`, `v169`):
 1. `analyze.ps1 -Name <dll> -Dll <caminho>`: análise completa no Ghidra (8 a 15 min, até 8 GB). O projeto fica em `..\Tools\ghidra-work\client-source`.

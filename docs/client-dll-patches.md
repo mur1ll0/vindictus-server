@@ -7,6 +7,7 @@ Vale para `bin/client.dll`, `bin/server.dll` e `bin/engine.dll` da cópia `.cach
 - **O que vai para o Git é o código que os gera.** São seis *scripts* Python em `scripts/client/`, cada um com seu teste. Cada DLL do laboratório é o original do 1.69 mais os patches desses *scripts*, aplicados numa ordem fixa. A saída é determinística: os mesmos originais e o mesmo *commit* dão os mesmos bytes.
 - **Nenhum DLL é editado à mão** (editor hexadecimal, *debugger*, cópia de bytes avulsa). Toda mudança entra como código num desses *scripts*, com teste, e o DLL é refeito.
 - **Verificado em 02/11/2026:** os três DLLs foram reconstruídos a partir dos originais, numa pasta descartável, com o *commit* `79c425d` da `feat/miri-class`. Os SHA-256 deram iguais aos da cópia em uso. Logs em `.cache/verification/dll-repro/`.
+- O fonte recuperado da `engine.dll` (NA e 1.69) e o C++ sobre ela estão em `client-source.md` (24/12/2026). O par do NA confirma o `patch_engine_hunk_size.py`: lá o motor também reserva `0x8000000`.
 - O `Vindictus.exe` e os outros 34 DLLs de `bin/` são iguais aos originais do 1.69 (`../Vindictus1.69EN/Vindictus EU/en-EU`). Só esses três mudam.
 
 ## Cadeias

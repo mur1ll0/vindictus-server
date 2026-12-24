@@ -1,5 +1,5 @@
 """Tests of the DLL source tools: `py -3.13 -m unittest discover -s scripts/reverse/client_source` tests them on
-client.dll and, with SOURCE_MODULE=server in the environment, on server.dll.
+client.dll and, with SOURCE_MODULE=<name> in the environment, on another DLL of toolchain.MODULES.
 
 The parts that need the proprietary DLLs or their generated source skip without them; a skip is not evidence.
 """
@@ -25,7 +25,7 @@ KITS = Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / "W
 
 
 class Case(NamedTuple):
-    """The example of client-native/tests or server-native/tests that the NativeTest runs."""
+    """The example of <module>-native/tests that the NativeTest runs."""
     source: str
     replaced: list
     pages: set  # Where the patched DLL differs from its input, outside the new section.
@@ -40,7 +40,9 @@ NATIVE = {
                    "float, __cdecl, (float, float, float, float a)", "pops 16 bytes and this declaration pops 0"),
     "server": Case("registration.cpp", ["408f36a0", "40a390cc", "40adfb3c"], {0x8F3000, 0xA39000, 0xADF000}, "408f36a0",
                    "float, __cdecl, (float, float, float a)", "float, __stdcall, (float, float, float a)", "pops 0 bytes and this declaration pops 12"),
-}[MODULE]
+    "engine": Case("buffer.cpp", ["421b9710", "42440cb0"], {0x1B9000, 0x440000}, "42440cb0", "float, __fastcall, (void*, void*, float a)",
+                   "float, __cdecl, (void*, void*, float a)", "pops 4 bytes and this declaration pops 0"),
+}.get(MODULE)
 
 
 class ModuleTest(unittest.TestCase):
@@ -50,11 +52,17 @@ class ModuleTest(unittest.TestCase):
         run = subprocess.run([sys.executable, "-c", code, *arguments], capture_output=True, text=True, env=env, cwd=Path(__file__).parent)
         return run.stdout.strip() or run.stderr.strip()
 
-    def test_client_is_the_default_and_server_has_its_own_folder(self):
+    def test_client_is_the_default_and_the_others_have_their_own_folder(self):
         self.assertEqual(self.chosen("na"), "client-source client.dll client.dll na")
         self.assertEqual(self.chosen("na", "--server", "--verify"), "server-source server.dll server.dll na --verify")
         self.assertEqual(self.chosen(module="server"), "server-source server.dll server.dll")
-        self.assertIn("client or server", self.chosen(module="engine"))
+        self.assertEqual(self.chosen("--module", "engine", "v169"), "engine-source engine.dll engine.dll v169")
+        self.assertIn("must be one of client, server", self.chosen("--module", "tier9"))
+        self.assertIn("not nothing", self.chosen("na", "--module"))
+
+    @unittest.skipUnless(DLLS["v169"].exists(), "needs the original DLLs")
+    def test_the_image_base_is_the_one_of_the_1_69(self):
+        self.assertEqual(Image.load(DLLS["v169"]).base, native.BASE)
 
 
 class FormatTest(unittest.TestCase):
@@ -127,7 +135,7 @@ def build(source, out):
     return program
 
 
-@unittest.skipUnless(SOURCE.exists() and DLLS["v169"].exists(), "needs the generated 1.69 source")
+@unittest.skipUnless(NATIVE and SOURCE.exists() and DLLS["v169"].exists(), "needs an example and the generated 1.69 source")
 class NativeTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -200,7 +208,7 @@ class NativeTest(unittest.TestCase):
             native.apply(once, [self.source])
 
 
-@unittest.skipUnless(SOURCE.exists() and DLLS["v169"].exists() and LAB.exists(), "needs the generated 1.69 source and the laboratory copy")
+@unittest.skipUnless(MODULE in ("client", "server") and SOURCE.exists() and DLLS["v169"].exists() and LAB.exists(), "needs the generated 1.69 source and the laboratory copy")
 class ReleaseTest(unittest.TestCase):
     """The sources of {client,server}-native/src, in a DLL loaded with its real dependencies: global constructors run."""
 

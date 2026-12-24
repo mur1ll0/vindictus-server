@@ -66,7 +66,7 @@ Recomendação: **A primeiro, B por mecânica**, com checkpoint de cliente entre
 | `.mdl` | v44 e v45 (589 de 2.340 modelos de monstro são v45) | só v44 | `scripts/client/mdl_v45_to_v44.py` |
 | `.vvd` / `.vtx` / `.phy` | v4 / v7 / 16 | iguais | copiar |
 | `.vtf` | 7.2 | 7.2 | copiar |
-| `.vmt` | shader `heroes_pbs` em 2.747 materiais (não existe no 1.69) | `heroes_armor`, `vertexlitgeneric`… | trocar por `Heroes_Armor`, como na Miri |
+| `.vmt` | shader `heroes_pbs` em 2.747 materiais (não existe no 1.69) | `heroes_armor`, `vertexlitgeneric`… | trocar por `Heroes_Armor`, como na Miri; o shader em si pode ser implementado na `stdshader_dx9.dll` (`docs/client-source.md`) |
 | `.efx`, scripts `.txt` | texto | texto | copiar; scripts compartilhados por mescla (`scripts/client/kv_merge.py`) |
 | som | `.wav` | `.wav`, `.mp3` | copiar; entradas em `game_sounds_heroes_monster.txt` por mescla |
 | grafo `.ain` | o NA não tem nenhum | o 1.69 só tem 40, de mapas antigos e cidades | não é necessário |
