@@ -25,6 +25,9 @@ Trilha paralela `docs/future/na-content/01-nivel-95-dullahan.md` (etapas N95-1 a
 10. **N95-10j** (a história, que passa por **N95-10i**).
 11. **N95-11a**, depois **N95-11b** (a fenda de Berbhe; na ordem da história vem logo depois do EP6, antes do interlúdio da Ceara).
 
+## Falta conhecida
+Falta conhecida nos mapas do NA já importados (EP4 ao EP9 e Berbhe): a figura da tela de carregamento e o minimapa ainda não foram levados para o cliente. Não é preciso relatar.
+
 ## Como relatar
 Para cada linha: ID da entrada e número da linha (ex.: `N95-2a-3`), o que apareceu na tela (captura se possível), se o cliente fechou ou travou, o horário aproximado e o nome do relatório de queda. Num checkpoint que falhar, pare e relate.
 

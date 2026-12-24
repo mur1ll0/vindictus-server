@@ -4817,3 +4817,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: só com um Kalok vencendo o duelo (N95-9b, N95-9c, N95-10h, N95-3s, N95-2d, BB-8). **Ainda não empacotado:** fora da `server.dll` 033444a7cdb5de95; entra no próximo pacote.
 - Commits: ver o commit desta entrada.
 - Pendente / próxima ação: empacotar com a entrega (a) do Ein Lacher.
+
+## 2026-12-24 — fechamento das etapas 1 a 3 (EP8, EP9 Aidan, Peer into the Rift)
+- Feito: imagens `server` e `client-builder` montadas de uma cópia do commit `d0de8ca` (sem código do Ein Lacher); containers no ar; perfis republicados; rascunho da versão 8 do cliente gerado de novo (tarefa 13, enfileirada direto no PostgreSQL, sem auditoria do painel), **não publicado**. Imagens anteriores guardadas como `pre-ep8`.
+- Verificação: `migrate` saída 0, `game` saudável com 0 WARN/ERROR; perfil no ar: `private_n95_contents` 8/8, `private_story` 6/6; `test_patch_class_routing` 49/49 em 1.071 s (antes sem resultado, por limite de tempo). Rascunho: 356 arquivos (2.801.598.129 bytes) e 11 removidos; árvore contra a cópia de laboratório: fora os itens de teste e o `client.dll`, só difere o conteúdo `lab-berbhe-town` (126 arquivos e as linhas de texto e de scripts da cidade), que por regra de 21/12 nunca entra em versão distribuída. Logs em `.cache/verification/close-1-3/`.
+- Cliente: N95-9, N95-10, N95-11 prontos para jogar na cópia de laboratório; figura de carregamento e minimapa dos mapas do NA em falta (roteiro, "Falta conhecida").
+- Commits: ver o commit desta entrada.
+- Pendente / próxima ação: operador joga e decide se Berbhe entra na versão distribuída (a história do EP6 em diante e o Rift passam por ela); Ein Lacher, entrega (a).
