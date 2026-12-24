@@ -18,7 +18,7 @@
   "npc_scripts": "/content/npc-scripts.json",
   "enhance": "/content/item-enhance.json",
   "equal_quest": "/content/equal-quest.json",
-  "equal_quest_panel_messages": "all",
+  "equal_quest_panel_messages": "announced",
   "relay_bind": "127.0.0.1:27005",
   "random_item": "/content/random-item.json",
   "dye_ample": "/content/dye-ample.json",

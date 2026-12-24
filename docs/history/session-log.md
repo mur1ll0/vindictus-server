@@ -4839,3 +4839,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: N95-12c, passos 1 a 5, pelo launcher da cópia.
 - Commits: o desta entrada.
 - Pendente / próxima ação: a `client.dll` nova se anunciar ao servidor, para um cliente publicado até a versão 7 não receber mensagens que não conhece; junto do pacote da entrega (b).
+
+## 2026-12-24 — N95-12 Ein Lacher, entregas (b) e (c) no ar
+- Feito: painel de conquistas, relação de títulos e classificação (por fase, total, histórico do dia, posição perdida) nas duas pontas; migração 0074; última entrada gravada no login (`DailyItemController.OnLogIn`); a DLL anuncia o nível que entende e o servidor só manda a quem anuncia (`equal_quest_panel_messages: announced`; `typed_login` e as chaves de títulos e classificação deixaram de existir). DLL empacotada (`client.dll` da cópia `63603dec6971ad74`, da receita `a1dbc46b66fbce46`; `server.dll` sem mudança) e conteúdo aplicado na cópia.
+- Verificação: Rust 160 unitários, 45 PostgreSQL filtrados, 1 de `lab_frontend`, clippy limpo; cliente 345 classes e servidor 1.531 conferências sem erro, 20/20 nas duas DLLs da cópia, 40 de 41 mutações apanhadas (a que sobra é uma guarda de tamanho sem mensagem que a alcance); Python 73 + 16; 70 de 70 arquivos do `ein-lacher` lidos de volta da cópia; imagem única em `game`, `server`, `migrate` e `updates`, os dois saudáveis depois de 2 min, 0 × 503, migração 74; `private_n95_contents` 11/11 e `private_story` 7/7 contra o perfil no ar. Logs em `.cache/verification/ein-lacher-c/`. Não rodados: suíte PostgreSQL inteira e gate (só no fechamento do bloco).
+- Cliente: N95-12d e N95-12e novos em `docs/client-tests/N95-nivel-95.md`; nada jogado.
+- Commits: `735696e`, `7346c87`, `b3344a9` e o deste registro.
+- Pendente / próxima ação: operador joga o N95-12c passos 1 a 5 pelo launcher da cópia; depois N95-12a a N95-12e e N95-13. Fator de dano segue provisório.

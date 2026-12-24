@@ -606,7 +606,7 @@ Registradas em 2026-12-24 e deixadas de fora desta entrega. O conteúdo está em
 
 ## 13. Classificação na `client.dll` (entrega c)
 
-Escrita em 2026-12-24, sem teste no jogo e sem empacotar. Fonte: `client-native/src/equal_quest_rank.cpp`; ligações em `equal_quest.cpp` e `equal_quest_achievement.cpp`; leitura de texto e envio em `include/message169.h`; testes em `client-native/tests/equal_quest_rank.h`. Formatos em 5.4, já corrigidos.
+Escrita e empacotada em 2026-12-24 (servidor em `announced`), sem teste no jogo. Fonte: `client-native/src/equal_quest_rank.cpp`; ligações em `equal_quest.cpp` e `equal_quest_achievement.cpp`; leitura de texto e envio em `include/message169.h`; testes em `client-native/tests/equal_quest_rank.h`. Formatos em 5.4, já corrigidos.
 
 ### 13.1 Lido no NA e portado
 
