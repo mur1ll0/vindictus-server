@@ -343,6 +343,14 @@ class StageTest(unittest.TestCase):
         self.assertEqual({f['path'][-5:]: f['converted'] for f in manifest['files']}, {'a.txt': True, 'b.txt': False})
         self.assertEqual((out / 'merge/scripts/npc_variations.txt').read_bytes(), VARIATIONS + b'// lab\n')
 
+    def test_a_rewrite_takes_other_files_of_the_na(self):
+        root = Path(tempfile.mkdtemp())
+        (root / 'b.gfx').write_bytes(b'LATER')
+        spec = {'fixes': {'a.gfx': (lambda data, later: data + later, ('b.gfx',))}}
+        self.assertEqual(snc.fixed(spec, 'a.gfx', b'NA+', {'b.gfx': root / 'b.gfx'}), b'NA+LATER')
+        with self.assertRaises(snc.StageError):
+            snc.fixed(spec, 'a.gfx', b'NA+', {})
+
     def test_the_base_of_a_material_the_map_patches_comes_along(self):
         # Berbhe (BB-2): the floor is `maps/t04/.../stone_floor_g_<x>_<y>_<z>`, a patch inside the BSP over a base
         # material the 1.69 lacks; without the base the engine drew the floor in wireframe

@@ -62,6 +62,15 @@ SHARED_SCRIPTS = ('scripts/npc_variations.txt', 'scripts/action_table_npc.txt', 
 WEAPON_SCRIPTS = ('longsword', 'hammer', 'dualsword', 'dualspear', 'staff', 'scythe', 'pillar', 'blaster', 'bow', 'crossgun',
                   'dualblade', 'greatsword', 'battleglaive', 'longblade', 'phantomdagger', 'bastardsword')
 BOARD_FILM = 'scaleform/questdistrictselection.gfx'
+LATER_BOARD = 'scaleform/sailingmapdialog.gfx'  # the NA's board of today: the pictures of the regions after 36
+
+
+def board_with_regions(board: bytes, later: bytes) -> bytes:
+    """The NA board film with the regions 37, Jardin (Arcana, EP8), and 38, Aidan (EP9), which only the later board has:
+    the boss image, icon and glow of each come from it, the place on the map is ours (N95-9e, N95-10)."""
+    return gfx_patch.with_board_region(gfx_patch.with_board_region(board, 37, 36, (725, 250), later), 38, 37, (625, 365), later)
+
+
 MOVEMENT_STATES = tuple(f'scripts/actionstate/common_state_movement{c}{e}.txt' for c in ('', '_arisha', '_kalok', '_kay')
                         for e in ('', '_ex'))
 # The panels of Ein Lacher and the departure menu, each film with its pictures. The list and the menu are shown by our
@@ -112,7 +121,9 @@ CONTENTS = {
                                           'scaleform/client_portrait/quest_client_romu.tga',
                                           # the soul bomb of the plates (item_additions.json, spirit_bomb.cpp): the
                                           # DLL names its effect and the 1.69 its icon, no content does
-                                          'scaleform/item_icon/spirit_bomb.tga', 'effects/monster/s3_dullahan/head_bomb.efx'),
+                                          'scaleform/item_icon/spirit_bomb.tga', 'effects/monster/s3_dullahan/head_bomb.efx',
+                                          # the pictures of the regions 37 and 38 in the board film (board_with_regions)
+                                          'scaleform/sailingmapdialog_i24.dds', 'scaleform/sailingmapdialog_i56.dds'),
                                 # the weapon scripts whose CostumeType blocks name the level-95 weapon models
                                 'scripts': tuple(f'scripts/weapon_{w}.txt' for w in WEAPON_SCRIPTS + ('draker',))
                                 + ('scripts/shields.txt', 'scripts/player_costume.txt', 'scripts/weapon_bow_npc.txt',
@@ -140,10 +151,8 @@ CONTENTS = {
                                 # 1.69 files the NA copy replaces: the NA board movie has the Donegal area
                                 # (MC_Area36) and calls the client.dll the 1.69 way (N95-4, 2026-12-20)
                                 'replace': (BOARD_FILM, 'scaleform/questdistrictselection_i*.dds'),
-                                # regions 37, Jardin (Arcana, EP8), and 38, Aidan (EP9): the NA film stops at 36, its
-                                # later client has another board. With Donegal's picture (N95-9e, N95-10, 2026-12-24)
-                                'fixes': {BOARD_FILM: lambda data: gfx_patch.with_board_region(
-                                    gfx_patch.with_board_region(data, 37, 36, (725, 250)), 38, 37, (625, 365))}},
+                                # regions 37 and 38, with the pictures of the NA's later board (its atlases: `files`)
+                                'fixes': {BOARD_FILM: (board_with_regions, (LATER_BOARD,))}},
     # EP8 (N95-9, 2026-12-24): Aes Sidhe, his summons (models of the Braha and the kraken under his own names) and the
     # Morrighan of the ending map. `braha_aessidhe` materials and the glasgavelen_2_aessidhe come by the keyword.
     's3-ep8-aes-sidhe': {'keywords': ('aessidhe', 's3_ch2_ep4'), 'maps': ('3_24', '3_24_ending'),
@@ -918,7 +927,7 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
                     stripped[rel] = sorted(set(removed))
             words |= named_blocks.event_words(data)
             queue += [n for n in event_effects(data) + named_blocks.includes(data) if n in na and n not in lab]
-        replacing[rel] = fixed(spec, rel, data)
+        replacing[rel] = fixed(spec, rel, data, na)
     named: dict[str, dict[bytes, bytes]] = {}
     while True:
         if not queue:
@@ -949,7 +958,7 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
             data, removed = without_unknown_events(data, known)
             if removed:
                 stripped[rel] = sorted(set(removed))
-        data = fixed(spec, rel, data)
+        data = fixed(spec, rel, data, na)
         if rel.startswith('models/monster/') and rel.endswith(('.mdl', '.txt')):
             data, copies = own_motions(rel, data, is_newer)
             sources.update(copies)
@@ -1028,7 +1037,7 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
         elif rel in spec.get('lobby_maps', {}):
             target.write_bytes(lobby_maps_as_169(lab_files[rel].read_bytes(), *spec['lobby_maps'][rel]))
         else:
-            target.write_bytes(fixed(spec, rel, source))
+            target.write_bytes(fixed(spec, rel, source, na))
         if Path(rel).name.startswith('weapon_') and Path(rel).name not in trail_slots.OWN_LIST and (over := trail_slots.overflows(source)):
             trail_overflows[rel] = over
         merges.append({'path': rel, 'source': na[rel].relative_to(na_root).as_posix(), 'source_sha256': sc.sha256(source),
@@ -1060,10 +1069,14 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
     return manifest
 
 
-def fixed(spec: dict, rel: str, data: bytes) -> bytes:
-    """The staged file with the content's own rewrite (`fixes`), when it has one for this path."""
+def fixed(spec: dict, rel: str, data: bytes, na: dict[str, Path]) -> bytes:
+    """The staged file with the content's own rewrite (`fixes`), when it has one for this path: a function of the file,
+    or (function, the other NA files it takes)."""
     fix = spec.get('fixes', {}).get(rel)
-    changed = fix(data) if fix else None
+    fix, inputs = fix if isinstance(fix, tuple) else (fix, ())
+    if absent := [p for p in inputs if p not in na]:
+        raise StageError(f'The NA tree has no {absent}.')
+    changed = fix(data, *(na[p].read_bytes() for p in inputs)) if fix else None
     return data if changed is None else changed
 
 

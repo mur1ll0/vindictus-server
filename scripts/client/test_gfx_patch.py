@@ -55,7 +55,7 @@ class BoardRegionTest(unittest.TestCase):
         body = bytes((0x08, 0x00)) + struct.pack('<HH', 0, 1) + boss + areas + tag(12, code) + tag(0, b'')
         return b'GFX\x09' + struct.pack('<I', 8 + len(body)) + body
 
-    def test_a_region_is_the_neighbour_placed_again_counted_and_with_a_boss_image(self):
+    def test_a_region_without_art_is_the_neighbour_placed_again_and_counted(self):
         out = g.with_board_region(self.movie(), 37, 36, (725, 250))
         self.assertEqual(struct.unpack_from('<I', out, 4)[0], len(out))
         data, _, first = g._open(out)
@@ -70,6 +70,67 @@ class BoardRegionTest(unittest.TestCase):
         self.assertIsNone(g.with_board_region(out, 37, 36, (725, 250)))
         with self.assertRaises(g.GfxError):
             g.with_board_region(self.movie('other'), 37, 36, (725, 250))
+
+    def picture(self, first, file, atlas=1):
+        """An atlas, and a sub-image and a shape (ids first, first + 1) that shows it, as the films define them."""
+        shape = struct.pack('<H', first + 1) + b'\x08\x00' + b'\x02\x43\xff\xff\x00\x43' + struct.pack('<H', first) + b'\x00' + bytes(3)
+        return (tag(1009, struct.pack('<HHHHH', atlas, 9, 14, 64, 64) + b'\0' + bytes((len(file),)) + file)
+                + tag(1008, struct.pack('<6H', first, atlas, first, 0, first + 9, 9)) + tag(2, shape))
+
+    def board(self, region, first, boss_first, file):
+        """A board film with one region: its boss image, and a clip (first + 6) with an icon and a glow of its own."""
+        glow = bytes((0x26, 1)) + struct.pack('<HH', 7, first + 5) + b'\x00MC_Glow\0\x01\x08'
+        pool = b's3MaxDistrict\0'
+        code = b'\x88' + struct.pack('<HH', len(pool) + 2, 1) + pool + b'\x96\x07\x00\x08\x00\x07\x07\0\0\0\x3c\x00'
+        frame = tag(43, b'questSet_%d\0' % region) + tag(26, b'\x03' + struct.pack('<HH', 1, boss_first + 1)) + tag(1, b'')
+        body = (bytes((0x08, 0x00)) + struct.pack('<HH', 0, 1) + self.picture(boss_first, file)
+                + tag(39, struct.pack('<HH', 60, 1) + frame + tag(0, b'')) + self.picture(first, file)
+                + tag(39, struct.pack('<HH', first + 4, 1) + tag(12, b'\x07\x00') + tag(26, b'\x06' + struct.pack('<HH', 1, first + 1) + b'\x00')
+                      + tag(1, b'') + tag(0, b''))
+                + tag(39, struct.pack('<HH', first + 5, 1) + tag(26, b'\x06' + struct.pack('<HH', 1, first + 1) + b'\x00') + tag(1, b'') + tag(0, b''))
+                + tag(39, struct.pack('<HH', first + 6, 1) + place(1, first + 4, 0, 0, 'MC_Icon') + tag(70, glow)
+                      + place(9, first + 4, 0, 0, 'MC_New') + tag(1, b'') + tag(0, b''))
+                + tag(39, struct.pack('<HH', 176, 1) + place(112, first + 6, 625, 134.2, 'MC_Area%d' % region) + tag(1, b'') + tag(0, b''))
+                + tag(12, code) + tag(0, b''))
+        return b'GFX\x09' + struct.pack('<I', 8 + len(body)) + body
+
+    def test_a_region_shows_the_pictures_of_the_later_board(self):
+        out = g.with_board_region(self.board(36, 100, 50, b'old.dds'), 37, 36, (725, 250), self.board(37, 20, 10, b'new.dds'))
+        data, _, first = g._open(out)
+        top = list(g._tags(data, first, len(data)))
+        defines = g._defines(data, top)
+        # one new atlas, though two pictures of it came
+        self.assertEqual([g._atlas_file(data, b) for c, _, b, _ in top if c == 1009].count(b'new.dds'), 1)
+        atlas = next(struct.unpack_from('<H', data, b)[0] for c, _, b, _ in top if c == 1009 and g._atlas_file(data, b) == b'new.dds')
+
+        def picture(shape):
+            code, b, l = defines[shape]
+            fill = g._bitmap_fills(data[b:b + l], code)[0]
+            return struct.unpack_from('<3H', data, defines[struct.unpack_from('<H', data, b + fill)[0]][1])[1:]
+        boss = defines[60]
+        places = [g._place(data, b)['character'] for c, _, b, _ in g._tags(data, boss[1] + 4, boss[1] + boss[2]) if c == 26]
+        self.assertEqual([picture(p) for p in places], [(1, 50), (atlas, 10)])
+        _, area = g._named_place(data, top, 'MC_Area37')
+        self.assertNotEqual(area['character'], 106)
+        _, b, l = defines[area['character']]
+        parts = {}
+        for c, _, at, size in g._tags(data, b + 4, b + l):
+            if c in (26, 70):
+                fields = g._place_fields(data, c, at, size)
+                parts[fields['name']] = fields['character']
+        self.assertEqual(parts.pop('MC_New'), 104)  # the rest of the clip stays the 1.69's
+        for sprite in parts.values():
+            _, b, l = defines[sprite]
+            self.assertEqual([picture(g._place(data, at)['character']) for c, _, at, _ in g._tags(data, b + 4, b + l) if c == 26],
+                             [(atlas, 20)])
+        self.assertEqual(sorted(parts), ['MC_Glow', 'MC_Icon'])
+        # every character is defined once, and before what places it
+        order = [struct.unpack_from('<H', data, b)[0] for c, _, b, _ in top if c in g.DEFINES and c != 1009]
+        self.assertEqual(len(order), len(set(order)))
+        self.assertLess(max(order.index(p) for p in parts.values()), order.index(area['character']))
+        self.assertLess(order.index(area['character']), order.index(176))
+        with self.assertRaises(g.GfxError):
+            g.with_board_region(self.board(36, 100, 50, b'old.dds'), 37, 36, (725, 250), self.board(39, 20, 10, b'new.dds'))
 
     def test_the_next_region_goes_after_the_added_one(self):
         out = g.with_board_region(g.with_board_region(self.movie(), 37, 36, (725, 250)), 38, 37, (625, 365))

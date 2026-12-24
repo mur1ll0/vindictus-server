@@ -429,13 +429,155 @@ def with_story_stage(movie: bytes, stage: str, before: str) -> bytes | None:
 
 
 BOARD_COUNT, BOARD_AREA, BOARD_FRAME = 's3MaxDistrict', 'MC_Area', 'questSet_'
+BOARD_ICONS = ('MC_Icon', 'MC_Glow')  # the parts of a region's clip that show its own picture
+PLACE_OBJECT3 = 70
+ATLAS_IDS = 9  # the high half of the id of an atlas (tag 1009): 1008 names an atlas by the low half, which others reuse
 
 
-def with_board_region(movie: bytes, region: int, like: int, at: tuple[float, float]) -> bytes | None:
+def _place_fields(data: bytes, code: int, body: int, length: int) -> dict:
+    """The fields of a PlaceObject2 or PlaceObject3 (which has a second flag byte after the first)."""
+    if code == PLACE_OBJECT2:
+        return _place(data, body)
+    if data[body + 1] & 8:
+        raise GfxError('A PlaceObject3 with a class name is not read.')
+    return _place(data[body:body + 1] + data[body + 2:body + length], 0)
+
+
+def _placing(data: bytes, code: int, start: int, body: int, length: int, character: int) -> bytes:
+    """The place tag with another character."""
+    out = bytearray(data[start:body + length])
+    struct.pack_into('<H', out, body - start + 3 + (code == PLACE_OBJECT3), character)
+    return bytes(out)
+
+
+def _bitmap_fills(shape: bytes, code: int) -> list[int]:
+    """The offsets of the bitmap ids in the fill styles of a DefineShape 1 to 3 body (0xFFFF, no bitmap, left out)."""
+    at = 2 + (5 + 4 * (shape[2] >> 3) + 7) // 8
+    count, at, out = shape[at], at + 1, []
+    if code not in (2, 22, 32) or count == 0xFF:
+        raise GfxError('The shape is of a kind that is not read.')
+    for _ in range(count):
+        kind = shape[at]
+        if kind == 0:
+            at += 5 if code == 32 else 4
+        elif 0x40 <= kind <= 0x43:
+            if struct.unpack_from('<H', shape, at + 1)[0] != 0xFFFF:
+                out.append(at + 1)
+            at = _matrix_end(shape, at + 3)
+        else:
+            raise GfxError(f'Fill style {kind:#x} is not read.')
+    return out
+
+
+def _atlas_file(data: bytes, body: int) -> bytes:
+    at = body + 11 + data[body + 10]
+    return data[at + 1:at + 1 + data[at]]
+
+
+class _Art:
+    """Characters of another film brought into a movie under new ids: a sprite or shape with all it places and shows. An
+    atlas the movie already names is used, not named again."""
+
+    def __init__(self, data: bytes, top: list, film: bytes) -> None:
+        self.data, _, first = _open(film)
+        self.top = list(_tags(self.data, first, len(self.data)))
+        self.defines = _defines(self.data, self.top)
+        self.next = max(_defines(data, top)) + 1
+        self.new: dict[int, int] = {}
+        self.atlases = {_atlas_file(data, b).lower(): struct.unpack_from('<H', data, b)[0] for c, _, b, _ in top
+                        if c == EXTERNAL_IMAGE and struct.unpack_from('<H', data, b + 2)[0] == ATLAS_IDS}
+
+    def new_id(self) -> int:
+        self.next += 1
+        return self.next - 1
+
+    def _atlas(self, atlas: int) -> tuple[bytes, int]:
+        body, length = next(((b, l) for c, _, b, l in self.top if c == EXTERNAL_IMAGE
+                             and struct.unpack_from('<HH', self.data, b) == (atlas, ATLAS_IDS)), (0, 0))
+        if not length:
+            raise GfxError(f'The other film has no atlas {atlas}.')
+        file = _atlas_file(self.data, body).lower()
+        if file in self.atlases:
+            return b'', self.atlases[file]
+        self.atlases[file] = self.new_id()
+        return _tag(EXTERNAL_IMAGE, struct.pack('<H', self.atlases[file]) + self.data[body + 2:body + length], False), self.atlases[file]
+
+    def bring(self, character: int) -> tuple[bytes, int]:
+        """(the tags that define it here, its id here); no tags when it was brought before."""
+        if character in self.new:
+            return b'', self.new[character]
+        code, body, length = self.defines.get(character, (None, 0, 0))
+        block, before = bytearray(self.data[body:body + length]), b''
+        if code == SUB_IMAGE:
+            before, atlas = self._atlas(struct.unpack_from('<H', block, 2)[0])
+            struct.pack_into('<H', block, 2, atlas)
+        elif code in SHAPES:
+            for at in _bitmap_fills(bytes(block), code):
+                tags, new = self.bring(struct.unpack_from('<H', block, at)[0])
+                before += tags
+                struct.pack_into('<H', block, at, new)
+        elif code == SPRITE:
+            block = bytearray(self.data[body:body + 4])
+            for c, s, b, l in _tags(self.data, body + 4, body + length):
+                if c in (PLACE_OBJECT2, PLACE_OBJECT3) and self.data[b] & PLACE_HAS_CHARACTER:
+                    tags, new = self.bring(_place_fields(self.data, c, b, l)['character'])
+                    before += tags
+                    block += _placing(self.data, c, s, b, l, new)
+                else:
+                    block += self.data[s:b + l]
+        else:
+            raise GfxError(f'Character {character} of the other film (tag {code}) is not brought.')
+        self.new[character] = self.new_id()
+        struct.pack_into('<H', block, 0, self.new[character])
+        return before + _tag(code, bytes(block), length >= 0x3F), self.new[character]
+
+    def boss_place(self, region: int) -> tuple[bytes, bytes]:
+        """(the tags of the region's boss picture, the place tag of its frame)."""
+        label = f'{BOARD_FRAME}{region}'.encode() + b'\0'
+        for code, _, body, length in self.top:
+            if code != SPRITE:
+                continue
+            here = False
+            for c, s, b, l in _tags(self.data, body + 4, body + length):
+                if c == FRAME_LABEL:
+                    here = self.data[b:b + l] == label
+                elif here and c == PLACE_OBJECT2 and self.data[b] & PLACE_HAS_CHARACTER:
+                    tags, new = self.bring(_place(self.data, b)['character'])
+                    return tags, _placing(self.data, c, s, b, l, new)
+        raise GfxError(f'The other film has no boss image of the region {region}.')
+
+    def clip_with_icon(self, data: bytes, clip: tuple[int, int, int], region: int) -> tuple[bytes, int]:
+        """(the tags, the id) of a copy of the movie's region clip with the icon and the glow of the region here."""
+        _, place = _named_place(self.data, self.top, f'{BOARD_AREA}{region}')
+        _, body, length = self.defines[place['character']]
+        before, icons = b'', {}
+        for c, s, b, l in _tags(self.data, body + 4, body + length):
+            if c not in (PLACE_OBJECT2, PLACE_OBJECT3):
+                continue
+            fields = _place_fields(self.data, c, b, l)
+            if fields['name'] in BOARD_ICONS:
+                tags, new = self.bring(fields['character'])
+                before += tags
+                icons[fields['name']] = (fields['depth'], _placing(self.data, c, s, b, l, new))
+        _, body, length = clip
+        new, changed = self.new_id(), 0
+        sprite = bytearray(struct.pack('<H', new) + data[body + 2:body + 4])
+        for c, s, b, l in _tags(data, body + 4, body + length):
+            fields = _place_fields(data, c, b, l) if c in (PLACE_OBJECT2, PLACE_OBJECT3) else {'name': None}
+            depth, tag = icons.get(fields['name'], (None, data[s:b + l]))
+            changed += depth is not None and depth == fields['depth']
+            sprite += tag
+        if changed != len(BOARD_ICONS):
+            raise GfxError(f'The clip of the region {region} has {changed} pictures at the same depths.')
+        return before + _tag(SPRITE, bytes(sprite)), new
+
+
+def with_board_region(movie: bytes, region: int, like: int, at: tuple[float, float], art: bytes | None = None) -> bytes | None:
     """The quest board (QuestDistrictSelection.gfx) with one more Season 3 region, right after the last one; None when
-    it has the region. The NA film stops at 36 (its later client has another board): the new area is the clip of the
-    region `like` placed again at `at` (pixels), with its picture and its boss image; the name and level come from the
-    text keys of the region's number, as for the others (root loop over s3StartDistrict .. + s3MaxDistrict)."""
+    it has the region. The NA film stops at 36: the new area is the clip of the region `like` placed again at `at`
+    (pixels); the name and level come from the text keys of the region's number, as for the others (root loop over
+    s3StartDistrict .. + s3MaxDistrict). `art` is the NA's later board (SailingMapDialog.gfx), which has the boss image,
+    the icon and the glow of the region; without it the region shows those of `like`."""
     data, compressed, first = _open(movie)
     if f'{BOARD_AREA}{region}'.encode() + b'\0' in data:
         return None
@@ -443,6 +585,8 @@ def with_board_region(movie: bytes, region: int, like: int, at: tuple[float, flo
     area_sprite, place = _named_place(data, top, f'{BOARD_AREA}{like}')
     label = f'{BOARD_FRAME}{like}'.encode() + b'\0'
     out, counted, framed = bytearray(data[:first]), 0, 0
+    clip, boss = place['character'], b''
+    brought = _Art(data, top, art) if art else None
     for k, (code, start, body, length) in enumerate(top):
         block = data[body:body + length]
         if code == DO_ACTION and block[:1] == b'\x88':
@@ -464,19 +608,25 @@ def with_board_region(movie: bytes, region: int, like: int, at: tuple[float, flo
         if k != area_sprite and not labels:
             out += data[start:body + length]
             continue
+        if brought:  # each picture is defined right before the sprite that shows it
+            if labels:
+                tags, boss = brought.boss_place(region)
+            else:
+                tags, clip = brought.clip_with_icon(data, _defines(data, top)[place['character']], region)
+            out += tags
         frames = struct.unpack_from('<H', data, body + 2)[0]
         shows = [i for i, tag in enumerate(inner) if tag[0] == SHOW_FRAME]
-        # the area joins the first frame; the boss image gets a frame of its own that shows what `like`'s shows
+        # the area joins the first frame; the boss image gets a frame of its own (with no `art`, what `like`'s shows)
         goes_at = inner[shows[0]][1] if k == area_sprite else None
         after = next(i for i in shows if i > labels[0]) if labels else None
         sprite = bytearray(data[body:body + 4])
         for i, (c, s, b, l) in enumerate(inner):
             if s == goes_at:
                 depths = {_place(data, x[2])['depth'] for x in inner if x[0] == PLACE_OBJECT2}
-                sprite += _place_tag(max(depths) + 18, place['character'], _translate(*at), f'{BOARD_AREA}{region}')
+                sprite += _place_tag(max(depths) + 18, clip, _translate(*at), f'{BOARD_AREA}{region}')
             sprite += data[s:b + l]
             if i == after:
-                sprite += _tag(FRAME_LABEL, f'{BOARD_FRAME}{region}'.encode() + b'\0', False) + _tag(SHOW_FRAME, b'', False)
+                sprite += _tag(FRAME_LABEL, f'{BOARD_FRAME}{region}'.encode() + b'\0', False) + boss + _tag(SHOW_FRAME, b'', False)
                 frames, framed = frames + 1, framed + 1
         struct.pack_into('<H', sprite, 2, frames)
         out += _tag(SPRITE, bytes(sprite))
@@ -672,7 +822,7 @@ SAILING_PICTURES = {'menu': (('menu', (979, 320, 1023, 362), (1, 4)),), 'menu_of
                     'bar_over': (('bar', (747, 326, 778, 363), (8, 6)), ('bar', (0, 198, 44, 240), (1, 2)))}
 MENU_CELL, MENU_COLUMN, MENU_ROWS = (148, 47), (334, 37), 8  # as InitButtonLine of the NA's film
 BAR_NEIGHBOUR, BAR_FONT = 'Button_Community', '$NormalFont'
-EXPORT_ASSETS, IMPORT_ASSETS2, EDIT_TEXT, PLACE_OBJECT3 = 56, 71, 37, 70
+EXPORT_ASSETS, IMPORT_ASSETS2, EDIT_TEXT = 56, 71, 37
 
 
 def sailing_button_dds(menu_atlas: bytes, bar_atlas: bytes) -> bytes:
