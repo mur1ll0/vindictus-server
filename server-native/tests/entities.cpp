@@ -301,6 +301,10 @@ static void journey() {
 #include "height_checker.h"
 #include "polymorph.h"
 #include "arcana.h"
+#include "bubble_prison.h"
+#include "javelin_bomb.h"
+#include "goblin_bomber.h"
+#include "collision_box.h"
 
 int main(int argc, char** argv) {
     if (argc != 3) return 2;
@@ -354,6 +358,10 @@ int main(int argc, char** argv) {
     std::fflush(stdout);
     journey();
     std::fflush(stdout);
+    bubble_prison();
+    std::fflush(stdout);
+    javelin_bomb();
+    std::fflush(stdout);
     abomination();
     std::fflush(stdout);
     bone_scale();
@@ -363,6 +371,9 @@ int main(int argc, char** argv) {
     marked_teleport();
     std::fflush(stdout);
     furymace();
+    std::fflush(stdout);
+    goblin_bomber();
+    collision_box();
     std::fflush(stdout);
     headless_knight();
     std::fflush(stdout);
@@ -380,6 +391,7 @@ int main(int argc, char** argv) {
     std::fflush(stdout);
     infected_ones();
     cretas();
+    random_enemy();  // Last: the tests before it count on the order of the random numbers
     std::printf("%d checks, %d wrong\n", count, wrong);
     std::fflush(stdout);
     return wrong != 0;

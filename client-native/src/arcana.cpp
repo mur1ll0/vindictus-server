@@ -129,9 +129,25 @@ void __cdecl camera_off() {  // 1809c8150
     arcana::camera_back(player, engine::decimal(1));
 }
 
+void __cdecl side_camera_on() {  // 180ae48e0: time, angles, distance, height and, if there is one more, whether the keys stay
+    void* player = engine::argument_count() > 6 ? client_38063690() : nullptr;
+    if (!player) return;
+    arcana::hold_view(player, true);
+    arcana::set_only_moves(player, engine::argument_count() < 8 || engine::number(7) == 1);
+    arcana::camera_around(player, engine::decimal(1), {engine::decimal(2), engine::decimal(3), engine::decimal(4)}, engine::decimal(5), engine::decimal(6));
+}
+void __cdecl side_camera_off() {  // 180ae4850
+    void* player = engine::argument_count() == 2 ? client_38063690() : nullptr;
+    if (!player) return;
+    arcana::hold_view(player, false);
+    arcana::set_only_moves(player, false);
+    arcana::camera_back(player, engine::decimal(1), false, arcana::ANGLE_CAMERA);
+}
+
 constexpr engine::Command LIST[] = {
     {"cc_arcana_minigame_start", minigame_start}, {"cc_arcana_minigame_end", minigame_end}, {"cc_arcana_infighter_attack_effect", weak_point_effect},
     {"cc_shooting_mode", shooting_mode}, {"move_point_fix_view_cam_on", camera_on}, {"move_point_fix_view_cam_off", camera_off},
+    {"angle_fix_move_cam_start", side_camera_on}, {"angle_fix_move_cam_end", side_camera_off},
 };
 engine::Commands<sizeof(LIST) / sizeof(LIST[0])> commands;
 }  // namespace

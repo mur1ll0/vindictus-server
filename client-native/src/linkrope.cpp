@@ -1,5 +1,6 @@
 // C_WeaponLinkrope (NA client tWChQKPcCkooXoOx, 181592f20): the rope hook as the client sees it. The server decides the
 // anchor; here are the network class, the events of the animation, the choice of the action and the mark on the anchor.
+#include "../include/arcana.h"
 #include "../include/network169.h"
 #include "../include/rope_conditions.h"
 #include "../include/rope_movement.h"
@@ -20,7 +21,7 @@ struct Weapon {
     int fall_sequence;          // Number of FALL in the model of the player.
 };
 constexpr const char *NAME = "weapon_linkrope", *CLASS = "CWeaponLinkrope", *FALL = "chain_move_begin_b";
-constexpr const char* AMMUNITION = "AMMO_TYPE_LINKROPE";
+constexpr const char *AMMUNITION = "AMMO_TYPE_LINKROPE", *JAVELINS = "AMMO_TYPE_JAVELIN";
 constexpr int IS_PLAYER = 133, EYE_ANGLES = 10;                                       // C_BaseEntity
 constexpr int SERVER_NAME = 13, ANIMATE = 249, OWNER = 401, READY = 412, EVENT = 429, USAGE = 447, SPEED = 449, THROWN = 450;
 constexpr int SET_CONDITION = 13, CLEAR_CONDITION = 15, LOOK_AHEAD = 35;              // Conditions of a player
@@ -47,7 +48,6 @@ CLIENT(38054ef0, void*, __cdecl, (int entity));
 CLIENT(38a29316, void*, __cdecl, (void* object, int, void* from, void* to, int));  // dynamic_cast
 CLIENT_DATA(38c8a4d8, unsigned char);                                           // C_BaseEntity, C_BaseAnimating: type
 CLIENT_DATA(38c8a4b8, unsigned char);
-CLIENT_DATA(38cd2f0c, void*);                                                   // Engine
 CLIENT(3891fb40, void*, __fastcall, (void* self, void*, const char* name, void* run, const char* help, int flags, void* complete));
 CLIENT(3891fbf0, void*, __fastcall, (void* self, void*, const char* name, const char* value, int flags));
 
@@ -70,7 +70,7 @@ CLIENT(380098f0, int, __fastcall, (void* kinds, void*, const char* name));
 Table<457> entity_table;
 Table<12> networkable_table;
 RecvTable table;
-unsigned char props[6][0x3c], loader[12], air_speed[0x68], commands[4][0x24];
+unsigned char props[6][0x3c], loader[12], air_speed[0x68], commands[6][0x24];
 unsigned char mark[0x30];
 
 bool same_text(const char* a, const char* b) {
@@ -188,13 +188,15 @@ REPLACE(3878a040, unsigned char*, __cdecl, (void)) {
     return kinds;
 }
 namespace {
-void change_ammunition(int carried) {
+void change_ammunition(const char* ammunition, int carried) {
     unsigned char* kinds = replace_3878a040();
-    const int kind = client_380098f0(kinds, nullptr, AMMUNITION);
+    const int kind = client_380098f0(kinds, nullptr, ammunition);
     if (kind != -1) field<int>(kinds, kind * 0x34 + 0x2c) = carried;
 }
-void __cdecl ammunition_never_ends() { change_ammunition(-2); }
-void __cdecl ammunition_as_it_was() { change_ammunition(1); }
+void __cdecl ammunition_never_ends() { change_ammunition(AMMUNITION, -2); }
+void __cdecl ammunition_as_it_was() { change_ammunition(AMMUNITION, 1); }
+void __cdecl javelins_never_end() { change_ammunition(JAVELINS, -2); }
+void __cdecl javelins_as_they_were() { change_ammunition(JAVELINS, 10); }
 }  // namespace
 
 // Condition of the secondary weapon the action tables test (NA client 180227be0).
@@ -209,6 +211,10 @@ REPLACE(38894fe0, void, __fastcall, (void* animation, void*)) {
     clear(conditions, nullptr, rope::COND_ACTIVATED);
     clear(conditions, nullptr, rope::COND_DIRECT_ACTIVATED);
     const char* name = client_38887be0(player, nullptr);
+    if (name && !same_text(name, NAME) && arcana::only_moves(player)) {
+        set(conditions, nullptr, rope::COND_NO_SUBWEAPON, 1);
+        return;
+    }
     if (!name || !same_text(name, NAME)) return original_38894fe0(animation, nullptr);
     auto* weapon = static_cast<Weapon*>(client_3800fc50(player, nullptr, client_38887bd0(player, nullptr)));
     int condition = rope::COND_NO_SUBWEAPON;
@@ -261,4 +267,6 @@ SLOT(38adf200, void, __cdecl, (void)) {
     client_3891fb40(commands[1], nullptr, "cc_clear_rope_hitbox_effect", reinterpret_cast<void*>(clear_mark), "", 0, nullptr);
     client_3891fb40(commands[2], nullptr, "ammo_linkrope_change_infinite", reinterpret_cast<void*>(ammunition_never_ends), "", 0, nullptr);
     client_3891fb40(commands[3], nullptr, "ammo_linkrope_change_original", reinterpret_cast<void*>(ammunition_as_it_was), "", 0, nullptr);
+    client_3891fb40(commands[4], nullptr, "ammo_javelin_change_infinite", reinterpret_cast<void*>(javelins_never_end), "", 0, nullptr);
+    client_3891fb40(commands[5], nullptr, "ammo_javelin_change_original", reinterpret_cast<void*>(javelins_as_they_were), "", 0, nullptr);
 }

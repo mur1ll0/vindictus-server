@@ -25,7 +25,6 @@ SERVER(40151b20, void*, __fastcall, (void* list, void*, void* after, const char*
 SERVER(40994755, int, __cdecl, (const char* a, const char* b));
 SERVER(400d3430, int, __fastcall, (void* entity, void*, const char* sequence));
 SERVER(40275c80, void, __fastcall, (void* prop, void*, int sequence));
-SERVER(4001ab40, void, __fastcall, (void* entity, void*, unsigned offset));        // A network field changed
 SERVER_DATA(40cb3740, unsigned char*);  // List of entities
 SERVER_DATA(40e06218, int);             // ACT_HEROES_SPAWN
 SERVER_DATA(40cefab0, int);             // AE_NPC_SUICIDE
@@ -33,7 +32,7 @@ SERVER_DATA(40cefab0, int);             // AE_NPC_SUICIDE
 constexpr const char* CLASS = "CNPC_Aessidhe_Summon";
 constexpr const char* NAME_OF_NPC = "npc_aessidhe_summon";
 constexpr unsigned SPAWN_FLAG = 0x40000, SUMMONED_FLAG = 0x8000000, NO_SHADOW = 0x10, NO_DRAW = 0x20, COLLISION = 0x104, COLLISION_FLAGS = 0x134, SOLID = 0x35, CYCLE = 0x45c,
-                   VARIATION = 0x1764, AMOUNT = 0x30, NETWORK = 0x178, FACING_KEPT = 0x70;
+                   VARIATION = 0x1764, AMOUNT = 0x30, FACING_KEPT = 0x70;
 constexpr unsigned short NOT_SOLID = 4;
 constexpr int WAITING = 0x56, ACTING = 0x8d, FIGHTS = 9, CLASS_ID = 58, KILLED = 75, ACTIVATE = 35, TAKE_DAMAGE_ALIVE = 347;
 constexpr unsigned ATTACKER = 0x2c;
@@ -242,11 +241,7 @@ void aessidhe::appear(Summon* self) {
     void* collision = collision_of(self);
     server_40136190(collision, nullptr, self->solid);
     server_40135f40(collision, nullptr, static_cast<unsigned short>(field<unsigned short>(self, COLLISION_FLAGS) & ~NOT_SOLID));
-    float& cycle = field<float>(self, CYCLE);
-    if (cycle != 0) {
-        if (field<void*>(self, NETWORK)) server_4001ab40(self, nullptr, CYCLE);
-        cycle = 0;
-    }
+    entity::send(self, CYCLE, 0.0f);
     ask(self, PLAY_ACTIVITY, data_40e06218, false);
 }
 

@@ -25,6 +25,7 @@ void __cdecl receive(const Received* data, void* player, void*) {
 
 namespace rope {
 Movement* movement(void* player) { return players.find(player); }
+Movement* add_movement(void* player) { return players.add(player); }
 }  // namespace rope
 
 CLIENT(380bcb00, void, __cdecl, (void* prop, const char* name, int offset, int size, int flags, void* proxy));  // float

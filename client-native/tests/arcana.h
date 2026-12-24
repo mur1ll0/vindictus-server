@@ -35,6 +35,7 @@ static void __fastcall client_command(void*, void*, const char* text) { did += s
 static bool bullet_time;
 static bool __fastcall has(void*, void*, int condition) { return bullet_time && condition == 0xe; }
 static int __fastcall one(void*, void*) { return 1; }
+static void __fastcall show_hints(void*, void*, bool on) { did += on ? "hints;" : "no hints;"; }
 // The usual view asks the settings of the game, which are not there.
 static void* __fastcall usual_view(float* view, void*) { return std::memset(view, 0, 36), view[6] = 60, view[7] = 200, view; }
 static void* cameras;
@@ -277,7 +278,7 @@ static int arcana_battle(unsigned char* dll) {
         stood[0] = stood[1] = stood[2] = 1, method<const float*(__fastcall*)(void*, void*, void*, void*)>(following, 4)(following, nullptr, nullptr, player);
         stood[2] = 21, method<const float*(__fastcall*)(void*, void*, void*, void*)>(following, 4)(following, nullptr, nullptr, player);
         check(near_to(reinterpret_cast<float*>(static_cast<unsigned char*>(following) + 0x180)[2], 720), "from where it was put");
-        reinterpret_cast<void(__cdecl*)(void*, float, bool)>(leave)(player, 1, true);
+        reinterpret_cast<void(__cdecl*)(void*, float, bool, int)>(leave)(player, 1, true, 0xd);
         levels[3] = nullptr;
         method<void(__fastcall*)(void*, void*)>(way(), 2)(way(), nullptr);
         auto* on_screen = used();
@@ -365,6 +366,52 @@ static int arcana_battle(unsigned char* dll) {
     arrives(1), rope_player = other, check(press("+smash", 0x38d4487c), "another player object is free"), rope_player = player, *smash = {};
     check(!press("+smash", 0x38d4487c), "and this one is not"), arrives(0), *smash = {};
     did.clear();
+
+    // The camera that looks at the player from a fixed side (the battles of the episode 9), with fewer keys meanwhile.
+    levels[3] = nullptr, said.clear(), time[3] = 20, stood[0] = 1000, stood[1] = 2000, stood[2] = 300;
+    *reinterpret_cast<unsigned*>(owner + 0x14c) &= ~(3u << 29);
+    static void* hint_methods[128];
+    static void* hints[0x100] = {hint_methods};
+    hint_methods[31] = reinterpret_cast<void*>(show_hints);
+    auto refresh_hints = [&] { did.clear(), reinterpret_cast<void(__fastcall*)(void*, void*)>(dll + 0x6176e0)(hints, nullptr); };
+    run_with({"angle_fix_move_cam_start", "1", "0", "270", "0", "350"}), check(said.empty() && done(""), "six numbers");
+    run_with({"angle_fix_move_cam_start", "1", "15", "90", "0", "400", "80"});
+    void* beside = used();
+    check(done("cc_shooting_mode 1;") && said == std::vector<std::string>{"item_skill_useable 0;"} && on(0x7e), "what the camera at a side tells");
+    check(beside == levels[3] && beside != usual && method<int(__fastcall*)(void*, void*)>(beside, 6)(beside, nullptr) == 0xe && method<bool(__fastcall*)(void*, void*)>(beside, 8)(beside, nullptr) && way()[4], "the camera of kind 14");
+    if (beside && beside != usual) {
+        auto looks_from = [&](float x, float y, float z) {
+            const float* view = nullptr;
+            for (int i = 0; i < 2; ++i) view = method<const float*(__fastcall*)(void*, void*, void*, void*)>(beside, 4)(beside, nullptr, nullptr, player);  // By the angles from before
+            float ahead[3];
+            reinterpret_cast<void(__cdecl*)(const float*, float*)>(dll + 0x973950)(view + 3, ahead);
+            bool right = near_to(view[3], 15) && near_to(view[4], 90) && view[6] == reinterpret_cast<float*>(screen + 0x540)[6];
+            const float from[3] = {x, y, z};
+            for (int i = 0; i < 3; ++i) right &= view[i] + ahead[i] * view[7] - from[i] < 0.1f && from[i] - view[i] - ahead[i] * view[7] < 0.1f;
+            return right;
+        };
+        check(looks_from(1000, 2000 - 400 * 0.9659258f, 380 + 400 * 0.2588190f), "400 behind the way it looks, 80 above");
+        stood[0] = 1050, check(looks_from(1050, 2000 - 400 * 0.9659258f, 380 + 400 * 0.2588190f), "goes along with the player");
+        auto* last = reinterpret_cast<int*>(dll + 0xca852c);
+        float view[9];
+        std::memcpy(view, static_cast<unsigned char*>(beside) + 0x128, 36);
+        last[0] = 300, last[1] = 500, cursor[0] = 400, cursor[1] = 300, reinterpret_cast<void(__fastcall*)(void*, void*)>(dll + 0x555e50)(manager, nullptr);
+        check(!std::memcmp(view, static_cast<unsigned char*>(beside) + 0x128, 36) && last[1] == 400, "the mouse does not turn it");
+    }
+    refresh_hints(), check(done("no hints;"), "no hints of the actions around");
+    for (const auto& [name, button] : refused) {
+        const bool stays = name == "+attack2" || name == "+use";
+        check(press(name, button) == stays, (name + " beside the camera").c_str()), *key(button) = {};
+    }
+    for (const auto& [name, button] : kept) check(press(name, button), (name + " beside the camera").c_str()), *key(button) = {};
+    check(!press("+attack", 0x38d449c0) && !kick->state, "neither attack nor kick with the attack key"), *attack = *kick = {};
+    arrives(1), check(!press("+attack", 0x38d449c0) && kick->state == 3, "it kicks if he can only kick"), *attack = *kick = {};
+    check(!press("+use", 0x38d449d8), "who can only kick has not the use either"), arrives(0), *key(0x38d449d8) = {};
+    did.clear(), said.clear(), run_with({"move_point_fix_view_cam_off", "1"}), check(used() == beside, "the end of the other camera does not take this one"), did.clear(), said.clear();
+    run_with({"angle_fix_move_cam_end", "1"});
+    check(done("cc_shooting_mode 0;") && said == std::vector<std::string>{"item_skill_useable 1;"} && used() != beside, "the camera goes back");
+    check(press("+smash", 0x38d4487c), "and the keys too"), *smash = {};
+    method<void(__fastcall*)(void*, void*)>(way(), 2)(way(), nullptr), check(!on(0x7e), "he walks as usual"), time[3] = 10, did.clear();
 
     engine_methods[7] = command_before, engine_methods[97] = tell_before, rope_player = player_before, *reinterpret_cast<void**>(dll + 0xc8f09c) = globals_before;
     for (const auto& [address, bytes] : before) std::memcpy(image + (address - 0x38000000), bytes.data(), 5);

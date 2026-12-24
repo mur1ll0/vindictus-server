@@ -103,6 +103,20 @@ SERVER(4012f380, void, __fastcall, (Output* self, void*));                   // 
 SERVER(40131a70, void, __fastcall, (Output* self, void*, void* activator, void* caller, float delay));
 SERVER_DATA(40cada14, void*);                        // How an output is saved and read from a key.
 
+// A networked field is about to change: the clients get it in the next update. The function of the DLL takes the edict.
+SERVER(4001ab40, void, __fastcall, (void* edict, void*, unsigned offset));
+inline void changed(void* self, unsigned offset) {
+    constexpr unsigned EDICT = 0x178, IN_PARENT = 0x208, PARENT_CHANGED = 0x20c;
+    if (server::field<bool>(self, IN_PARENT)) server::field<bool>(self, PARENT_CHANGED) = true;
+    else if (void* edict = server::field<void*>(self, EDICT)) server_4001ab40(edict, nullptr, offset);
+}
+template <typename T>
+void send(void* self, unsigned offset, T value) {
+    if (server::field<T>(self, offset) == value) return;
+    changed(self, offset);
+    server::field<T>(self, offset) = value;
+}
+
 inline void add_factory(Factory* factory, const char* name) {
     void* dictionary = server_402ff040();
     server::method<void(__fastcall*)(void*, void*, Factory*, const char*)>(dictionary, 0)(dictionary, nullptr, factory, name);

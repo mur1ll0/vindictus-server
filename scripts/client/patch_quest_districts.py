@@ -27,10 +27,11 @@ from prepare_lab_client import PreparationError, reject_original  # noqa: E402
 
 SECTION = b'.hqds\0\0\0'
 ORIGINAL = (30, 31, 32, 33)
-DISTRICTS = (30, 31, 32, 33, 34, 35, 36, 37)  # 34 Rohorran Prairie (S3 EP5), 35 Berbhe (S3 EP6) and 36 Donegal (S3 EP7):
-# the NA board movie's MC_Area35 and MC_Area36 (N95-4); 37 Jardin (Arcana, S3 EP8) has its area from
-# gfx_patch.with_board_region, as the NA's movie stops at 36
-OLDER = ((30, 31, 32, 33, 34, 36), (30, 31, 32, 33, 34, 35, 36))  # lists of before: such a copy gets the new list in the same section
+DISTRICTS = (30, 31, 32, 33, 34, 35, 36, 37, 38)  # 34 Rohorran Prairie (S3 EP5), 35 Berbhe (S3 EP6) and 36 Donegal (S3 EP7):
+# the NA board movie's MC_Area35 and MC_Area36 (N95-4); 37 Jardin (Arcana, S3 EP8) and 38 Aidan (S3 EP9)
+# have their areas from gfx_patch.with_board_region, as the NA's movie stops at 36
+# lists of before: such a copy gets the new list in the same section
+OLDER = ((30, 31, 32, 33, 34, 36), (30, 31, 32, 33, 34, 35, 36), (30, 31, 32, 33, 34, 35, 36, 37))
 # `mov edx, [esp+0xc]; mov dword [edx], COUNT; mov eax, ARRAY; ret` of the two Season 3 lists.
 SITES = {0x3826E0EA: 0x38B45344, 0x3826E131: 0x38B45388}
 HEAD = bytes.fromhex('8b54240cc702')

@@ -1,5 +1,6 @@
-// The camera that stays at a point of the map (kind 13 of the NA client, 180a5c290 to 180a668b0) and what goes with it: while the
-// player holds the same keys, they go on walking the way they were walking before the camera moved.
+// The camera that stays at a point of the map (kind 13 of the NA client, 180a5c290 to 180a668b0), the one that looks at the player
+// from a fixed side (kind 14, 180a5c260 to 180a66850) and what goes with both: while the player holds the same keys, they go on
+// walking the way they were walking before the camera moved.
 #include "../include/arcana.h"
 
 using client::field;
@@ -32,6 +33,7 @@ CLIENT(3854fd60, void, __fastcall, (void* way, void*));                         
 CLIENT(385501e0, void, __fastcall, (void* way, void*, View* view));                             // And its step
 CLIENT(389793a0, void, __cdecl, (const Point* angles, float* quaternion));                      // AngleQuaternion
 CLIENT(389793e0, void, __cdecl, (const float* quaternion, Point* angles));                      // QuaternionAngles
+CLIENT(38973950, void, __cdecl, (const Point* angles, Point* forward));                           // AngleVectors
 CLIENT(38979200, void, __cdecl, (const float* from, const float* to, float part, float* out));  // QuaternionSlerp
 using WayTable = void*[6];
 CLIENT_DATA(38b885bc, WayTable);                                                                // From its run-time type
@@ -51,6 +53,11 @@ struct PointCamera {
     unsigned char base[CAMERA_SIZE];
     Point player, place, angles;  // NA +0x188
     bool follow;
+};
+struct AngleCamera {
+    unsigned char base[CAMERA_SIZE];
+    Point angles;  // NA +0x188
+    float distance, height;
 };
 constexpr float NOTHING = 1.1920929e-07f;
 
@@ -85,12 +92,32 @@ void __fastcall set_view(void* self, void*, View view) {
 int __fastcall kind(void*, void*) { return arcana::POINT_CAMERA; }
 int __fastcall level(void*, void*) { return 3; }  // ICameraControllable 180a5f690: over the camera of the player
 
-void** camera_table() {
-    static void* table[26];
+View* __fastcall update_angle(AngleCamera* self, void*, void*, void* player) {  // 180a638f0
+    constexpr int PLACE = 9;
+    View& view = field<View>(self, VIEW);
+    if (player) {  // The NA places it at nowhere without one; nobody asks for that.
+        const Point at = *method<const Point*(__fastcall*)(void*, void*)>(player, PLACE)(player, nullptr);
+        Point ahead;
+        client_38973950(&self->angles, &ahead);
+        const Point place = {at.x - ahead.x * self->distance, at.y - ahead.y * self->distance, at.z + self->height - ahead.z * self->distance};
+        client_3855e6a0(&view, nullptr, &place, false);
+    }
+    client_3855e930(&view, nullptr, &self->angles, false);
+    return &view;
+}
+int __fastcall kind_angle(void*, void*) { return arcana::ANGLE_CAMERA; }
+bool __fastcall yes(void*, void*) { return true; }  // 180a66850; the one of the point answers no (180a668b0)
+
+void** camera_table(int which) {
+    static void* tables[2][26];
+    const bool angle = which == arcana::ANGLE_CAMERA;
+    void** table = tables[angle];
     if (table[0]) return table;
     for (int i = 0; i < 26; ++i) table[i] = data_38b86f3c[i];
     table[SET_VIEW] = reinterpret_cast<void*>(set_view);
-    table[UPDATE] = reinterpret_cast<void*>(update), table[KIND] = reinterpret_cast<void*>(kind), table[9] = reinterpret_cast<void*>(level);
+    table[UPDATE] = angle ? reinterpret_cast<void*>(update_angle) : reinterpret_cast<void*>(update);
+    table[KIND] = angle ? reinterpret_cast<void*>(kind_angle) : reinterpret_cast<void*>(kind), table[9] = reinterpret_cast<void*>(level);
+    if (angle) table[8] = reinterpret_cast<void*>(yes);
     table[11] = reinterpret_cast<void*>(client_3854b6c0), table[22] = reinterpret_cast<void*>(client_3854b6f0), table[23] = reinterpret_cast<void*>(client_3854b730);
     return table;
 }
@@ -103,7 +130,7 @@ struct InUse {  // Held while it is looked at
     }
     InUse(const InUse&) = delete;
     InUse& operator=(const InUse&) = delete;
-    bool is_point() const { return camera && method<int(__fastcall*)(void*, void*)>(camera, KIND)(camera, nullptr) == arcana::POINT_CAMERA; }
+    bool is(int which) const { return camera && method<int(__fastcall*)(void*, void*)>(camera, KIND)(camera, nullptr) == which; }
     void view(View* to) const { method<void*(__fastcall*)(void*, void*, View*)>(camera, GET_VIEW)(camera, nullptr, to); }
 };
 
@@ -213,7 +240,8 @@ void arcana::hold_view(void* player, bool on) {
     if (Way* way = manager ? way_of(manager) : nullptr) way->held = on;
 }
 
-void arcana::camera_to(void* player, float time, const Point& place, const Point& angles, bool follow) {
+template <typename Fill>
+static void go_to(void* player, float time, int which, Fill fill) {
     void *state = field<void*>(player, STATE), *manager = field<void*>(player, MANAGER);
     if (!manager || (state && method<bool(__fastcall*)(void*, void*, int)>(state, HAS)(state, nullptr, BULLET_TIME))) return;
     const InUse before(manager);
@@ -222,27 +250,37 @@ void arcana::camera_to(void* player, float time, const Point& place, const Point
     before.view(&view);
     if (Way* way = way_of(manager)) take_straight(way);
     go_from(manager, view, time, nullptr);
-    client_385546c0(manager, nullptr, POINT_CAMERA, 0);
+    client_385546c0(manager, nullptr, which, 0);
     {
         const InUse now(manager);
-        if (now.is_point()) {
-            auto& camera = *static_cast<PointCamera*>(now.camera);
-            camera.place = place, camera.angles = angles, camera.follow = follow;
-        }
+        if (now.is(which)) fill(now.camera);
     }
-    set_condition(player, AS_KEEP_MOVE_ANGLE, true);
+    arcana::set_condition(player, arcana::AS_KEEP_MOVE_ANGLE, true);
     run("cc_shooting_mode 1;");
     engine::ask_server("item_skill_useable 0;");
 }
 
-void arcana::camera_back(void* player, float time, bool turn) {
+void arcana::camera_to(void* player, float time, const Point& place, const Point& angles, bool follow) {
+    go_to(player, time, POINT_CAMERA, [&](void* made) {
+        auto& camera = *static_cast<PointCamera*>(made);
+        camera.place = place, camera.angles = angles, camera.follow = follow;
+    });
+}
+void arcana::camera_around(void* player, float time, const Point& angles, float distance, float height) {
+    go_to(player, time, ANGLE_CAMERA, [&](void* made) {
+        auto& camera = *static_cast<AngleCamera*>(made);
+        camera.angles = angles, camera.distance = distance, camera.height = height;
+    });
+}
+
+void arcana::camera_back(void* player, float time, bool turn, int which) {
     void* manager = field<void*>(player, MANAGER);
     if (!manager) return;
     const InUse now(manager);
-    if (now.is_point()) {
+    if (now.is(which)) {
         View view;
         now.view(&view);
-        client_38557fa0(manager, nullptr, POINT_CAMERA, 0);
+        client_38557fa0(manager, nullptr, which, 0);
         go_from(manager, view, time, is_back);
         unsigned char* screen = turn ? client_385516c0(manager, nullptr) : nullptr;
         if (screen) {
@@ -259,14 +297,21 @@ void arcana::camera_back(void* player, float time, bool turn) {
 // Makes the camera of each kind.
 ORIGINAL(3854df20, void**, __cdecl, (void** holder, int which));
 REPLACE(3854df20, void**, __cdecl, (void** holder, int which)) {
-    if (which != arcana::POINT_CAMERA) return original_3854df20(holder, which);
-    auto* camera = static_cast<PointCamera*>(client_380fa0c0(sizeof(PointCamera)));
+    const bool angle = which == arcana::ANGLE_CAMERA;
+    if (which != arcana::POINT_CAMERA && !angle) return original_3854df20(holder, which);
+    void* camera = client_380fa0c0(angle ? sizeof(AngleCamera) : sizeof(PointCamera));
     if (camera) {
         View usual;
         client_3855ad40(&usual, nullptr);
         client_3854b600(camera, nullptr, "Base Camera", usual);
-        *reinterpret_cast<void***>(camera) = camera_table();
-        camera->player = camera->place = data_38fe00a0, camera->angles = data_38fe00ac, camera->follow = false;
+        *static_cast<void***>(camera) = camera_table(which);
+        if (angle) {
+            auto& made = *static_cast<AngleCamera*>(camera);
+            made.angles = data_38fe00ac, made.distance = made.height = 0;  // The NA leaves the two numbers as the memory was.
+        } else {
+            auto& made = *static_cast<PointCamera*>(camera);
+            made.player = made.place = data_38fe00a0, made.angles = data_38fe00ac, made.follow = false;
+        }
     }
     client_3854db40(holder, nullptr, camera);
     return holder;

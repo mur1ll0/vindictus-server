@@ -204,7 +204,8 @@ static bool __fastcall captures(void*, void*, const char* action) { return !std:
 static std::string taken;
 static bool __fastcall take(void*, void*, void*, const char* by, const char* attachment) { return taken = std::string(by) + " " + attachment, true; }
 static int told_of_change, screen_texts, captures_gone;
-static void __fastcall field_changed(void*, void*, unsigned offset) { told_of_change += offset >= npc::BASE_SIZE && offset < npc::BASE_SIZE + 48; }
+static unsigned char boss_edict[64];
+static void __fastcall field_changed(void* edict, void*, unsigned offset) { told_of_change += edict == boss_edict && offset >= npc::BASE_SIZE && offset < npc::BASE_SIZE + 48; }
 static int __fastcall lines_of_text(void*, void*) { return 4; }
 static void __fastcall over_him(void*, void*, int line, const char* what, float seconds, int red, int green, int blue, int alpha) {
     screen_texts += line == 5 && !std::strcmp(what, "Select Path Fail") && seconds == 3 && red == 255 && !green && !blue && alpha == 255;
@@ -367,7 +368,7 @@ static void serpent_of_the_lake() {
     }
 
     // --- Spawn ---
-    *reinterpret_cast<void**>(boss + 0x178) = boss;
+    *reinterpret_cast<void**>(boss + 0x178) = boss_edict;
     call(boss, 26);
     *reinterpret_cast<void**>(boss + 0x178) = nullptr;
     check(told_of_change == 4 && near_to(self->area_attack[0].y, 936) && near_to(self->area_attack[1].x, 1032) && near_to(self->area_attack[2].y, -1168) && near_to(self->area_attack[3].x, -1040),

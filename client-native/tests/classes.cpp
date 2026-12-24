@@ -115,6 +115,9 @@ static int rope(unsigned char* dll, const Class* found) {
     check(kind == 8 && carried() == 1, "ammunition");
     run(dll, "ammo_linkrope_change_infinite"), check(carried() == -2, "ammunition that never ends");
     run(dll, "ammo_linkrope_change_original"), check(carried() == 1, "ammunition as it was");
+    const auto javelins = [&] { return reinterpret_cast<int(__fastcall*)(void*, void*, int)>(dll + 0x9d30)(kinds, nullptr, reinterpret_cast<int(__fastcall*)(void*, void*, const char*)>(dll + 0x98f0)(kinds, nullptr, "AMMO_TYPE_JAVELIN")); };
+    run(dll, "ammo_javelin_change_infinite"), check(javelins() == -2 && carried() == 1, "javelins that never end");
+    run(dll, "ammo_javelin_change_original"), check(javelins() == 10, "ten javelins again");
 
     answer(0x38821710, reinterpret_cast<void*>(nothing));  // The object of the base asks the engine for its parts.
     void* names = reinterpret_cast<void*(__cdecl*)()>(dll + 0xa30d0)();
@@ -173,6 +176,12 @@ static int rope(unsigned char* dll, const Class* found) {
     flags[DIRECT] = true, check(choose() == 0x49, "an anchor to use at once");
     ammunition = 0, check(choose() == 0x23, "without ammunition");
     ammunition = 1, rope_name = "weapon_javelin", check(choose() == 0x1e, "other weapons");
+    arguments = {"angle_fix_move_cam_start", "0", "0", "270", "0", "350", "100"}, run(dll, "angle_fix_move_cam_start");
+    check(choose() == 0x23, "not with the camera at a fixed side"), rope_name = "weapon_linkrope", ammunition = 0, flags[DIRECT] = false;
+    ammunition = 1, check(choose() == 0x48, "but the rope is"), rope_name = "weapon_javelin";
+    arguments.push_back("0"), run(dll, "angle_fix_move_cam_start"), check(choose() == 0x1e, "unless the command says so");
+    arguments[7] = "1", run(dll, "angle_fix_move_cam_start"), check(choose() == 0x23, "or that the keys stay");
+    arguments = {"angle_fix_move_cam_end", "0"}, run(dll, "angle_fix_move_cam_end"), check(choose() == 0x1e, "until it ends");
 
     arguments = {"cc_show_rope_hitbox_effect", "10", "-1"}, run(dll, "cc_show_rope_hitbox_effect"), check(marked == 0, "mark on the anchor");
     arguments[2] = "3", run(dll, "cc_show_rope_hitbox_effect"), check(marked == 3, "mark on a part");

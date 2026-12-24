@@ -12,7 +12,6 @@ unsigned char props[PROPS + 1][PROP_BYTES];
 }  // namespace
 
 SERVER(40285db0, void*, __fastcall, (void* self, void*));                     // Constructor
-SERVER(4001ab40, void, __fastcall, (void* entity, void*, unsigned offset));   // A network field changed
 SERVER(40143f90, void, __cdecl, (void* prop, const char* name, int offset, int size, int bits, int flags, float low, float high, void* proxy));
 SERVER(40143ed0, void, __fastcall, (void* table, void*, void* props, int count, const char* name));
 SERVER(40143af0, void, __cdecl, (void));                                      // Sends a float
@@ -47,8 +46,5 @@ REPLACE(402859e0, int, __cdecl, (void)) {
 }
 
 void aessidhe::set_hull(void* beam, float size) {  // 180a86da0
-    constexpr unsigned NETWORK = 0x178;
-    if (field<float>(beam, HULL_SIZE) == size) return;
-    if (field<void*>(beam, NETWORK)) server_4001ab40(beam, nullptr, HULL_SIZE);
-    field<float>(beam, HULL_SIZE) = size;
+    entity::send(beam, HULL_SIZE, size);
 }

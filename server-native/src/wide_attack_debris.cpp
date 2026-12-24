@@ -14,10 +14,9 @@ SERVER(400d3430, int, __fastcall, (void* entity, void*, const char* sequence));
 SERVER(40275c80, void, __fastcall, (void* prop, void*, int sequence));
 SERVER(4010cb60, void, __fastcall, (void* entity, void*, int type, int collide));
 SERVER(40118370, void, __fastcall, (void* entity, void*, int group));
-SERVER(4001ab40, void, __fastcall, (void* entity, void*, unsigned offset));    // A network field changed
 
 constexpr int PROP_SLOTS = 323, SIZE = 0x998, SPAWN_FLAGS = 0x1000080, READY = 182, LIKE_SUNKEN = 311, GROUP = 1;
-constexpr unsigned NETWORK = 0x178, FLAG_SENT = 0x98f;
+constexpr unsigned FLAG_SENT = 0x98f;
 Table<PROP_SLOTS> table;
 
 const char* __cdecl class_name() { return "CPropWideAreaAttackDebris"; }
@@ -30,9 +29,7 @@ void __fastcall spawn(void* self, void*) {
     server_40275c80(self, nullptr, server_400d3430(self, nullptr, "spawn"));
     server_4010cb60(self, nullptr, 0, 0);
     server_40118370(self, nullptr, GROUP);
-    bool& sent = field<bool>(self, FLAG_SENT);
-    if (!sent && field<void*>(self, NETWORK)) server_4001ab40(self, nullptr, FLAG_SENT);
-    sent = true;
+    entity::send(self, FLAG_SENT, true);
 }
 
 void* __fastcall create(Factory*, void*, const char* name) {

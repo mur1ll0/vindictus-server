@@ -110,7 +110,7 @@ constexpr const char* CLASS = "CWeaponLinkrope";
 constexpr const char* NAME = "weapon_linkrope";
 constexpr float DEGREE = 0.017453292f;
 constexpr unsigned NOBODY = 0xffffffff;
-constexpr const char* AMMUNITION = "AMMO_TYPE_LINKROPE";
+constexpr const char *AMMUNITION = "AMMO_TYPE_LINKROPE", *JAVELINS = "AMMO_TYPE_JAVELIN";
 
 struct Trace {
     Vector from, to;
@@ -129,7 +129,7 @@ struct Variable {  // ConVar: its value is in the parent, which is itself or the
     operator float() { return field<float>(field<void*>(raw, 0x18), 0x28); }
 };
 Variable air_speed, continue_scale, moving_length, moving_speed_z, height_limit, dash_length;
-struct Command { unsigned char raw[0x40]; } commands[6];
+struct Command { unsigned char raw[0x40]; } commands[8];
 
 Table<502> table;
 ServerClass network_class;
@@ -461,13 +461,15 @@ void* sender() {
     return player && is_player(player) ? player : nullptr;
 }
 
-void change_ammunition(int carried) {
+void change_ammunition(const char* ammunition, int carried) {
     unsigned char* kinds = server_40740320();
-    const int kind = server_400c9720(kinds, nullptr, AMMUNITION);
+    const int kind = server_400c9720(kinds, nullptr, ammunition);
     if (kind != -1) field<int>(kinds, kind * 0x34 + 0x2c) = carried;
 }
-void __cdecl ammunition_never_ends() { change_ammunition(-2); }
-void __cdecl ammunition_as_it_was() { change_ammunition(1); }
+void __cdecl ammunition_never_ends() { change_ammunition(AMMUNITION, -2); }
+void __cdecl ammunition_as_it_was() { change_ammunition(AMMUNITION, 1); }
+void __cdecl javelins_never_end() { change_ammunition(JAVELINS, -2); }
+void __cdecl javelins_as_they_were() { change_ammunition(JAVELINS, 10); }
 
 void __cdecl fell() {
     void* player = sender();
@@ -732,4 +734,6 @@ SLOT(40a3cbfc, void, __cdecl, (void)) {
     server_408bc430(&commands[3], nullptr, "set_linkrope_thresoldangle", reinterpret_cast<void*>(change_angle), "", 0, nullptr);
     server_408bc430(&commands[4], nullptr, "update_battle_subweapon_sync", reinterpret_cast<void*>(own_subweapon_again), "", 0, nullptr);
     server_408bc430(&commands[5], nullptr, "rope_falling_invincible", reinterpret_cast<void*>(safe_while_falling), "", 0, nullptr);
+    server_408bc430(&commands[6], nullptr, "ammo_javelin_change_infinite", reinterpret_cast<void*>(javelins_never_end), "", 0, nullptr);
+    server_408bc430(&commands[7], nullptr, "ammo_javelin_change_original", reinterpret_cast<void*>(javelins_as_they_were), "", 0, nullptr);
 }

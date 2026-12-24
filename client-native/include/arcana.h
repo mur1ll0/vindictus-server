@@ -16,14 +16,18 @@ struct Point { float x, y, z; };
 void set_condition(void* player, int condition, bool on);  // 18026b660, 1802646b0
 bool has_condition(void* player, int condition);           // 1802683e0
 
-void arcana_keys();                                       // arcana_keys.cpp: adds its command
+// arcana_keys.cpp
+void arcana_keys();                         // Adds its command
+void set_only_moves(void* player, bool on);  // Byte 0x8516 of the player in the NA
+bool only_moves(void* player);
 
 // arcana_camera.cpp
-constexpr int POINT_CAMERA = 0xd;
+constexpr int POINT_CAMERA = 0xd, ANGLE_CAMERA = 0xe;
 // Nothing of the NA asks for the two last ones, but its functions have them: the camera goes along with the player, and the usual
 // one is left looking the way this one was.
 void camera_to(void* player, float time, const Point& place, const Point& angles, bool follow = false);  // 180aca740
-void camera_back(void* player, float time, bool turn = false);                                           // 180ac8f30
+void camera_back(void* player, float time, bool turn = false, int which = POINT_CAMERA);                  // 180ac8f30
+void camera_around(void* player, float time, const Point& angles, float distance, float height);         // 180ae48e0
 void hold_view(void* player, bool on);  // 180a56dd0: the mouse and the stick turn no camera
 
 }  // namespace arcana

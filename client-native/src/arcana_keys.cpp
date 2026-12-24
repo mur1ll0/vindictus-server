@@ -1,6 +1,9 @@
 // The keys of who can only move and kick (m_isOnlyKickMovement of the player, sent by the server; NA 181513ab0, 181513ce0 and
 // 181514a20). The attack key kicks; the ones that walk, the kick and the sprint work; the rest is refused as it goes down.
 //
+// The camera that looks at the player from a fixed side leaves the keys that walk, the kick, the sprint, the second attack and the
+// use (180ae48e0, 181513ab0), and takes away the hints of the actions around (180deb010).
+//
 // The NA asks it inside KeyDown, that the command of each key calls. The 1.69 has the same KeyDown (380efba0), but the compiler
 // wrote it out in every command: here they call it again, and it asks.
 #include "../include/arcana.h"
@@ -21,7 +24,13 @@ CLIENT_DATA(38d44e18, unsigned char);     // What +info turns on
 CLIENT_DATA(38b17d18, const char);        // What +info and +function tell the server
 CLIENT_DATA(38b17d34, const char);
 
-namespace rope { Movement* movement(void* player); }  // rope_movement.cpp
+CLIENT_DATA(38d449d8, Key);   // use
+CLIENT_DATA(38d449b4, Key);   // attack2 and aim
+
+namespace rope {  // rope_movement.cpp
+Movement* movement(void* player);
+Movement* add_movement(void* player);
+}  // namespace rope
 
 namespace {
 constexpr int DOWN = 1;
@@ -31,6 +40,10 @@ bool only_kicks() {
     void* player = data_38d44ab4 ? nullptr : client_38063690();
     const rope::Movement* known = player ? rope::movement(player) : nullptr;
     return known && known->only_kick;
+}
+bool only_moves() {
+    void* player = data_38d44ab4 ? nullptr : client_38063690();
+    return player && arcana::only_moves(player);
 }
 bool allowed(const Key* key) {
     const Key* const list[] = {&data_38d44a5c, &data_38d44a50, &data_38d44a44, &data_38d44a38, &data_38d44864, &data_38d44a8c};
@@ -61,11 +74,19 @@ engine::Commands<1> commands;
 }  // namespace
 
 void arcana::arcana_keys() { commands.add(LIST); }
+void arcana::set_only_moves(void* player, bool on) {
+    if (rope::Movement* known = on ? rope::add_movement(player) : rope::movement(player)) known->only_moves = on;
+}
+bool arcana::only_moves(void* player) {
+    const rope::Movement* known = rope::movement(player);
+    return known && known->only_moves;
+}
 
 // KeyDown and KeyUp of the commands that call them.
 ORIGINAL(380efba0, void, __cdecl, (Key* key, bool forced, bool as_it_is));
 REPLACE(380efba0, void, __cdecl, (Key* key, bool forced, bool as_it_is)) {
     if (only_kicks() && !allowed(key = instead_of(key))) return;
+    if (only_moves() && !allowed(key) && key != &data_38d449d8 && key != &data_38d449b4) return;
     original_380efba0(key, forced, as_it_is);
 }
 ORIGINAL(380ec590, void, __cdecl, (Key* key, bool forced, bool as_it_is));
@@ -112,8 +133,8 @@ COMMAND(380f03d0, 38d449fc)  // +lockon 18150f0c0
 COMMAND(380f0620, 38d449f0)  // +lookup 18150f340
 COMMAND(380f0720, 38d449e4)  // +lookdown 18150f200
 COMMAND(380f0c00, 38d44a74)  // +strafe 181512900
-COMMAND(380f0d00, 38d449b4)  // +attack2, +aim 18150d490
-COMMAND(380f0e00, 38d449d8)  // +use 181513520
+REPLACE(380f0d00, void, __cdecl, (void)) { replace_380efba0(&data_38d449b4, false, false); }  // +attack2, +aim 18150d490
+REPLACE(380f0e00, void, __cdecl, (void)) { replace_380efba0(&data_38d449d8, false, false); }  // +use 181513520
 COMMAND(380f0f00, 38d449cc)  // +jump 18150ed10
 COMMAND(380f1000, 38d44990)  // +quickslot1 1815104a0
 COMMAND(380f1100, 38d44984)  // +quickslot2 181510600
@@ -163,4 +184,14 @@ CLIENT_DATA(38d44804, Key);
 REPLACE(380f3100, void, __cdecl, (void)) {  // +function 18150ea50
     replace_380efba0(&data_38d44804, false, false);
     tell(&data_38b17d34);
+}
+
+// The hints of the actions around the player (virtual 94 of CHeroesHudContextAction)
+ORIGINAL(386176e0, void, __fastcall, (void* self, void*));
+REPLACE(386176e0, void, __fastcall, (void* self, void*)) {
+    constexpr unsigned ANIMATION = 0x187c;
+    constexpr int SHOW = 31;
+    void* player = client_38063690();
+    if (!player || !client::field<void*>(player, ANIMATION) || !arcana::only_moves(player)) return original_386176e0(self, nullptr);
+    client::method<void(__fastcall*)(void*, void*, bool)>(self, SHOW)(self, nullptr, false);
 }

@@ -49,6 +49,7 @@ ENTITIES = {
     'npc_deathfreeze': SUBSTITUTE,  # S3 EP7 sub-bosses (CNPC_DeathFreeze)
     'npc_priest': SUBSTITUTE,       # S3 EP7 priests (CNPC_Priest)
     'npc_worm': SUBSTITUTE,         # the Eochaid's infection, spawned by his bubbles (CNPC_Worm)
+    'npc_mimic': SUBSTITUTE,        # S3 EP9 chests that bite (CNPC_Mimic: like CNPC_NormalMonster but for its class id)
 }
 INSTALL = re.compile(rb'\xe8(....)\x8b\x10\x68(....)\x8b\xc8\x8b\x02\x68(....)\xff\xd0', re.S)
 

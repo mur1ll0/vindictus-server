@@ -93,6 +93,32 @@ Classe própria nas duas DLLs (`server-native/src/rupacitus.cpp`, `rupacitus_swi
 
 Fora, sem perda: o desenho de depuração do buraco (o NA nunca o liga) e `rupacitus_escape_water_track` (citado no roteiro, mas o NA não o registra nem o põe em mapa).
 
+## 3f. O que as outras batalhas do EP9 pediam — escrito (HK16, 24/12/2026); falta o cliente real
+
+| Recurso | No NA | No 1.69 |
+|---|---|---|
+| Prisão de bolha (`rupacitus_bubble_prison`, tipo `bubble_prison`, e `prop_bubble`) | `180ad40e0` a `180ad4d60`, `180ad3a40` a `180ad3fa0` | `server-native/src/bubble_prison.cpp`; só o dardo fura a bolha. O cliente não precisa de nada |
+| Dardo com bomba (`cc_set_sub_weapon javelin_bomb 1`) | tipo 5 do `CJavelin`: `18052b700`, `180529dc0`, `18052a670`, `1805294d0` | `javelin_bomb.cpp` |
+| `ammo_javelin_change_infinite` / `_original` | servidor `18020cff0` / `18020d030`, cliente `180209580` / `1802095c0` | `linkrope.cpp` das duas DLLs |
+| Goblin bombardeiro (`AE_GOBLIN_BOMB_CHECK`, `AE_GOBLIN_BOMB_TRIGGER`) | `CNPC_Goblin` `1808ce340`, `1808ce1e0` | `goblin_bomber.cpp`, no próprio `CNPC_Goblin` do 1.69 |
+| Projétil `generic_linked_bomb` (`goblin4_barrel_bomb`) | `CGenericLinkedBombProjectile` `180a49a40`, `180a62790`, `180a511b0` | `generic_linked_bomb.cpp`; o bloco `on_linked_bomb` o 1.69 já lê |
+| `AE_HEROES_RANDOM_CHOOSE_PLAYER_ENEMY` | `CAI_ScriptBehavior` `180511b20` | `random_enemy.cpp` |
+| `npc_mimic` | `CNPC_Mimic` `180941c70` a `1809421c0`: só nomes e criação | nome sobre `CNPC_NormalMonster`, como o Priest (`patch_npc_entities.py`) |
+| `angle_fix_move_cam_start` / `_end` | `180ae48e0` / `180ae4850`, câmera de tipo 14 (`180a638f0`) | `arcana_camera.cpp` (câmera), `arcana.cpp` (comandos), `arcana_keys.cpp` (teclas e dicas de ação que somem) no cliente |
+| `collision_bbox_min` / `collision_bbox_max` (`npc_variations`) | `1805b9410` / `1805b9340`, aplicados em `180570a80` | `collision_box.cpp`; o HK15 não tratava. Hoje só o Rupacitus tem valor: caixa de 340 × 500 × 190 em vez da do casco |
+
+| Diferença em relação ao NA | Por quê |
+|---|---|
+| `collision_bbox_offset` não é lido | no NA (`180110580`) a chave só liga a soma do `bbox_offset`; no 1.69 (`40135870`) o `bbox_offset` diferente de zero já se soma sozinho. As duas variações que usam a chave trazem o mesmo valor nas duas: mesma caixa. Conclusão de leitura, não testada |
+| Bombas dos goblins em lista de tamanho fixo (32 goblins, 32 bombas cada) e caixas em lista de 32 monstros | o `CNPC_Goblin` e o monstro do 1.69 não têm o campo; no NA não há limite |
+| Registro `MonSelectEnemyLog` da escolha de alvo (`1805ad810`) não é gravado | só diagnóstico; o evento de escolha do próprio 1.69 também não o grava |
+| Recontagem de invencível, esquiva e superarmadura pelos efeitos ativos, que cita `bubble_prison` (`1806a68b0`), não existe no 1.69 | só leitura |
+| `CNPC_Mimic` responde outro número de classe (`0x7f`; no 1.69, `0x66`) | mesmo caso do Priest |
+
+Com a câmera de lado, valem as teclas de andar, correr, chute, uso e segundo ataque, como no NA; o ataque comum é recusado, e a arma secundária também, menos o gancho. O último jogador da lista nunca é sorteado pelo `AE_HEROES_RANDOM_CHOOSE_PLAYER_ENEMY`: é assim no NA e ficou igual.
+
+Não pedidos por estas batalhas e não trazidos: o dardo de tipo 6 (`nocam`) e as variações `_totalwar` do goblin.
+
 ## 4. O que cada batalha do EP6 espera
 
 | Batalha | Mapas | Situação |
@@ -129,6 +155,6 @@ Comandos de mapa sem par: nenhum conhecido.
 
 ## 5. Substitutos postos antes desta regra
 
-Nenhum restante, também depois do EP8 e do EP9 (seções 3c a 3e, com as diferenças de implementação): as classes próprias e o `creta_group_wake` entraram no HK11. O Priest continua sobre `CNPC_NormalMonster`, o que equivale à classe dele no NA.
+Nenhum restante, também depois do EP8 e do EP9 (seções 3c a 3f, com as diferenças de implementação): as classes próprias e o `creta_group_wake` entraram no HK11. O Priest e o `npc_mimic` ficam sobre `CNPC_NormalMonster`, o que equivale às classes deles no NA.
 
 Além disso, **todo** setor é reconstrução: o cliente do NA não traz a tabela `Sectors`.

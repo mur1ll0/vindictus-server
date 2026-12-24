@@ -4775,3 +4775,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: entradas N95-9 e N95-9a a N95-9e; nada foi jogado.
 - Commits: d4475b5 (nativo) e o commit desta entrada (conteúdo).
 - Pendente / próxima ação: EP9 (Aidan). O perfil do servidor com o campo `after` só entra com a imagem nova do `game`, no fechamento do grupo.
+
+## 2026-12-24 — HK16 e correção do HK13 a HK15 (nativo do EP9)
+- Feito: prisão de bolha, dardo com bomba, munição de dardo, goblin bombardeiro, `generic_linked_bomb`, alvo sorteado, `npc_mimic`, câmera de ângulo fixo e caixa de colisão própria; região 38 na lista. **Correção:** `4001ab40` recebe o edict, e quatro arquivos do commit d4475b5 passavam a entidade (gravava 1 bit na tabela virtual); atingia também Romel, Sreng e Spinos, pelos destroços. Os testes trocavam a função por uma vazia e não viam.
+- Verificação: DLLs aplicadas na cópia (`client.dll` 10e32721f3facfd8, `server.dll` 0aa9f66f7d037160): servidor 1185 verificações, cliente 345 classes de rede, 20/20. Receita: `3d2a8d3fba81a812` e `0aa9f66f7d037160`; testes da receita OK (`.cache/verification/n95-ep9/dll-tests.log`).
+- Cliente: entradas do EP9 no `N95-nivel-95.md`; nada foi jogado. As DLLs `80ea2458…` não devem ser testadas.
+- Commits: ver o commit desta entrada.
+- Pendente / próxima ação: conteúdo do EP9.

@@ -45,7 +45,6 @@ SERVER(405334c0, void, __fastcall, (void* player, void*, int what, void* by, voi
 SERVER_DATA(40e07508, unsigned char);                                             // Type: CTakeDamageInfo
 
 // Network class
-SERVER(4001ab40, void, __fastcall, (void* entity, void*, unsigned offset));       // A network field changed
 SERVER(40027e20, void*, __fastcall, (ServerClass* self, void*, const char* name, SendTable* table));
 SERVER(40143ed0, void, __fastcall, (SendTable* self, void*, void* props, int count, const char* name));
 SERVER(40144440, void, __cdecl, (void* prop, const char* name, int offset, void* table, void* proxy));
@@ -396,12 +395,6 @@ const char* __cdecl class_name() { return CLASS; }
 int __cdecl class_id() { return 0x7e; }
 ServerClass* __cdecl server_class() { return &network_class; }
 DataMap* __cdecl data_description() { return &data_map; }
-
-void changed(Boss* self, unsigned offset) {
-    constexpr unsigned SEND_ALL = 0x208, ALL_CHANGED = 0x20c, NETWORK = 0x178;
-    if (field<bool>(self, SEND_ALL)) field<bool>(self, ALL_CHANGED) = true;
-    else if (field<void*>(self, NETWORK)) server_4001ab40(self, nullptr, offset);
-}
 
 void find_points(Boss* self) {  // 180c2cd50
     const auto only = [](const char* name) {

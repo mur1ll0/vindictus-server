@@ -96,7 +96,7 @@ class RulesTest(unittest.TestCase):
             self.assertTrue(raised['client.dll'][-1]['result_sha256'].startswith(recipe.DLL_RESULTS[4]['client.dll']))
             # A tree of before npc_worm: the command goes under the entities, which are put again over it.
             import patch_npc_entities as npc
-            shorter = {name: npc.SUBSTITUTE for name in npc.ENTITIES if name != 'npc_worm'}
+            shorter = {name: npc.SUBSTITUTE for name in npc.ENTITIES if name not in ('npc_worm', 'npc_mimic')}
             (tree / 'bin/server.dll').write_bytes(npc.plan(sources['server.dll'].read_bytes(), shorter)[0])
             shutil.copyfile(sources['server.dll'], tree / 'bin' / sources['server.dll'].name)  # that step's own backup
             self.assertTrue(recipe.dll_sha(tree, 'server.dll').startswith(recipe.STAGE_INPUTS[1]['server.dll']))

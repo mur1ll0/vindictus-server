@@ -19,6 +19,7 @@ struct Movement {
     int last_sequence = -1;
     float leftover = 0;
     bool transformation_held = false;
+    bool only_moves = false;        // Not of the rope: the camera at a fixed side leaves him few keys (NA +0x8516, arcana_keys.cpp)
 };
 
 template <typename A, typename B> inline constexpr bool same = false;
