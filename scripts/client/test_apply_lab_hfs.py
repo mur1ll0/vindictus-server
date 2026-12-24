@@ -285,6 +285,12 @@ class ApplyLabHfsTest(unittest.TestCase):
         text = english_text(korean, [], {'OLD': 'na'}, {}, {'old': 'panel'}).decode('utf-16')
         self.assertEqual((text.lower().count('"old"'), '"panel"' in text), (1, True))
 
+    def test_no_layer_brings_a_marker_only_the_na_client_knows(self):
+        from apply_lab_content_additions import english_text
+        text = english_text(TEXT, [], {'A': '{0:rarityitem:}'}, {'B': 'Say, {:name_relationship}'}, {'C': '{:Name:}, {X:NPC}'}).decode('utf-16')
+        for line in ('{0:item:}', 'Say, {:name}', '{:name:}, {X:npc}'):
+            self.assertIn(f'"{line}"', text)
+
     def test_collab_texts_replace_only_untranslated_lines_and_undo(self):
         texts = {'OLD': 'english old', 'HEROES_NPC_FAIRYTAIL_NATSU': 'Natsu', 'KOREAN': 'Translated'}
         korean = TEXT.decode('utf-16').replace('"OLD"', '"KOREAN"\t"\ub098\uce20"\r\n\t\t"OLD"').encode('utf-16')
@@ -344,13 +350,16 @@ class ApplyLabHfsTest(unittest.TestCase):
         self.assertEqual(set(lab.layer_fixes(None, [], stage=True)), set(lab.STAGE_FIXES))
         # the Miri's dragon and the cocoon's gauge are declared in the same file: one fix after the other
         self.assertEqual(set(lab.STAGE_FIXES) & set(lab.layer_fixes(('delia', 'miri'), ['file'])), {lab.UI_ELEMENTS})
-        xml = (b'<ElementList>\n<Element name="BossHPGauge" />\n<Element name="ShipHPGauge" />\n</ElementList>\n<PreloadList>\n</PreloadList>\n'
+        xml = (b'<ElementList>\n<Element name="BossHPGauge" />\n<Element name="ShipHPGauge" />\n'
+               b'<Element name="EqualQuestList" />\n</ElementList>\n<PreloadList>\n</PreloadList>\n'
                b'<MoveableDialogs>\n</MoveableDialogs>\n')
         out = lab.layer_fixes(('miri',), ['file'], stage=True)[lab.UI_ELEMENTS](xml, None).decode()
         for name, times in (('MiriSkillDialog', 3), ('CocoonGauge', 2)):
             self.assertEqual(out.count(f'"{name}"') + out.count(f'>{name}<'), times)
         self.assertIn('BossCocoonGauge.gfx', out)
         self.assertIn('BossBubbleGauge.gfx', out)
+        self.assertIn('EqualQuestDialog_List.gfx', out)
+        self.assertIn('SailingMenuDialog.gfx', out)
         root = self.assets / 'classes/miri'
         (root / 'merge/scripts').mkdir(parents=True)
         na = COSTUME.replace(b'"hair"', b'"miri"\r\n{\r\n\t"default"\t"11"\r\n}\r\n"hair"').replace(

@@ -8,7 +8,7 @@ Levantamento só de leitura, 24/12/2026, em duas rodadas (a segunda localizou os
 
 | # | Ponto | Tipo |
 |---|---|---|
-| 1 | O fator do servidor são **três números**, não um: `a` (dano que o jogador dá), `b` (base do dano que o jogador recebe) e `c` (vida de referência). A posição 0x568, citada na 3.1 como dano do jogador, é `b`: dano **recebido**. | fato |
+| 1 | O fator do servidor são **três números**, não um: `a` (coeficiente inteiro do dano que o jogador dá), `b` (base do dano que o jogador recebe) e `c` (vida de referência). A posição 0x568, citada na 3.1 como dano do jogador, é `b`: dano **recebido**. | fato |
 | 2 | O modo é ligado pela `engine.dll` de quem hospeda a batalha, por um bit da mensagem de início da fase (`GameStartGrantedMessage`). O tratador do 1.69 não tem esse bit nem os três números. | fato |
 | 3 | A `engine.dll` do 1.69 já trata `ClientCmdMessage` (executa um comando no cliente). Serve para o modo e os três números, **desde que mandada antes** do início da fase (3.2). Para os painéis, mensagens próprias são melhores (5.1). | fato + proposta |
 | 4 | Durabilidade, Evil Core, arma secundária e consumíveis de atalho não estão no modo da `server.dll`: os dois primeiros são colunas do banco, os outros o nosso servidor já sabe limitar. A `server.dll` só barra dois efeitos de estimulante. | fato + conclusão |
@@ -33,18 +33,19 @@ Conclusão: o modo vale para a partida inteira e está ligado antes de o mapa ca
 
 | NA → 1.69 | O que muda | Gancho no 1.69 |
 |---|---|---|
-| `1801e1c20` → `408a7740` | **Jogador → monstro:** a curva de ataque acima do limiar (`1801e18f0`) não se aplica; a diferença ataque − defesa para em 10.000, ou o coeficiente para em 43,6; soma `(int)a`; se o ataque for menor que 1, o coeficiente é `a`. **Monstro → jogador:** `b + (atributo 2 − defesa) × 0,00506`. Equilíbrio (atributo 0x13) limitado ao máximo; o que falta volta como metade: `falta × coeficiente × 0,005` | entrada (`sub esp,0x58; push esi; push edi`), cdecl, resultado em `st0`. Os dois tetos **já existem** no ramo jogador → monstro. Teto do equilíbrio: `40f79554`/`40f79558`, sorteio `408a1040` em `408a80c7`. Ramo monstro → jogador: `408a1210`, chamada em `408a7c3c` |
+| `1801e1c20` → `408a7740` | **Jogador → monstro:** a curva de ataque acima do limiar (`1801e18f0`) não se aplica; a diferença ataque − defesa para em 10.000, ou o coeficiente para em 43,6; soma `(int)a`; se o ataque for menor que 1, o coeficiente é só `(int)a`. **Este é o caso comum**, porque o ataque do modo é só o que os efeitos somam (linha de `180287840`). **Monstro → jogador:** `b + (atributo 2 − defesa) × 0,00506`, em que atributo 2 é a defesa enviada pelo servidor: a diferença é a armadura perdida na luta. Equilíbrio (atributo 0x13) limitado ao máximo; o que falta volta como metade: `falta × coeficiente × 0,005` | entrada (`sub esp,0x58; push esi; push edi`), cdecl, resultado em `st0`. Os dois tetos **já existem** no ramo jogador → monstro. Teto do equilíbrio: `40f79554`/`40f79558`, sorteio `408a1040` em `408a80c7`. Ramo monstro → jogador: `408a1210`, chamada em `408a7c3c` |
 | `1801e2bd0` → `408a8940` | não sorteia a variação pelo equilíbrio: a média já entrou no coeficiente | caminho normal em `408a9005`: chama `408a8240` (`408a901a`), soma atributo 0xf ÷ 40, chama `408a83b0` em `408a91e7`. Os sorteios de `408a8c03` e `408a8faf` são dos ramos entre jogadores |
 | `1801e5da0` → `408a83b0` | crítico recalculado entre jogador e monstro; dano recebido × `vida máxima ÷ c` (`c` = 0 desliga); dano adicional (atributo 0x1d) ignorado | cdecl. Crítico: `408122d0` chamada em `408a83ec`, guardado em `[esp+0x18]`. Vida: depois de `408a8854` (ramo da vítima jogador, `edi` = jogador, dano em `[esp+0x14]`). O atributo 0x1d não existe no 1.69 |
 | `1801e6400` → dentro de `408a8120` e `408a8240` | **Correção:** não é resistência a crítico. É a **defesa do alvo** menos o atributo 0x1c do jogador, depois a penetração; no modo, o 0x1c não desconta | **nada a fazer:** o bloco de atributos do 1.69 tem 0x19 entradas (até 24), então não há 0x1c a ignorar. Defesa = virtual +0x650, penetração `408a0fb0` |
-| `180287840` → `4081f260` | o ataque do jogador usa só o atributo **base**, sem efeitos temporários | virtual 403 do jogador (+0x64c). No modo, trocar `40532920(n)` por `407594d0(n)` com `ecx` = jogador + 0x21e8. Físico em `4081f348`, mágico em `4081f319`, soma dos dois em `4081f328` (`ecx` = `edi` = jogador). `40532920` = base + efeitos (`40759560`) + transformação (`40597010`) |
+| `180287840` → `4081f260` | **Correção:** o ataque do jogador usa só a parte **dada por efeitos temporários** (lista `m_addedStatList`); o equipamento não entra e, sem efeito ativo, o ataque é 0 | virtual 403 do jogador (+0x64c). No modo, trocar `40532920(n)` por `407594d0(n)` com `ecx` = jogador + 0x21e8. Físico em `4081f348`, mágico em `4081f319`, soma dos dois em `4081f328` (`ecx` = `edi` = jogador). `40532920` = valor do servidor (`40759560`, lista `m_lastStatList`) + efeitos (`407594d0`, lista `m_addedStatList`) + transformação (`40597010`). As duas primeiras estavam trocadas nesta tabela; quem soma os efeitos é `40550710`, que lê `407594d0` e grava por `40759490` |
 | `180248930` → `408522e0` | vida do monstro × (1 + (velocidade de ataque − base) × 0,002), entre 1,0 e 1,2 | desvio na saída da função |
 | `180645030` → três lugares | cura de poção: vida máxima × valor × 0,00014 (vida de referência ≈ 7.143) | `40520e20` (thiscall, valor float; própria pessoa), `40520c80` (thiscall, valor int), e em linha em `405229a0` (grupo): trocar o valor em `st0` antes da conversão de `40522bc5`. Vida máxima = virtual +0x9a0 |
 
-**Crítico no modo** (fato, `1801e5da0`): com `m` = multiplicador de `408122d0` e `p` = chance de crítico guardada no alvo, `r = min(p, (1,25m − 1) ÷ 2m)` e o multiplicador final é `m + (0,25 − r) × m`. O NA guarda `p` em campos do alvo (+0x39e8 a +0x39f8), gravados pelo teste de crítico `1801ec3d0`. O 1.69 tem o teste (`408125c0`; a chance é o retorno de `40812400`, chamada em `408126af`), mas **não tem os campos**: precisa de uma tabela nossa por alvo, preenchida ali. No modo o NA calcula a chance sem a parte dada por efeitos, com mínimo de 0,01.
+**Crítico no modo** (fato, `1801e5da0`): com `m` = multiplicador de `408122d0` e `p` = chance de crítico do último teste do atacante, `r = min(p, (1,25m − 1) ÷ 2m)` e o multiplicador final é `m + (0,25 − r) × m`. O NA guarda `p` em campos do **atacante** (+0x39e8 a +0x39f8; a primeira leitura dizia alvo), gravados pelo teste de crítico `1801ec3d0`. O 1.69 tem o teste (`408125c0`; a chance é o retorno de `40812400`, chamada em `408126af`), mas **não tem os campos**: precisa de uma tabela nossa por atacante, preenchida ali. No modo o NA calcula a chance sem a parte dada por efeitos, com mínimo de 0,01.
 
 Conclusões:
 
+- `a` faz o papel do coeficiente que a fórmula normal calcula com o ataque do jogador e a defesa do chefe. No 1.69 essa conta começa em 3,6 e para em 43,6: `a` = 0 deixaria o chefe imune.
 - `b` faz o papel do coeficiente que a fórmula normal calcula com o ataque do chefe e uma defesa de referência. `c` faz o jogador perder a mesma **fração** da vida, tenha a vida que tiver.
 - O nome "equilíbrio" para 0x13 vem do enum `Stats` do servidor 1.69 (posição 19) e do sorteio que ele alimenta. Os atributos 0x1c e 0x1d ficam fora do enum do 1.69 (vai até 24); pelo texto do jogo, são os que "não valem" no Ein Lacher.
 
@@ -58,11 +59,11 @@ Conclusões:
 | `18053a0f0` → `406820b0`; `18069bfc0` → `405334f0` | zera o contador de golpes e avisa o cliente | sim | mesma condição de treino |
 | `18053c370` → `40684e10` | tipo 3 = "jogador levou um golpe" (dano ≥ 1); 1 = golpe dado, 2 = fim da luta, 5 = jogador caiu | – | nenhum. No NA, Fiona (`1806fb5c0`) e Kalok (`180712700`) testam o atacante antes; no 1.69 todos passam por `40554470`, que sempre registra |
 | `180a7b290` → `404e0260` | tocha de reviver nasce, mas não agenda o pensamento `180a7abf0`: não revive | sim | desvio |
-| `18063c2a0` (e as cópias em linha `180556fe0`, `18055e200`) → `4051bf80` | reviver por item não dá o bônus de 500, salvo item cujo nome começa com `cash_revive_equal_quest` | sim | o 1.69 só tem esta (cdecl; chamada de `4034e885`, `4034eb59`, `4035e743`). Pular a virtual +0x97c com 500,0, logo antes da chamada a `4051b290`. O item não existe no banco do 1.69 |
+| `18063c2a0` (e as cópias em linha `180556fe0`, `18055e200`) → `4051bf80` | reviver por item não dá o bônus de 500, salvo item cujo nome começa com `cash_revive_equal_quest` | sim | o 1.69 só tem esta (cdecl, **3 argumentos**; chamada de `4034e885`, `4034eb59`, `4035e743`). A virtual +0x97c com 500,0 é `40532710`: pulada só durante `4051bf80`. O item não existe no banco do 1.69 |
 | `18069e450` → `40560180`; `18069d210` → `40558340` | ao morrer e renascer, os contadores do registro de combate não são guardados nem devolvidos | não | guardar `40684970`, devolver `40684350` (bloco de 0x74 bytes em jogador + 0x360c) |
 | `1806bb860` → `405573d0`; `1806bbc60` → `405540e0` | não guarda vida, vigor, armas, efeitos, transformação e contadores para o próximo setor (a segunda guarda com a vida cheia) | sim, se a fase tiver mais de um setor | sair na entrada |
 | `18020bf00` → `407409d0` | responde "não", como no treino: Paladino e Cavaleiro das Trevas não se transformam (chamadores `4059a6e0`, `40599e20`, `40529c10`, `40866d60`) | sim | desvio |
-| `180a210d0` → `405129e0`; `180a21520` → `406d6bc0` | sem fogueira (`campfire_kit`) e sem mascote (`npc_pet`) | sim | sair na entrada das duas. A mascote só é criada por `406d66f0`, chamada em `406d6bfe` |
+| `180a210d0` → `406d6ae0` | sem mascote (`npc_pet`). **Correção:** a fogueira comum **não** é barrada no NA: `180633840` só consulta `180a210d0` para o kit do tipo 2, que não existe no 1.69 | sim | responder "não" em `406d6ae0`; nada em `405129e0` |
 | `180b34aa0` → `4068f170` | não aplica o modo de combate que segura os portais (`set_combat_mode`, `trigger_sector_move`) | pouco | desvio |
 | `1804fa890` → `40711990`; `1804fad20` | habilidade com `restriction { target equal_quest }` não se aplica | não | nenhum: só 4 habilidades a usam, todas do esquadrão suicida; nenhuma habilidade do laboratório tem `restriction` |
 | `180557d80`, `180557f00`, `18055f630` | aviso do servidor vira `cc_eqaulquest_rank_notify %d` | sim | entrega (c). Não existe no 1.69: o aviso e a mensagem nasceram com o sistema; o Rust avisa o painel por 5.1 |
@@ -77,7 +78,9 @@ Conclusões:
 | `180831920` → `40400380` (urso polar), `1808cf890` → `404573c0` e `1808cf8d0` → `40457470` (golem) | começam a luta direto, como no modo de jogo 4 | não (Temporadas 1 e 2) |
 | `18085ac50` → `40415520` (Cromcruach), `180964b80` → `4048ef40` (Shakal), `180a15cf0` → `404d8860` (Yulkes) | desligam uma mecânica do chefe | não (Temporadas 1 e 2) |
 
-Conclusão: para as 28 fases só a base (`403d7a90`) importa. Os demais ficam registrados para quando entrarem as fases antigas.
+O `CNPC_Ogre` do NA (Shakal) também lê o modo em mais um ponto, fora das 28 fases. `404cbf80` só repassa a `403d7a90`.
+
+Conclusão: para as 28 fases só a base (`403d7a90`) importa; o desvio ficou no último passo dela, `4003e920`. Os demais ficam registrados para quando entrarem as fases antigas.
 
 ## 3. `engine.dll`: o fator
 
@@ -126,9 +129,11 @@ Cuidados:
 
 | Número | Ponto de partida proposto |
 |---|---|
-| `a` | por fase, classe e arma: o que falta para vencer a vida do chefe em 180 s (critério da 3.1). Começar em 0 e medir |
+| `a` | por fase, classe e arma: o coeficiente **inteiro** do dano, que vence a vida do chefe em 180 s (critério da 3.1). Só a parte inteira conta. Ponto de partida: o coeficiente da fórmula normal do 1.69 com o ataque de referência do nível 90/95 e a defesa do chefe (entre 3,6 e 43,6). Nunca 0 |
 | `b` | por fase: resultado da fórmula normal do 1.69 com o ataque do chefe e uma defesa de referência de nível 90/95 |
 | `c` | por fase: vida máxima de referência de um personagem 90/95 bem equipado |
+
+**Valores aceitos pela `server.dll`:** `a` ≥ 1, `b` > 0 e `c` ≥ 0 (0 desliga a escala de vida), separados por espaço, sem notação exponencial. Se um faltar ou não servir, o dano fica o normal do 1.69, as regras do modo continuam e sai uma linha no registro.
 
 Tabela no Rust com chave (fase, classe, arma), editável no painel. As estrelas de `EqualQuestDifficulty` (1 a 5 por fase, classe e arma) existem e podem servir de conferência, não de fonte.
 
@@ -213,7 +218,7 @@ Conclusão: portar o menu não mexe no quadro do porto.
 
 A `client.dll` do NA ainda trata cliques de Fruta, PvP e Competição, mas esta versão do filme não tem botão para eles. Nível em `UIOpenCondition`: Ein Lacher 90; `MirageTower` e `FarmingDungeon` 100.
 
-**O que falta portar:** os dois arquivos; na `client-native`, o comando `cc_sailingmenu_ui` e os três tratadores; e o **botão que abre**. O 1.69 tem `BottomPanel_V2.gfx` e `StartMenuPanel_V2.gfx`, mas sem a chamada `ToggleSailingMenu`: é preciso acrescentar o botão a um deles, como está no filme do NA.
+**Portado em 24/12:** os dois arquivos, o comando, os tratadores e o botão que abre, no menu inicial e na barra (seção 5.2).
 
 ## 5. Mensagens de rede
 
@@ -221,8 +226,8 @@ Os nomes não estão nos arquivos: só o GUID, os campos lidos e quem trata.
 
 | Direção | GUID | Trata / envia | Campos | Entrega |
 |---|---|---|---|---|
-| S→C medalhas | `6bbc5cd3-776e-3776-a19d-86d774dc0dfb` | `180fa35e0` | lista de {int EqualQuestID, int medalha (3 = ouro), byte "vencida sem poção" (`isNoPotionClear`)} | a |
-| S→C lista do dia | `078e7ee3-914f-3f88-8cd6-8a8186e72cdf` | `180fa4880` | dicionário int fase → objeto de **dois bytes sim/não** (leitor `180fa5880`). O segundo = "é do dia"; o primeiro não tem leitor achado no painel | a |
+| S→C medalhas | `6bbc5cd3-776e-3776-a19d-86d774dc0dfb` | `180fa35e0` | lista de {int EqualQuestID, int medalha (3 = ouro), byte "vencida sem poção" (`isNoPotionClear`)}; cada elemento é um objeto anulável, com um byte de presença na frente | a |
+| S→C lista do dia | `078e7ee3-914f-3f88-8cd6-8a8186e72cdf` | `180fa4880` | dicionário int fase → objeto anulável (byte de presença) de **dois bytes sim/não** (leitor `180fa5880`). O segundo = "é do dia"; o primeiro não tem leitor achado no painel | a |
 | S→C títulos | `e3844a8c-d77b-34c6-bd7a-9cc3153e66e4` | `180fa4500` | lista de {int id, int, int} | b |
 | S→C fases com posição perdida | `99ab3c76-b8b3-3127-a28c-111bc68d1091` | `180fa41e0` | int classe, string arma, conjunto de fases | c |
 | S→C classificação da fase | `40c7404d-ecef-3a92-8438-7949d3967d3a` | `180fa3b50` | int fase, int classe, string arma, lista de linhas, linha própria | c |
@@ -259,6 +264,32 @@ Fato: o protocolo do 1.69 aceita mensagem **sem número de categoria**: categori
 Mensagem que o 1.69 já tem e mais se aproxima, se for preciso: `QueryRankInfoMessage` (categoria 387, `9a9b066c-03e8-3ebf-a2ab-e171a2b6665d`, campos texto `rank_id` e inteiro `period_type`; montada em `383a1470`, enviada por `383a2fa0`; no Rust, `Message::QueryRank` em `src/protocol/rank.rs`). Não serve bem: não leva classe, arma e página, e teria de dividir o tratador com a classificação comum.
 
 `ClientCmdMessage` (categoria 406) tem número em `src/protocol/server_profile.rs`, mas o Rust ainda não a codifica. Fica só para as duas convars de 3.2.
+
+### 5.2 Formato combinado das três mensagens da (a)
+
+Escreve: `src/protocol/equal_quest.rs`. Lê: `client-native/src/equal_quest.cpp`. Os testes dos dois lados usam os mesmos formatos de bytes.
+
+| Parte | Bytes |
+|---|---|
+| Envelope | cabeçalho de 8 bytes, categoria 0, tamanho |
+| GUID | 16 bytes na ordem do texto: `6b bc 5c d3 77 6e 37 76 a1 9d…` e `07 8e 7e e3 91 4f 3f 88 8c d6…`. Na memória do cliente os três primeiros campos ficam invertidos |
+| Objeto | `01` = presente |
+| Contagem | linhas + 1; lista vazia = `01`. Acima de 127 usa mais de um byte, no formato do UTF-8 |
+| Linha de medalha | `01`, int fase, int medalha (1 bronze, 2 prata, 3 ouro), byte sem poção |
+| Linha do dia | int fase, `01`, byte sem uso conhecido (vai 0), byte "é do dia" |
+
+Inteiros de 4 bytes, o mais significativo primeiro. Exemplo de medalhas {28, ouro, sem poção}: GUID `01 02 01 0000001c 00000003 01`. Exemplo do dia {28, sim}: GUID `01 02 0000001c 01 00 01`.
+
+- As duas listas vão sempre inteiras: cada uma substitui a anterior, vazia inclusive. No NA as medalhas só acumulam; aqui isso deixaria na tela as do personagem anterior.
+- A ordem entre as duas não importa: qualquer uma redesenha o painel aberto.
+- Mensagem cortada, malformada ou com mais de 255 linhas é ignorada e nada muda.
+- Os três GUIDs são registrados no construtor `383aaae0`, junto dos outros do personagem.
+- **Aviso de prêmio**, `9dc0a58f-17d8-3585-bd53-4bbe0e2db29f` (tratador `180fa39d0`, mostrado por `180fae710`), sob a mesma chave das outras duas. Corpo: byte 1 (objeto presente), i32 com o tipo e um dicionário item → quantidade: contagem (n + 1) e, em cada par, texto (tamanho + 1 e UTF-8) e i32. Exemplo, tipo 0 e `{"a_b": 260}`: `01 | 00 00 00 00 | 02 | 04 61 5f 62 | 00 00 01 04`. O nosso leitor aceita até 16 itens e nomes de até 127 bytes; o que não couber ou não estiver inteiro não mostra nada.
+  - Tipo 0 (batalha concluída): o mesmo aviso de um item entregue por NPC, com linha no chat, som e figura do item (`383c7260` do 1.69). O texto `_ItemReward_0` existe no NA, mas este caminho não o usa.
+  - Outro tipo (1 a 3 e 999): uma linha no chat com `GameUI_Heroes_EqualQuest_ItemReward_<tipo>`, o item e a quantidade.
+  - Quem a envia não envia também a linha por mensagem de sistema, ou o aviso sai duas vezes. Diferença: no NA o nome do item na linha é também um atalho para a sua dica; no 1.69 nenhuma linha do chat montada assim o usa.
+- **Botão de partida** (`cc_sailingmenu_ui`): é um botão novo do NA, no menu inicial e na barra; os existentes não mudaram. Os filmes do 1.69 o recebem por `gfx_patch.with_sailing_menu_button` e `with_sailing_bar_button`, só quando o conteúdo `ein-lacher` traz `scaleform/sailingmenu_button.dds`; sem ele, os dois filmes ficam os do 1.69. O botão da sede da guilda passa para a última posição do menu, porque o fundo do 1.69 tem 8 linhas e o do NA 9. A marca de prêmio de bônus sobre o botão não aparece: depende de outro sistema do NA.
+- **Variável `1822eb110`** do NA: é `town_interaction_camera_move` (padrão 0), que impede o menu durante a câmera da interação na cidade. Esse sistema não existe no 1.69 (nenhuma das três DLLs tem o nome), então a condição seria sempre falsa e não foi portada. Se a interação na cidade for portada, a condição entra em `sailing_menu_ui`.
 
 ## 6. Dados
 
@@ -298,20 +329,20 @@ O NA apresenta o sistema por uma história, `ADD_EqualQuest` (Marrec, depois Tie
 
 | Ordem | Passo | Onde | Depende de |
 |---|---|---|---|
-| 1 | Codificar `ClientCmdMessage` e as duas mensagens da (a) de categoria 0 no Rust, com teste de formato | `src/protocol` | – |
-| 2 | Convars `equal_quest_mod` e `equal_quest_factor` + leitor na `server.dll` | nativo servidor | – |
-| 3 | Mandar modo e fator em resposta a `RegisterServer`; `0` nas fases comuns. **Parada para teste no cliente** (roteiro em 3.2) | Rust | 1, 2 |
+| 1 (escrito, seção 10) | Codificar `ClientCmdMessage` e as duas mensagens da (a) de categoria 0 no Rust, com teste de formato | `src/protocol` | – |
+| 2 (escrito, seção 11) | Convars `equal_quest_mod` e `equal_quest_factor` + leitor na `server.dll` | nativo servidor | – |
+| 3 (escrito, falta o teste no cliente) | Mandar modo e fator em resposta a `RegisterServer`; `0` nas fases comuns. **Parada para teste no cliente** (roteiro em 3.2) | Rust | 1, 2 |
 | 4 | ~~Localizar no 1.69 os pontos "sem par"~~ feito: endereços em 2.2 e 2.3 | leitura | – |
-| 5 | Fórmula de dano: `408a7740`, `408a8940`, `408a83b0`, com a tabela de chance por alvo (`408126af`); ataque base (`4081f260`); depois vida do monstro (`408522e0`) e cura (três lugares) | nativo servidor | 2 |
-| 6 | Contadores de golpe e queda no placar de treino: `40681dc0`, `40681f90`, `406820b0` | nativo servidor | 2 |
-| 7 | Regras: estimulantes, tocha, reviver, transformação, fogueira, mascote, portais, estado entre setores, eventos 0x4b/0x4c | nativo servidor | 2 |
+| 5 (escrito, seção 11) | Fórmula de dano: `408a7740`, `408a8940`, `408a83b0`, com a tabela de chance por atacante (`40812400`); ataque base (`4081f260`); depois vida do monstro (`408522e0`) e cura (três lugares) | nativo servidor | 2 |
+| 6 (escrito, falta ver no jogo) | Contadores de golpe e queda no placar de treino: `40681dc0`, `40681f90`, `406820b0` | nativo servidor | 2 |
+| 7 (escrito, seção 11) | Regras: estimulantes, tocha, reviver, transformação, mascote, portais, estado entre setores, eventos 0x4b/0x4c | nativo servidor | 2 |
 | 8 | Dados das 28 fases: `QuestInfo`, dificuldade 999, objetivos, setores, textos, itens, limites de arma secundária e atalho | conteúdo | fases normais do EP8 e EP9 |
-| 9 | Tabela provisória `a`, `b`, `c` e edição no painel | Rust, painel | 3, 5 |
-| 10 | Persistência: medalhas por personagem e fase, jogadas do dia, lista do dia, primeira medalha de cada tipo | migração PostgreSQL, Rust | – |
-| 11 | Regra de partida: fase já vencida, lista do dia, limite, passe; sem volta para quem sai | Rust | 8, 10 |
-| 12 | Fim da fase: medalha por `death` e `hit_take`, selos, pontos e títulos | Rust | 6, 10 |
+| 9 (escrito, valores provisórios) | Tabela provisória `a`, `b`, `c` e edição no painel | Rust, painel | 3, 5 |
+| 10 (escrito) | Persistência: medalhas por personagem e fase, jogadas do dia, lista do dia, primeira medalha de cada tipo | migração PostgreSQL, Rust | – |
+| 11 (escrito) | Regra de partida: fase já vencida, lista do dia, limite, passe; sem volta para quem sai | Rust | 8, 10 |
+| 12 (escrito) | Fim da fase: medalha por `death` e `hit_take`, selos, pontos e títulos | Rust | 6, 10 |
 | 13 | Painel `EqualQuestDialog_List`: classe nossa, filme do NA, tratadores das duas mensagens | nativo cliente | 1, 10 |
-| 14 | `SailingMenuDialog`: dois arquivos, comando `cc_sailingmenu_ui`, três tratadores, estado dos botões e o botão de abrir na barra (4.4); `cc_quest_ui` no conjunto 4000 | nativo cliente, conteúdo | 13 |
+| 14 | **Feito (24/12), sem teste no jogo.** `SailingMenuDialog`: dois arquivos, comando `cc_sailingmenu_ui`, três tratadores, estado dos botões e o botão de abrir na barra (4.4); `cc_quest_ui` no conjunto 4000 | nativo cliente, conteúdo | 13 |
 | 15 | História `ADD_EqualQuest` e loja dos selos | conteúdo | 12 |
 | 16 | Roteiro do cliente e calibração dos três números | documentação, jogo | todos |
 
@@ -338,3 +369,78 @@ Os passos 1 a 3 vêm primeiro porque provam o transporte: se falharem, o plano B
 | Placar de golpes e quedas aparece fora do treino | não lido na `client.dll` | teste no jogo, no passo 6 |
 | Mensagem nova de categoria 0 de ponta a ponta; se a exceção por GUID desconhecido é tratada | só lido, nunca exercitado | teste no jogo, no passo 13 |
 | Filmes do NA (`SailingMenuDialog`, `EqualQuestDialog_List`) abrem no 1.69 | só lido | teste no jogo, nos passos 13 e 14 |
+
+## 10. Escrito no servidor Rust
+
+Passos 1, 3, 9, 10, 11 e 12. Sem a chave `equal_quest` no perfil privado nada disto roda e o servidor manda o mesmo de antes.
+
+| Peça | Onde |
+|---|---|
+| Formato das quatro mensagens | `src/protocol/equal_quest.rs` |
+| Regras: dia, sorteio, medalha, títulos, três números | `src/domain/equal_quest.rs` |
+| Perfil, partida, fim, envio | `src/infrastructure/equal_quest.rs` |
+| Tabelas `equal_quest_days`, `equal_quest_runs`, `equal_quest_medals` e edição `equal_factor` | `migrations/0072_equal_quest.sql` |
+| Exportador do perfil `equal-quest.json` | `scripts/content/export_equal_quest.py`; entra em `refresh_item_content.py` quando existe `stage-imports/ein-lacher.db3` |
+| Painel | Ajustes de jogo → Ein Lacher (provisório); `docs/content-tuning.md` |
+
+**Chaves do perfil privado:** `equal_quest` (caminho do `equal-quest.json`) liga o sistema; `equal_quest_panel_messages` (desligada por padrão) manda a lista do dia, as medalhas e o aviso de selo. A segunda só com as DLLs novas em todos os clientes: os outros lançam exceção no GUID desconhecido.
+
+**Escolhas nossas** (o NA não mostra a regra do servidor):
+
+| Ponto | Escolha |
+|---|---|
+| `a` (**provisório**) | vida do chefe ÷ (180 s × 60), entre 1 e 100: 39 nas 28 fases, **o mesmo para todas as classes e armas**, também provisório, à espera do operador. O rendimento 60 é estimativa de um caso só, sem medida por classe ou arma. Difere da proposta de 3.3, que usava ataque de referência e defesa do chefe: a defesa não conta no modo |
+| `b` (**provisório**) | `((nível ÷ 8)^1,6 + 0,023 × (ataque − 12.000)) × 0,22 + 3,5` |
+| `c` (**provisório**) | 7.143, a vida em que a poção do modo cura o mesmo que fora dele |
+| Arma trocada no barco | manda os números de novo; arma desconhecida usa os da fase |
+| Jogada e passe | gastos em `StartGame`, juntos; sair não devolve |
+| Recusas | fase normal não vencida `EqualQuestNotCleard`; sem jogada nem passe `MaxPlayCountFail`; treino `InvalidQuest` |
+| Quedas | o maior entre `CombatRecord.death` e os `PlayerKilled` do próprio jogador, não a soma: contam as mesmas quedas |
+| Sem `CombatRecord` | no máximo prata, porque os golpes são desconhecidos |
+| "Sem poção" | qualquer consumível da categoria `POTION` tira a marca; pena de fênix não |
+| Selo do tipo 0 | um por fase vencida, até 20 por dia, contado no nosso banco em vez do item `equalquest_stamp_limit` |
+| Selos 1 a 3 | uma vez por fase e por medalha. Não é escolha: o texto do NA diz "for earning your first Gold Medal in this battle" (`GameUI_Heroes_EqualQuest_ItemReward_1` a `_3`) |
+| Avisos na janela de conversa | mensagem de sistema com a chave do NA: `GameUI_Heroes_EqualQuest_Medal_1` a `_3` (só a medalha da partida; a de ouro leva o número 3) e `_ItemReward_0` a `_3` (1 a 3 levam item e quantidade). No NA quem escreve os de selo é o cliente (`180fae710`), ao receber uma terceira mensagem (GUID `9dc0a58f-17d8-3585-bd53-4bbe0e2db29f`, tratador `180fa39d0`: int tipo e dicionário item → quantidade). Com `equal_quest_panel_messages` ligada o servidor manda essa mensagem no lugar do `_ItemReward_`; desligada, só o texto, para o aviso não sair em dobro. As chaves vêm no texto do conteúdo `ein-lacher`; o 1.69 não conhece `{0:rarityitem}`, então o preparador troca por `{0:item}` e o nome sai sem a cor da raridade |
+| Selo fora do catálogo | fica devendo e sai na próxima vitória da fase |
+
+**Falta ver no jogo:** a ordem dos comandos no cliente (3.2), se `death` e `hit_take` chegam certos no modo, os textos de recusa e a calibração dos três números.
+
+## 11. Escrito na `server.dll`
+
+Passos 2, 5, 6 e 7. Fontes em `server-native/src/equal_quest*.cpp`, `server-native/include/equal_quest.h`; testes em `server-native/tests/equal_quest.h`; uma linha em `polymorph.cpp`, que já era dono de `40532920`.
+
+| Passo | O que ficou |
+|---|---|
+| 2 | As duas convars, marcas 0. No registro: `equal_quest (changed): mode …, factor "…"` a cada mudança e `equal_quest (map): …` quando o mapa nasce (`40191da0`) |
+| 5 | `408a7740`, `408a83b0`, `408122d0`, `40812400`, `4081f260`, `408522e0`, `40520e20`, `40520c80`, `405229a0` |
+| 6 | `40681f90`, `40681dc0`, `406820b0` (e `405334f0`, que só salta para esta) |
+| 7 | `404feee0`, `404e0260`, `4051bf80` + `40532710`, `40684970`, `40684350`, `405573d0`, `405540e0`, `407409d0`, `406d6ae0`, `4068f170`, `4003e920` |
+
+**Modo desligado.** Nas funções de dano, crítico, ataque base e poção, a entrada testa uma marca e salta para o corpo original com os mesmos registradores e pilha. O teste compara 136.000 resultados com a função original (dano, crítico e chance nos 80 bits do `st0`; poção pela vida que fica): nenhum diferente.
+
+**Fator ausente ou inválido com o modo ligado.** Dano, crítico e ataque base ficam os do 1.69; as regras, a cura e a vida do monstro seguem o modo, porque não usam o fator. Aceito: três números sem sinal nem expoente, `a` de 1 a 1.000.000, `b` acima de 0 até 1.000.000, `c` de 0 a 1.000.000.000. `a` e `c` valem pela parte inteira, como no NA.
+
+**Diferenças do NA:**
+
+| Ponto | Efeito |
+|---|---|
+| O NA guarda a chance de crítico no próprio atacante; aqui há uma tabela de 64 atacantes | depois de 64 atacantes novos, o registro mais antigo é reaproveitado; se um crítico viesse antes do teste seguinte daquele atacante, sairia um pouco maior |
+| Crítico com multiplicador 0 ou negativo: o NA divide por zero; aqui o multiplicador fica como está | nenhum em jogo normal |
+| Atributos 0x1c e 0x1d e a curva `1801e18f0` não existem no 1.69 | nenhum: no modo o NA também não os usa |
+| Os três números vêm por convar, não pela mensagem do NA | nenhum, se a ordem de 3.2 se confirmar |
+| "death", "hit" e "rank" ao servidor não são enviados | ficam para a entrega (c); o Rust decide a medalha no fim da fase |
+
+A `client.dll` não pode registrar convars com esses dois nomes.
+
+**Só o jogo mostra:** as convars chegarem antes do mapa (3.2); o placar de golpes e quedas aparecer fora do treino; os valores de `a`, `b` e `c`.
+
+## 12. Diferenças conhecidas do conteúdo
+
+Registradas em 2026-12-24 e deixadas de fora desta entrega. O conteúdo está em [sistema-ein-lacher.md](sistema-ein-lacher.md), seção 12.
+
+| Ponto | NA | Aqui | Evidência |
+|---|---|---|---|
+| Usar comida ou poção de efeito (`FoodInfo`) | dá o efeito da linha (`StatusEffect`, nível, duração) | o servidor só lê `FoodInfo` para transformações (`npc_polymorph`); as demais não têm uso | `src/infrastructure/item_economy.rs` (`Polymorph`), `src/infrastructure/minimum_use.rs` |
+| Multiplicadores de AP e de EXP do modo | `FoodInfo`: `potion_quest_bonus_ap_10` → `equalquest_10_ap_multiplier` e `potion_quest_bonus_exp_10` → `equalquest_10_quest_exp_multiplier`, 86.400 s, dez níveis. É efeito de servidor (`ServerEffect1`) | nada em `src/` lê esses dois efeitos. As linhas já existem no 1.69, com valores menores nos níveis altos | `StatusEffectGroupInfo` dos dois bancos |
+| Consequência hoje | o NA aposentou a poção de AP (o texto dela manda trocar por "AP 1000 Capsule (Gift)") e tirou a de EXP da loja com `Stamp_Renewal` | a de AP é trocada pela cápsula; a de EXP não é vendida | `HEROES_ITEM_DESC_POTION_QUEST_BONUS_AP_10`; `ShopInfo`, ordem 6 |
+| Itens de atalho | sem limite próprio encontrado | sem limite; só a arma secundária é barrada | `QuestSettingsInfo`, dificuldade 999 |

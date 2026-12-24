@@ -132,7 +132,8 @@ def english_text(data: bytes, class_names: list[str], tokens: dict[str, str], co
     text = data.decode('utf-16')
     added, repaired = na_text.split(na_text.lines(text), {**class_imports.donor_xe_tokens(text, class_names), **tokens})
     collab = collabs.missing_in(dict(class_imports.TOKEN_LINE.findall(text)), collab_texts)
-    return with_tokens(data, na_text.overlay(repaired, collab, added, entries))
+    # whatever the source (a class, a collab, the storylines): no marker only the NA client fills in
+    return with_tokens(data, {k: na_text.as_169(v) for k, v in na_text.overlay(repaired, collab, added, entries).items()})
 
 
 def kv_blocks(text: bytes) -> dict[tuple[str, ...], tuple[int, int, set[str]]]:
@@ -529,6 +530,13 @@ STAGE_UI_ELEMENTS = (
     ('CocoonGauge', 'filename="BossCocoonGauge.gfx" align="Top" x="-1" y="105" width="-1" height="-1"', 'BossHPGauge', None),
     # EP9: how many bubbles are left before Rupacitus lets go (HK15, client-native): the NA's own row
     ('BossBubbleGauge', 'filename="BossBubbleGauge.gfx" align="Top" x="-310" y="140" width="-1" height="-1"', 'BossHPGauge', None),
+    # Ein Lacher (N95-12, client-native): the list of its battles and the departure menu, in the NA's place and size. The
+    # list stands beside the 1.69's ship panel as the 1.69's own unfinished one (EqualQuestList) does; in the NA it is
+    # beside a panel the 1.69 lacks (SailingMapDialog_Single).
+    ('EqualQuestDialog_List', 'filename="EqualQuestDialog_List.gfx" align="Center" x="0" y="0" width="360" height="538"',
+     'EqualQuestList', 'background="MC_EqaulQuestList.bg" align="CreateShipDialog.Right"'),
+    ('SailingMenuDialog', 'filename="SailingMenuDialog.gfx" align="Center" x="0" y="0" width="-1" height="-1"',
+     'EqualQuestList', 'background="Bg"'),
 )
 UI_ELEMENTS = 'scaleform/uielements.xml'
 # Lists that hide an element when the game state changes, as the 1.69 does for ShipHPGauge (preloaded the
@@ -662,6 +670,35 @@ STORY_LIST = 'scaleform/storylinelist.gfx'
 STAGE_FIXES = {UI_ELEMENTS: lambda data, read: ui_elements_with_classes(data, STAGE_UI_ELEMENTS),
                # Berbhe among the places of the story list, as in the NA's movie
                STORY_LIST: lambda data, read: gfx_patch.with_story_stage(data, 'Berbe', 'Morvan')}
+# The departure button of Ein Lacher (N95-12): the start menu is in a pack, the bottom bar a loose file. Only with the
+# button's picture staged, which comes with the content `ein-lacher` (stage_na_content.py, gfx_patch.sailing_button_dds).
+START_MENU, BOTTOM_BAR = 'scaleform/startmenupanel_v2.gfx', 'scaleform/BottomPanel_V2.gfx'
+SAILING_PICTURE = 'scaleform/' + gfx_patch.SAILING_IMAGE.lower()
+
+
+def has_sailing_button(files: list[tuple[str, Path, str]]) -> bool:
+    return any(path == SAILING_PICTURE for path, _, _ in files)
+
+
+def content_fixes(files: list[tuple[str, Path, str]]) -> dict:
+    """The 1.69 files changed for a staged content among `files` only."""
+    return {START_MENU: lambda data, read: gfx_patch.with_sailing_menu_button(data)} if has_sailing_button(files) else {}
+
+
+def apply_bottom_bar(client_copy: Path, button: bool, apply_changes: bool) -> str:
+    """The loose bottom bar with the departure button, built from the original kept beside it, or the original again
+    when the content is out."""
+    target = client_copy / BOTTOM_BAR
+    if not target.is_file():
+        return 'no file'
+    backup, data = target.with_name(target.name + '.pre-ein-lacher.bak'), target.read_bytes()
+    original = backup.read_bytes() if backup.is_file() else data
+    wanted = (button and gfx_patch.with_sailing_bar_button(original)) or original  # None: it came with the button
+    if apply_changes and wanted != data:
+        if not backup.is_file():
+            backup.write_bytes(data)
+        target.write_bytes(wanted)
+    return ('with' if button else 'without') + ' the departure button'
 
 
 def layer_fixes(classes: tuple[str, ...] | None, class_files: list, stage: bool = False) -> dict:
@@ -815,7 +852,7 @@ def apply_hfs(client_copy: Path, items: list[dict], keystream: Path, apply_chang
         hfs.decode_index(original_index.read_bytes()), replacements, class_files, client_copy)
     injected = injected_packs(hfs.decode_index(original_index.read_bytes()), class_files, client_copy)
     injected_paths = {path for pack in injected.values() for path, _, _ in pack}
-    fixes = {**layer_fixes(classes, class_files, stage), **lab_tests.fixes(tests)}
+    fixes = {**layer_fixes(classes, class_files, stage), **content_fixes(class_files), **lab_tests.fixes(tests)}
     fixed = fixed_packs(hfs.decode_index(original_index.read_bytes()), client_copy, fixes) if fixes else {}
     for pack, files in replaced.items():
         for name, fix in files.items():
@@ -1090,6 +1127,9 @@ def apply(client_copy: Path, apply_changes: bool = False, additions: Path = ADDI
     if imports:
         plan['loose_fixes'] = apply_loose_fixes(client_copy, apply_changes)
     keystream = client_copy / 'hfs-keystream.bin' if keystream is None else keystream
+    # the button's picture goes in a pack: no bar with it where the packs stay as they are
+    staged = content_asset_files(ASSETS, lab_tests.enabled(client_copy)) if stage and keystream.is_file() else []
+    plan['bottom_bar'] = apply_bottom_bar(client_copy, has_sailing_button(staged), apply_changes)
     plan.update(apply_hfs(client_copy, items, keystream, apply_changes, overrides=overrides,
                           collab_texts=collabs.texts() if collab_texts is None else collab_texts,
                           classes=classes, numbering=numbering, stage=stage))

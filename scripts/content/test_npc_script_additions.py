@@ -96,6 +96,40 @@ class FerryTest(unittest.TestCase):
         self.assertTrue(nsa.active(marker))
 
 
+def seller(npc, set_id, command):
+    return n('DefaultPhase', children=[
+        n('Talk', {'id': npc, 'location': 'town.shop', 'command': 'greeting'}),
+        n('Talk', {'id': npc, 'location': 'town.shop', 'command': command}),
+        n('ButtonSet', {'id': set_id}, children=[n('Button', {'caption': 'A', 'command': command}), n('Button', {'caption': 'B', 'command': 'endtalk'})])])
+
+
+class EqualSellerTest(unittest.TestCase):
+    def test_the_seal_sellers_get_the_shop_of_ein_lacher_after_their_own(self):
+        for npc, (set_id, after, caption, line) in nsa.EQUAL_SELLERS.items():
+            root = seller(npc, set_id, after)
+            out = nsa.equal_seller(root, npc)
+            self.assertEqual(list(commands(root)), ['greeting', after])  # the argument stays
+            self.assertEqual(list(commands(out)), ['greeting', after, 'trade_equalquest'])
+            talk = out[3][2]
+            self.assertEqual(dict(talk[1])['location'], 'town.shop')
+            self.assertEqual([(c[0], c[2]) for c in talk[3][0][3]],
+                             [('talk', line), ('open_shop', 'MINISHOP_EQUALQUEST_Shop'), ('button_set', 'endtalk')])
+            buttons = out[3][3][3]
+            self.assertEqual([dict(b[1])['command'] for b in buttons], [after, 'trade_equalquest', 'endtalk'])
+            self.assertEqual((dict(buttons[1][1])['caption'], buttons[1][3]),
+                             (caption, [n('Condition', children=[n('feature', text='EqualQuest')])]))
+            for wrong in (out, seller(npc, 'another_set', after), seller(npc, set_id, 'another')):  # added once
+                with self.assertRaises(nsa.AdditionError):
+                    nsa.equal_seller(wrong, npc)
+
+    def test_apply_reaches_both_sellers(self):
+        defaults = [{'path': 'Default\\Default_Ferry_Colhen', 'tree': ferry()}] + [
+            {'path': npc, 'tree': seller(npc, *nsa.EQUAL_SELLERS[npc][:2])} for npc in ('STAMPSHOP', 'MINISHOP')]
+        changed = nsa.apply(defaults)
+        self.assertTrue({'STAMPSHOP', 'MINISHOP'} <= set(changed))
+        self.assertTrue(all('trade_equalquest' in commands(d['tree']) for d in defaults[1:3]))
+
+
 class TeleportTest(unittest.TestCase):
     T = nsa.TELEPORT_KEY
 

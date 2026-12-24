@@ -25,7 +25,14 @@ and `clear` maps each group to the outputs of its math_counter (doors and locks 
 
 `same_as` gives a sector the map and the entities of another one: a story quest goes through the maps of its free
 battle (1.69: 60111 is 11001's map), and its raid is the raid's sector (60151 is 11100's). The other sector is one of
-this file, or one the 1.69 has. `swap` puts other monsters in the copy, [[regular expression, monster], ...].
+this file, or one the 1.69 has. `swap` puts other monsters in the copy, [[regular expression, monster], ...]; `add_entities`
+is what the copy has besides (the Ein Lacher battles: the trigger that takes the player to the boss, N95-12).
+
+A mode with a difficulty of its own (Ein Lacher, 999) has contents options: `era` (tokens of the NA expressions that
+hold for this content only), `monster_difficulty` (only the MonsterInfo rows of that difficulty of the goals' monsters,
+in place of the ones the 1.69 or another content has, never scaled) and `raw_tables` (tables of the mode as the NA has
+them, which no 1.69 table takes: the server's exporter reads them from the import file). `boxes` are the random boxes
+that hold one item each, `quest_settings` the restrictions of a kind of battle.
 
 Conversion (docs/future/na-content/00-metodo-e-bloqueios.md, section 7): target columns only (the NA
 value where the NA has the column, else the column's most common value); text/int booleans in the
@@ -75,6 +82,7 @@ KEYS = {
     'TitleStatInfo': ('TitleID', 'Stat'),
     'StatusEffectGroupInfo': ('Type', 'Level'),  # what the blows of its monsters give (content `status_effects`)
     'FoodInfo': ('ItemClass',),  # the status effect an item gives to who uses it (the transformation of S3EX01)
+    'PatternInfo': ('ItemClass',),  # the number of an emblem
 }
 ITEM_TABLES = ('ItemClassInfo', 'EquipItemInfo')
 # Craft rows of a content's items (N95-6b): Combine Craft (the item and its parts), the craft-shop recipes
@@ -133,15 +141,17 @@ def class_mask(expression: str | None) -> int:
 QUEST_TABLES = {'QuestInfo': 'ID', 'QuestDifficultyInfo': 'QuestID', 'QuestGoalInfo': 'QuestID'}
 STAT_COLUMNS = ('HP1', 'HP2', 'HP3', 'HP4', 'HP5', 'ATK', 'DEF')
 LAB_REGIONS = ('EN-EU', 'EN-EU-X-GM')
-# Written tables (stage_additions.json); the client has none of them but the last three.
+# Written tables (stage_additions.json); the client lacks most of them.
 WRITTEN = ('Sectors', 'SectorGroupInfo', 'Entity', 'EntityAttribute', 'MonsterDropItemInfo', 'FeatureMatrix',
-           'LevelUpExpInfo', 'StatusEffectGroupInfo')
+           'LevelUpExpInfo', 'StatusEffectGroupInfo', 'RandomItemV2', 'RandomItemV2Recipe', 'QuestSettingsConditionInfo',
+           'QuestSettingsInfo')
 TABLES = tuple(dict.fromkeys(tuple(KEYS) + WRITTEN))
 # Entity IDs of written sectors: ENTITY_BASE + SectorID * 1000 + position (the 1.69 tops at 25,598,990).
 ENTITY_BASE = 900_000_000
 MAX_ENTITIES = 999
 # "<spawn destination> <class> <variation> <count>[/<alive at once>]" of a sector's rooms
 SPAWN = re.compile(r'^([A-Za-z0-9_]{1,64}) (npc_[a-z0-9_]+ [a-z0-9_]+) ([1-9]\d?)(?:/([1-9]\d?))?(?: @([1-9]\d?))?$')
+MODE_KEY = ('Class', 'Variation', 'Difficulty')
 TARGET = re.compile(r'^(?:kill|weakpoint_break)\s+(npc_\w+)\s+(\w+)')
 
 
@@ -245,7 +255,7 @@ def sector_entities(sector: dict) -> list[list[list[str]]]:
             raise StageImportError(f'Sector {sector.get("sector")}: nothing counts for the clear group {group}')
         out.append([['classname', 'math_counter'], ['targetname', f'counter_{group}'], ['startvalue', '0'], ['min', '0'],
                     ['max', str(counted[group])], ['InitAtSave', '0']] + [['OnHitMax', o] for o in outputs])
-    return out
+    return out + list(sector.get('add_entities', []))
 
 
 def swapped(value, pairs: list[list[str]]):
@@ -285,8 +295,15 @@ def load_spec(path: Path = SPEC) -> dict:
             raise StageImportError('A content needs a slug and a feature name')
         re.compile(str(content.get('quests', '')))
     for row in spec.get('feature_rows', []):
-        if not (IDENT.match(str(row.get('Feature'))) and IDENT.match(str(row.get('template')))):
+        if not (IDENT.match(str(row.get('Feature'))) and IDENT.match(str(row.get('template'))) and isinstance(row.get('value', ''), str)):
             raise StageImportError('A FeatureMatrix row needs Feature and template')
+    for boxes in spec.get('boxes', []):
+        if not (IDENT.match(str(boxes.get('template'))) and boxes.get('items')
+                and all(IDENT.match(str(v)) for pair in boxes['items'].items() for v in pair)):
+            raise StageImportError('Boxes need a template and what each one holds')
+    for entry in spec.get('quest_settings', []):
+        if not (isinstance(entry.get('when'), dict) and entry['when'] and isinstance(entry.get('settings'), dict) and entry['settings']):
+            raise StageImportError('A quest setting needs when and settings')
     for row in spec.get('status_effects', []):
         if not (IDENT.match(str(row.get('Type'))) and IDENT.match(str(row.get('template'))) and isinstance(row.get('set'), dict)
                 and 'Type' not in row['set']):
@@ -331,7 +348,7 @@ def _first_per_key(cols: list[str], rows: list[tuple], key: tuple[str, ...], era
 
 def select(na: sqlite3.Connection, base: sqlite3.Connection, content: dict, era_tokens: list[str]) -> dict:
     """NA rows of one content, by table: (columns, rows)."""
-    era = enabled_features(base) | {t.lower() for t in era_tokens}
+    era = enabled_features(base) | {t.lower() for t in [*era_tokens, *content.get('era', [])]}
     pattern = re.compile(content['quests'])
     quests = [r[0] for r in na.execute('SELECT ID FROM QuestInfo') if pattern.search(r[0] or '')]
     out = {}
@@ -361,7 +378,11 @@ def select(na: sqlite3.Connection, base: sqlite3.Connection, content: dict, era_
     cols = [c[0] for c in cursor.description]
     wanted = [r for r in cursor.fetchall() if (r[cols.index('Class')], r[cols.index('Variation')]) in monsters
               or (r[cols.index('Class')], None) in monsters]
-    out['MonsterInfo'] = (cols, _first_per_key(cols, wanted, KEYS['MonsterInfo'], era))
+    if (only := content.get('monster_difficulty')) is not None:
+        out['MonsterInfo'] = (cols, difficulty_rows(content['slug'], cols, wanted, only, monsters, era))
+    else:
+        out['MonsterInfo'] = (cols, _first_per_key(cols, wanted, KEYS['MonsterInfo'], era))
+    out.update(raw_tables(na, content, kept))
     if content.get('titles'):
         cursor = na.execute(f'SELECT * FROM TitleInfo WHERE ID IN ({",".join("?" * len(content["titles"]))})', content['titles'])
         cols = [c[0] for c in cursor.description]
@@ -394,13 +415,52 @@ def select(na: sqlite3.Connection, base: sqlite3.Connection, content: dict, era_
         out['EquipItemInfo'] = (cols, _first_per_key(cols, [r for r in cursor.fetchall() if r[cols.index('ItemClass')] in chosen],
                                                      KEYS['EquipItemInfo'], era))
         out.update(set_rows(na, chosen, era))
-        cols, rows = _na_rows(na, 'FoodInfo', 'ItemClass', chosen)
-        if rows:
-            out['FoodInfo'] = (cols, rows)
+        for table in ('FoodInfo', 'PatternInfo'):
+            cols, rows = _na_rows(na, table, 'ItemClass', chosen)
+            if rows:
+                out[table] = (cols, rows)
         if content.get('crafts'):
             # `uses`: items another content of the file brings, that this one's recipes ask for
             uses = re.compile(content.get('uses', '(?!)'))
             out.update(craft_rows(na, base, chosen, era, {r[0] for r in na.execute('SELECT ItemClass FROM ItemClassInfo') if uses.search(r[0] or '')}))
+    return out
+
+
+def difficulty_rows(slug: str, cols: list[str], rows: list[tuple], difficulty: int, monsters: set[tuple], era: set[str]) -> list[tuple]:
+    """One MonsterInfo row per monster in one difficulty: the one whose expression holds, or the only ones the NA has
+    (the raids' 999 rows carry S4EP4, the feature of the raids' second version, and there is no other)."""
+    at, feature = [cols.index(c) for c in ('Class', 'Variation')], cols.index('Feature')
+    found: dict[tuple, tuple] = {}
+    mine = [r for r in rows if r[cols.index('Difficulty')] == difficulty]
+    for row in [r for r in mine if holds(r[feature], era)] + mine:
+        found.setdefault(tuple(row[i] for i in at), row)
+    if lost := monsters - set(found):
+        raise StageImportError(f'{slug}: no difficulty {difficulty} for {sorted(lost)}')
+    return [found[k] for k in sorted(found)]
+
+
+def raw_tables(na: sqlite3.Connection, content: dict, quests: set[str]) -> dict:
+    """Tables of a mode as the NA has them (content `raw_tables`: table -> {column: how its rows are chosen}): `quests`
+    (a quest of the content), `classes` (a class of the laboratory), `in <table>.<column>` (a value of a table listed
+    before) or a regular expression of the value."""
+    out = {}
+    for table, wanted in content.get('raw_tables', {}).items():
+        if table in TABLES and table != 'FeatureMatrix' or not columns(na, table):
+            raise StageImportError(f'{content["slug"]}: {table} is not a table of its own')
+        cursor = na.execute(f'SELECT * FROM [{table}] ORDER BY rowid')
+        cols = [c[0] for c in cursor.description]
+        rows = cursor.fetchall()
+        for column, how in wanted.items():
+            at = cols.index(column)
+            if how.startswith('in '):
+                source, _, name = how[3:].partition('.')
+                keep = {r[out[source][0].index(name)] for r in out[source][1]}.__contains__
+            else:
+                keep = quests.__contains__ if how == 'quests' else class_mask if how == 'classes' else re.compile(how).search
+            rows = [r for r in rows if keep(r[at] or '')]
+        if not rows:
+            raise StageImportError(f'{content["slug"]}: nothing of {table}')
+        out[table] = (cols, rows)
     return out
 
 
@@ -660,6 +720,7 @@ def converted(db: sqlite3.Connection, imported: sqlite3.Connection, table: str, 
         # another monster is refused (drops and spawners name monsters by it).
         have_monsters = {tuple(r) for r in db.execute(f'SELECT Class, Variation FROM {schema}.[MonsterInfo]')}
         owners = {r[0]: (r[1], r[2]) for r in db.execute(f'SELECT Identifier, Class, Variation FROM {schema}.[MonsterInfo]')}
+        numbers = {owner: number for number, owner in reversed(owners.items())}
     ratios = stat_scale(db, na_rows, scale, schema) if table == 'MonsterInfo' and scale else {}
     combined = ({r[0] for r in imported.execute('SELECT ItemClass FROM CombineCraftInfo')}
                 if table == 'EquipItemInfo' and imported.execute("SELECT 1 FROM sqlite_master WHERE name='CombineCraftInfo'").fetchone()
@@ -673,10 +734,17 @@ def converted(db: sqlite3.Connection, imported: sqlite3.Connection, table: str, 
     for values in na_rows:
         if table in QUEST_TABLES and values.get(quest_column) in have_quests:
             continue
-        if table == 'MonsterInfo' and (values.get('Class'), values.get('Variation')) in have_monsters:
+        own_difficulty = table == 'MonsterInfo' and content.get('monster_difficulty') is not None
+        if table == 'MonsterInfo' and (values.get('Class'), values.get('Variation')) in have_monsters and not own_difficulty:
             continue
         out = {c: values[c] if c in values else defaults[c] for c in target}
-        if tuple(out[k] for k in key) in present:
+        if own_difficulty and (number_169 := numbers.get((out['Class'], out['Variation']))) is not None:
+            # the monster of the 1.69 in the difficulty of the mode: its number, and its own values where the NA has no column
+            out['Identifier'] = number_169
+            row = db.execute(f'SELECT * FROM {schema}.[MonsterInfo] WHERE Class=? AND Variation=? ORDER BY Difficulty=? DESC, rowid',
+                             (out['Class'], out['Variation'], out['Difficulty'])).fetchone()
+            out.update({c: v for c, v in zip(target, row) if c in missing})
+        elif tuple(out[k] for k in key) in present:
             continue
         if table == 'MonsterInfo' and out['Identifier'] in owners and owners[out['Identifier']] != (out['Class'], out['Variation']):
             raise StageImportError(f'MonsterInfo {out["Identifier"]} is {owners[out["Identifier"]]} in the 1.69')
@@ -767,7 +835,8 @@ def written_rows(db: sqlite3.Connection, spec: dict, schema: str = 'main', added
                 raise StageImportError(f'FeatureMatrix has no template {row["template"]}')
             # `enabled: false`: the row exists (the token is known, its rows stay hidden) with no region value.
             on = row.get('enabled', True)
-            out['FeatureMatrix'].append(tuple(row['Feature'] if c == 'Feature' else (v if on else None)
+            # `value`: a number the feature carries (a limit) in the regions the template has.
+            out['FeatureMatrix'].append(tuple(row['Feature'] if c == 'Feature' else (row.get('value', v) if on and v is not None else None)
                                               for c, v in zip(cols, template)))
             present.add(row['Feature'])
     if 'StatusEffectGroupInfo' in have:
@@ -780,6 +849,26 @@ def written_rows(db: sqlite3.Connection, spec: dict, schema: str = 'main', added
                 continue
             changes = {'Type': row['Type'], **row['set']}
             out['StatusEffectGroupInfo'] += [tuple(changes.get(c, v) for c, v in zip(cols, values)) for values in rows]
+    for boxes in spec.get('boxes', []):
+        for table, key, given in (('RandomItemV2', 'ItemClass', 'RandomItemID'), ('RandomItemV2Recipe', 'RandomItemID', 'ItemClass')):
+            if table not in have:
+                continue
+            cols = columns(db, table, schema)
+            rows = db.execute(f'SELECT * FROM {schema}.[{table}] WHERE [{key}]=?', (boxes['template'],)).fetchall()
+            if len(rows) != 1:
+                raise StageImportError(f'{table}: {boxes["template"]} is not a box of one item')
+            for box, item in boxes['items'].items():
+                values = {key: box, given: box if table == 'RandomItemV2' else item}
+                out[table].append(tuple(values.get(c, v) for c, v in zip(cols, rows[0])))
+    if {'QuestSettingsConditionInfo', 'QuestSettingsInfo'} <= have:
+        condition = db.execute(f'SELECT max(ConditionID) FROM {schema}.[QuestSettingsConditionInfo]').fetchone()[0] or 0
+        for entry in spec.get('quest_settings', []):
+            condition += 1
+            for table, name, pairs in (('QuestSettingsConditionInfo', 'Condition', entry['when']), ('QuestSettingsInfo', 'Key', entry['settings'])):
+                row = (db.execute(f'SELECT max(RowID) FROM {schema}.[{table}]').fetchone()[0] or 0) + len(out[table])
+                for i, (key, value) in enumerate(pairs.items(), 1):
+                    values = {'RowID': row + i, 'ConditionID': condition, name: key, 'Value': value}
+                    out[table].append(tuple(values.get(c) for c in columns(db, table, schema)))
     for sector in spec.get('sectors', []):
         if 'Sectors' in have:
             cols = columns(db, 'Sectors', schema)
@@ -805,7 +894,7 @@ def written_rows(db: sqlite3.Connection, spec: dict, schema: str = 'main', added
                                                   (sector['same_as'],))]
                 if not entities:
                     raise StageImportError(f'Sector {sector["sector"]}: there is no sector {sector["same_as"]}')
-                entities = with_swap(sector, entities)
+                entities = with_swap(sector, entities) + list(sector.get('add_entities', []))
             for i, entity in enumerate(entities):
                 identifier = ENTITY_BASE + sector['sector'] * 1000 + i
                 out['Entity'].append((identifier, sector['sector']))
@@ -875,6 +964,7 @@ def imported_rows(db: sqlite3.Connection, paths: list[Path], spec: dict, schema:
              if columns(db, 'FeatureMatrix', schema) else set())
     known |= {r['Feature'].lower() for r in spec.get('feature_rows', [])}
     out: dict[str, list[tuple]] = collections.defaultdict(list)
+    modes: list[tuple] = []  # MonsterInfo rows of a mode's own difficulty, in place of anyone else's
     counters: dict = {}
     given: dict[str, set[tuple]] = collections.defaultdict(set)
     for path in paths:
@@ -885,13 +975,35 @@ def imported_rows(db: sqlite3.Connection, paths: list[Path], spec: dict, schema:
                 cols, rows = converted(db, imported, table, meta['feature'], known, content.get('scale_from'), schema,
                                        content.get('set', {}).get(table), content.get('counterpart'), content, counters)
                 # two contents may bring the same row (npc_creta ice_boss, of EP7 and of Hidden Path): the first one stays
+                if table == 'MonsterInfo' and content.get('monster_difficulty') is not None:
+                    modes += rows
+                    continue
                 key = [cols.index(k) for k in KEYS[table] if k in cols]
                 rows = [r for r in rows if tuple(r[k] for k in key) not in given[table]]
                 given[table] |= {tuple(r[k] for k in key) for r in rows}
                 out[table] += rows
                 if table == 'CombineCraftPartsInfo' and schema == 'main':
                     out['VariableStatInfo'] += variable_stat_rows(db, cols, rows, content.get('part_mold'))
+    if modes:
+        cols = columns(db, 'MonsterInfo', schema)
+        who, number = [cols.index(c) for c in MODE_KEY], cols.index('Identifier')
+        numbers = {tuple(r[i] for i in who[:2]): r[number] for r in out['MonsterInfo']}
+        own = {tuple(r[i] for i in who) for r in modes}
+        for row in modes:  # spawners and drops name the monster by its number
+            if numbers.get(monster := tuple(row[i] for i in who[:2]), row[number]) != row[number]:
+                raise StageImportError(f'MonsterInfo: two numbers for {monster}')
+        out['MonsterInfo'] = [r for r in out['MonsterInfo'] if tuple(r[i] for i in who) not in own] + modes
     return out
+
+
+def replaced_monsters(db: sqlite3.Connection, rows: list[tuple], source: str) -> list[tuple]:
+    """(Class, Variation, Difficulty) of the added rows that the table already has: the rows of a mode's difficulty."""
+    if not rows:
+        return []
+    cols = columns(db, 'MonsterInfo')
+    who = [cols.index(c) for c in MODE_KEY]
+    have = {tuple(r) for r in db.execute(f'SELECT {",".join(MODE_KEY)} FROM {source}')}
+    return sorted({tuple(r[i] for i in who) for r in rows} & have)
 
 
 def install_server(db: sqlite3.Connection, paths: list[Path] | None = None, spec: dict | None = None) -> dict:
@@ -909,6 +1021,9 @@ def install_server(db: sqlite3.Connection, paths: list[Path] | None = None, spec
         touched.add('LevelUpExpInfo')
     views = {r[0] for r in db.execute("SELECT name FROM temp.sqlite_master WHERE type='view'")}
     changed = {t for t, on in (('FeatureMatrix', spec.get('feature_values')), ('LevelUpExpInfo', spec.get('level_exp'))) if on}
+    replaced = replaced_monsters(db, added.get('MonsterInfo', []), '[MonsterInfo]')
+    if replaced:
+        changed.add('MonsterInfo')
     refs, appended = {}, []
     for table in sorted(touched):
         if not columns(db, table):
@@ -926,6 +1041,8 @@ def install_server(db: sqlite3.Connection, paths: list[Path] | None = None, spec
             db.execute(f'DROP VIEW temp.[{table}]')
         refs[table] = f'temp.[_stage_{table}]'
     _apply_overrides(db, spec, refs)
+    if replaced:
+        db.executemany(f'DELETE FROM {refs["MonsterInfo"]} WHERE Class=? AND Variation=? AND Difficulty=?', replaced)
     for table, ref in refs.items():
         cols = columns(db, table)
         db.executemany(f'INSERT INTO {ref} VALUES ({",".join("?" * len(cols))})', added.get(table, []))
@@ -954,6 +1071,9 @@ def apply_client(db: sqlite3.Connection, original: sqlite3.Connection | None, pa
     for table, rows in written_rows(db, spec, added_items={r[0] for r in added.get('ItemClassInfo', [])}).items():
         added[table] += rows
     _apply_overrides(db, spec, {t: f'main.[{t}]' for t in ('FeatureMatrix', 'LevelUpExpInfo') if columns(db, t)})
+    if columns(db, 'MonsterInfo'):
+        db.executemany('DELETE FROM main.[MonsterInfo] WHERE Class=? AND Variation=? AND Difficulty=?',
+                       replaced_monsters(db, added.get('MonsterInfo', []), 'main.[MonsterInfo]'))
     for table, rows in added.items():
         cols = columns(db, table)
         if cols and rows:

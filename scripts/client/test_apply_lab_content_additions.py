@@ -3,6 +3,7 @@ import sqlite3
 import struct
 import tempfile
 import unittest
+import unittest.mock
 from contextlib import closing
 from pathlib import Path
 
@@ -165,6 +166,52 @@ class ApplyLabContentAdditionsTest(unittest.TestCase):
         self.assertIn('<Element>MiriSkillDialog</Element>\r\n  </DeactivateInGameUI>', out)
         with self.assertRaises(PreparationError):
             a.ui_elements_with_classes(b'<UIElementInfo></UIElementInfo>')
+
+    def test_the_panels_of_ein_lacher_are_declared_as_in_the_na(self):
+        # N95-12: a film shows only if UIElements.xml has it; after the 1.69's unfinished list of the same battles
+        panels = tuple(e for e in a.STAGE_UI_ELEMENTS if e[2] == 'EqualQuestList')
+        self.assertEqual([e[0] for e in panels], ['EqualQuestDialog_List', 'SailingMenuDialog'])
+        rows = ''.join(f'  <{name}>\r\n    <Element>EqualQuestList</Element>\r\n  </{name}>\r\n'
+                       for name in ('PreloadList', 'HideOnChangeTownState', 'DeactivateInGameUI'))
+        xml = ('<UIElementInfo>\r\n  <ElementList>\r\n    <Element name="EqualQuestList" filename="EqualQuestList.gfx" />\r\n'
+               '  </ElementList>\r\n' + rows + '  <MoveableDialogs>\r\n    <Element name="EqualQuestList" background="BG" />\r\n'
+               '  </MoveableDialogs>\r\n</UIElementInfo>\r\n')
+        out = a.ui_elements_with_classes(xml.encode(), panels).decode()
+        self.assertIn('<Element name="EqualQuestDialog_List" filename="EqualQuestDialog_List.gfx" align="Center" x="0" y="0"'
+                      ' width="360" height="538"', out)
+        self.assertIn('<Element name="EqualQuestDialog_List" background="MC_EqaulQuestList.bg" align="CreateShipDialog.Right" />', out)
+        self.assertIn('<Element name="SailingMenuDialog" background="Bg" />', out)
+        for name in ('EqualQuestDialog_List', 'SailingMenuDialog'):
+            self.assertEqual(out.count(f'<Element>{name}</Element>'), 3)  # preload, town change, game state change
+        self.assertIsNone(a.ui_elements_with_classes(out.encode(), panels))
+
+    def test_the_departure_button_comes_and_goes_with_the_content_of_ein_lacher(self):
+        # N95-12: without the button's picture, staged with that content, the menu and the bar are the 1.69's
+        files = [('scaleform/sailingmenudialog.gfx', Path('a'), '0'), (a.SAILING_PICTURE, Path('b'), '0')]
+        self.assertEqual(a.SAILING_PICTURE, 'scaleform/sailingmenu_button.dds')
+        self.assertEqual((a.content_fixes(files[:1]), a.content_fixes([])), ({}, {}))
+        fix = a.content_fixes(files)
+        self.assertEqual(list(fix), [a.START_MENU])
+        with unittest.mock.patch.object(a.gfx_patch, 'with_sailing_menu_button', lambda data: data + b'+'):
+            self.assertEqual(fix[a.START_MENU](b'menu', None), b'menu+')
+        bar = self.root / a.BOTTOM_BAR
+        self.assertEqual(a.apply_bottom_bar(self.root, True, True), 'no file')
+        bar.parent.mkdir(exist_ok=True)
+        bar.write_bytes(b'bar')
+        kept = bar.with_name(bar.name + '.pre-ein-lacher.bak')
+        with unittest.mock.patch.object(a.gfx_patch, 'with_sailing_bar_button', lambda data: None if b'+' in data else data + b'+'):
+            a.apply_bottom_bar(self.root, False, True)
+            a.apply_bottom_bar(self.root, True, False)
+            self.assertEqual((bar.read_bytes(), kept.exists()), (b'bar', False))  # the content is out; a dry run
+            for _ in range(2):
+                a.apply_bottom_bar(self.root, True, True)
+                self.assertEqual((bar.read_bytes(), kept.read_bytes()), (b'bar+', b'bar'))
+            a.apply_bottom_bar(self.root, False, True)
+            self.assertEqual(bar.read_bytes(), b'bar')
+            kept.unlink()
+            bar.write_bytes(b'came with it+')
+            a.apply_bottom_bar(self.root, True, True)
+            self.assertEqual((bar.read_bytes(), kept.exists()), (b'came with it+', False))
 
     def test_original_fixes_find_the_pack_of_their_file(self):
         import hfs  # noqa: PLC0415

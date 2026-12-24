@@ -396,6 +396,119 @@ class StageTest(unittest.TestCase):
         self.assertEqual(merges, {'scripts/npc_variations.txt': needles, 'scripts/weapon_greatsword.txt': needles,
                                   'scripts/player_costume.txt': ['models/armor/eochaid/']})
 
+    def test_an_na_map_beside_the_169_one_of_the_same_name(self):
+        # Ein Lacher (N95-12): only the NA map has the mode's start, and the ordinary battle keeps the 1.69's
+        root = Path(tempfile.mkdtemp())
+        na, lab, out = root / 'na', root / 'lab', root / 'out'
+        patch = 'materials/maps/3_04/wall_1_2_3.vmt'
+        files = {'maps/3_04.bsp': with_pak(bsp([], []), {patch: PATCH, 'materials/maps/3_04/c1_2_3.vtf': b'VTF'}),
+                 'maps/minimap/3_04_minimap.vdf': b'VDF', 'scaleform/panel.gfx': b'GFX', 'scaleform/loading/3_04.dds': b'DDS',
+                 snc.TEXT_SOURCE: '"lang"\n{\n"Tokens"\n{\n"HEROES_EQUALQUEST_A"\t"{0:rarityitem} x{1}"\n"HEROES_EVENT_EQUALQUEST_KOKR"\t"\uc544"\n"HEROES_OTHER"\t"x"\n}\n}\n'.encode('utf-16')}
+        for rel, data in files.items():
+            (na / rel).parent.mkdir(parents=True, exist_ok=True)
+            (na / rel).write_bytes(data)
+        (lab / 'maps/3_04').mkdir(parents=True)
+        (lab / 'maps/3_04/3_04.bsp').write_bytes(b'1.69')
+        content = {**snc.CONTENTS['ein-lacher'], 'maps_as': {'3_04_equal': '3_04'}, 'files': ('scaleform/panel.gfx',), 'made': {},
+                   'own_text': {'HEROES_OURS': 'Ours.'}}
+        with unittest.mock.patch.dict(snc.CONTENTS, {'ein-lacher': content}):
+            manifest = snc.stage('ein-lacher', na, lab, out, {}, [])
+        self.assertEqual({f['path'] for f in manifest['files']},
+                         {'maps/3_04_equal/3_04_equal.bsp', 'maps/minimap/3_04_equal_minimap.vdf', 'scaleform/panel.gfx',
+                          'scaleform/loading/3_04_equal.dds'})
+        # the cube maps under both names (the walls' materials name the first, what moves asks for the second)
+        self.assertEqual(snc.bsp_embedded((out / 'maps/3_04_equal/3_04_equal.bsp').read_bytes()),
+                         {patch: PATCH, 'materials/maps/3_04/c1_2_3.vtf': b'VTF', 'materials/maps/3_04_equal/c1_2_3.vtf': b'VTF'})
+        self.assertEqual(json.loads((out / snc.TEXT_FILE).read_text(encoding='utf-8')),
+                         {'HEROES_EQUALQUEST_A': '{0:item} x{1}', 'HEROES_OURS': 'Ours.'})
+        with unittest.mock.patch.dict(snc.CONTENTS, {'ein-lacher': {**content, 'maps_as': {'3_99_equal': '3_99'}}}):
+            with self.assertRaises(snc.StageError):
+                snc.stage('ein-lacher', na, lab, out, {}, [])
+
+    PICTURES = ('scaleform/loading/3_23.dds', 'scaleform/loading/3_23_1.dds', 'maps/minimap/3_23_minimap.vdf',
+                'maps/minimap/3_23_a_minimap.dds', 'maps/minimap/3_23_b_minimap.vdf', 'maps/minimap/3_23_b_minimap.dds')
+
+    def map_with_pictures(self):
+        """The NA tree of one map with a second floor, and an empty laboratory."""
+        root = Path(tempfile.mkdtemp())
+        minimap = lambda name: f'"m"\n{{\n\t"map_image_path"\t"img://maps/minimap/{name}_minimap.dds"\n}}\n'.encode()
+        files = {'maps/3_23.bsp': bsp([], [], b'"OnStartTouch" "command,Command,load_minimap 3_23_b,0,-1"\n'
+                                              b'"OnStartTouch" "command,Command,load_minimap 3_99,0,-1"\0'),
+                 **{p: b'DDS' for p in self.PICTURES if p.endswith('.dds')},
+                 'maps/minimap/3_23_minimap.vdf': minimap('3_23_a'), 'maps/minimap/3_23_b_minimap.vdf': minimap('3_23_b'),
+                 # not of this map: another one, and a name that only starts the same way
+                 'scaleform/loading/3_23_01.dds': b'DDS', 'scaleform/loading/3_23_night.dds': b'DDS', 'maps/minimap/3_24_minimap.vdf': minimap('3_24')}
+        for rel, data in files.items():
+            (root / 'na' / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / 'na' / rel).write_bytes(data)
+        (root / 'lab').mkdir()
+        return root / 'na', root / 'lab', root / 'out'
+
+    def test_a_map_comes_with_its_loading_screen_and_the_minimap_of_each_floor(self):
+        # EP4 to EP9 and Berbhe were staged without them: the client asks for them by name, no lump says so
+        na, lab, out = self.map_with_pictures()
+        manifest = snc.stage('s3-ep7-donegal-dullahan', na, lab, out, {}, [])
+        self.assertEqual({f['path'] for f in manifest['files']}, {'maps/3_23/3_23.bsp', *self.PICTURES})
+        self.assertEqual(manifest['missing'], [])
+        # the 1.69 wins where it has one
+        (lab / 'scaleform/loading').mkdir(parents=True)
+        (lab / 'scaleform/loading/3_23.dds').write_bytes(b'1.69')
+        manifest = snc.stage('s3-ep7-donegal-dullahan', na, lab, out.parent / 'again', {}, [])
+        self.assertNotIn('scaleform/loading/3_23.dds', {f['path'] for f in manifest['files']})
+
+    def test_the_pictures_can_be_added_to_a_staged_content_and_nothing_else_changes(self):
+        na, lab, out = self.map_with_pictures()
+        full = snc.stage('s3-ep7-donegal-dullahan', na, lab, out, {}, [])
+        old = {**full, 'files': [f for f in full['files'] if f['path'] not in self.PICTURES]}
+        for rel in self.PICTURES:
+            (out / rel).unlink()
+        (out / snc.MANIFEST).write_text(json.dumps(old, indent=1), encoding='utf-8')
+        before = {p: p.read_bytes() for p in out.rglob('*') if p.is_file() and p.name != snc.MANIFEST}
+        self.assertEqual(set(snc.add_map_pictures(out, na, lab)), set(self.PICTURES))
+        self.assertEqual(json.loads((out / snc.MANIFEST).read_text(encoding='utf-8')), full)  # as if staged now
+        self.assertEqual({p: p.read_bytes() for p in before}, before)
+        self.assertEqual(snc.add_map_pictures(out, na, lab), [])
+
+    def test_a_marker_the_169_client_has_nothing_for_stops_the_staging(self):
+        root = Path(tempfile.mkdtemp())
+        text = root / 'na' / snc.TEXT_SOURCE
+        text.parent.mkdir(parents=True)
+        text.write_bytes('"lang"\n{\n"Tokens"\n{\n"HEROES_EQUALQUEST_A"\t"{0:craftskill} {1}"\n}\n}\n'.encode('utf-16'))
+        (root / 'lab').mkdir()
+        content = {**snc.CONTENTS['ein-lacher'], 'maps_as': {}, 'files': (), 'made': {}}
+        with unittest.mock.patch.dict(snc.CONTENTS, {'ein-lacher': content}):
+            with self.assertRaises(snc.StageError):
+                snc.stage('ein-lacher', root / 'na', root / 'lab', root / 'out', {}, [])
+        content['own_text'] = {'HEROES_EQUALQUEST_A': '{1}'}  # our own line settles it
+        with unittest.mock.patch.dict(snc.CONTENTS, {'ein-lacher': content}):
+            snc.stage('ein-lacher', root / 'na', root / 'lab', root / 'out', {}, [])
+
+    def test_a_file_built_from_na_files_that_stay_out(self):
+        root = Path(tempfile.mkdtemp())
+        (root / 'na/scaleform').mkdir(parents=True)
+        (root / 'lab').mkdir()
+        (root / 'na/scaleform/a.dds').write_bytes(b'A')
+        content = {**snc.CONTENTS['ein-lacher'], 'maps_as': {}, 'files': (),
+                   'made': {'scaleform/new.dds': (lambda a, b: a + b, ('scaleform/a.dds', 'scaleform/b.dds'))}}
+        with unittest.mock.patch.dict(snc.CONTENTS, {'ein-lacher': content}):
+            with self.assertRaises(snc.StageError):
+                snc.stage('ein-lacher', root / 'na', root / 'lab', root / 'out', {}, [])
+            (root / 'na/scaleform/b.dds').write_bytes(b'B')
+            files = snc.stage('ein-lacher', root / 'na', root / 'lab', root / 'out', {}, [])['files']
+        self.assertEqual([(f['path'], f['sha256']) for f in files], [('scaleform/new.dds', snc.sc.sha256(b'AB'))])
+        self.assertEqual((root / 'out/scaleform/new.dds').read_bytes(), b'AB')
+
+    def test_the_markers_only_the_na_client_fills_in_become_the_169_ones(self):
+        for line, wanted in {'{0:rarityitem} x{1}': '{0:item} x{1}', '{0:rarityitem:}?': '{0:item:}?', 'Say, {:name_relationship}.': 'Say, {:name}.',
+                             '{:Name:}, {MARREC:NPC:s}': '{:name:}, {MARREC:npc:s}', '{0:D2} {a_b:item:s} {:maxlevel} %d [npc]{1}[/npc]':
+                             '{0:D2} {a_b:item:s} {:maxlevel} %d [npc]{1}[/npc]'}.items():
+            self.assertEqual(snc.na_text.as_169(line), wanted)
+        self.assertEqual(snc.na_text.lost_markers({'B': '{2:time}', 'A': '{0:craftgrade}', 'C': '{0:item} time'}), ['A', 'B'])
+
+    def test_a_renamed_map_needs_its_pak_lump_at_the_end(self):
+        with self.assertRaises(snc.StageError):
+            snc.map_under_name(bsp(['a'], ['b']), '3_04', '3_04_equal')
+
     def test_unknown_content_is_refused(self):
         with self.assertRaises(snc.StageError):
             snc.stage('nope', Path('.'), Path('.'), Path('.'))

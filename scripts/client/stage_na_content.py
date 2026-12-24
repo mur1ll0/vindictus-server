@@ -9,7 +9,8 @@ staged file needs), another selection:
   - files under models/, materials/, effects/, sound/, scaleform/ and scripts/ whose folder or file name has
     one of the content's keywords;
   - the content's BSPs, staged at the 1.69 layout maps/<name>/<name>.bsp (one pack per map), with the
-    materials and static-prop models their lumps name;
+    materials and static-prop models their lumps name, and the loading and minimap pictures the client
+    looks for by the map's name (map_pictures; --add-map-pictures adds only those to a content already staged);
   - shared 1.69 scripts the content adds blocks to (merge/<path>, kv_merge.py with the content's needles).
 Model event scripts (`models/**/_*_motion.txt` and the model's own .txt) lose the frame blocks whose event the
 1.69 DLLs do not know (`AE_*` strings of client.dll and server.dll): the substitute class runs the rest.
@@ -63,6 +64,13 @@ WEAPON_SCRIPTS = ('longsword', 'hammer', 'dualsword', 'dualspear', 'staff', 'scy
 BOARD_FILM = 'scaleform/questdistrictselection.gfx'
 MOVEMENT_STATES = tuple(f'scripts/actionstate/common_state_movement{c}{e}.txt' for c in ('', '_arisha', '_kalok', '_kay')
                         for e in ('', '_ex'))
+# The panels of Ein Lacher and the departure menu, each film with its pictures. The list and the menu are shown by our
+# C++ (client-native); the achievements and the two rankings wait for theirs.
+EQUAL_FILMS = tuple(f'scaleform/{name}' for name in (
+    'equalquestdialog_list.gfx', 'equalquestdialog_list_i1.dds', 'sailingmenudialog.gfx', 'sailingmenudialog_i16.dds',
+    'equalquestdialog_achievement.gfx', 'equalquestdialog_achievement_i1.dds',
+    'equalquestdialog_levelrank.gfx', 'equalquestdialog_levelrank_i3.dds', 'equalquesttotalrankdialog.gfx',
+    *(f'equalquesttotalrankdialog_i{n}.dds' for n in ('4', '5c', '62', '114', '119'))))
 CONTENTS = {
     's3-ep5-ben-chenner-eochaid': {'keywords': ('eochaid', 'morbus'), 'maps': ('3_19_ex',),
                                    'needles': ('eochaid', 'morbus'), 'text': ('s3_ep5', 'eochaid', 'morbus'),
@@ -189,6 +197,23 @@ CONTENTS = {
                                      'HEROES_STATUS_DESC_RUPACITUS_BUBBLE_PRISON_1': 'HEROES_MESSAGE_RUPACITUS_SWIM_BUBBLE'}},
     # Peer into the Rift: the maps, the boss and the monsters are the EP6's; the texts of the quest come by its rows
     's3-ep6-fenda': {'keywords': (), 'maps': (), 'needles': ('morbus_rock',), 'text': ('npc_morbus_rock',)},
+    # Ein Lacher (N95-12). The mode's own start (a trigger and a teleport to the boss) is in the NA's maps only, so the
+    # six the 1.69 also has come beside it under names of their own: the ordinary battles keep the 1.69's. The panels'
+    # films and pictures. The 1.69 has the emblems' pictures already. The banners and the names of the battles come with their rows.
+    'ein-lacher': {'keywords': (), 'maps': (), 'needles': ('equalquest',), 'shared': False,
+                   'maps_as': {f'{name}_equal': name for name in ('3_04', '3_05', '3_09', '3_12', '3_14', '3_15')},
+                   'files': EQUAL_FILMS,
+                   # the pictures of the departure button; the 1.69 has atlases of these names, so the NA's do not go
+                   'made': {'scaleform/' + gfx_patch.SAILING_IMAGE.lower(): (gfx_patch.sailing_button_dds, (
+                       'scaleform/startmenupanel_v2_i1.dds', 'scaleform/bottompanel_v2_i1.dds'))},
+                   'text': ('equalquest', 'eqaulquest', 'sailingmenudailog', gfx_patch.SAILING_TEXT.lower(), 'gameui_heroes_achievementdialog_text_percent',
+                            'gameui_heroes_shadow_citadel', 'gameui_heroes_gold_separator_', 'gameui_heroes_test_run_event',
+                            'gameui_heroes_weapon_1st_', 'gameui_heroes_weapon_2nd_'),
+                   'korean': False,
+                   # the seller's line, which the NA's English file also has in Korean: our translation
+                   'own_text': {key: 'These are all goods from Ein Lacher.\\n\\n' for key in (
+                       'HEROES_STORYLINE_DEFAULT_STAMPSHOP_XML_TALK_STAMPSHOP_32',
+                       'HEROES_STORYLINE_DEFAULT_MINISHOP_XML_TALK_MINISHOP_26')}},
 }
 # Laboratory test contents (lab_tests.py): applied only to a client copy that asked for them, never distributed.
 # BB-2: Berbhe as a town of its own. The NA map `t04.bsp`, the town's block of scripts/section_data2.txt (in the
@@ -572,6 +597,29 @@ def bsp_dependencies(data: bytes) -> list[str]:
     return out
 
 
+def map_under_name(data: bytes, name: str, new: str) -> bytes:
+    """The BSP of the map `name` for a file called `new`: the engine looks for the reflections of what moves under the
+    name of the file (`maps/<file>/c<x>_<y>_<z>`, `cubemapdefault`), so the pak lump carries them under both. The
+    materials of the walls name theirs in full and stay as they are."""
+    offset, length = struct.unpack_from('<ii', data, 8 + 16 * LUMP_PAKFILE)
+    if any(struct.unpack_from('<i', data, 8 + 16 * i)[0] > offset for i in range(64)) or length < 22:
+        raise StageError(f'The pak lump of {name} is not the last one of the file.')
+    folder, out = f'materials/maps/{name}/', io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(data[offset:offset + length])) as pak, zipfile.ZipFile(out, 'w', zipfile.ZIP_STORED) as grown:
+        for entry in pak.infolist():
+            content = pak.read(entry)
+            rel = entry.filename.replace('\\', '/')
+            names = [entry.filename]
+            if rel.lower().startswith(folder) and rel.lower().endswith('.vtf'):
+                names.append(f'materials/maps/{new}/{rel[len(folder):]}')
+            for inner in names:
+                grown.writestr(zipfile.ZipInfo(inner, entry.date_time), content)
+    lump = out.getvalue()
+    head = bytearray(data[:offset])
+    struct.pack_into('<ii', head, 8 + 16 * LUMP_PAKFILE, offset, len(lump))
+    return bytes(head) + lump
+
+
 def bsp_embedded(data: bytes) -> dict[str, bytes]:
     """Files a BSP carries in its pak lump: the materials vbsp patches with the map's cubemaps
     (`maps/<map>/<material>_<x>_<y>_<z>.vmt`, a `patch` that includes the base material) and the cubemaps.
@@ -660,6 +708,8 @@ def content_monsters(slug: str, na_db: Path, base_db: Path) -> dict[str, set | N
     content = next((c for c in spec.get('contents', []) if c['slug'] == slug), None)
     if content is None or not na_db.is_file() or not base_db.is_file():
         return {}
+    if content.get('monster_difficulty') is not None:
+        return {}  # a mode over monsters the 1.69 or another content has (Ein Lacher): their files are there already
     with closing(sqlite3.connect(f'file:{na_db}?mode=ro', uri=True)) as na, \
             closing(sqlite3.connect(f'file:{base_db}?mode=ro', uri=True)) as base:
         cols, rows = stage_imports.select(na, base, content, spec.get('era', []))['MonsterInfo']
@@ -723,6 +773,8 @@ def row_keys(tables) -> set[str]:
 
 TEXT_SOURCE = 'resource/localized_text/english/heroes_text_english.txt'
 TEXT_FILE = 'content-text.json'
+LOAD_MINIMAP = re.compile(rb'load_minimap ([A-Za-z0-9_]+)')
+MINIMAP_IMAGE = re.compile(rb'"map_image_path"\s+"img://([^"\r\n]+)"')
 TOKEN_LINE = re.compile(r'^[ \t]*"([^"\r\n]+)"[ \t]+"((?:[^"\\\r\n]|\\.)*)"', re.M)
 
 
@@ -735,6 +787,47 @@ def content_text(text: bytes, needles: tuple[str, ...], keys: frozenset[str] | s
         if key.lower() in keys or any(n in key.lower() for n in needles):
             out.setdefault(key, value)
     return out
+
+
+def map_pictures(name: str, source: str, data: bytes, na: dict[str, Path]) -> dict[str, str]:
+    """Staged path -> NA path of what the client looks for by the name of a map, which nothing in the BSP's lumps of
+    materials and models says: the loading screen (client.dll, `img://scaleform/loading/%s.dds` and `%s_%d.dds`) and
+    the minimap, a text file and the picture it names. A map of several floors changes the minimap with a command of
+    its triggers (`load_minimap 3_20h_b`). `source` is the map's name in the NA; what the NA lacks is left out."""
+    variant = re.compile(rf'scaleform/loading/{re.escape(source)}((?:_[1-9][0-9]*)?\.dds)')
+    out = {f'scaleform/loading/{name}{m.group(1)}': rel for rel in na if (m := variant.fullmatch(rel))}
+    floors = {f.decode('latin-1').lower() for f in LOAD_MINIMAP.findall(data)} - {source}
+    for staged, floor in ((name, source), *((f, f) for f in sorted(floors))):
+        text = f'maps/minimap/{floor}_minimap.vdf'
+        if text in na:
+            out[f'maps/minimap/{staged}_minimap.vdf'] = text
+            out.update({m: m for i in MINIMAP_IMAGE.findall(na[text].read_bytes()) if (m := i.decode('latin-1').lower()) in na})
+    return out
+
+
+def add_map_pictures(folder: Path, na_root: Path, lab_root: Path) -> list[str]:
+    """Adds to a staged content the pictures of its maps (map_pictures) that it and the 1.69 lack: the contents staged
+    before the stager knew them. No other file changes; the manifest gets the new lines."""
+    path = folder / MANIFEST
+    manifest = json.loads(path.read_text(encoding='utf-8'))
+    na, lab = sc.game_files(na_root), sc.game_files(lab_root)
+    records = {f['path']: f for f in manifest['files']}
+    added = []
+    for bsp in [f for f in manifest['files'] if f['path'].endswith('.bsp')]:
+        pictures = map_pictures(Path(bsp['path']).stem, Path(bsp['source']).stem.lower(), (folder / bsp['path']).read_bytes(), na)
+        for rel, source_rel in pictures.items():
+            if rel in records or rel in lab:
+                continue
+            data = na[source_rel].read_bytes()
+            (folder / rel).parent.mkdir(parents=True, exist_ok=True)
+            (folder / rel).write_bytes(data)
+            records[rel] = {'path': rel, 'source': na[source_rel].relative_to(na_root).as_posix(), 'source_sha256': sc.sha256(data),
+                            'sha256': sc.sha256(data), 'converted': False, 'bytes': len(data)}
+            added.append(rel)
+    if added:
+        manifest['files'] = [records[k] for k in sorted(records)]
+        path.write_text(json.dumps(manifest, indent=1), encoding='utf-8')
+    return added
 
 
 def map_files(na: dict[str, Path], patterns: tuple[str, ...]) -> dict[str, str]:
@@ -781,6 +874,13 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
             if staged not in lab:
                 queue.append(staged)
                 sources[staged] = source
+        # an NA map beside the 1.69's of the same name (`maps_as`: new name -> NA name)
+        for new, name in spec.get('maps_as', {}).items():
+            staged, source = f'maps/{new}/{new}.bsp', f'maps/{name}.bsp'
+            if source not in na:
+                raise StageError(f'The NA tree has no {source}.')
+            queue.append(staged)
+            sources[staged] = source
     compared: dict[str, bool] = {}
 
     def is_newer(rel: str) -> bool:
@@ -843,6 +943,8 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
         if rel.endswith('.bsp'):
             data = static_props_as_169(data)  # the NA static-prop lump (version 7 or 8) in the 1.69 layout
             data = town_states_as_169(data)
+            if (name := Path(source_rel).stem) != Path(rel).stem:
+                data = map_under_name(data, name, Path(rel).stem)
         if is_event_script(rel) and known:
             data, removed = without_unknown_events(data, known)
             if removed:
@@ -863,6 +965,9 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
             needs = bsp_dependencies(data) + [n for name, inner in sorted(embedded.items())
                                              for n in sc.dependencies(name, inner, lambda p: p in embedded or exists(p))]
             needs = [n for n in needs if n not in embedded]
+            pictures = map_pictures(Path(rel).stem, Path(source_rel).stem, data, na)
+            sources.update({k: v for k, v in pictures.items() if k not in sources})
+            needs += pictures
         else:
             needs = sc.dependencies(rel, data, exists)
             if is_event_script(rel):
@@ -876,6 +981,16 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
                 sources.setdefault(need, need)
             else:
                 missing.add(need)
+    # files built from NA files that do not go themselves (`made`: path -> function, its NA files)
+    for rel, (make, inputs) in spec.get('made', {}).items():
+        if absent := [p for p in inputs if p not in na]:
+            raise StageError(f'The NA tree has no {absent}.')
+        parts = [na[p].read_bytes() for p in inputs]
+        data = make(*parts)
+        (out / rel).parent.mkdir(parents=True, exist_ok=True)
+        (out / rel).write_bytes(data)
+        records[rel] = {'path': rel, 'source': ' + '.join(na[p].relative_to(na_root).as_posix() for p in inputs),
+                        'source_sha256': sc.sha256(b''.join(parts)), 'sha256': sc.sha256(data), 'converted': True, 'bytes': len(data)}
     replaces = []
     for rel, data in replacing.items():
         source = na[rel].read_bytes()
@@ -929,6 +1044,12 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
             if source_key.upper() not in every:
                 raise StageError(f'The NA text has no {source_key}.')
             tokens[key] = every[source_key.upper()]
+    if not spec.get('korean', True):  # the word finds events of other regions, never translated
+        tokens = {key: value for key, value in tokens.items() if not na_text.untranslated(value)}
+    tokens = {key: na_text.as_169(value) for key, value in tokens.items()}
+    tokens.update(spec.get('own_text', {}))  # lines the NA has in Korean only, in our translation
+    if lost := na_text.lost_markers(tokens):
+        raise StageError(f'The 1.69 client has no counterpart for a marker of {lost[:5]}: write the line (own_text).')
     (out / TEXT_FILE).parent.mkdir(parents=True, exist_ok=True)
     (out / TEXT_FILE).write_text(json.dumps(tokens, indent=0, ensure_ascii=False), encoding='utf-8')
     manifest = {'format_version': 1, 'content': slug, 'text_tokens': len(tokens), 'source_root': str(na_root), 'monsters': {k: sorted(v) if v else None for k, v in (monsters or {}).items()},
@@ -964,6 +1085,7 @@ def stage_text_repair(na_root: Path, originals: list[str], out: Path) -> dict:
     """content-text.json and the manifest of `na-text-repair`; the manifest counts what was left out and why."""
     source = (na_root / TEXT_SOURCE).read_bytes()
     tokens, skipped = na_text.repairs(source.decode('utf-16'), originals)
+    tokens = {key: na_text.as_169(value) for key, value in tokens.items()}
     reasons: dict[str, int] = {}
     for reason in skipped.values():
         reasons[reason] = reasons.get(reason, 0) + 1
@@ -984,6 +1106,8 @@ def main() -> int:
     parser.add_argument('--lab-root', type=Path, default=sc.LAB_ROOT)
     parser.add_argument('--out', type=Path)
     parser.add_argument('--no-maps', action='store_true', help='leave the BSPs out (a test of the monster files alone)')
+    parser.add_argument('--add-map-pictures', action='store_true',
+                        help='only add to the staged content the loading and minimap pictures of its maps')
     parser.add_argument('--original', type=Path, default=ORIGINAL, help=f'original 1.69 client ({TEXT_REPAIR} only)')
     parser.add_argument('--keystream', type=Path, default=KEYSTREAM, help=f'pack keystream ({TEXT_REPAIR} only)')
     args = parser.parse_args()
@@ -994,6 +1118,11 @@ def main() -> int:
                                          args.out or STAGING / TEXT_REPAIR)
             print(json.dumps({'staged': True, 'tokens': manifest['text_tokens'], 'skipped': manifest['skipped'],
                               'skipped_placeholders': len(manifest['skipped_placeholders'])}))
+            return 0
+        if args.add_map_pictures:
+            folder = args.out or STAGING / args.content
+            added = add_map_pictures(folder, args.na_root, args.lab_root)
+            print(json.dumps({'added': len(added), 'bytes': sum((folder / rel).stat().st_size for rel in added)}))
             return 0
         monsters = content_monsters(args.content, stage_imports.NA_DATABASE, content_additions.SERVER_DATABASE)
         text_keys, files = content_rows(args.content, stage_imports.NA_DATABASE, content_additions.SERVER_DATABASE)

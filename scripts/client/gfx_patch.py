@@ -495,7 +495,9 @@ class As2:
     GET_VARIABLE, SET_VARIABLE, GET_MEMBER, SET_MEMBER, CALL_FUNCTION = 0x1C, 0x1D, 0x4E, 0x4F, 0x3D
     POP, NOT, STRICT_EQUALS, IF, PUSH, DEFINE_FUNCTION2 = 0x17, 0x12, 0x66, 0x9D, 0x96, 0x8E
     RETURN, STORE_REGISTER = 0x3E, 0x87
+    MULTIPLY, ADD2, CALL_METHOD, GET_URL = 0x0C, 0x47, 0x52, 0x83
     SUPPRESS = 0x2A  # SuppressSuper | SuppressArguments | SuppressThis (the 1.69 movie's own functions)
+    PRELOAD_THIS = 0x29  # SuppressSuper | SuppressArguments | PreloadThis
 
     def __init__(self) -> None:
         self.code = bytearray()
@@ -517,6 +519,8 @@ class As2:
                 body += b'\x07' + struct.pack('<i', v)
             elif isinstance(v, str):
                 body += b'\x00' + v.encode('utf-8') + b'\0'
+            elif v is None:  # undefined
+                body += b'\x03'
             else:
                 raise GfxError(f'Cannot push {v!r}.')
         self.code += bytes((self.PUSH,)) + struct.pack('<H', len(body)) + body
@@ -538,6 +542,11 @@ class As2:
         """function(*args) with pushed arguments, its result dropped."""
         return self.push(*reversed(args), len(args), function).op(self.CALL_FUNCTION).op(self.POP)
 
+    def fscommand(self, command: str, argument: str) -> 'As2':
+        body = f'FSCommand:{command}\0{argument}\0'.encode('latin-1')
+        self.code += bytes((self.GET_URL,)) + struct.pack('<H', len(body)) + body
+        return self
+
     def if_not(self, label: str) -> 'As2':
         """Jump forward to `label` when the top of the stack is false."""
         self.op(self.NOT).code += bytes((self.IF,)) + b'\x02\x00\x00\x00'
@@ -548,11 +557,12 @@ class As2:
         self.labels[name] = len(self.code)
         return self
 
-    def function(self, params: tuple[str, ...], body: 'As2', registers: int = 0) -> 'As2':
-        """Push an anonymous function whose parameters are registers 1..n (`registers` more after them)."""
-        code = body.assemble()
-        head = b'\0' + struct.pack('<HBBB', len(params), len(params) + 1 + registers, self.SUPPRESS, 0)
-        head += b''.join(bytes((k,)) + p.encode('latin-1') + b'\0' for k, p in enumerate(params, 1))
+    def function(self, params: tuple[str, ...], body: 'As2', registers: int = 0, this: bool = False) -> 'As2':
+        """Push an anonymous function whose parameters are registers 1..n (`registers` more after them); with
+        `this`, register 1 is the object it is called on and the parameters come after it."""
+        code, own = body.assemble(), int(this)
+        head = b'\0' + struct.pack('<HBH', len(params), len(params) + 1 + own + registers, self.PRELOAD_THIS if this else self.SUPPRESS)
+        head += b''.join(bytes((k,)) + p.encode('latin-1') + b'\0' for k, p in enumerate(params, 1 + own))
         head += struct.pack('<H', len(code))
         self.code += bytes((self.DEFINE_FUNCTION2,)) + struct.pack('<H', len(head)) + head + code
         return self
@@ -641,3 +651,336 @@ def class_alias_actions(index: int, donor: int, functions=CLASS_SLIDER_FUNCTIONS
         a.push(original).path(function).op(As2.SET_VARIABLE)
         a.push(function).function(params, body, registers=1).op(As2.SET_VARIABLE)
     return a.assemble()
+
+
+# The departure menu of the NA (SailingMenuDialog, opened by `cc_sailingmenu_ui`: client-native/src/sailing_menu.cpp)
+# has a button of its own in the NA's start menu and in its bottom bar, beside the one of the quest list, which stays.
+# In the start menu it heads the second column; the others of the column go one row down. The 1.69's background has
+# eight rows, not the NA's nine, so the last of the column (the guild house) goes to the first free cell of the third.
+# In the bar it comes after the friends' (the NA has the quick quest between them, which the 1.69 lacks). The button is
+# the 1.69's Button_Quest, which is built as the NA's, with the NA's pictures (sailing_button_dds). The NA also marks
+# the button when a battle has a bonus reward; that system is not in the 1.69 and the mark never shows there.
+SAILING_BUTTON, SAILING_COMMAND = 'Button_SailingMenu', 'cc_sailingmenu_ui'
+SAILING_TEXT = 'GameUI_Heroes_StartMenuPanel_V2_SailingMenu'
+SAILING_IMAGE = 'SailingMenu_Button.dds'
+SAILING_ATLAS_SIZE, SAILING_CELL = (128, 128), 46
+SAILING_CELLS = {'menu': (0, 0), 'menu_off': (48, 0), 'bar': (0, 48), 'bar_over': (48, 48)}
+# cell -> what it shows: (atlas of the NA's film, its rectangle there, where the NA's button has it). The bar's lit
+# picture is one pixel lower: the 1.69's button lifts it when the mouse comes and puts it back while pressed.
+SAILING_PICTURES = {'menu': (('menu', (979, 320, 1023, 362), (1, 4)),), 'menu_off': (('menu', (979, 276, 1023, 318), (1, 4)),),
+                    'bar': (('bar', (747, 326, 778, 363), (8, 5)), ('bar', (966, 150, 1010, 192), (1, 3))),
+                    'bar_over': (('bar', (747, 326, 778, 363), (8, 6)), ('bar', (0, 198, 44, 240), (1, 2)))}
+MENU_CELL, MENU_COLUMN, MENU_ROWS = (148, 47), (334, 37), 8  # as InitButtonLine of the NA's film
+BAR_NEIGHBOUR, BAR_FONT = 'Button_Community', '$NormalFont'
+EXPORT_ASSETS, IMPORT_ASSETS2, EDIT_TEXT, PLACE_OBJECT3 = 56, 71, 37, 70
+
+
+def sailing_button_dds(menu_atlas: bytes, bar_atlas: bytes) -> bytes:
+    """The pictures of the departure button, from the atlases of the NA's StartMenuPanel_V2 and BottomPanel_V2 films
+    (`_I1.dds`), as the SAILING_CELLS of a DXT5 atlas."""
+    from PIL import Image
+    atlases = {'menu': Image.open(io.BytesIO(menu_atlas)).convert('RGBA'), 'bar': Image.open(io.BytesIO(bar_atlas)).convert('RGBA')}
+    out = Image.new('RGBA', SAILING_ATLAS_SIZE, (0, 0, 0, 0))
+    for cell, pictures in SAILING_PICTURES.items():
+        image = Image.new('RGBA', (SAILING_CELL, SAILING_CELL), (0, 0, 0, 0))
+        for atlas, rect, at in pictures:
+            image.alpha_composite(atlases[atlas].crop(rect), at)
+        out.paste(image, SAILING_CELLS[cell])
+    raw = io.BytesIO()
+    out.save(raw, 'DDS', pixel_format='DXT5')
+    return raw.getvalue()
+
+
+class _Bits:
+    """The bit fields of a SWF record."""
+
+    def __init__(self) -> None:
+        self.bits = ''
+
+    def u(self, value: int, count: int) -> '_Bits':
+        self.bits += format(value & (1 << count) - 1, f'0{count}b')
+        return self
+
+    def group(self, head: int, *values: int) -> '_Bits':
+        """`head` bits with the width of the signed values, then the values."""
+        width = max(max(v.bit_length() for v in values) + 1, 2)
+        self.u(width, head)
+        for v in values:
+            self.u(v, width)
+        return self
+
+    def done(self) -> bytes:
+        bits = self.bits + '0' * (-len(self.bits) % 8)
+        return bytes(int(bits[k:k + 8], 2) for k in range(0, len(bits), 8))
+
+
+def _picture_shape(shape: int, picture: int, side: int) -> bytes:
+    """A DefineShape: a square of `side` pixels at the origin filled with the sub-image `picture` at its size."""
+    edge = side * 20
+    fill = _Bits().u(1, 1).group(5, 20 << 16, 20 << 16).u(0, 1).group(5, 0, 0).done()
+    path = _Bits().u(0b000101, 6).group(5, edge, edge).u(1, 1)  # move to the corner, fill 1
+    for vertical, delta in ((0, -edge), (1, -edge), (0, edge), (1, edge)):
+        width = delta.bit_length() + 1
+        path.u(0b11, 2).u(width - 2, 4).u(0, 1).u(vertical, 1).u(delta, width)
+    path.u(0, 6)
+    return _tag(2, struct.pack('<H', shape) + _Bits().group(5, 0, edge, 0, edge).done() + b'\x01\x43' + struct.pack('<H', picture)
+                + fill + b'\x00\x10' + path.done(), False)
+
+
+def _depth(data: bytes, code: int, body: int) -> int | None:
+    """The depth a tag places a character at."""
+    return struct.unpack_from('<H', data, body + {PLACE_OBJECT2: 1, PLACE_OBJECT3: 2}[code])[0] \
+        if code in (PLACE_OBJECT2, PLACE_OBJECT3) else None
+
+
+def _exports(data: bytes, top: list) -> dict[str, int]:
+    out = {}
+    for code, _, body, _ in top:
+        if code == EXPORT_ASSETS:
+            at = body + 2
+            for _ in range(struct.unpack_from('<H', data, body)[0]):
+                end = data.index(b'\0', at + 2)
+                out[data[at + 2:end].decode('latin-1')] = struct.unpack_from('<H', data, at)[0]
+                at = end + 1
+    return out
+
+
+def _export(names: dict[str, int]) -> bytes:
+    return _tag(EXPORT_ASSETS, struct.pack('<H', len(names)) + b''.join(
+        struct.pack('<H', i) + n.encode('latin-1') + b'\0' for n, i in names.items()), False)
+
+
+def _label_shapes(data: bytes, top: list, sprite: int) -> dict[str, int]:
+    """Frame label -> the first shape the sprite places from it on (up to the next label)."""
+    defines = _defines(data, top)
+    _, body, length = defines[sprite]
+    out, label = {}, ''
+    for c, _, b, l in _tags(data, body + 4, body + length):
+        if c == FRAME_LABEL:
+            label = data[b:b + l].split(b'\0')[0].decode('latin-1')
+        elif c == PLACE_OBJECT2 and data[b] & PLACE_HAS_CHARACTER:
+            character = struct.unpack_from('<H', data, b + 3)[0]
+            if defines[character][0] in SHAPES:
+                out.setdefault(label, character)
+    return out
+
+
+def _sprite_like(data: bytes, top: list, sprite: int, new: int, swap: dict[int, int]) -> bytes:
+    """A copy of a sprite as `new`, placing swap[character] for each character of `swap`."""
+    _, body, length = _defines(data, top)[sprite]
+    out, seen = bytearray(struct.pack('<H', new) + data[body + 2:body + 4]), set()
+    for c, s, b, l in _tags(data, body + 4, body + length):
+        tag = bytearray(data[s:b + l])
+        if c == PLACE_OBJECT2 and data[b] & PLACE_HAS_CHARACTER:
+            character = struct.unpack_from('<H', data, b + 3)[0]
+            if character in swap:
+                struct.pack_into('<H', tag, b - s + 3, swap[character])
+                seen.add(character)
+        out += tag
+    if seen != set(swap):
+        raise GfxError(f'Sprite {sprite} is not built as expected.')
+    return _tag(SPRITE, bytes(out))
+
+
+def _sailing_pictures(first: int, image_file: str, cells: tuple[str, ...]) -> tuple[bytes, dict[str, int]]:
+    """The tags of the button's pictures, ids from `first` on, and the shape of each cell."""
+    name = image_file.encode('latin-1')
+    out = _tag(EXTERNAL_IMAGE, struct.pack('<HHHHH', first, 0, 14, *SAILING_ATLAS_SIZE) + b'\0' + bytes((len(name),)) + name, False)
+    shapes = {}
+    for k, cell in enumerate(cells):
+        x, y = SAILING_CELLS[cell]
+        picture, shapes[cell] = first + 1 + 2 * k, first + 2 + 2 * k
+        out += _tag(SUB_IMAGE, struct.pack('<6H', picture, first, x, y, x + SAILING_CELL, y + SAILING_CELL), False)
+        out += _picture_shape(shapes[cell], picture, SAILING_CELL)
+    return out, shapes
+
+
+def _sailing_command() -> 'As2':
+    """ToggleSailingMenu as in the NA's films, among the functions of the buttons."""
+    a = As2().call('LocalizedText', SAILING_TEXT, '')
+    body = As2().push(Reg(1), 1, 'OnRelease').op(As2.CALL_FUNCTION).if_not('end').fscommand('ConCommand', SAILING_COMMAND).label('end')
+    a.push('ToggleSailingMenu').function((), body, this=True).op(As2.SET_VARIABLE)
+    return a.path('ButtonFuncTable').push(SAILING_BUTTON).path('ToggleSailingMenu').op(As2.SET_MEMBER)
+
+
+def _sailing_events(a: 'As2', *button: str) -> 'As2':
+    for event, function in (('_onPressFunc', 'OnPress'), ('onRRelease', 'OnRRelease')):
+        a.path(*button).push(event).path(function).op(As2.SET_MEMBER)
+    return a
+
+
+def with_sailing_menu_button(movie: bytes, image_file: str = SAILING_IMAGE) -> bytes | None:
+    """The 1.69 start menu (StartMenuPanel_V2.gfx) with the departure button; None when it has it."""
+    data, compressed, first = _open(movie)
+    if SAILING_COMMAND.encode() + b'\0' in data:
+        return None
+    top = list(_tags(data, first, len(data)))
+    menu, donor = _named_place(data, top, 'Button_Quest')
+    exports, defines = _exports(data, top), _defines(data, top)
+    base = max(defines) + 1
+    pictures, shapes = _sailing_pictures(base, image_file, ('menu', 'menu_off'))
+    icon, button = base + 5, base + 6
+    old_icon = exports['Quest']  # also the picture that follows the mouse to the bar, by the button's name
+    added = pictures + _sprite_like(data, top, old_icon, icon, {_label_shapes(data, top, old_icon)['']: shapes['menu']})
+    added += _sprite_like(data, top, donor['character'], button, {
+        old_icon: icon, _label_shapes(data, top, donor['character'])['Disable']: shapes['menu_off']})
+    added += _export({'SailingMenu': icon})
+    _, _, body, length = top[menu]
+    inner = list(_tags(data, body + 4, body + length))
+    places = {p['name']: p for p in (_place(data, b) for c, _, b, _ in inner if c == PLACE_OBJECT2) if p['name']}
+    (x, y), (wide, high) = MENU_COLUMN, MENU_CELL
+    cells = {name: _matrix_offset(p['matrix']) for name, p in places.items()
+             if name.startswith('Button_') and p['matrix'][0] < 0x40}  # those of the grid are only moved
+
+    def at(column: int, row: int) -> list[str]:  # some of the 1.69 are two pixels to the left
+        return [n for n, (px, py) in cells.items() if abs(px - (x + column * wide)) <= 2 and py == y + row * high]
+    column = [at(0, row) for row in range(MENU_ROWS)]
+    free = next((row for row in range(MENU_ROWS) if not at(1, row)), None)
+    if any(len(names) != 1 for names in column) or free is None:
+        raise GfxError('The buttons of the start menu are not where they were.')
+    moved = {names[0]: _translate(cells[names[0]][0], y + (row + 1) * high) for row, names in enumerate(column[:-1])}
+    moved[column[-1][0]] = _translate(x + wide, y + free * high)
+    taken = {_depth(data, c, b) for c, _, b, _ in inner}
+    depth = next(d for d in range(places['Button_Delete']['depth'] - 1, 0, -1) if d not in taken)
+    sprite, placed = bytearray(data[body:body + 4]), False
+    for c, s, b, l in inner:
+        if c == SHOW_FRAME and not placed:
+            sprite += _place_tag(depth, button, _translate(x, y), SAILING_BUTTON)
+            placed = True
+        name = _place(data, b)['name'] if c == PLACE_OBJECT2 else None
+        if name in moved:
+            sprite += _place_tag(places[name]['depth'], places[name]['character'], moved[name], name)
+        else:
+            sprite += data[s:b + l]
+    out = bytearray(data[:first])
+    for k, (c, s, b, l) in enumerate(top):
+        out += added + _tag(SPRITE, bytes(sprite)) if k == menu else data[s:b + l]
+    # The film wires its buttons in Init, from a list with their captions in a second one: this one after them.
+    path = ('MC_AllMenu', SAILING_BUTTON)
+    code = _sailing_command().push('_sm_Init').path('Init').op(As2.SET_VARIABLE)
+    wire = _sailing_events(As2().call('_sm_Init'), *path)
+    wire.path(SAILING_TEXT).push(None).path('ToggleSailingMenu').path(*path).push(4, 'applyButtonEventEx2')
+    wire.op(As2.CALL_FUNCTION).op(As2.POP).path(*path).push(1, 'SetHotKey').op(As2.CALL_FUNCTION).op(As2.POP)
+    wire.path(*path, 'MC_Icon_Selected').push('_visible', SAILING_BUTTON, 1).path('BottomPanel').push('IsDisplay')
+    wire.op(As2.CALL_METHOD).op(As2.SET_MEMBER)
+    wire.path(*path).push(1).path('DefaultButton').push('push').op(As2.CALL_METHOD).op(As2.POP)
+    code.push('Init').function((), wire).op(As2.SET_VARIABLE)
+    return with_root_actions(_close(out, compressed), 'DefaultButton', code.assemble())
+
+
+def _matrix_offset(matrix: bytes) -> tuple[float, float]:
+    """Where a MATRIX without scale or rotation moves to, in pixels."""
+    bits = ''.join(format(b, '08b') for b in matrix)
+    width = int(bits[2:7], 2)
+    x, y = (int(bits[7 + k * width:7 + (k + 1) * width] or '0', 2) for k in (0, 1))
+    return tuple((v - (1 << width) if width and v >> (width - 1) else v) / 20 for v in (x, y))
+
+
+def with_sailing_bar_button(movie: bytes, image_file: str = SAILING_IMAGE) -> bytes | None:
+    """The 1.69 bottom bar (BottomPanel_V2.gfx) with the departure button and, as in the NA's bar, its name over it
+    while the mouse is there; None when it has it."""
+    data, compressed, first = _open(movie)
+    if SAILING_COMMAND.encode() + b'\0' in data:
+        return None
+    top = list(_tags(data, first, len(data)))
+    defines, donor = _defines(data, top), _exports(data, top)['Button_Quest']
+    base = max(defines) + 1
+    pictures, shapes = _sailing_pictures(base, image_file, ('bar', 'bar_over'))
+    button, text, tip = base + 5, base + 6, base + 7
+    old = _label_shapes(data, top, donor)
+    added = pictures + _sprite_like(data, top, donor, button, {old['Normal']: shapes['bar'], old['Over']: shapes['bar_over']})
+    added += _export({SAILING_BUTTON: button})
+    # the NA's text of the name: 11 points, white, with a shadow around it
+    html = f'<p align="left"><font face="{BAR_FONT}" size="11" color="#ffffff" letterSpacing="0.000000" kerning="1"></font></p>'
+    added += _tag(EDIT_TEXT, struct.pack('<H', text) + _Bits().group(5, -40, 2163, -40, 326).done() + b'\x8d\x33'
+                  + struct.pack('<HH', _font(data, top, BAR_FONT), 220) + b'\xff' * 4 + b'\0' + struct.pack('<HHHh', 0, 0, 0, 40)
+                  + b'\0' + html.encode() + b'\0', False)
+    shadow = struct.pack('<BB4Biiii', 1, 0, 0, 0, 0, 255, 3 << 16, 3 << 16, 0xC90F, 0) + b'\x00\x02\x23'
+    added += _tag(SPRITE, struct.pack('<HH', tip, 1) + _tag(PLACE_OBJECT3, bytes((
+        PLACE_HAS_CHARACTER | PLACE_HAS_MATRIX | PLACE_HAS_NAME, 1)) + struct.pack('<HH', 1, text) + _translate(2, 2) + b't_Str\0' + shadow, False)
+        + _tag(SHOW_FRAME, b'', False) + _tag(END, b'', False))
+    root = [k for k, (c, _, _, _) in enumerate(top) if c in (PLACE_OBJECT2, PLACE_OBJECT3)]
+    places = {p['name']: p for p in (_place(data, top[k][2]) for k in root if top[k][0] == PLACE_OBJECT2)}
+    taken = {_depth(data, top[k][0], top[k][2]) for k in root}
+    depth = next(d for d in range(places['MC_Guid_Over']['depth'] - 1, 0, -1) if d not in taken)
+    added += _place_tag(depth, button, _translate(0, 0), SAILING_BUTTON)
+    added += _place_tag(max(taken) + 1, tip, _translate(0, 0), 'MC_TitleTooltip')
+    out = bytearray(data[:first])
+    for k, (c, s, b, l) in enumerate(top):
+        out += (added if k == root[0] else b'') + data[s:b + l]
+    # Init has run: the row of icons is in BaseVerticalSlot[0], in the order of its list, each at its place
+    a = _sailing_command()
+    code = data[top[_bar_code(data, top)][2]:]
+    names = _bar_order(code)
+    index, me = names.index(BAR_NEIGHBOUR) + 1, (SAILING_BUTTON,)
+    a.push('_sm_row').path('BaseVerticalSlot').push(0).op(As2.GET_MEMBER).op(As2.SET_VARIABLE)
+    a.path(*me).push(0, index, 3).path('_sm_row').push('splice').op(As2.CALL_METHOD).op(As2.POP)
+    for k in range(index, len(names) + 1):
+        a.path('_sm_row').push(k).op(As2.GET_MEMBER).push('_x').path('IconWidth').push(k).op(As2.MULTIPLY).op(As2.SET_MEMBER)
+    a.path('DisplayIcon').push(SAILING_BUTTON).path(*me).op(As2.SET_MEMBER)
+    _sailing_events(a, *me).path('ToggleSailingMenu').path(*me).push(2, 'applyButtonEventEx').op(As2.CALL_FUNCTION).op(As2.POP)
+    a.path(*me).push(1, 'SetHotKey').op(As2.CALL_FUNCTION).op(As2.POP)
+    title = ('MC_TitleTooltip',)
+    a.path(*title).push('_visible', False).op(As2.SET_MEMBER)
+    over = As2().push(0).path('BaseUI').push('getNextHighestDepth').op(As2.CALL_METHOD).push(1).path(*title).push('swapDepths')
+    over.op(As2.CALL_METHOD).op(As2.POP)
+    for axis, step in (('_x', 8), ('_y', -8)):
+        over.path(*title).push(axis, Reg(1), axis).op(As2.GET_MEMBER).push(step).op(As2.ADD2).op(As2.SET_MEMBER)
+    over.path(*title).push('_visible', True).op(As2.SET_MEMBER)
+    over.path(*title, 't_Str').push('text').path(SAILING_TEXT).op(As2.SET_MEMBER)
+    leave = As2().path(*title).push('_visible', False).op(As2.SET_MEMBER)
+    wire = As2().push(Reg(1), '_onRollOverFunc').function((), over, this=True).op(As2.SET_MEMBER)
+    wire.push(Reg(1), '_onRollOutFunc').function((), leave).op(As2.SET_MEMBER)
+    a.push('_sm_Title').function(('mc',), wire).op(As2.SET_VARIABLE)
+    a.path(*me).push(1, '_sm_Title').op(As2.CALL_FUNCTION).op(As2.POP)
+    # an icon taken off the bar and brought back from the start menu is a new clip
+    a.push('_sm_AddButton').path('AddButton').op(As2.SET_VARIABLE)
+    add = As2().push(Reg(1), 1, '_sm_AddButton').op(As2.CALL_FUNCTION).op(As2.POP)
+    add.push(Reg(1), SAILING_BUTTON).op(As2.STRICT_EQUALS).if_not('end').path('DragIcon').push(1, '_sm_Title')
+    add.op(As2.CALL_FUNCTION).op(As2.POP).label('end')
+    a.push('AddButton').function(('elementName',), add).op(As2.SET_VARIABLE)
+    return with_root_actions(_close(out, compressed), 'DisplayIcon', a.assemble())
+
+
+def _font(data: bytes, top: list, name: str) -> int:
+    """The id of a font the film imports."""
+    for code, _, body, length in top:
+        if code == IMPORT_ASSETS2:
+            at = data.index(b'\0', body) + 3
+            for _ in range(struct.unpack_from('<H', data, at)[0]):
+                end = data.index(b'\0', at + 4)
+                if data[at + 4:end] == name.encode():
+                    return struct.unpack_from('<H', data, at + 2)[0]
+                at = end - 1
+    raise GfxError(f'The film does not import {name}.')
+
+
+def _bar_code(data: bytes, top: list) -> int:
+    """The root action block of the bar, the one that names DisplayIcon."""
+    found = [k for k, (c, _, b, l) in enumerate(top) if c == DO_ACTION and b'DisplayIcon\0' in data[b:b + l]]
+    if len(found) != 1:
+        raise GfxError('The bottom bar has not one action block.')
+    return found[0]
+
+
+def _bar_order(code: bytes) -> list[str]:
+    """The icons of the bar in their order: the array Init builds, its last pushed first."""
+    pool = code[5:3 + struct.unpack_from('<H', code, 1)[0]].split(b'\0')
+    if code[:1] != b'\x88':
+        raise GfxError('The action block does not start with its constant pool.')
+
+    def pushed(name: bytes) -> bytes:
+        index = pool.index(name)
+        operand = bytes((8, index)) if index < 256 else b'\x09' + struct.pack('<H', index)
+        return b'\x96' + struct.pack('<H', len(operand)) + operand + b'\x1c'
+    buttons = {pushed(name): name.decode() for name in pool if name.startswith(b'Button_')}
+    at, names = code.find(pushed(b'Button_RandomBox') + pushed(b'Button_Event')), []
+    while at >= 0:
+        size = next((n for n in (6, 7) if code[at:at + n] in buttons), 0)
+        if not size:
+            break
+        names.append(buttons[code[at:at + size]])
+        at += size
+    if len(names) < 2 or names[-1] != 'Button_All' or BAR_NEIGHBOUR not in names:
+        raise GfxError('The list of icons of the bottom bar is not where it was.')
+    return names[::-1]

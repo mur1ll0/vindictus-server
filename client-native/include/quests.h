@@ -6,7 +6,7 @@
 CLIENT(38224cd0, void*, __cdecl, (void));   // The player's facade
 CLIENT(382742c0, void*, __cdecl, (void));   // HeroesDockFacade
 CLIENT(3826dfa0, void*, __cdecl, (void));   // GameStateManager of the engine
-CLIENT_DATA(38cd2f7c, void*);               // Quests of the content
+CLIENT_DATA(38cd2f7c, void*);               // The content: quests, items
 CLIENT_DATA(38cd2f80, void*);               // What the server said of the character
 
 namespace quests {

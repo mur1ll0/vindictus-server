@@ -23,6 +23,9 @@ general store sells as Rocheste's (ARTHYEN_SHOP) and the inn's Traveler's Shop i
 (EMMA_ADV_SHOP). The NA shows Ruderek, Ceara, Meer, Brynn and Ronaun in Berbhe by story progress; here they
 are there from the start, until the Berbhe story exists (BB-4). The Redeemers NPC (BERBHE_SQUAD, N95-11) only tells
 its storylines: the NA's other two buttons, the departure and the shop of the Redeemers, open a mode the 1.69 has not.
+
+N95-12: the two seal sellers, STAMPSHOP in Colhen and MINISHOP in Rocheste, have the shop of Ein Lacher, as in the NA:
+its caption and its line (`..._11_BTN`, `..._23_BTN`) are in the 1.69's text file already, with nothing that uses them.
 """
 from __future__ import annotations
 import copy
@@ -332,8 +335,34 @@ def eye() -> list:
     return renamed(berbhe_npc(EYE_NPC, EYE))[3]
 
 
+# The seal sellers of the Ein Lacher shop: NPC -> (button set, button it comes after, caption, what the NPC says).
+EQUAL_SHOP, EQUAL_COMMAND = 'MINISHOP_EQUALQUEST_Shop', 'trade_equalquest'
+EQUAL_SELLERS = {
+    'STAMPSHOP': ('stampshop_default', 'trade_stampshop', 'HEROES_STORYLINE_DEFAULT_STAMPSHOP_XML_11_BTN',
+                  'HEROES_STORYLINE_DEFAULT_STAMPSHOP_XML_TALK_STAMPSHOP_32'),
+    'MINISHOP': ('minishop_default', 'trade_minishop', 'HEROES_STORYLINE_DEFAULT_MINISHOP_XML_23_BTN',
+                 'HEROES_STORYLINE_DEFAULT_MINISHOP_XML_TALK_MINISHOP_26'),
+}
+
+
+def equal_seller(root: list, npc: str) -> list:
+    """The seller's default script with the Ein Lacher shop: a button after its own shop and the talk that opens it."""
+    set_id, after, caption, line = EQUAL_SELLERS[npc]
+    root = copy.deepcopy(root)
+    talks = [c for c in root[3] if c[0] == 'Talk' and attr(c, 'id') == npc]
+    sets = [c for c in root[3] if c[0] == 'ButtonSet' and attr(c, 'id') == set_id]
+    at = [i for s in sets for i, b in enumerate(s[3]) if attr(b, 'command') == after]
+    if not talks or len(sets) != 1 or len(at) != 1 or any(attr(c, 'command') == EQUAL_COMMAND for c in talks):
+        raise AdditionError(f'The script of {npc} is not the one of the 1.69.')
+    sets[0][3].insert(at[0] + 1, node('Button', {'caption': caption, 'command': EQUAL_COMMAND},
+                                      children=[node('Condition', children=[node('feature', text='EqualQuest')])]))
+    root[3].insert(root[3].index(talks[-1]) + 1, node('Talk', {'id': npc, 'location': attr(talks[-1], 'location'), 'command': EQUAL_COMMAND}, children=[
+        node('Do', children=[node('talk', text=line), node('open_shop', text=EQUAL_SHOP), node('button_set', text='endtalk')])]))
+    return root
+
+
 def apply(defaults: list[dict]) -> list[str]:
-    """Changes the default scripts in place (the ferryman) and adds Berbhe's NPCs; returns their paths.
+    """Changes the default scripts in place (the ferryman, the seal sellers) and adds Berbhe's NPCs; returns their paths.
     A content without the ferryman (a test package) is left as it is."""
     found = [entry for entry in defaults if is_ferry(entry['tree'])]
     if len(found) > 1:
@@ -358,4 +387,9 @@ def apply(defaults: list[dict]) -> list[str]:
             raise AdditionError(f'The content already has a script at {EYE_LOCATION}.')
         blank[0]['tree'] = [*blank[0]['tree'][:3], blank[0]['tree'][3] + eye(), *blank[0]['tree'][4:]]
         changed.append(EYE_PATH)
+    for entry in defaults:
+        for npc in EQUAL_SELLERS:
+            if any(c[0] == 'Talk' and attr(c, 'id') == npc for c in entry['tree'][3]):
+                entry['tree'] = equal_seller(entry['tree'], npc)
+                changed.append(entry['path'])
     return changed

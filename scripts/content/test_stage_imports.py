@@ -1,3 +1,4 @@
+import json
 import shutil
 import sqlite3
 import tempfile
@@ -336,6 +337,110 @@ class OverlayTest(unittest.TestCase):
         self.assertNotIn('Sectors', first)  # the client has no Sectors table
         self.assertEqual(client.execute("SELECT [EN-EU] FROM FeatureMatrix WHERE Feature='MaxLevel'").fetchone(), ('95',))
 
+
+
+class ModeTest(unittest.TestCase):
+    """A mode with a difficulty of its own over monsters the laboratory has (Ein Lacher, N95-12)."""
+    CONTENT = {'slug': 'mode', 'quests': '^quest_s3_ep7_dullahan_equal$', 'feature': 'S3EP7', 'era': ['S4EP4'], 'monster_difficulty': 999,
+               'raw_tables': {'EqualInfo': {'QuestID': 'quests'}, 'EqualGroup': {'GroupID': 'in EqualInfo.GroupID'},
+                              'EqualWeapon': {'CharacterClass': 'classes'}, 'FeatureMatrix': {'Feature': '^Equal'}}}
+    SPEC = {'contents': [CONTENT], 'feature_rows': [
+        {'Feature': 'EqualQuest', 'template': 'S3EP5'}, {'Feature': 'PlayCountLimit', 'template': 'S3EP5', 'value': '10'}]}
+
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        with closing(na_db(self.dir / 'na.db3')) as na:
+            na.executescript("""
+                INSERT INTO MonsterInfo VALUES (976, 'npc_dullahan', 'general', 999, 423000, 9000, 4000, 1, 2, 3, 4, 1, 'S4EP4'),
+                    (976, 'npc_dullahan', 'general', 999, 1, 1, 1, 1, 2, 3, 4, 1, 'S9');
+                CREATE TABLE EqualInfo (EqualQuestID INT, QuestID TEXT, GroupID INT);
+                INSERT INTO EqualInfo VALUES (113, 'quest_s3_ep7_dullahan_equal', 2), (200, 'quest_s4_ep1_equal', 3);
+                CREATE TABLE EqualGroup (GroupID INT); INSERT INTO EqualGroup VALUES (2), (3);
+                CREATE TABLE EqualWeapon (CharacterClass TEXT, ATK INT); INSERT INTO EqualWeapon VALUES ('Fiona', 5), ('Nobody', 6);
+                CREATE TABLE FeatureMatrix (Feature TEXT, [EN-US] TEXT); INSERT INTO FeatureMatrix VALUES ('EqualQuest', '1'), ('S3EP1', '1');
+            """)
+            na.commit()
+        with closing(base_db(str(self.dir / 'base.db3'))) as base:
+            # another content's Dullahan, in the ordinary difficulty; the 1.69's own row of the mode's
+            base.execute("INSERT INTO MonsterInfo VALUES (976, 'npc_dullahan', 'general', -1, 8000, 200, 50, 7, 7, 7, 7)")
+            base.execute("INSERT INTO MonsterInfo VALUES (976, 'npc_dullahan', 'general', 999, 1000, 200, 50, 7, 7, 7, 7)")
+            base.commit()
+        self.path = Path(self.build()['path'])
+
+    def build(self, **changes):
+        return si.build('mode', {**self.SPEC, 'contents': [{**self.CONTENT, **changes}]}, self.dir / 'na.db3', self.dir / 'base.db3', self.dir / 'out')
+
+    def refused(self, spec):
+        file = self.dir / 'spec.json'
+        file.write_text(json.dumps(spec), encoding='utf-8')
+        with self.assertRaises(si.StageImportError):
+            si.load_spec(file)
+
+    def test_only_the_rows_of_the_mode_come(self):
+        with closing(sqlite3.connect(self.path)) as db:
+            self.assertEqual(db.execute('SELECT ID FROM QuestInfo').fetchall(), [('quest_s3_ep7_dullahan_equal',)])
+            self.assertEqual(db.execute('SELECT Difficulty, HP1 FROM MonsterInfo').fetchall(), [(999, 423000)])  # the era's row
+            # the tables of the mode, as the NA has them: only the quest's, the group it names, the classes we have
+            self.assertEqual(db.execute('SELECT * FROM EqualInfo').fetchall(), [(113, 'quest_s3_ep7_dullahan_equal', 2)])
+            self.assertEqual(db.execute('SELECT * FROM EqualGroup').fetchall(), [(2,)])
+            self.assertEqual(db.execute('SELECT * FROM EqualWeapon').fetchall(), [('Fiona', 5)])
+            self.assertEqual(db.execute('SELECT Feature FROM FeatureMatrix').fetchall(), [('EqualQuest',)])
+
+    def test_a_difficulty_or_a_table_that_is_not_there_is_an_error(self):
+        for changes in ({'monster_difficulty': 77}, {'raw_tables': {'Nothing': {}}}, {'raw_tables': {'QuestInfo': {}}},
+                        {'raw_tables': {'EqualInfo': {'QuestID': '^nothing$'}}}):
+            with self.assertRaises(si.StageImportError):
+                self.build(**changes)
+
+    def test_the_mode_row_replaces_the_one_there_and_only_that_one(self):
+        # never scaled; the 1.69's number of the monster
+        wanted = [(976, 'npc_dullahan', 'general', -1, 8000), (976, 'npc_dullahan', 'general', 999, 423000)]
+        query = "SELECT Identifier, Class, Variation, Difficulty, HP1 FROM MonsterInfo WHERE Class='npc_dullahan' ORDER BY Difficulty"
+        db = sqlite3.connect(f'file:{self.dir / "base.db3"}?mode=ro', uri=True)
+        self.assertEqual(si.install_server(db, [self.path], self.SPEC)['MonsterInfo'], 1)
+        self.assertEqual(db.execute(query).fetchall(), wanted)
+        with closing(sqlite3.connect(self.dir / 'base.db3')) as original:
+            client = sqlite3.connect(':memory:')
+            original.backup(client)
+            for _ in range(2):  # and a second run leaves the same
+                si.apply_client(client, original, [self.path], self.SPEC)
+                self.assertEqual(client.execute(query).fetchall(), wanted)
+
+    def test_a_feature_may_carry_a_number_where_its_template_is_on(self):
+        rows = si.written_rows(base_db(), self.SPEC)['FeatureMatrix']
+        self.assertEqual(rows, [('EqualQuest', '3.09.00', '3.09.00', None), ('PlayCountLimit', '10', '10', None)])
+        self.refused({'feature_rows': [{'Feature': 'A', 'template': 'S3EP5', 'value': 10}]})
+
+    def test_a_copy_of_a_sector_may_have_entities_of_its_own(self):
+        start = [['classname', 'point_servercommand'], ['targetname', 'start']]
+        copy = {'quest': 'q_equal', 'sequence': 1, 'sector': 95001, 'same_as': 17100, 'add_entities': [start]}
+        first, second = si.shared_sectors([SPEC['sectors'][0], copy])
+        old = {**copy, 'sector': 95002, 'bsp': '3_15', 'same_as': 14100}
+        rows = si.written_rows(base_db(), {**SPEC, 'sectors': [first, second, old]})
+        names = lambda s: [r[2] for r in rows['EntityAttribute'] if (r[0] - si.ENTITY_BASE) // 1000 == s and r[1] == 'classname']
+        self.assertEqual(names(17100), ['trigger_once', 'npc_template_maker'])
+        self.assertEqual(names(95001), ['trigger_once', 'npc_template_maker', 'point_servercommand'])
+        self.assertEqual(names(95002), ['trigger_once', 'point_servercommand'])  # after a sector of the 1.69 too
+
+    def test_boxes_of_one_item_and_the_settings_of_a_kind_of_battle(self):
+        db = base_db()
+        db.executescript("""
+            CREATE TABLE RandomItemV2 (ItemClass TEXT, RandomItemID TEXT, Num INT); INSERT INTO RandomItemV2 VALUES ('box_old', 'box_old', 1);
+            CREATE TABLE RandomItemV2Recipe (RandomItemID TEXT, ItemClass TEXT, Weight INT); INSERT INTO RandomItemV2Recipe VALUES ('box_old', 'emblem', 100);
+            CREATE TABLE QuestSettingsConditionInfo (RowID INT, ConditionID INT, Condition TEXT, Value TEXT);
+            INSERT INTO QuestSettingsConditionInfo VALUES (7, 1024, 'QuestID', 'x');
+            CREATE TABLE QuestSettingsInfo (RowID INT, ConditionID INT, [Key] TEXT, Value TEXT); INSERT INTO QuestSettingsInfo VALUES (9, 1024, 'k', 'v');
+        """)
+        spec = {'boxes': [{'template': 'box_old', 'items': {'box_new': 'emblem_new'}}],
+                'quest_settings': [{'when': {'Difficulty': '999'}, 'settings': {'SetSubWeaponLimit': 'spear;0'}}]}
+        rows = si.written_rows(db, spec)
+        self.assertEqual((rows['RandomItemV2'], rows['RandomItemV2Recipe']), ([('box_new', 'box_new', 1)], [('box_new', 'emblem_new', 100)]))
+        self.assertEqual(rows['QuestSettingsConditionInfo'], [(8, 1025, 'Difficulty', '999')])
+        self.assertEqual(rows['QuestSettingsInfo'], [(10, 1025, 'SetSubWeaponLimit', 'spear;0')])
+        with self.assertRaises(si.StageImportError):
+            si.written_rows(db, {'boxes': [{'template': 'box_unknown', 'items': {'box_new': 'emblem_new'}}]})
+        for bad in ({'boxes': [{'template': 'box_old'}]}, {'quest_settings': [{'when': {}, 'settings': {'a': 'b'}}]}):
+            self.refused(bad)
 
 
 def craft_base():

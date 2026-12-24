@@ -20,6 +20,29 @@ PLACEHOLDER = re.compile(r'%%|%(?:\d+\$)?[-+#0]*\d*(?:\.\d+)?(?:I64|ll|[hl])?[a-
 PARTICLE = re.compile(r':[^:A-Za-z0-9{}]*\}$')
 
 
+# What a marker asks for, `{0:item}`: the 1.69 client.dll knows npc, item, quest, skill, title, name, monster, guild, story
+# and color (its text files and its strings, 2026-12-24). The NA's has five more; two are a 1.69 one with a finish the 1.69
+# lacks (the colour of the item's rarity, the name with the relationship), the others have no counterpart.
+KNOWN_MARKERS = ('npc', 'item', 'quest', 'skill', 'title', 'name', 'monster', 'guild', 'story', 'color')
+NEW_MARKERS = {'rarityitem': 'item', 'name_relationship': 'name'}
+LOST_MARKERS = ('time', 'craftskill', 'craftgrade')
+MARKER = re.compile(r'(\{[^{}:]*:)([A-Za-z_]+)(?=[:}])')
+
+
+def as_169(value: str) -> str:
+    """The line with the markers the 1.69 client fills in, in lower case as its strings have them (a line of the NA
+    writes `{:Name:}`): it would show the others as they are written."""
+    def marker(m: re.Match) -> str:
+        kind = NEW_MARKERS.get(m.group(2).lower(), m.group(2).lower())
+        return m.group(1) + (kind if kind in KNOWN_MARKERS else m.group(2))
+    return MARKER.sub(marker, value)
+
+
+def lost_markers(tokens: dict[str, str]) -> list[str]:
+    """Keys of the lines with a marker the 1.69 has nothing for."""
+    return sorted(k for k, v in tokens.items() if any(kind.lower() in LOST_MARKERS for _, kind in MARKER.findall(v)))
+
+
 def untranslated(value: str) -> bool:
     return HANGUL.search(value) is not None
 

@@ -271,3 +271,17 @@ _Nada encontrado._
 - Os pesos de drop, a sequência de setores e os spawns são reconstrução, não cópia: o NA não os publica no cliente.
 - `Feature` das linhas do NA usa nomes que o 1.69 não conhece (`S4EP4`, `EqualQuest`…); a conversão precisa escolher a linha da época do conteúdo.
 - Fases de raid dependem do multijogador (B5) para o grupo; solo já funciona pelo caminho do B2.
+
+## 12. Conteúdo trazido (N95-12)
+
+Conteúdo `ein-lacher` de `scripts/content/stage_additions.json`; banco `.cache/private-content/stage-imports/ein-lacher.db3`; arquivos `.cache/private-assets/content/ein-lacher/`. Desenho nativo: [ein-lacher-desenho.md](ein-lacher-desenho.md).
+
+| Peça | Dado do NA | Reconstrução ou limite |
+|---|---|---|
+| 28 fases (`EqualQuestInfo` 28–30, 73–75, 80–89, 115–126) | `QuestInfo`, dificuldade 999, objetivo, banner, texto. A `Feature` das 115–126 no NA é `S4EP9`: não filtrar por ela | setores 95001–95028 |
+| Chefes | uma linha 999 por chefe: HP 423.000, ataque e defesa do NA, **sem a escala 0,42** do laboratório, porque o modo tem fator de dano próprio. Substitui a linha 999 que o 1.69 tinha e não mexe nas outras dificuldades | – |
+| Mapas | o gatilho `trig_equalquest` e a viagem até o chefe só existem nos BSPs do NA. Os seis que o 1.69 também tem entram ao lado, como `3_04_equal`, `3_05_equal`, `3_09_equal`, `3_12_equal`, `3_14_equal` e `3_15_equal` (cerca de 136 MB) | `3_11`, sem gatilho do modo, é o do 1.69 |
+| Loja (`MINISHOP_EQUALQUEST_Shop`) | 16 das 23 linhas do NA | fora: 3 linhas de outras regiões (ordens 0, 2 e 3), 3 da poção de fadiga, só da Ásia (20 a 22), e a poção de EXP (6), que o NA tirou com `Stamp_Renewal` |
+| Títulos | 160 recompensas na tabela; 39 `TitleInfo` importados | 121 pedem batalhas que não temos |
+| Histórias | falas, condições e NPCs | o que elas dão: título 420927 na primeira, caixa do emblema em cada cerimônia. Nenhuma outra fonte do NA dá esses quatro prêmios |
+| Painéis | cinco filmes e as imagens deles. Declarados em `UIElements.xml`: `EqualQuestDialog_List` e `SailingMenuDialog` | os outros três (medalhas e os dois rankings) esperam o código das entregas (b) e (c) |

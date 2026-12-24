@@ -386,3 +386,70 @@ Pré-condição: a 3ª história na fase da batalha. Antes disso ela **não** ap
 - [ ] Ele morre → fase completa, EXP, drops; a tela escurece e abre na sala do chefe, **dentro da missão**, com a conversa: Voice, "...?", Voice, Neamhain, "And you?", Neamhain. Voltar à cidade no fim.
 - [ ] Sair antes da conversa → a Caithleann, na estalagem, mostra a fala da Neamhain, e a história segue.
 - [ ] Relogar → história e itens preservados; a batalha pode ser repetida pelo quadro.
+
+### N95-12 — Ein Lacher: loja, história e as 28 batalhas igualadas (comum às entradas N95-12a a N95-12c)
+Pré-condição: conteúdos `ein-lacher` e `s3-story` preparados e aplicados na cópia; perfis republicados e `game` reiniciado; `Feature` `EqualQuest` ligada no banco do cliente e no do servidor; personagem de nível 90 ou mais. Os selos ("Honor Medal", `equalquest_stamp`) são dados pelo painel de administração enquanto as batalhas não puderem ser abertas.
+- **Dado do NA:** as 28 batalhas até o nível 95, um jogador, 30 minutos, e o objetivo de cada uma; o chefe na dificuldade 999 (HP 423.000 e defesa 4.000, **sem** a escala do laboratório); a arma secundária barrada; as falas; os preços e a ordem da loja; o gatilho que leva o jogador direto ao chefe.
+- **Reconstrução:** os setores (o último mapa da batalha comum, só com o chefe); o que as quatro histórias dão (o título "Enter the Fog" na primeira, o emblema da medalha em cada cerimônia); a ordem de algumas falas; a frase do vendedor, que o NA só tem em coreano.
+Limites conhecidos: os efeitos de comida não existem no servidor, por isso as duas poções de bônus do modo não funcionariam (a de EXP não é vendida; a de AP, como no NA, é trocada por uma cápsula de AP). Só 39 dos 160 títulos do modo podem ser alcançados com estas 28 batalhas.
+
+### N95-12a — Loja do Ein Lacher
+Pré-condição: a comum; 300 selos na mochila.
+- [ ] Colhen, vendedor de selos: botão "Ein Lacher Shop" logo depois da loja dele → "These are all goods from Ein Lacher." e a loja abre. O mesmo no vendedor de Rocheste.
+- [ ] 16 linhas, todas com ícone, nome e texto em inglês: dois Seal of Bravery (1 e 2 selos), "Extra AP Potion" (10), **"Ein Lacher Special Pass" (10)**, nove emblemas "Emblem: ..." (200) e três pergaminhos de cerimônia (1).
+- [ ] Comprar o passe → 10 selos a menos; sem selos bastantes a compra é recusada.
+- [ ] "Extra AP Potion", botão direito → vira "AP 1000 Capsule".
+- [ ] Um emblema, botão direito → abre e dá o emblema correspondente. Tentar usar o emblema e relatar o que acontece (não verificado no servidor).
+- [ ] Relogar → itens e selos preservados.
+
+### N95-12b — Histórias "Abandoned Training Site" e as três cerimônias
+Pré-condição: a comum; nenhum selo na mochila.
+- [ ] Ao entrar com nível 90 ou mais, a história "Abandoned Training Site" está aberta. Abaixo do 90, não aparece.
+- [ ] Marrec → a conversa, com Aidan entrando no meio → falar com **Tieve**, no templo.
+- [ ] Tieve → a conversa → volte com um selo. Falar outra vez sem selo: ela diz que ainda não, e a história fica.
+- [ ] Com um selo → a conversa final, a história se completa e vem o título "Enter the Fog". O selo **não** é tirado.
+- [ ] Comprar e usar "Story: Gold Medal Ceremony" → a história abre com Aidan. Na segunda conversa, sem o título de medalha de ouro, ele recusa e a história fica; com o título (pelo painel), vem o emblema de ouro e ela se completa. O mesmo com prata e bronze.
+- [ ] Relogar → histórias e título preservados.
+
+### N95-12c — As 28 batalhas
+**Ainda não testável:** estas batalhas não aparecem no quadro comum (como no NA) e só abrem pela lista "Ein Lacher", que ainda não existe no cliente. Esta parte ganha os passos da lista, do menu "Partir" e das medalhas quando ela existir.
+Em todas: aparecer já junto do chefe, sem inimigos comuns no caminho; vida e dano iguais para qualquer equipamento; arma secundária de arremesso barrada; sem drops; voltar à cidade no fim. Primeiro uma só (nº 73); as outras depois que ela passar.
+
+| | Nº | Batalha | Fase (`quest_…_equal`) | Chefe | Mapa | Diferença |
+|---|---|---|---|---|---|---|
+| [ ] | 28 | Garden of Tears | `s3_ep1_regina` | Regina | `3_05_equal` |  |
+| [ ] | 29 | Temple of the Fallen Moon | `s3_ep3_ancient_glasgavelen` | Lord Glas Ghaibhleann | `3_11` | começo da raid, sem gatilho do modo |
+| [ ] | 30 | Radiance | `s3_ep4_lughlamhfada` | Lugh Lamhfada | `3_15_equal` |  |
+| [ ] | 73 | Ben Chenner Entrance: Callidus | `s3_ep1_woodenelf_free_battle` | Callidus | `3_04_equal` |  |
+| [ ] | 74 | Ben Chenner Trailhead: Akadus | `s3_ep2_woodenelf_free_battle` | Akadus | `3_09_equal` |  |
+| [ ] | 75 | Ben Chenner Summit: Valus | `s3_ep4_woodenelf_free_battle` | Valus | `3_14_equal` |  |
+| [ ] | 80 | World of Pain | `s3_ep6_captain_free_battle` | Judge Jamiroff | `3_20c` |  |
+| [ ] | 81 | The Devil's Cook | `s3_ep6_cook_free_battle` | Orlaith | `3_20j` |  |
+| [ ] | 82 | The Operating Room | `s3_ep6_doctor_free_battle` | Odhran the Maniac | `3_20g` |  |
+| [ ] | 83 | Rescue Mission | `s3_ep6_special_forces_free_battle` | Captain Baethan | `3_20c` |  |
+| [ ] | 84 | A Moment's Notice | `s3_ep6_sixeye_free_battle` | Hexad | `3_20j` |  |
+| [ ] | 85 | A Long, Dark Path | `s3_ep7_saw_free_battle` | Eviscerator | `3_22b` |  |
+| [ ] | 86 | Frozen Land | `s3_ep7_dubanak_free_battle` | Duvanak | `3_22c` |  |
+| [ ] | 87 | You Only Live Once | `s3_ep7_cannon_free_battle` | Abadok | `3_22g` |  |
+| [ ] | 88 | Impermanence | `s3_ep7_arcbard_free_battle` | Erkanbald | `3_22g_night` |  |
+| [ ] | 89 | What to Believe In | `s3_ep7_johanus_free_battle` | Johanus | `3_22h_mboss` | segundo gatilho do mapa (sala do Johanus) |
+| [ ] | 115 | En Route | `s3_ep4_01` | Ancient Werewolf | `3_12_equal` | a loba espera na sala 5, não no fim do mapa |
+| [ ] | 116 | The Price of Failure | `s3_ep8_aessidhe` | Aes Sidhe | `3_24` |  |
+| [ ] | 117 | The Missing Soul | `s3_ep7_dullahan` | Dullahan | `3_23` |  |
+| [ ] | 118 | Iron Fist | `s3_ep8_extra_arcana` | Arcana | `3_25` |  |
+| [ ] | 119 | Distorted Truth | `s3_ep9_rupacitus` | Rupacitus | `3_26l` |  |
+| [ ] | 120 | Fort of Oblivion | `s3_ep9_strong_free_battle` | Striker Antinoff | `3_26b` |  |
+| [ ] | 121 | Supply Lines | `s3_ep9_magic_free_battle` | Quartermaster Ergash | `3_26e` |  |
+| [ ] | 122 | Light's Warning | `s3_ep9_guardian_free_battle` | Holy Warrior Amos | `3_26g_03` | o começo também dispara o gatilho do chefe |
+| [ ] | 123 | Repeated Alert | `s3_ep9_breeder_free_battle` | Trainer Ruffman | `3_26g_02` |  |
+| [ ] | 124 | Cold Comfort | `s3_ep9_icebound_free_battle` | Cold Shaban | `3_26g_01` |  |
+| [ ] | 125 | Broken Interdiction | `s3_ep9_glodarmor_free_battle` | Guardian Rashanad | `3_26g_04` |  |
+| [ ] | 126 | Greed's End | `s3_ep9_greed_free_battle` | Lubash the Usurper | `3_26k` |  |
+
+Os mapas com final `_equal` são os do NA ao lado dos do 1.69: conferir que a batalha **comum** de cada um (por exemplo "Ben Chenner Entrance: Callidus") continua igual.
+
+### N95-13 — Figura de carregamento e minimapa dos mapas do NA (EP5 a EP9, a fenda e Berbhe)
+Pré-condição: conteúdos aplicados de novo na cópia depois de 2026-12-24. Pode ser visto junto com qualquer entrada acima.
+- [ ] Partir para uma batalha de cada episódio e entrar em Berbhe → a tela de carregamento mostra a figura do mapa, não a genérica. Sem figura no próprio NA: `3_19_ex` (raid do EP5), `3_26l_ds` e os mapas de cena com final `_ending`.
+- [ ] Dentro da batalha → o minimapa mostra o desenho do mapa e a posição do personagem confere. Sem minimapa no próprio NA: `3_22g_night` ("Impermanence") e os mapas `_ending`.
+- [ ] `3_20a`, `3_20h` e `3_26i` (vários andares) → o desenho muda ao trocar de andar.

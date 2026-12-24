@@ -610,6 +610,76 @@
     421046,
     421047
    ]
+  },
+  {
+   "slug": "ein-lacher",
+   "quests": "^quest_s3_ep[1-9]_\\w+_equal$",
+   "feature": "EqualQuest",
+   "era": [
+    "EqualQuest"
+   ],
+   "monster_difficulty": 999,
+   "items": "^(equalquest_stamp(_limit)?|ticket_equalquest|(randomitem_)?pattern_equalquest_(gold|silver|bronze)|(randomitem_)?pattern_quest_set_([1-7]|12|13)|storyscroll_EqualQuest_(gold|silver|bronze)|potion_quest_bonus_ap_10)$",
+   "titles": [
+    420679,
+    420680,
+    420684,
+    420685,
+    420689,
+    420690,
+    420710,
+    420714,
+    420715,
+    420723,
+    420726,
+    420727,
+    420728,
+    420765,
+    420769,
+    420770,
+    420778,
+    420781,
+    420782,
+    420783,
+    420792,
+    420793,
+    420803,
+    420820,
+    420824,
+    420825,
+    420833,
+    420836,
+    420837,
+    420838,
+    420872,
+    420873,
+    420874,
+    421203,
+    421204,
+    421205,
+    421206,
+    421207,
+    421208
+   ],
+   "raw_tables": {
+    "EqualQuestInfo": {
+     "QuestID": "quests"
+    },
+    "EqualQuestGroupInfo": {},
+    "EqualQuestDifficulty": {
+     "EqualQuestID": "quests",
+     "ClassRestriction": "classes"
+    },
+    "EqualQuestItemReward": {},
+    "EqualQuestTitleReward": {},
+    "EqualQuestSettingClient": {
+     "EqualQuestID": "in EqualQuestInfo.EqualQuestID"
+    },
+    "FeatureMatrix": {
+     "Feature": "^EqualQuest"
+    }
+   },
+   "_doc": "Ein Lacher (N95-12), the battles up to level 95: the 28 `_equal` quests of the NA's EP1 to EP9, for one player, in difficulty 999. The boss is the NA's row of that difficulty (HP 423000, DEF 4000 for all 28), not scaled: the damage of the mode is a formula of its own on those numbers (docs/future/na-content/ein-lacher-desenho.md). The four raids' rows have the feature S4EP4 in the NA and are the only ones there. Titles: the 39 that can be earned with these 28 battles; the other 121 of EqualQuestTitleReward stay in the raw table, for the levels above 95."
   }
  ],
  "status_effects": [
@@ -8284,6 +8354,1104 @@
      ]
     ]
    ]
+  },
+  {
+   "quest": "quest_s3_ep1_regina_equal",
+   "sequence": 1,
+   "sector": 95001,
+   "bsp": "3_05_equal",
+   "weight": 100,
+   "prop_items": [
+    0,
+    0
+   ],
+   "same_as": 11100,
+   "add_entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_equal_quest"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ]
+    ]
+   ],
+   "_doc": "Ein Lacher, sectors 95001 to 95028 (N95-12): the last map of each battle with the trigger the NA's map has for the mode, which takes the player to the boss, and the boss alone."
+  },
+  {
+   "quest": "quest_s3_ep3_ancient_glasgavelen_equal",
+   "sequence": 1,
+   "sector": 95002,
+   "bsp": "3_11",
+   "weight": 100,
+   "prop_items": [
+    0,
+    0
+   ],
+   "same_as": 13100,
+   "_doc": "the NA's map has nothing of the mode: the raid's own start"
+  },
+  {
+   "quest": "quest_s3_ep4_lughlamhfada_equal",
+   "sequence": 1,
+   "sector": 95003,
+   "bsp": "3_15_equal",
+   "weight": 100,
+   "prop_items": [
+    0,
+    0
+   ],
+   "same_as": 14100,
+   "add_entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_equal_quest"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ]
+    ]
+   ]
+  },
+  {
+   "quest": "quest_s3_ep1_woodenelf_free_battle_equal",
+   "sequence": 1,
+   "sector": 95004,
+   "bsp": "3_04_equal",
+   "weight": 100,
+   "prop_items": [
+    0,
+    0
+   ],
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_equalquest"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ]
+    ]
+   ],
+   "rooms": [
+    {
+     "trigger": "trig_boss",
+     "outputs": [
+      "bgm_s3_woodenelf,In,0,0,-1",
+      "command_cutscene1,command,force_start_touch trig_lock_c_a,0,-1"
+     ],
+     "boss": {
+      "spawn": "spawn_point_room_4_boss npc_woodenelf general 1",
+      "drop_item": 0,
+      "outputs": [
+       "bgm_s3_woodenelf,StopSound,1,0,1"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "quest": "quest_s3_ep2_woodenelf_free_battle_equal",
+   "sequence": 1,
+   "sector": 95005,
+   "bsp": "3_09_equal",
+   "weight": 100,
+   "prop_items": [
+    0,
+    0
+   ],
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_equalquest"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ]
+    ]
+   ],
+   "rooms": [
+    {
+     "trigger": "equal_quest",
+     "outputs": [
+      "bgm_s3_woodenelf,In,playsound,0,-1"
+     ],
+     "boss": {
+      "spawn": "spawn_boss_akadus npc_woodenelf akadus 1",
+      "drop_item": 0,
+      "outputs": [
+       "bgm_s3_woodenelf,stopsound,1,0,1"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "quest": "quest_s3_ep4_woodenelf_free_battle_equal",
+   "sequence": 1,
+   "sector": 95006,
+   "bsp": "3_14_equal",
+   "weight": 100,
+   "prop_items": [
+    0,
+    0
+   ],
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_equalquest"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ]
+    ]
+   ],
+   "rooms": [
+    {
+     "trigger": "equal_quest",
+     "outputs": [
+      "bgm_s3_woodenelf,PlaySound,,0,-1"
+     ],
+     "boss": {
+      "spawn": "spawn_point_room7_m1 npc_creta capitan 1",
+      "drop_item": 0,
+      "outputs": [
+       "bgm_s3_woodenelf,StopSound,1,0,1"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "quest": "quest_s3_ep6_captain_free_battle_equal",
+   "sequence": 1,
+   "sector": 95007,
+   "bsp": "3_20c",
+   "weight": 100,
+   "prop_items": [
+    0,
+    0
+   ],
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_equalquest"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ]
+    ]
+   ],
+   "rooms": [
+    {
+     "trigger": "trig_equalquest_boss",
+     "outputs": [
+      "bgm_boss,PlaySound,,0,-1"
+     ],
+     "boss": {
+      "spawn": "spawn_point_boss npc_goblin captain 1",
+      "drop_item": 0,
+      "outputs": [
+       "bgm_boss,StopSound,1,0,1"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "quest": "quest_s3_ep6_cook_free_battle_equal",
+   "sequence": 1,
+   "sector": 95008,
+   "bsp": "3_20j",
+   "weight": 100,
+   "prop_items": [
+    0,
+    0
+   ],
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_multiple"
+     ],
+     [
+      "targetname",
+      "trig_equalquest"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ]
+    ]
+   ],
+   "rooms": [
+    {
+     "trigger": "trig_equalquest_2",
+     "outputs": [
+      "bgm_boss,PlaySound,,0,-1"
+     ],
+     "boss": {
+      "spawn": "spawn_point_boss npc_kobold cook 1",
+      "drop_item": 0,
+      "outputs": [
+       "bgm_boss,StopSound,1,0,1"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "quest": "quest_s3_ep6_doctor_free_battle_equal",
+   "sequence": 1,
+   "sector": 95009,
+   "bsp": "3_20g",
+   "weight": 100,
+   "prop_items": [
+    0,
+    0
+   ],
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_equalquest"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ]
+    ],
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_equalquest_sub"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ]
+    ]
+   ],
+   "rooms": [
+    {
+     "trigger": "trig_equalquest_boss",
+     "outputs": [
+      "bgm_s3ep5_morbus,PlaySound,,0,-1"
+     ],
+     "boss": {
+      "spawn": "spawn_point_room5_mboss npc_kobold doctor 1",
+      "drop_item": 0,
+      "outputs": [
+       "bgm_s3ep5_morbus,StopSound,1,0,1"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "quest": "quest_s3_ep6_special_forces_free_battle_equal",
+   "sequence": 1,
+   "sector": 95010,
+   "bsp": "3_20c",
+   "weight": 100,
+   "prop_items": [
+    0,
+    0
+   ],
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_equalquest"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ]
+    ]
+   ],
+   "rooms": [
+    {
+     "trigger": "trig_equalquest_boss",
+     "outputs": [
+      "bgm_boss,PlaySound,,0,-1"
+     ],
+     "boss": {
+      "spawn": "spawn_point_boss npc_goblin special_forces 1",
+      "drop_item": 0,
+      "outputs": [
+       "bgm_boss,StopSound,1,0,1"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "quest": "quest_s3_ep6_sixeye_free_battle_equal",
+   "sequence": 1,
+   "sector": 95011,
+   "bsp": "3_20j",
+   "weight": 100,
+   "prop_items": [
+    0,
+    0
+   ],
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_multiple"
+     ],
+     [
+      "targetname",
+      "trig_equalquest"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ]
+    ]
+   ],
+   "rooms": [
+    {
+     "trigger": "trig_equalquest_2",
+     "outputs": [
+      "bgm_boss,PlaySound,,0,-1"
+     ],
+     "boss": {
+      "spawn": "spawn_point_boss npc_ogre sixeye 1",
+      "drop_item": 0,
+      "outputs": [
+       "bgm_boss,StopSound,1,0,1"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "quest": "quest_s3_ep7_saw_free_battle_equal",
+   "sequence": 1,
+   "sector": 95012,
+   "bsp": "3_22b",
+   "weight": 100,
+   "prop_items": [
+    0,
+    0
+   ],
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_equalquest"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ]
+    ]
+   ],
+   "rooms": [
+    {
+     "trigger": "trig_equalquest_boss",
+     "outputs": [
+      "bgm_s3ep5_morbus,PlaySound,,0,-1"
+     ],
+     "boss": {
+      "spawn": "spawn_point_boss npc_kobold saw 1",
+      "drop_item": 0,
+      "outputs": [
+       "bgm_s3ep5_morbus,StopSound,1,0,1"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "quest": "quest_s3_ep7_dubanak_free_battle_equal",
+   "sequence": 1,
+   "sector": 95013,
+   "bsp": "3_22c",
+   "weight": 100,
+   "prop_items": [
+    0,
+    0
+   ],
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_equalquest"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ]
+    ]
+   ],
+   "rooms": [
+    {
+     "trigger": "trig_equalquest_boss",
+     "outputs": [
+      "bgm_s3ep5_morbus,PlaySound,,0,-1"
+     ],
+     "boss": {
+      "spawn": "spawn_point_boss npc_deathfreeze dubanak 1",
+      "drop_item": 0,
+      "outputs": [
+       "bgm_s3ep5_morbus,StopSound,1,0,1"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "quest": "quest_s3_ep7_cannon_free_battle_equal",
+   "sequence": 1,
+   "sector": 95014,
+   "bsp": "3_22g",
+   "weight": 100,
+   "prop_items": [
+    0,
+    0
+   ],
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_equalquest"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ]
+    ]
+   ],
+   "rooms": [
+    {
+     "trigger": "trig_equalquest_boss",
+     "outputs": [
+      "command_lock_3,command,force_start_touch trig_lock_3,0,-1",
+      "trig_teleport_1,Enable,0,0,-1",
+      "trig_teleport_bgm_1,Enable,0,0,-1",
+      "bgm_boss,PlaySound,,0,-1"
+     ],
+     "boss": {
+      "spawn": "spawn_point_3_1 npc_kobold cannon 1",
+      "drop_item": 0,
+      "outputs": [
+       "bgm_boss,StopSound,1,0,1"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "quest": "quest_s3_ep7_arcbard_free_battle_equal",
+   "sequence": 1,
+   "sector": 95015,
+   "bsp": "3_22g_night",
+   "weight": 100,
+   "prop_items": [
+    0,
+    0
+   ],
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_multiple"
+     ],
+     [
+      "targetname",
+      "trig_equalquest"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ]
+    ]
+   ],
+   "rooms": [
+    {
+     "trigger": "trig_room_3_2",
+     "outputs": [
+      "command_lock_3,command,force_start_touch trig_lock_3,0,-1",
+      "trig_teleport_1,Enable,0,0,-1",
+      "trig_teleport_bgm_1,Enable,0,0,-1",
+      "bgm_boss,PlaySound,,0,-1"
+     ],
+     "boss": {
+      "spawn": "spawn_point_3_1 npc_deathfreeze arcbard 1",
+      "drop_item": 0,
+      "outputs": [
+       "bgm_boss,StopSound,1,0,1"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "quest": "quest_s3_ep7_johanus_free_battle_equal",
+   "sequence": 1,
+   "sector": 95016,
+   "bsp": "3_22h_mboss",
+   "weight": 100,
+   "prop_items": [
+    0,
+    0
+   ],
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_equalquest_2"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ]
+    ]
+   ],
+   "rooms": [
+    {
+     "trigger": "trig_equalquest_boss_2",
+     "outputs": [
+      "bgm_boss,PlaySound,,0,-1"
+     ],
+     "boss": {
+      "spawn": "spawn_point_4_1 npc_deathfreeze johanus 1",
+      "drop_item": 0,
+      "outputs": [
+       "bgm_boss,StopSound,1,0,1"
+      ]
+     }
+    }
+   ],
+   "_doc": "the map has two starts: `trig_equalquest` leads to the priest's room, `trig_equalquest_2` to this one"
+  },
+  {
+   "quest": "quest_s3_ep4_01_equal",
+   "sequence": 1,
+   "sector": 95017,
+   "bsp": "3_12_equal",
+   "weight": 100,
+   "prop_items": [
+    0,
+    0
+   ],
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_equalquest"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ]
+    ]
+   ],
+   "rooms": [
+    {
+     "trigger": "trig_room_5",
+     "outputs": [
+      "command1,command,force_start_touch trig_lock_3,0,-1"
+     ],
+     "boss": {
+      "spawn": "spawn_point_room5_m2 npc_gnoll ancient_wolf 1",
+      "drop_item": 0,
+      "outputs": []
+     }
+    }
+   ],
+   "_doc": "the NA's trigger of the mode leads to room 5, not to the end of the map where our story battle has the wolf: she waits there"
+  },
+  {
+   "quest": "quest_s3_ep8_aessidhe_equal",
+   "sequence": 1,
+   "sector": 95018,
+   "bsp": "3_24",
+   "weight": 100,
+   "prop_items": [
+    0,
+    0
+   ],
+   "same_as": 18100,
+   "add_entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "equal_quest"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ]
+    ]
+   ]
+  },
+  {
+   "quest": "quest_s3_ep7_dullahan_equal",
+   "sequence": 1,
+   "sector": 95019,
+   "bsp": "3_23",
+   "weight": 100,
+   "prop_items": [
+    0,
+    0
+   ],
+   "same_as": 17100,
+   "add_entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "equal_quest"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ]
+    ]
+   ]
+  },
+  {
+   "quest": "quest_s3_ep8_extra_arcana_equal",
+   "sequence": 1,
+   "sector": 95020,
+   "bsp": "3_25",
+   "weight": 100,
+   "prop_items": [
+    0,
+    0
+   ],
+   "same_as": 18200,
+   "add_entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_equalquest"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ]
+    ]
+   ]
+  },
+  {
+   "quest": "quest_s3_ep9_rupacitus_equal",
+   "sequence": 1,
+   "sector": 95021,
+   "bsp": "3_26l",
+   "weight": 100,
+   "prop_items": [
+    0,
+    0
+   ],
+   "same_as": 19100,
+   "add_entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_equalquest"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ]
+    ]
+   ],
+   "swap": [
+    [
+     "\\btrig_boss\\b",
+     "trig_equal"
+    ]
+   ]
+  },
+  {
+   "quest": "quest_s3_ep9_strong_free_battle_equal",
+   "sequence": 1,
+   "sector": 95022,
+   "bsp": "3_26b",
+   "weight": 100,
+   "prop_items": [
+    0,
+    0
+   ],
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_equalquest"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ]
+    ]
+   ],
+   "rooms": [
+    {
+     "trigger": "spawn_room03",
+     "outputs": [
+      "command_lock_5,command,force_start_touch trig_lock_5,0,-1"
+     ],
+     "boss": {
+      "spawn": "spawn_boss npc_goblin wild_strong 1",
+      "drop_item": 0,
+      "outputs": []
+     }
+    }
+   ]
+  },
+  {
+   "quest": "quest_s3_ep9_magic_free_battle_equal",
+   "sequence": 1,
+   "sector": 95023,
+   "bsp": "3_26e",
+   "weight": 100,
+   "prop_items": [
+    0,
+    0
+   ],
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_equalquest"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ]
+    ]
+   ],
+   "rooms": [
+    {
+     "trigger": "trig_boss",
+     "outputs": [],
+     "boss": {
+      "spawn": "spawn_boss npc_goblin wild_magic 1",
+      "drop_item": 0,
+      "outputs": [
+       "bgm_boss,StopSound,1,0,1"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "quest": "quest_s3_ep9_guardian_free_battle_equal",
+   "sequence": 1,
+   "sector": 95024,
+   "bsp": "3_26g_03",
+   "weight": 100,
+   "prop_items": [
+    0,
+    0
+   ],
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_equalquest"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "command_lock_3,command,force_start_touch spawn_boss,0,-1"
+     ]
+    ]
+   ],
+   "rooms": [
+    {
+     "trigger": "spawn_boss",
+     "outputs": [
+      "command_lock_3,command,force_start_touch trig_lock_3,0,-1",
+      "bgm_boss,PlaySound,,0,-1"
+     ],
+     "boss": {
+      "spawn": "spawn_boss npc_ogre deathfreeze_guardian 1",
+      "drop_item": 0,
+      "outputs": [
+       "bgm_boss,StopSound,1,0,1"
+      ]
+     }
+    }
+   ],
+   "_doc": "the NA's destination is four units outside the trigger of the boss, and she stands on the other side: the start fires it, as the maps of the raids do"
+  },
+  {
+   "quest": "quest_s3_ep9_breeder_free_battle_equal",
+   "sequence": 1,
+   "sector": 95025,
+   "bsp": "3_26g_02",
+   "weight": 100,
+   "prop_items": [
+    0,
+    0
+   ],
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_equalquest"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ]
+    ]
+   ],
+   "rooms": [
+    {
+     "trigger": "spawn_boss",
+     "outputs": [
+      "command_lock_3,command,force_start_touch trig_lock_3,0,-1",
+      "bgm_boss,PlaySound,,0,-1"
+     ],
+     "boss": {
+      "spawn": "spawn_boss npc_goblin wild_breeder 1",
+      "drop_item": 0,
+      "outputs": [
+       "bgm_boss,StopSound,1,0,1"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "quest": "quest_s3_ep9_icebound_free_battle_equal",
+   "sequence": 1,
+   "sector": 95026,
+   "bsp": "3_26g_01",
+   "weight": 100,
+   "prop_items": [
+    0,
+    0
+   ],
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_equalquest"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ]
+    ]
+   ],
+   "rooms": [
+    {
+     "trigger": "spawn_boss",
+     "outputs": [
+      "command_lock_3,command,force_start_touch trig_lock_3,0,-1",
+      "trig_teleport,Enable,,1,-1",
+      "bgm_boss,PlaySound,,0,-1"
+     ],
+     "boss": {
+      "spawn": "spawn_boss npc_ogre deathfreeze_icebound 1",
+      "drop_item": 0,
+      "outputs": [
+       "bgm_boss,StopSound,1,0,1"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "quest": "quest_s3_ep9_glodarmor_free_battle_equal",
+   "sequence": 1,
+   "sector": 95027,
+   "bsp": "3_26g_04",
+   "weight": 100,
+   "prop_items": [
+    0,
+    0
+   ],
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_equalquest"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ]
+    ]
+   ],
+   "rooms": [
+    {
+     "trigger": "spawn_boss",
+     "outputs": [
+      "command_lock_3,command,force_start_touch trig_lock_3,0,-1",
+      "bgm_boss,PlaySound,,0,-1"
+     ],
+     "boss": {
+      "spawn": "spawn_boss npc_ogre deathfreeze_glodarmor 1",
+      "drop_item": 0,
+      "outputs": [
+       "bgm_boss,StopSound,1,0,1"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "quest": "quest_s3_ep9_greed_free_battle_equal",
+   "sequence": 1,
+   "sector": 95028,
+   "bsp": "3_26k",
+   "weight": 100,
+   "prop_items": [
+    0,
+    0
+   ],
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trig_equalquest"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ]
+    ]
+   ],
+   "rooms": [
+    {
+     "trigger": "trig_equal",
+     "outputs": [
+      "trig_teleport,Enable,,1,-1",
+      "bgm_boss,PlaySound,,0,-1"
+     ],
+     "boss": {
+      "spawn": "spawn_boss npc_goblin wild_greed 1",
+      "drop_item": 0,
+      "outputs": [
+       "bgm_boss,StopSound,1,0,1"
+      ]
+     }
+    }
+   ]
   }
  ],
  "drops": [
@@ -8962,9 +10130,55 @@
    "Feature": "SuicideSquad",
    "template": "S3EP4_X1",
    "_doc": "Peer into the Rift and its storylines (N95-11); t04.bsp and building_signboards.txt show the figure at the rift, its trigger and its sign with this feature"
+  },
+  {
+   "Feature": "EqualQuest",
+   "template": "S3EP4_X1",
+   "_doc": "Ein Lacher (N95-12)"
+  },
+  {
+   "Feature": "EqualQuest_Ticket",
+   "template": "S3EP4_X1",
+   "_doc": "the special pass, one more prized battle (N95-12)"
+  },
+  {
+   "Feature": "EqualQuest_InitTimeAdder",
+   "template": "S3EP4_X1",
+   "value": "1",
+   "_doc": "the numbers of the mode, as the NA's EN-US has them (its EN-EU column has an older PlayCountLimit, 1, and a list of 10 battles a day)"
+  },
+  {
+   "Feature": "EqualQuest_OverDeathCount",
+   "template": "S3EP4_X1",
+   "value": "4"
+  },
+  {
+   "Feature": "EqualQuest_PlayCountLimit",
+   "template": "S3EP4_X1",
+   "value": "10"
+  },
+  {
+   "Feature": "EqualQuestRankCondition",
+   "template": "S3EP4_X1",
+   "value": "4"
+  },
+  {
+   "Feature": "EqualQuestScoreBronze",
+   "template": "S3EP4_X1",
+   "value": "1"
+  },
+  {
+   "Feature": "EqualQuestScoreSilver",
+   "template": "S3EP4_X1",
+   "value": "2"
+  },
+  {
+   "Feature": "EqualQuestScoreGold",
+   "template": "S3EP4_X1",
+   "value": "3"
   }
  ],
- "_doc_shops": "Ferghus sells the 19 level-95 Dullahan weapons and shields at the 1.69 Price of the Lugh weapons (350000 gold) until Combine Craft (B3 item 5) exists (operator decision of 2026-12-19); after the lab rows of lab_content_additions.json. N95-6b: the Abomination weapons, shields and plate armour at the same price (no raid drops their parts).",
+ "_doc_shops": "Ferghus sells the 19 level-95 Dullahan weapons and shields at the 1.69 Price of the Lugh weapons (350000 gold) until Combine Craft (B3 item 5) exists (operator decision of 2026-12-19); after the lab rows of lab_content_additions.json. N95-6b: the Abomination weapons, shields and plate armour at the same price (no raid drops their parts). N95-12: the shop of Ein Lacher (MINISHOP_EQUALQUEST_Shop), paid in Honor Medals (equalquest_stamp), with the NA's orders, prices and limits: of its 23 rows, 16 are here. The Seal of Bravery with a daily limit is one row per region (order 1, the NA's EN-US, is the one here) and the fatigue potion is sold in Asia only (orders 20 to 22); the experience potion (order 6) left the shop with the NA's Stamp_Renewal, and only worked in season 1 battles.",
  "shops": [
   {
    "ShopID": "FERGHUS_Shop",
@@ -9595,7 +10809,285 @@
    "RestrictionPeriodDay": 0,
    "RestrictionCount": 0,
    "Feature": "S3EP6_X1"
+  },
+  {
+   "ShopID": "MINISHOP_EQUALQUEST_Shop",
+   "Order": 1,
+   "ItemClass": "slayer_stamp",
+   "Count": 1,
+   "PriceItemClass": "equalquest_stamp",
+   "PriceCount": 1,
+   "AppearQuestID": null,
+   "CharacterBind": "False",
+   "ID": 333,
+   "RestrictionResetTime": "2015-12-10 07:00:00",
+   "RestrictionPeriodDay": 1,
+   "RestrictionCount": 10,
+   "Feature": "EqualQuest"
+  },
+  {
+   "ShopID": "MINISHOP_EQUALQUEST_Shop",
+   "Order": 4,
+   "ItemClass": "slayer_stamp",
+   "Count": 1,
+   "PriceItemClass": "equalquest_stamp",
+   "PriceCount": 2,
+   "AppearQuestID": null,
+   "CharacterBind": "False",
+   "ID": null,
+   "RestrictionResetTime": null,
+   "RestrictionPeriodDay": 0,
+   "RestrictionCount": 0,
+   "Feature": "EqualQuest"
+  },
+  {
+   "ShopID": "MINISHOP_EQUALQUEST_Shop",
+   "Order": 5,
+   "ItemClass": "potion_quest_bonus_ap_10",
+   "Count": 1,
+   "PriceItemClass": "equalquest_stamp",
+   "PriceCount": 10,
+   "AppearQuestID": null,
+   "CharacterBind": "False",
+   "ID": null,
+   "RestrictionResetTime": null,
+   "RestrictionPeriodDay": 0,
+   "RestrictionCount": 0,
+   "Feature": "EqualQuest"
+  },
+  {
+   "ShopID": "MINISHOP_EQUALQUEST_Shop",
+   "Order": 7,
+   "ItemClass": "ticket_equalquest",
+   "Count": 1,
+   "PriceItemClass": "equalquest_stamp",
+   "PriceCount": 10,
+   "AppearQuestID": null,
+   "CharacterBind": "False",
+   "ID": null,
+   "RestrictionResetTime": null,
+   "RestrictionPeriodDay": 0,
+   "RestrictionCount": 0,
+   "Feature": "EqualQuest"
+  },
+  {
+   "ShopID": "MINISHOP_EQUALQUEST_Shop",
+   "Order": 8,
+   "ItemClass": "randomitem_pattern_quest_set_6",
+   "Count": 1,
+   "PriceItemClass": "equalquest_stamp",
+   "PriceCount": 200,
+   "AppearQuestID": null,
+   "CharacterBind": "False",
+   "ID": null,
+   "RestrictionResetTime": null,
+   "RestrictionPeriodDay": 0,
+   "RestrictionCount": 0,
+   "Feature": "EqualQuest"
+  },
+  {
+   "ShopID": "MINISHOP_EQUALQUEST_Shop",
+   "Order": 9,
+   "ItemClass": "randomitem_pattern_quest_set_7",
+   "Count": 1,
+   "PriceItemClass": "equalquest_stamp",
+   "PriceCount": 200,
+   "AppearQuestID": null,
+   "CharacterBind": "False",
+   "ID": null,
+   "RestrictionResetTime": null,
+   "RestrictionPeriodDay": 0,
+   "RestrictionCount": 0,
+   "Feature": "EqualQuest"
+  },
+  {
+   "ShopID": "MINISHOP_EQUALQUEST_Shop",
+   "Order": 10,
+   "ItemClass": "randomitem_pattern_quest_set_4",
+   "Count": 1,
+   "PriceItemClass": "equalquest_stamp",
+   "PriceCount": 200,
+   "AppearQuestID": null,
+   "CharacterBind": "False",
+   "ID": null,
+   "RestrictionResetTime": null,
+   "RestrictionPeriodDay": 0,
+   "RestrictionCount": 0,
+   "Feature": "EqualQuest"
+  },
+  {
+   "ShopID": "MINISHOP_EQUALQUEST_Shop",
+   "Order": 11,
+   "ItemClass": "randomitem_pattern_quest_set_3",
+   "Count": 1,
+   "PriceItemClass": "equalquest_stamp",
+   "PriceCount": 200,
+   "AppearQuestID": null,
+   "CharacterBind": "False",
+   "ID": null,
+   "RestrictionResetTime": null,
+   "RestrictionPeriodDay": 0,
+   "RestrictionCount": 0,
+   "Feature": "EqualQuest"
+  },
+  {
+   "ShopID": "MINISHOP_EQUALQUEST_Shop",
+   "Order": 12,
+   "ItemClass": "randomitem_pattern_quest_set_5",
+   "Count": 1,
+   "PriceItemClass": "equalquest_stamp",
+   "PriceCount": 200,
+   "AppearQuestID": null,
+   "CharacterBind": "False",
+   "ID": null,
+   "RestrictionResetTime": null,
+   "RestrictionPeriodDay": 0,
+   "RestrictionCount": 0,
+   "Feature": "EqualQuest"
+  },
+  {
+   "ShopID": "MINISHOP_EQUALQUEST_Shop",
+   "Order": 13,
+   "ItemClass": "randomitem_pattern_quest_set_12",
+   "Count": 1,
+   "PriceItemClass": "equalquest_stamp",
+   "PriceCount": 200,
+   "AppearQuestID": null,
+   "CharacterBind": "False",
+   "ID": null,
+   "RestrictionResetTime": null,
+   "RestrictionPeriodDay": 0,
+   "RestrictionCount": 0,
+   "Feature": "EqualQuest"
+  },
+  {
+   "ShopID": "MINISHOP_EQUALQUEST_Shop",
+   "Order": 14,
+   "ItemClass": "randomitem_pattern_quest_set_13",
+   "Count": 1,
+   "PriceItemClass": "equalquest_stamp",
+   "PriceCount": 200,
+   "AppearQuestID": null,
+   "CharacterBind": "False",
+   "ID": null,
+   "RestrictionResetTime": null,
+   "RestrictionPeriodDay": 0,
+   "RestrictionCount": 0,
+   "Feature": "EqualQuest"
+  },
+  {
+   "ShopID": "MINISHOP_EQUALQUEST_Shop",
+   "Order": 15,
+   "ItemClass": "randomitem_pattern_quest_set_2",
+   "Count": 1,
+   "PriceItemClass": "equalquest_stamp",
+   "PriceCount": 200,
+   "AppearQuestID": null,
+   "CharacterBind": "False",
+   "ID": null,
+   "RestrictionResetTime": null,
+   "RestrictionPeriodDay": 0,
+   "RestrictionCount": 0,
+   "Feature": "EqualQuest"
+  },
+  {
+   "ShopID": "MINISHOP_EQUALQUEST_Shop",
+   "Order": 16,
+   "ItemClass": "randomitem_pattern_quest_set_1",
+   "Count": 1,
+   "PriceItemClass": "equalquest_stamp",
+   "PriceCount": 200,
+   "AppearQuestID": null,
+   "CharacterBind": "False",
+   "ID": null,
+   "RestrictionResetTime": null,
+   "RestrictionPeriodDay": 0,
+   "RestrictionCount": 0,
+   "Feature": "EqualQuest"
+  },
+  {
+   "ShopID": "MINISHOP_EQUALQUEST_Shop",
+   "Order": 17,
+   "ItemClass": "storyscroll_EqualQuest_gold",
+   "Count": 1,
+   "PriceItemClass": "equalquest_stamp",
+   "PriceCount": 1,
+   "AppearQuestID": null,
+   "CharacterBind": "False",
+   "ID": null,
+   "RestrictionResetTime": null,
+   "RestrictionPeriodDay": 0,
+   "RestrictionCount": 0,
+   "Feature": "EqualQuest"
+  },
+  {
+   "ShopID": "MINISHOP_EQUALQUEST_Shop",
+   "Order": 18,
+   "ItemClass": "storyscroll_EqualQuest_silver",
+   "Count": 1,
+   "PriceItemClass": "equalquest_stamp",
+   "PriceCount": 1,
+   "AppearQuestID": null,
+   "CharacterBind": "False",
+   "ID": null,
+   "RestrictionResetTime": null,
+   "RestrictionPeriodDay": 0,
+   "RestrictionCount": 0,
+   "Feature": "EqualQuest"
+  },
+  {
+   "ShopID": "MINISHOP_EQUALQUEST_Shop",
+   "Order": 19,
+   "ItemClass": "storyscroll_EqualQuest_bronze",
+   "Count": 1,
+   "PriceItemClass": "equalquest_stamp",
+   "PriceCount": 1,
+   "AppearQuestID": null,
+   "CharacterBind": "False",
+   "ID": null,
+   "RestrictionResetTime": null,
+   "RestrictionPeriodDay": 0,
+   "RestrictionCount": 0,
+   "Feature": "EqualQuest"
   }
  ],
- "_doc_features": "The client enables a feature only below its CurrentVer (EN-EU-X-GM 3.09.00): the board kept Rohorrain Plains closed with the Eochaid raid on S3EP5_X1 = 3.09.00 while the Lugh raid (S3EP4_X1 = 3.04.01) opened (N95-2a, 2026-12-19); the server takes <=. S3EP5_X1 and S3EP7_X1 take the EP4 raid value; S3EP5 (the free battles of Ben Chenner) and S3EP6 take it too since their sectors exist (N95-8, 2026-12-23)."
+ "_doc_features": "The client enables a feature only below its CurrentVer (EN-EU-X-GM 3.09.00): the board kept Rohorrain Plains closed with the Eochaid raid on S3EP5_X1 = 3.09.00 while the Lugh raid (S3EP4_X1 = 3.04.01) opened (N95-2a, 2026-12-19); the server takes <=. S3EP5_X1 and S3EP7_X1 take the EP4 raid value; S3EP5 (the free battles of Ben Chenner) and S3EP6 take it too since their sectors exist (N95-8, 2026-12-23).",
+ "boxes": [
+  {
+   "template": "randomitem_pattern_ep4",
+   "_doc": "The boxes of an emblem (N95-12): the NA client names what each one holds (RandomItemV2Recipe_Client), always the one emblem.",
+   "items": {
+    "randomitem_pattern_equalquest_gold": "pattern_equalquest_gold",
+    "randomitem_pattern_equalquest_silver": "pattern_equalquest_silver",
+    "randomitem_pattern_equalquest_bronze": "pattern_equalquest_bronze",
+    "randomitem_pattern_quest_set_6": "pattern_quest_set_6",
+    "randomitem_pattern_quest_set_7": "pattern_quest_set_7",
+    "randomitem_pattern_quest_set_4": "pattern_quest_set_4",
+    "randomitem_pattern_quest_set_3": "pattern_quest_set_3",
+    "randomitem_pattern_quest_set_5": "pattern_quest_set_5",
+    "randomitem_pattern_quest_set_12": "pattern_quest_set_12",
+    "randomitem_pattern_quest_set_13": "pattern_quest_set_13",
+    "randomitem_pattern_quest_set_2": "pattern_quest_set_2",
+    "randomitem_pattern_quest_set_1": "pattern_quest_set_1"
+   }
+  },
+  {
+   "template": "randomitem_pattern_ep4",
+   "_doc": "The Extra AP Potion lost its effect in the NA: it is exchanged for an AP 1000 Capsule (its own text).",
+   "items": {
+    "potion_quest_bonus_ap_10": "capsule_ap1000"
+   }
+  }
+ ],
+ "quest_settings": [
+  {
+   "when": {
+    "Difficulty": "999"
+   },
+   "settings": {
+    "SetSubWeaponLimit": ""
+   },
+   "_doc": "Ein Lacher (N95-12): no secondary weapons. The quick slot stays open (SetQuickSlotLimit would close it): potions are allowed, and winning without them is an achievement of its own; the stimulants are the server's to refuse."
+  }
+ ]
 }

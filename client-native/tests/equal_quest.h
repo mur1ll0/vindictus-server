@@ -1,4 +1,4 @@
-// Ein Lacher in the patched client: the two messages, the list of the battles of the day, cc_quest_ui and the menu of the ways out of
+// Ein Lacher in the patched client: the three messages, the list of the battles of the day, cc_quest_ui and the menu of the ways out of
 // the town. Part of classes.cpp.
 #pragma once
 
@@ -180,6 +180,31 @@ static void deliver(void* handler, std::vector<unsigned char> body, int category
     reinterpret_cast<void(__cdecl*)(void*, void*)>(handler)(&packet, nullptr);
 }
 
+// --- The reward ---
+static std::string text_of(const Utl& text) { return text.text ? text.text : ""; }
+static bool __fastcall npc_gave(unsigned char* self, void*, Utl unused, Utl item, Utl count) {
+    // As the 1.69 does, the texts would be freed here if their growth were not negative
+    told.push_back("npc gave " + text_of(unused) + "|" + text_of(item) + "|" + text_of(count) + (self[0x4c] && unused.growth < 0 && item.growth < 0 && count.growth < 0 ? "" : "?"));
+    return true;
+}
+static void* __cdecl number_text(int number) {  // Kept in turns, as there
+    static std::string kept[8];
+    static Utl texts[8];
+    static int next;
+    next = (next + 1) % 8, kept[next] = std::to_string(number), texts[next] = utl(kept[next].c_str());
+    return &texts[next];
+}
+static int items_made;
+static void* __fastcall make_item(void* self, void*, const Utl* name) { ++items_made, std::memset(self, 0, 0x6c), *static_cast<Utl*>(self) = *name; return self; }
+static void __fastcall end_item(void*, void*) { --items_made; }
+static void* __fastcall find_item(void*, void*, const Utl* name) { return text_of(*name) == "not_there" ? nullptr : &items_made; }
+static void __cdecl text_with(char* out, int size, const Utl* name, const int* values, int tags, int links) {
+    std::string text = text_of(*name) + (size == 0x100 && (tags & 0xff) == 1 && !(links & 0xff) ? "" : "?");
+    const auto* each = reinterpret_cast<const Utl*>(values[0]);
+    for (int i = 0; i < values[3]; ++i) text += " " + text_of(each[i]);
+    strcpy_s(out, size, text.c_str());
+}
+
 using Send = void(__fastcall*)(void*, void*, void*, const char*, const char*);
 static void* list_dialog;
 static void* menu_dialog;
@@ -220,17 +245,19 @@ static int equal_quest(unsigned char* dll) {
     auto* character = static_cast<unsigned char*>(std::calloc(1, 0x400));
     void* made = reinterpret_cast<void*(__fastcall*)(void*, void*, void*)>(dll + 0x3aaae0)(character, nullptr, &network_table);
     check(made == character && *reinterpret_cast<void**>(character), "the facade of the character is made");
-    void *medals = nullptr, *days = nullptr;
+    void *medals = nullptr, *days = nullptr, *reward = nullptr;
     const unsigned char MEDALS[] = {0xd3, 0x5c, 0xbc, 0x6b, 0x6e, 0x77, 0x76, 0x37, 0xa1, 0x9d, 0x86, 0xd7, 0x74, 0xdc, 0x0d, 0xfb};
     const unsigned char DAYS[] = {0xe3, 0x7e, 0x8e, 0x07, 0x4f, 0x91, 0x88, 0x3f, 0x8c, 0xd6, 0x8a, 0x81, 0x86, 0xe7, 0x2c, 0xdf};
+    const unsigned char REWARD[] = {0x8f, 0xa5, 0xc0, 0x9d, 0xd8, 0x17, 0x85, 0x35, 0xbd, 0x53, 0x4b, 0xbe, 0x0e, 0x2d, 0xb2, 0x9f};
     int others = 0;
     for (auto& one : taken) {
         if (!std::memcmp(one.guid, MEDALS, 16) && one.where == &handlers_map) medals = one.handler;
         else if (!std::memcmp(one.guid, DAYS, 16) && one.where == &handlers_map) days = one.handler;
+        else if (!std::memcmp(one.guid, REWARD, 16) && one.where == &handlers_map) reward = one.handler;
         else ++others;
     }
-    check(medals && days && others > 0, "the two messages are taken with the other ones of the character");
-    if (!medals || !days) return wrong;
+    check(medals && days && reward && others > 0, "the three messages are taken with the other ones of the character");
+    if (!medals || !days || !reward) return wrong;
 
     auto* commands = static_cast<unsigned char*>(std::calloc(1, 0x400));
     reinterpret_cast<void*(__fastcall*)(void*, void*, int)>(dll + 0x58b630)(commands, nullptr, 1);
@@ -338,6 +365,30 @@ static int equal_quest(unsigned char* dll) {
     }
     told.clear(), deliver(days, body(day_guid, {1, 1})), check(told == refilled({}), "a day without battles");
     deliver(days, good), open_panels.clear();
+
+    // --- The reward: {type, dictionary item -> how many} ---
+    const std::vector<unsigned char> reward_guid = {0x9d, 0xc0, 0xa5, 0x8f, 0x17, 0xd8, 0x35, 0x85, 0xbd, 0x53, 0x4b, 0xbe, 0x0e, 0x2d, 0xb2, 0x9f};
+    content_methods[11] = reinterpret_cast<void*>(find_item);
+    stand(0x383c7260, npc_gave), stand(0x38356be0, make_item), stand(0x38205df0, end_item), stand(0x38207fc0, text_with), stand(0x385f71f0, number_text);
+    const auto given = [&](std::vector<unsigned char> rest) { told.clear(), deliver(reward, body(reward_guid, rest)); };
+    given({1, 0, 0, 0, 0, 2, 4, 'a', '_', 'b', 0, 0, 1, 4});
+    check(told == Lines{"npc gave |a_b|260"}, "a battle won says the same as an item of an NPC");
+    given({1, 0, 0, 3, 0xe7, 4, 4, 'a', '_', 'b', 0, 0, 0, 2, 10, 'n', 'o', 't', '_', 't', 'h', 'e', 'r', 'e', 0, 0, 0, 1, 2, 'c', 0, 0, 0, 7});
+    check(told == Lines{"chat 3 GameUI_Heroes_EqualQuest_ItemReward_999 a_b 2 0", "chat 3 GameUI_Heroes_EqualQuest_ItemReward_999 c 7 0"} && !items_made,
+          "a medal is a line in the chat for each item the client knows");
+    const std::vector<unsigned char> whole = {1, 0, 0, 0, 1, 3, 2, 'a', 0, 0, 0, 1, 2, 'b', 0, 0, 0, 1};
+    for (size_t size = 0; size < whole.size(); ++size) given({whole.begin(), whole.begin() + size}), check(told.empty(), "a reward that is not whole says nothing");
+    given(whole), check(told.size() == 2, "the whole one does");
+    std::vector<unsigned char> rows = {1, 0, 0, 0, 0, 17};
+    for (int i = 0; i < 16; ++i) rows.insert(rows.end(), {2, 'a', 0, 0, 0, 1});
+    given(rows), check(told.size() == 16, "sixteen items");
+    rows[5] = 18, rows.insert(rows.end(), {2, 'a', 0, 0, 0, 1}), given(rows), check(told.empty(), "one more is refused");
+    for (int size : {127, 128}) {
+        std::vector<unsigned char> name = {1, 0, 0, 0, 0, 2, 0xc2, static_cast<unsigned char>(0x80 + size - 127)};  // 128 and 129: the length plus one
+        name.insert(name.end(), size, 'x'), name.insert(name.end(), {0, 0, 0, 1}), given(name);
+        check(told == (size == 127 ? Lines{"npc gave |" + std::string(127, 'x') + "|1"} : Lines{}), "the longest name");
+    }
+    given({0, 0, 0, 0, 0, 2, 2, 'a', 0, 0, 0, 1}), check(told.empty(), "a reward that is not there");
 
     // --- The buttons of a battle ---
     // The body the 1.69 had is what our function calls first: a stand-in takes its place.

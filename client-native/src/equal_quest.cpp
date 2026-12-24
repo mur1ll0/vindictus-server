@@ -1,4 +1,4 @@
-// Ein Lacher in the client (NA client.dll): the two messages of the server (180fa35e0, 180fa4880), the panel with the battles of the
+// Ein Lacher in the client (NA client.dll): the three messages of the server (180fa35e0, 180fa4880, 180fa39d0), the panel with the battles of the
 // day (1812b56e0, filled by 1812b7cb0) and cc_quest_ui, which opens it while the quest set of the mode is chosen.
 //
 // Without the messages the tables stay empty and the list opens without battles; nothing else of the client changes.
@@ -16,6 +16,10 @@ CLIENT(385cc6a0, void*, __cdecl, (void));                                       
 CLIENT(387761a0, bool, __cdecl, (void));                                                   // cc_quest_ui does nothing while it is true
 CLIENT(38593010, void, __cdecl, (void));                                                   // cc_quest_ui
 CLIENT(38aab510, void, __cdecl, (void));                                                   // Registers it
+CLIENT(38356be0, void*, __fastcall, (void* self, void*, const void* written));             // An item, from its name as the server writes it
+CLIENT(38205df0, void, __fastcall, (void* self, void*));                                   // Ends it
+CLIENT(385f71f0, void*, __cdecl, (int number));                                            // The number as text, kept by the client
+CLIENT(38207fc0, void, __cdecl, (char* out, int size, const void* name, const void* values, bool tags, bool links));  // Text with values
 CLIENT_DATA(38e67f7c, unsigned char);                                                      // Its ConCommand
 CLIENT_DATA(38e67e78, void*);                                                              // Console variable: the panels of the game
 
@@ -138,6 +142,70 @@ void __cdecl on_days(void* packet, void*) {
     if (shown(LIST_PANEL)) fill();
 }
 
+// What the talk with an NPC says of an item it gave (383c7260): the notice, the line in the chat, the sound and the picture of the item.
+// It is a method, but of its object it only asks whether the talk goes on; it ends the three texts.
+CLIENT(383c7260, bool, __fastcall, (void* self, void*, Text unused, Text item, Text count));
+
+void say_given(const Text& item, const Text& count) {
+    constexpr int TALKING = 0x4c;
+    unsigned char talk[TALKING + 4] = {};
+    talk[TALKING] = 1;
+    client_383c7260(talk, nullptr, as_text(""), item, count);
+}
+
+// 180fae710, for one item: type 0 is a battle won and says the same as an item of an NPC; 1 to 3 are the first medals and 999 all the
+// battles, each with its line in the chat. The NA also makes the name a link there, which no line of the 1.69 does.
+void say_reward(int type, const char* name, int count) {
+    constexpr int FIND_ITEM = 11;
+    const Text item = as_text(name), amount = as_text(read(client_385f71f0(count)));
+    if (!type) return say_given(item, amount);
+    alignas(4) unsigned char made[0x70];  // 0x6c in the 1.69
+    client_38356be0(made, nullptr, &item);
+    const bool known = method<void*(__fastcall*)(void*, void*, const void*)>(data_38cd2f7c, FIND_ITEM)(data_38cd2f7c, nullptr, made);
+    client_38205df0(made, nullptr);
+    if (!known) return;
+    const Text values[] = {item, amount};
+    const struct {
+        const Text* items;
+        int room, growth, count;
+        const Text* again;
+    } list = {values, 2, -1, 2, values};
+    const Line key = Line().add("GameUI_Heroes_EqualQuest_ItemReward_").add(read(client_385f71f0(type)));
+    const Text wanted = as_text(key.text);
+    char text[0x100];
+    text[0] = 0;
+    client_38207fc0(text, sizeof(text), &wanted, &list, true, false);
+    void* manager = client_385cc6a0();
+    method<void(__fastcall*)(void*, void*, int, const char*, const char*, int, int, int, int)>(manager, 49)(manager, nullptr, 3, "", text, 0, 0, 0, 0);
+}
+
+// {type, dictionary item -> how many}. Nothing is said unless the message is whole.
+void __cdecl on_reward(void* packet, void*) {
+    constexpr int MOST_ITEMS = 16;
+    struct Given {
+        char name[128];
+        int count;
+    };
+    static Given read_items[MOST_ITEMS];
+    Reader reader;
+    if (!open(reader, packet)) return;
+    const int type = reader.number();
+    const unsigned rows = reader.count();
+    if (!reader.whole || rows > MOST_ITEMS + 1) return;
+    int kept = 0;
+    for (unsigned i = 1; i < rows; ++i) {
+        Given& row = read_items[kept++];
+        const unsigned size = reader.count();
+        if (!reader.whole || size > sizeof(row.name)) return;
+        unsigned used = 0;
+        for (unsigned letter = 1; letter < size; ++letter) field<volatile char>(row.name, used++) = static_cast<char>(reader.byte());
+        row.name[used] = 0;
+        row.count = reader.number();
+    }
+    if (!reader.whole) return;
+    for (int i = 0; i < kept; ++i) say_reward(type, read_items[i].name, read_items[i].count);
+}
+
 // Data1, Data2 and Data3 as the processor keeps them; on the wire they go from the highest byte.
 struct Guid {
     unsigned a;
@@ -146,6 +214,7 @@ struct Guid {
 };
 constexpr Guid MEDALS = {0x6bbc5cd3, 0x776e, 0x3776, {0xa1, 0x9d, 0x86, 0xd7, 0x74, 0xdc, 0x0d, 0xfb}};
 constexpr Guid DAYS = {0x078e7ee3, 0x914f, 0x3f88, {0x8c, 0xd6, 0x8a, 0x81, 0x86, 0xe7, 0x2c, 0xdf}};
+constexpr Guid REWARD = {0x9dc0a58f, 0x17d8, 0x3585, {0xbd, 0x53, 0x4b, 0xbe, 0x0e, 0x2d, 0xb2, 0x9f}};
 
 // --- The list ---
 
@@ -327,6 +396,7 @@ REPLACE(383aaae0, void*, __fastcall, (void* self, void*, void* network)) {
     void* handlers = *static_cast<void**>(method<void*(__fastcall*)(void*, void*)>(network, 19)(network, nullptr));
     client_3895de5d(handlers, nullptr, &MEDALS, reinterpret_cast<void*>(on_medals));
     client_3895de5d(handlers, nullptr, &DAYS, reinterpret_cast<void*>(on_days));
+    client_3895de5d(handlers, nullptr, &REWARD, reinterpret_cast<void*>(on_reward));
     return made;
 }
 

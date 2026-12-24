@@ -189,6 +189,42 @@ class LineTest(unittest.TestCase):
         self.assertEqual(len(ids), len(set(ids)))
 
 
+class TitledTest(unittest.TestCase):
+    """A medal ceremony of Ein Lacher (N95-12): the last talk is for who has the title of the medal."""
+    LINE = 'EqualQuest_gold'
+
+    def tree(self, title='420872'):
+        goals = [goal(self.LINE, 'A', 'PhaseText'), goal(self.LINE, 'A', 'Action', 'talk_to', 'MARREC'), goal(self.LINE, 'A', 'Result', 'Reveal'),
+                 goal(self.LINE, 'B', 'PhaseText'), goal(self.LINE, 'B', 'Action', 'talk_to', 'MARREC'),
+                 goal(self.LINE, 'B', 'Condition', 'has_title', title), goal(self.LINE, 'B', 'Result', 'Complete')]
+        k = lambda rest: key(self.LINE, rest)
+        tokens = {k('A_GOAL_1'): 'g', k('B_GOAL_1'): 'g', **{k(f'{p}_TALK_MARREC_{n}'): 'x' for p, m in (('A', 9), ('B', 6)) for n in range(1, m)}}
+        tokens |= {k(f'{p}_TELEPATHY_{n}'): 'n' for p in 'AB' for n in range(1, 5)}
+        return sl.line_tree(self.LINE, goals, tokens, set(), {self.LINE})
+
+    def test_who_has_the_title_gets_the_medal_and_who_has_not_is_told_so(self):
+        tree, client, _ = self.tree()
+        branch = found(tree[3][1], 'If')[0]
+        self.assertEqual([c[0] for c in branch[3]], ['Condition', 'Then', 'Else'])
+        self.assertEqual([(c[0], c[2]) for c in branch[3][0][3]], [('has_title', '420872')])
+        given = [(nsa.attr(e, 'arg1') or e[2]) for e in found(branch[3][1], 'give_item')]
+        self.assertEqual(given, ['randomitem_pattern_equalquest_gold'])
+        self.assertEqual(len(found(branch[3][1], 'complete_storyline')), 1)
+        self.assertEqual([found(branch[3][2], name) for name in ('give_item', 'complete_storyline')], [[], []])
+        self.assertIn('has_title', {g['Command'] for g in client})  # the client marks the NPC by it
+
+    def test_the_staging_and_the_rows_name_the_same_title(self):
+        with self.assertRaises(sl.StoryError):
+            self.tree('420873')
+
+    def test_every_ceremony_gives_its_own_medal(self):
+        for number, medal in enumerate(('gold', 'silver', 'bronze'), 420872):
+            last = sl.SCENES[f'EqualQuest_{medal}']['phases']['B']
+            self.assertEqual(last['titled'][0], number)
+            self.assertIn(('give', f'randomitem_pattern_equalquest_{medal}'), sl.steps(last['seq']))
+        self.assertIn(('title', '420927'), sl.steps(sl.SCENES['ADD_EqualQuest']['phases']['C']['seq']))
+
+
 class LayerTest(unittest.TestCase):
     ROW = {'StoryLineID': 'S3E04_M01_Intro', 'StoryLineName': 'N', 'XmlPath': 'X', 'Npc': 'MARREC', 'Category': 'MainStream_S3',
            'Stage': 'Colhen', 'RewardGold': 1, 'RewardExp': 2, 'RewardAp': 0, 'RewardTitle': 0, 'RewardItem': None, 'RewardItemCount': 0,
@@ -242,7 +278,9 @@ class StagingTest(unittest.TestCase):
                     self.assertIn(to, sl.PRESENCE[move][1], line)
         started = {e for scene in sl.SCENES.values() for e in scene['ends']}
         started |= {e for scene in sl.SCENES.values() for spec in scene['phases'].values() for e in spec.get('starts', ())}
-        self.assertEqual(set(sl.SCENES) - started, {'S3E03_M01_Intro'})  # started by the 1.69 (S3E02_M07_Braha)
+        # Intro is started by the 1.69 (S3E02_M07_Braha), Ein Lacher's by the level and by the scrolls of its shop
+        self.assertEqual(set(sl.SCENES) - started, {'S3E03_M01_Intro', 'ADD_EqualQuest', 'EqualQuest_gold', 'EqualQuest_silver',
+                                                    'EqualQuest_bronze'})
 
     def test_a_line_opened_at_login_goes_on_from_the_end_of_another_and_needs_no_battle_given(self):
         for line, before in sl.CONTINUES.items():

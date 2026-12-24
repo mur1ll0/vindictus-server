@@ -38,6 +38,11 @@ The rift of Berbhe (SuicideSquad_M01 to M03) stands between the end of EP6 and t
 StoryLineSkipGroupInfo (group 81). M04_Pulldown, which the third opens beside the main story, waits for the raid of
 Neamhain (quest_suicide_neamhain, the Redeemers mode) and is out; so is what the last talk of M03 says about it.
 
+Ein Lacher (N95-12) has four of its own, outside the main story: ADD_EqualQuest opens by itself at level 90, and the
+medal ceremonies EqualQuest_gold, _silver and _bronze by the scrolls the Seal Shop sells. What the NA client does not
+say is what they give: the story, the title that carries its name (420927, on both sides, which nothing else gives),
+and each ceremony its medal, the emblem box no shop has.
+
 Berbhe's storylines (EP6 to EP9) come only with the town (npc_script_additions.active).
 """
 from __future__ import annotations
@@ -79,7 +84,7 @@ ALIAS = {'CICHOL': 'SEREUHA_TEMPLE'}
 # Phase fields: opens ((phase, number): a line of another phase said first, for a talk whose own first line is a button:
 # no talk of the 1.69 opens with one), talk (NPC), seq, main (speaker of a line whose key names none), sector (the same for `S` lines),
 # extra ({NPC: seq}: other NPCs with a line in that phase), item ((class, count, line said without it)), with (the other
-# items the same talk asks for, one of each).
+# items the same talk asks for, one of each), titled ((title, line said without it)).
 SCENES: dict[str, dict] = {
     'S3E03_M01_Intro': {'ends': ['S3E03_M02_Summon'], 'phases': {'B': {'seq': '1-25 27 28'}}},
     'S3E03_M02_Summon': {'ends': ['S3E03_M03_Bryn'], 'phases': {
@@ -361,6 +366,18 @@ SCENES: dict[str, dict] = {
         'B': {'seq': '1-15 16@VOICE 17 18@VOICE 19 20@VOICE 21 22@VOICE 23-31 32@SS_LV2_BALOR 33 34@SS_LV2_BALOR 35-52'}}},
     'SuicideSquad_lv2_M03_SecondMoon': {'ends': [], 'phases': {
         'C': {'seq': 'S1@BLANK S2-S12 t1', 'sector': 'BRYN_BERBE', 'stage': (60939, 'BRYN_BERBE'), 'missed': '1 2 t1'}}},
+    # 23 is the later version of 20 and 21, from when the entrance needed a pass
+    'ADD_EqualQuest': {'ends': [], 'phases': {
+        'A': {'seq': '1-17 18@AIDAN 19 23@AIDAN 22'},
+        'B': {'seq': '1-3 5-9 13 11 12'},  # 13, the later version of 10
+        'C': {'seq': '1-8 *420927', 'item': ('equalquest_stamp', 1, '9 11')}}},
+    # A: the lines that name Ein Lacher, or the last ones; B: what each medal is for, and the medal
+    'EqualQuest_gold': {'ends': [], 'phases': {
+        'A': {'seq': '1 3 6 8 t4'}, 'B': {'seq': '3 +randomitem_pattern_equalquest_gold 5', 'titled': (420872, '4 t1')}}},
+    'EqualQuest_silver': {'ends': [], 'phases': {
+        'A': {'seq': '1 5 6 4 8 9 t4'}, 'B': {'seq': '4 +randomitem_pattern_equalquest_silver 3', 'titled': (420873, '5 t1')}}},
+    'EqualQuest_bronze': {'ends': [], 'phases': {
+        'A': {'seq': '1 5-9 t4'}, 'B': {'seq': '4 +randomitem_pattern_equalquest_bronze 3', 'titled': (420874, '5 t1')}}},
 }
 
 KEPT = ('S3E03_M01_Intro', 'S3E03_M02_Summon', 'S3E03_M03_Bryn', 'S3E03_M04_Collapse')
@@ -728,6 +745,9 @@ def line_tree(line: str, goals: list[dict], tokens: dict[str, str], playable: se
                                        'Desc': f'GameUI_Heroes_Story_{line}_{phase}_Condition0'})
         if any(g['Command'] == 'has_item' for g in by_phase[phase]) and 'item' not in spec and (line, phase) not in ungated:
             raise StoryError(f'{line} {phase}: an item condition without staging')
+        titled = spec.get('titled')
+        if [g['Arg'] for g in by_phase[phase] if g['Command'] == 'has_title'] != ([str(titled[0])] if titled else []):
+            raise StoryError(f'{line} {phase}: a title condition that is not the staging\'s')
         if 'stage' in spec:
             there = spec['stage'][1]
             element[3].append(NODE('StorySectorTalk', {'id': there}, children=[
@@ -746,6 +766,11 @@ def line_tree(line: str, goals: list[dict], tokens: dict[str, str], playable: se
             if 'visit' in spec:
                 body = NODE('Do', children=[visited(spec['visit'], body, script.conversation(
                     who, resolve(lines, spec['before'], source, main, None), leave_talk))])
+            elif titled:
+                refusal = script.conversation(who, resolve(lines, titled[1], source, main, None), leave_talk)
+                body = NODE('Do', children=[NODE('If', children=[
+                    NODE('Condition', children=[NODE('has_title', text=str(titled[0]))]),
+                    NODE('Then', children=body[3]), NODE('Else', children=refusal[3])])])
             elif gate:
                 item, count, without = gate
                 asked = [NODE('has_item', text=f'{i},{n}') for i, n in ((item, count), *((other, 1) for other in spec.get('with', ())))]
@@ -768,7 +793,7 @@ def line_tree(line: str, goals: list[dict], tokens: dict[str, str], playable: se
                                                    lambda _: [script.command('set_token', other.lower(), '1'),
                                                               NODE('button_set', text='endtalk')]),
                 KEY.format(line=line.upper(), phase=phase) + 'TALK_CAITHLEANN_TELEPATHY_1')])]))
-        client += client_goals(by_phase[phase], npc, gate and (gate[0], *spec.get('with', ())))
+        client += client_goals(by_phase[phase], npc, (str(titled[0]),) if titled else gate and (gate[0], *spec.get('with', ())))
     tree = NODE('StoryLine', children=[phases[p] for p in kept] + [phases[p] for p in skipped])
     return tree, client, [clears[p] for p in skipped]
 

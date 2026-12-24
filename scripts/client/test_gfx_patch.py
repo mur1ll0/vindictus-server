@@ -1,7 +1,9 @@
 import io
 import struct
 import unittest
+from pathlib import Path
 
+import avm1
 import gfx_patch as g
 
 
@@ -233,6 +235,160 @@ class GridTest(unittest.TestCase):
         self.assertIn(g.As2().push(10).store(1).op(g.As2.POP).assemble(), body)
         self.assertIn(g.As2().push('g_selectedCharacter', 11).op(g.As2.SET_VARIABLE).assemble(), body)
         self.assertIn(bytes((g.As2.RETURN,)), body)
+
+
+CLIENT = Path(__file__).resolve().parents[2] / '.cache/play-client'
+MENU_FILM, BAR_FILM = CLIENT / 'hfs_extracted/scaleform/StartMenuPanel_V2.gfx', CLIENT / 'scaleform/BottomPanel_V2.gfx'
+
+
+def original(film: Path) -> bytes:
+    """The 1.69 film of the laboratory copy, only read (the bar's first content is kept beside it)."""
+    kept = film.with_name(film.name + '.pre-ein-lacher.bak')
+    return (kept if kept.is_file() else film).read_bytes()
+
+
+@unittest.skipUnless(MENU_FILM.is_file() and BAR_FILM.is_file(), 'needs the 1.69 films of the laboratory client')
+class SailingButtonTest(unittest.TestCase):
+    """The departure button (N95-12) in the real 1.69 films: what the changed film does when its code runs."""
+
+    def bar(self, movie):
+        return avm1.Movie(movie, {'StartMenuPanel': None})
+
+    def menu(self, movie, bar):
+        asked = []
+        ui = avm1.Obj({'findElement': lambda this, name: avm1.Obj({'movieclip': bar.root}), 'BringToTopElement': lambda this, name: None,
+                       'feature_isEnable': lambda this, name: True, 'toggleElement': lambda this, name: asked.append(name)})
+        menu = avm1.Movie(movie)
+        menu.player['BaseUI'], menu.asked = ui, asked
+        menu.root['onLoad'](menu.root)
+        menu.root['onShow'](menu.root)
+        return menu
+
+    @staticmethod
+    def click(film, button):
+        film.sent.clear()
+        button['onPress'](button)
+        button['onRelease'](button)
+        return [s for s in film.sent if s[0] not in ('FSCommand:Debug', 'FSCommand:Sound')]
+
+    @staticmethod
+    def picture(film, shape):
+        """(file, rectangle) a square of the button's shows, and its side."""
+        code, body, length = film.defines[shape]
+        data = film.data[body:body + length]
+        width = data[2] >> 3
+        bits = int.from_bytes(data[2:2 + (5 + 4 * width + 7) // 8], 'big') >> (-(5 + 4 * width) % 8)
+        x1, x2, y1, y2 = (bits >> k * width & (1 << width) - 1 for k in (3, 2, 1, 0))
+        at = 2 + (5 + 4 * width + 7) // 8
+        fill, picture = data[at:at + 2], struct.unpack_from('<H', data, at + 2)[0]
+        assert (code, x1, y1, x2, y2, fill) == (2, 0, 0, 920, 920, b'\x01\x43'), (code, x1, y1, x2, y2, fill)
+        _, atlas, *rect = struct.unpack_from('<6H', film.data, film.defines[picture][1])
+        body = film.defines[atlas][1]
+        at = body + 11 + film.data[body + 10]
+        return film.data[at + 1:at + 1 + film.data[at]].decode(), tuple(rect)
+
+    def cell(self, name):
+        x, y = g.SAILING_CELLS[name]
+        return g.SAILING_IMAGE, (x, y, x + 46, y + 46)
+
+    def test_the_menu_has_it_where_the_na_has_and_keeps_every_other_button(self):
+        source = original(MENU_FILM)
+        out = g.with_sailing_menu_button(source)
+        self.assertEqual(struct.unpack_from('<I', out, 4)[0], len(out))
+        self.assertIsNone(g.with_sailing_menu_button(out))
+        bar = self.bar(g.with_sailing_bar_button(original(BAR_FILM)))
+        before, after = self.menu(source, self.bar(original(BAR_FILM))), self.menu(out, bar)
+        old = {b['_name']: b for b in avm1.items(before.root['DefaultButton'])}
+        new = {b['_name']: b for b in avm1.items(after.root['DefaultButton'])}
+        self.assertEqual(list(new), [*old, 'Button_SailingMenu'])
+        me = new['Button_SailingMenu']
+        self.assertIs(me, after.root['MC_AllMenu']['Button_SailingMenu'])
+        self.assertEqual((me['_x'], me['_y'], me['caption'], me['t_key']['text']), (334, 37, g.SAILING_TEXT, ''))
+        # the second column goes one down in its order, its last to the third's first free cell; nothing overlaps
+        self.assertEqual([name for name, b in sorted(new.items(), key=lambda i: i[1]['_y']) if b['_x'] in (332, 334)],
+                         ['Button_SailingMenu'] + ['Button_' + n for n in ('Pvp', 'Guild', 'Bless', 'RandomBox', 'Robe', 'Facebook', 'AfricaTv')])
+        self.assertEqual((new['Button_GuildAgit']['_x'], new['Button_GuildAgit']['_y']), (482, 272))
+        self.assertEqual(len({(round(b['_x'] / 148), b['_y']) for b in new.values()}), 22)
+        self.assertLessEqual(max(b['_y'] for b in new.values()), max(b['_y'] for b in old.values()))
+        still = [n for n in old if (new[n]['_x'], new[n]['_y']) == (old[n]['_x'], old[n]['_y'])]
+        self.assertEqual(len(still), 13)
+        self.assertEqual(self.click(after, me)[-1], ('FSCommand:ConCommand', 'cc_sailingmenu_ui'))
+        for name in old:  # each does what it did, the quest list's among them
+            self.assertEqual(self.click(after, new[name]), self.click(before, old[name]), name)
+        self.assertEqual(after.asked, before.asked)
+        self.assertIn('QuestList', after.asked)
+        # it is in the bar: marked as such, as the others the bar shows
+        self.assertTrue(me['MC_Icon_Selected']['_visible'])
+        self.assertFalse(new['Button_Quest']['MC_Icon_Selected']['_visible'])
+        after.root['SetButtonState'](after.root, 'Button_SailingMenu', False)
+        self.assertEqual((me['state'], me['enabled']), ('Disable', False))
+        # its pictures, and the icon that follows the mouse (attached by the second part of the button's name)
+        self.assertEqual(self.picture(after, g._label_shapes(after.data, after.top, after.exports['SailingMenu'])['']), self.cell('menu'))
+        self.assertEqual(self.picture(after, g._label_shapes(after.data, after.top, me['character'])['Disable']), self.cell('menu_off'))
+        self.assertEqual(me['Icon_Quest']['character'], after.exports['SailingMenu'])
+        self.assertEqual(new['Button_Quest']['Icon_Quest']['character'], after.exports['Quest'])
+
+    def test_the_bar_has_it_after_the_friends_with_its_name_over_it(self):
+        source = original(BAR_FILM)
+        out = g.with_sailing_bar_button(source)
+        self.assertEqual(struct.unpack_from('<I', out, 4)[0], len(out))
+        self.assertIsNone(g.with_sailing_bar_button(out))
+        before, after = self.bar(source), self.bar(out)
+        old, new = (avm1.items(avm1.items(film.root['BaseVerticalSlot'])[0]) for film in (before, after))
+        names = [b['_name'] for b in new]
+        self.assertEqual(names[9:12], ['Button_Community', 'Button_SailingMenu', 'Button_MailBox'])
+        self.assertEqual([n for n in names if n != 'Button_SailingMenu'], [b['_name'] for b in old])
+        self.assertEqual([(b['_x'], b['_y']) for b in new], [(46 * k, 0) for k in range(14)])
+        for was in old:
+            self.assertEqual(self.click(after, after.root[was['_name']]), self.click(before, was), was['_name'])
+        me, tip = after.root['Button_SailingMenu'], after.root['MC_TitleTooltip']
+        self.assertEqual(self.click(after, me), [('FSCommand:ConCommand', 'cc_sailingmenu_ui')])
+        shapes = g._label_shapes(after.data, after.top, me['character'])
+        self.assertEqual([self.picture(after, shapes[k]) for k in ('Normal', 'Over', 'Selected')],
+                         [self.cell('bar'), self.cell('bar_over'), self.cell('bar')])
+
+        def over(button):
+            self.assertFalse(tip['_visible'])
+            button['onRollOver'](button)
+            self.assertEqual((tip['_visible'], tip['t_Str']['text']), (True, g.SAILING_TEXT))
+            self.assertEqual((tip['_x'], tip['_y']), (button['_x'] + 8, button['_y'] - 8))
+            button['onRollOut'](button)
+            self.assertFalse(tip['_visible'])
+        over(me)
+        # taken off the bar and brought back from the start menu: a new clip, with the same name over it
+        root = after.root
+        root['StartMenuPanel'] = avm1.Obj({'_name': 'menu', 'UpdateButton': lambda this, name, on: None})
+        root['RemoveButton'](root, me)
+        self.assertFalse(root['IsDisplay'](root, 'Button_SailingMenu'))
+        root['BaseUI'] = root
+        root['AddButton'](root, 'Button_SailingMenu')
+        self.assertTrue(root['IsDisplay'](root, 'Button_SailingMenu'))
+        self.assertIsNot(root['DragIcon'], me)
+        over(root['DragIcon'])
+
+    def test_a_film_that_is_not_the_169s_is_refused(self):
+        source = original(MENU_FILM)
+        with self.assertRaises(g.GfxError):  # without the button it copies
+            g.with_sailing_menu_button(source.replace(b'Button_Quest\0', b'Button_Quast\0'))
+        with self.assertRaises(g.GfxError):  # another order in the bar's list
+            g.with_sailing_bar_button(original(BAR_FILM).replace(b'Button_Community\0', b'Button_Cammunity\0'))
+
+
+class SailingPictureTest(unittest.TestCase):
+    def test_the_pictures_go_to_their_cells(self):
+        from PIL import Image
+        colours = {'menu': (200, 0, 0, 255), 'bar': (0, 0, 200, 255)}
+        atlases = {}
+        for name, size in (('menu', (1024, 1024)), ('bar', (1024, 512))):
+            raw = io.BytesIO()
+            Image.new('RGBA', size, colours[name]).save(raw, 'PNG')
+            atlases[name] = raw.getvalue()
+        out = Image.open(io.BytesIO(g.sailing_button_dds(atlases['menu'], atlases['bar']))).convert('RGBA')
+        self.assertEqual(out.size, g.SAILING_ATLAS_SIZE)
+        for cell, (x, y) in g.SAILING_CELLS.items():
+            r, _, b, a = out.getpixel((x + 20, y + 20))
+            self.assertEqual((r > 150, b > 150, a), (cell.startswith('menu'), cell.startswith('bar'), 255), cell)
+            self.assertEqual(out.getpixel((x + 20, y))[3], 0)
 
 
 if __name__ == '__main__':
