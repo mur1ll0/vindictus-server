@@ -314,6 +314,7 @@ static void journey() {
     check(run == 1 && !std::strcmp(status_given, "revive_invincible_habitant_raid"), "who falls takes no damage");
 }
 
+#include "duel_loss.h"
 #include "habitant.h"
 #include "bone_scale.h"
 #include "freeze_player.h"

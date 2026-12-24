@@ -2,6 +2,7 @@
 // he keeps a shield of ice and goes for the seal with his head; a bomb on the head takes his ghost out of the armor, and
 // the two fight apart until the ghost comes back.
 #include "../include/dullahan.h"
+#include "../include/duel_loss.h"
 #include "../../client-native/include/anim_events.h"
 
 namespace {
@@ -54,14 +55,16 @@ struct { float life; const char *from, *to; } constexpr MODES[] = {
 
 constexpr Named SCHEDULES[] = {
     {"SCHED_DULLAHAN_SPIRIT_BATTLE", SPIRIT_BATTLE}, {"SCHED_DULLAHAN_RETURN_NORMAL_BATTLE", RETURN_NORMAL_BATTLE}, {"SCHED_DULLAHAN_ATTACK_SEAL", ATTACK_SEAL},
-    {"SCHED_DULLAHAN_SHIELD", SHIELD}, {"SCHED_DULLAHAN_MOVE_TO_CENTER", MOVE_TO_CENTER}, {"SCHED_DULLAHAN_ROUTE_BLOCKED_ATTACK", ROUTE_BLOCKED_ATTACK}};
+    {"SCHED_DULLAHAN_SHIELD", SHIELD}, {"SCHED_DULLAHAN_MOVE_TO_CENTER", MOVE_TO_CENTER}, {"SCHED_DULLAHAN_ROUTE_BLOCKED_ATTACK", ROUTE_BLOCKED_ATTACK},
+    {"SCHED_DULLAHAN_DUEL_LOSE_DAMAGE", DUEL_LOSS}};
 constexpr Named TASKS[] = {
     {"TASK_DULLAHAN_SPIRIT_SEPARATION", SEPARATION}, {"TASK_DULLAHAN_SPIRIT_COMBINE", COMBINE}, {"TASK_DULLAHAN_MOVE_TO_TARGET", MOVE_TO_TARGET},
     {"TASK_DULLAHAN_TARGET_SEAL", TARGET_SEAL}, {"TASK_DULLAHAN_EQUIP_SHIELD", EQUIP_SHIELD}, {"TASK_DULLAHAN_ROUTE_BLOCKED_ATTACK", DO_ROUTE_BLOCKED_ATTACK},
-    {"TASK_DULLAHAN_IGNORE_COLLISION_ON", IGNORE_COLLISION}};
+    {"TASK_DULLAHAN_IGNORE_COLLISION_ON", IGNORE_COLLISION}, {"TASK_DULLAHAN_DUEL_LOSE_DAMAGE", DO_DUEL_LOSS}};
 constexpr Named CONDITIONS[] = {
     {"COND_DULLAHAN_SPIRIT_BATTLE_START", COND_BATTLE_START}, {"COND_DULLAHAN_SPIRIT_BATTLE_END", COND_BATTLE_END}, {"COND_DULLAHAN_ATTACK_SEAL", COND_ATTACK_SEAL},
-    {"COND_DULLAHAN_EQUIP_SHIELD", COND_EQUIP_SHIELD}, {"COND_DULLAHAN_MOVE_TO_CENTER", COND_MOVE_TO_CENTER}, {"COND_DULLAHAN_ROUTE_BLOCKED", COND_ROUTE_BLOCKED}};
+    {"COND_DULLAHAN_EQUIP_SHIELD", COND_EQUIP_SHIELD}, {"COND_DULLAHAN_MOVE_TO_CENTER", COND_MOVE_TO_CENTER}, {"COND_DULLAHAN_ROUTE_BLOCKED", COND_ROUTE_BLOCKED},
+    {"COND_DULLAHAN_DUEL_LOSE_DAMAGE", COND_DUEL_LOSS}};
 int act_escape, act_fusion, act_route_blocked;
 constexpr Number ACTIVITIES[] = {{"ACT_DULLAHAN_ESCAPE", &act_escape}, {"ACT_DULLAHAN_FUSION", &act_fusion}, {"ACT_DULLAHAN_ROUTE_BLOCKED_ATTACK", &act_route_blocked}};
 int on_storm_start, on_storm_end, on_shield_create, on_shield_remove, on_seal_start, on_seal_end, on_fusion, on_center, on_look, on_stop_look;
@@ -78,7 +81,8 @@ constexpr const char* TEXTS[] = {
     "\n\tSchedule\n\t\tSCHED_DULLAHAN_SHIELD\tTasks\t\tTASK_DULLAHAN_EQUIP_SHIELD\t0\tInterrupts\n",
     "\n\tSchedule\n\t\tSCHED_DULLAHAN_MOVE_TO_CENTER\tTasks\t\tTASK_DULLAHAN_IGNORE_COLLISION_ON\t0\t\tTASK_GET_PATH_TO_SAVEPOSITION\t0"
     "\t\tTASK_DULLAHAN_MOVE_TO_TARGET\t0\t\tTASK_WAIT_FOR_MOVEMENT\t0\t\tTASK_STOP_MOVING\t0\tInterrupts\t\tCOND_DULLAHAN_ROUTE_BLOCKED\n",
-    "\n\tSchedule\n\t\tSCHED_DULLAHAN_ROUTE_BLOCKED_ATTACK\tTasks\t\tTASK_DULLAHAN_ROUTE_BLOCKED_ATTACK\t0\tInterrupts\n"};
+    "\n\tSchedule\n\t\tSCHED_DULLAHAN_ROUTE_BLOCKED_ATTACK\tTasks\t\tTASK_DULLAHAN_ROUTE_BLOCKED_ATTACK\t0\tInterrupts\n",
+    "\n\tSchedule\n\t\tSCHED_DULLAHAN_DUEL_LOSE_DAMAGE\tTasks\t\tTASK_DULLAHAN_DUEL_LOSE_DAMAGE\t\t0\tInterrupts\t\tCOND_HEROES_FORCE_FLINCH\n"};
 
 constexpr Named GHOST_SCHEDULES[] = {{"SCHED_GHOST_FUSION", GHOST_FUSION}};
 constexpr Named GHOST_TASKS[] = {{"TASK_GHOST_FUSION", DO_GHOST_FUSION}, {"TASK_GHOST_DISAPPEAR", GHOST_DISAPPEAR}};
@@ -89,6 +93,7 @@ constexpr Number GHOST_ACTIVITIES[] = {{"ACT_GHOST_FUSION", &act_ghost_fusion}};
 constexpr Number GHOST_EVENTS[] = {{"AE_DULLAHAN_GHOST_FUSION", &on_ghost_fusion}, {"AE_GHOST_MOVE_TO_DULLAHAN", &on_ghost_move}};
 constexpr const char* GHOST_TEXTS[] = {"\n\tSchedule\n\t\tSCHED_GHOST_FUSION\tTasks\t\tTASK_GHOST_FUSION\t0\t\tTASK_GHOST_DISAPPEAR\t0\tInterrupts\n"};
 
+using Loss = npc::DuelLoss<COND_DUEL_LOSS, DUEL_LOSS, DO_DUEL_LOSS>;
 Mind mind(CLASS), ghost_mind(GHOST);
 Table<SLOTS> table, ghost_table;
 
@@ -281,7 +286,7 @@ int __fastcall select_schedule(Dullahan* self, void*) {
         }
         return SPIRIT_BATTLE + i;  // Both lists are in the same order.
     }
-    return server_403da840(self, nullptr);
+    return Loss::select(self);
 }
 
 void __fastcall start_task(Dullahan* self, void*, const int* task) {
@@ -353,7 +358,7 @@ void __fastcall task_failed(Dullahan* self, void*, int why) {
 }
 
 void __fastcall choose_interrupts(Dullahan* self, void*) {
-    server_403a4f10(self, nullptr);
+    Loss::interrupts(self, nullptr);
     if (!server_4006fa50(self, nullptr, ROUTE_BLOCKED_ATTACK, false)) server_4002ebf0(self, nullptr, COND_ROUTE_BLOCKED);
 }
 
@@ -517,6 +522,7 @@ SLOT(40a3a33c, void, __cdecl, (void)) {
     table.set(TASK_FAILED, task_failed);
     table.set(INTERRUPTS, choose_interrupts);
     table.set(SET_ENEMY, set_enemy);
+    Loss::put(table);
     MindSlots<mind>::put(table);
     take_factory(&factory, "npc_dullahan");
 

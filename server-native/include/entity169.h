@@ -69,6 +69,7 @@ struct Table {
     template <typename Function>
     void set(int slot, Function function) { entries[slot + 1] = reinterpret_cast<void*>(function); }
     void* pointer() { return entries + 1; }
+    void* pointer_at(int slot) const { return entries[slot + 1]; }
 };
 
 struct Factory {  // IEntityFactory: create(class name) answers the networkable part; destroy; size.

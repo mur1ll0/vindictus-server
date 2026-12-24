@@ -6,9 +6,9 @@ namespace arcana {
 
 using rope::Vector;
 
-enum Schedule { ABSORB_MODE = npc::FIRST_SCHEDULE };
-enum Task { ABSORB_BEGIN = npc::FIRST_TASK, ABSORB_DURING, ABSORB_END };
-enum Condition { COND_ABSORB_MODE = npc::FIRST_CONDITION };
+enum Schedule { ABSORB_MODE = npc::FIRST_SCHEDULE, DUEL_LOSS };
+enum Task { ABSORB_BEGIN = npc::FIRST_TASK, ABSORB_DURING, ABSORB_END, DO_DUEL_LOSS };
+enum Condition { COND_ABSORB_MODE = npc::FIRST_CONDITION, COND_DUEL_LOSS };
 
 struct Arcana {
     unsigned char base[npc::BASE_SIZE];

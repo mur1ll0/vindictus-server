@@ -74,8 +74,8 @@ struct Summon {
 void remember_place(Summon* summon);  // NA 180be1a00
 void appear(Summon* summon);          // NA 180be1290
 
-enum Schedule : int { VACUUM_SUCCESS = npc::FIRST_SCHEDULE, VACUUM_FAIL };
-enum Task : int { DO_SUCCESS = npc::FIRST_TASK, DO_FAIL, DO_FAIL_EMPTY, DO_TELEPORT };
-enum Condition : int { COND_SUCCESS = npc::FIRST_CONDITION, COND_FAIL };
+enum Schedule : int { VACUUM_SUCCESS = npc::FIRST_SCHEDULE, VACUUM_FAIL, DUEL_LOSS };
+enum Task : int { DO_SUCCESS = npc::FIRST_TASK, DO_FAIL, DO_FAIL_EMPTY, DO_TELEPORT, DO_DUEL_LOSS };
+enum Condition : int { COND_SUCCESS = npc::FIRST_CONDITION, COND_FAIL, COND_DUEL_LOSS };
 
 }  // namespace aessidhe

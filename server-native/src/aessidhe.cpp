@@ -2,6 +2,7 @@
 // with lasers, calls monsters through the portals of the arena and drags the players into the void: one of them has to reach
 // the marked portal in time.
 #include "../include/aessidhe.h"
+#include "../include/duel_loss.h"
 
 namespace {
 using namespace entity;
@@ -83,10 +84,12 @@ constexpr const char* MODELS[] = {
     "models/monster/kraken/aessidhe_kraken_legs_short_spike.mdl",
 };
 
-constexpr Named SCHEDULES[] = {{"SCHED_AESSIDHE_VACUUM_SUCCESS", VACUUM_SUCCESS}, {"SCHED_AESSIDHE_VACUUM_FAIL", VACUUM_FAIL}};
+constexpr Named SCHEDULES[] = {{"SCHED_AESSIDHE_VACUUM_SUCCESS", VACUUM_SUCCESS}, {"SCHED_AESSIDHE_VACUUM_FAIL", VACUUM_FAIL},
+                               {"SCHED_AESSIDHE_DUEL_LOSE_DAMAGE", DUEL_LOSS}};
 constexpr Named TASKS[] = {{"TASK_AESSIDHE_VACUUM_SUCCESS", DO_SUCCESS}, {"TASK_AESSIDHE_VACUUM_FAIL", DO_FAIL}, {"TASK_AESSIDHE_VACUUM_FAIL_EMPTY", DO_FAIL_EMPTY},
-                           {"TASK_AESSIDHE_ATTACK_TELEPORT_1", DO_TELEPORT}};
-constexpr Named CONDITIONS[] = {{"COND_AESSIDHE_VACUUM_SUCCESS", COND_SUCCESS}, {"COND_AESSIDHE_VACUUM_FAIL", COND_FAIL}};
+                           {"TASK_AESSIDHE_ATTACK_TELEPORT_1", DO_TELEPORT}, {"TASK_AESSIDHE_DUEL_LOSE_DAMAGE", DO_DUEL_LOSS}};
+constexpr Named CONDITIONS[] = {{"COND_AESSIDHE_VACUUM_SUCCESS", COND_SUCCESS}, {"COND_AESSIDHE_VACUUM_FAIL", COND_FAIL},
+                                {"COND_AESSIDHE_DUEL_LOSE_DAMAGE", COND_DUEL_LOSS}};
 int act_success, act_fail, act_fail_empty, act_teleport;
 constexpr Number ACTIVITIES[] = {{"ACT_AESSIDHE_VACUUM_SUCCESS", &act_success}, {"ACT_AESSIDHE_VACUUM_FAIL", &act_fail}, {"ACT_AESSIDHE_VACUUM_FAIL_EMPTY", &act_fail_empty},
                                  {"ACT_AESSIDHE_ATTACK_TELEPORT_1", &act_teleport}};
@@ -109,8 +112,10 @@ constexpr const char* TEXTS[] = {
     "\n\tSchedule\n\t\tSCHED_AESSIDHE_VACUUM_SUCCESS\tTasks\t\tTASK_AESSIDHE_VACUUM_SUCCESS\t\t0\tInterrupts\n",
     "\n\tSchedule\n\t\tSCHED_AESSIDHE_VACUUM_FAIL\tTasks\t\tTASK_AESSIDHE_VACUUM_FAIL\t\t0\t\tTASK_AESSIDHE_VACUUM_FAIL_EMPTY\t0"
     "\t\tTASK_AESSIDHE_ATTACK_TELEPORT_1\t0\tInterrupts\n",
+    "\n\tSchedule\n\t\tSCHED_AESSIDHE_DUEL_LOSE_DAMAGE\tTasks\t\tTASK_AESSIDHE_DUEL_LOSE_DAMAGE\t\t0\tInterrupts\t\tCOND_HEROES_FORCE_FLINCH\n",
 };
 
+using Loss = npc::DuelLoss<COND_DUEL_LOSS, DUEL_LOSS, DO_DUEL_LOSS>;
 Mind mind(CLASS);
 Table<SLOTS> table;
 Table<SNATCH_SLOTS> capture_table;
@@ -364,11 +369,10 @@ int __fastcall select_schedule(Boss* self, void*) {  // 180bde560
     for (int i = 0; i < 2; ++i) {
         if (!server_4002e740(self, nullptr, COND_SUCCESS + i)) continue;
         server_4002e820(self, nullptr, COND_SUCCESS + i);
-        // The NA also asks COND_HEROES_DUEL_LOSE_DAMAGE, which the 1.69 does not have.
-        const bool struck = server_40654540(self->base + WEAK_POINTS, nullptr) || server_4002e740(self, nullptr, COND_DUEL);
+        const bool struck = server_40654540(self->base + WEAK_POINTS, nullptr) || server_4002e740(self, nullptr, COND_DUEL) || server_4002e740(self, nullptr, COND_DUEL_LOSS);
         if (!struck) return VACUUM_SUCCESS + i;
     }
-    return server_403da840(self, nullptr);
+    return Loss::select(self);
 }
 
 void play_or_fail(void* self, int activity, const char* why) {
@@ -608,6 +612,8 @@ SLOT(40a3a364, void, __cdecl, (void)) {
     table.set(DUEL_PLACE, duel_place);
     table.set(DUEL_BEGIN, duel_begin);
     table.set(DUEL_END, duel_end);
+    table.set(INTERRUPTS, Loss::interrupts);
+    Loss::put(table);
     MindSlots<mind>::put(table);
     capture_table.copy(&data_40bd92ac);
     capture_table.set(SNATCH_TAKE, take);

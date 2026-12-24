@@ -1,6 +1,7 @@
 // CNPC_Habitant of the NA server (180d34f80 to 180d3a0c0): the Abomination of S3 EP6. It spins cocoons that weaken the
 // blows on some lines of its life, climbs to the bell and grabs up to four players, who break free by hitting a key.
 #include "../include/habitant.h"
+#include "../include/duel_loss.h"
 #include "../../client-native/include/anim_events.h"
 
 namespace {
@@ -65,18 +66,19 @@ struct Capture {  // SnatchControllerHabitant
 constexpr Named SCHEDULES[] = {
     {"SCHED_HABITANT_CLIMB_MODE", CLIMB_MODE}, {"SCHED_HABITANT_INTERRUPT_ATTACK", INTERRUPT_ATTACK}, {"SCHED_HABITANT_APPROCH_ATTACK", APPROCH_ATTACK},
     {"SCHED_HABITANT_PROJECTILE_ATTACK", PROJECTILE_ATTACK}, {"SCHED_HABITANT_ROUTE_BLOCKED_ATTACK", ROUTE_BLOCKED_ATTACK}, {"SCHED_HABITANT_COCOON_CHANGE", COCOON_CHANGE},
+    {"SCHED_HABITANT_DUEL_LOSE_DAMAGE", DUEL_LOSS},
 };
 constexpr Named TASKS[] = {
     {"TASK_HABITANT_CLIMB_MOVE_POSITION", CLIMB_MOVE_POSITION}, {"TASK_HABITANT_SET_INTERRUPT", SET_INTERRUPT},
     {"TASK_HABITANT_SET_APPROCH_POSITION", SET_APPROCH_POSITION}, {"TASK_HABITANT_PROJECTILE_ATTACK", DO_PROJECTILE_ATTACK},
     {"TASK_HABITANT_HEIGHT_ATTACK", HEIGHT_ATTACK}, {"TASK_HABITANT_FACING", FACING}, {"TASK_HABITANT_CLIMB_BEGIN", CLIMB_BEGIN},
     {"TASK_HABITANT_CLIMB_DURING", CLIMB_DURING}, {"TASK_HABITANT_CLIMB_END", CLIMB_END}, {"TASK_HABITANT_ROUTE_BLOCKED_ATTACK", DO_ROUTE_BLOCKED_ATTACK},
-    {"TASK_HABITANT_COCOON_CHANGE", DO_COCOON_CHANGE},
+    {"TASK_HABITANT_COCOON_CHANGE", DO_COCOON_CHANGE}, {"TASK_HABITANT_DUEL_LOSE_DAMAGE", DO_DUEL_LOSS},
 };
 constexpr Named CONDITIONS[] = {
     {"COND_HABITANT_CLIMB_MODE", COND_CLIMB_MODE}, {"COND_HABITANT_INTERRUPT_ATTACK", COND_INTERRUPT_ATTACK}, {"COND_HABITANT_APPROCH_ATTACK", COND_APPROCH_ATTACK},
     {"COND_HABITANT_PROJECTILE_ATTACK", COND_PROJECTILE_ATTACK}, {"COND_HABITANT_ROUTE_BLOCKED_ATTACK", COND_ROUTE_BLOCKED_ATTACK},
-    {"COND_HABITANT_COCOON_CHANGE", COND_COCOON_CHANGE},
+    {"COND_HABITANT_COCOON_CHANGE", COND_COCOON_CHANGE}, {"COND_HABITANT_DUEL_LOSE_DAMAGE", COND_DUEL_LOSS},
 };
 
 int act_climb_begin, act_climb_during, act_climb_success, act_climb_fail, act_trace_attack, act_trace_projectile, act_normal, act_right, act_left, act_cocoon_create,
@@ -107,8 +109,10 @@ constexpr const char* TEXTS[] = {
     "\n\tSchedule\n\t\tSCHED_HABITANT_CLIMB_MODE\tTasks\t\tTASK_HABITANT_CLIMB_MOVE_POSITION\t0\t\tTASK_RUN_PATH\t0\t\tTASK_WAIT_FOR_MOVEMENT\t0"
     "\t\tTASK_HABITANT_FACING\t0\t\tTASK_HABITANT_CLIMB_BEGIN\t0\t\tTASK_HABITANT_CLIMB_DURING\t0\t\tTASK_HABITANT_CLIMB_END\t0\tInterrupts\n",
     "\n\tSchedule\n\t\tSCHED_HABITANT_COCOON_CHANGE\tTasks\t\tTASK_HABITANT_COCOON_CHANGE\t0\tInterrupts\n",
+    "\n\tSchedule\n\t\tSCHED_HABITANT_DUEL_LOSE_DAMAGE\tTasks\t\tTASK_HABITANT_DUEL_LOSE_DAMAGE\t\t0\tInterrupts\t\tCOND_HEROES_FORCE_FLINCH\n",
 };
 
+using Loss = npc::DuelLoss<COND_DUEL_LOSS, DUEL_LOSS, DO_DUEL_LOSS>;
 Mind mind(CLASS);
 Table<SLOTS> table;
 Table<SNATCH_SLOTS> capture_table;
@@ -431,7 +435,7 @@ int __fastcall select_schedule(Habitant* self, void*) {
         server_4002e820(self, nullptr, COND_CLIMB_MODE + i);
         return CLIMB_MODE + i;  // Both lists are in the same order.
     }
-    return server_403da840(self, nullptr);
+    return Loss::select(self);
 }
 
 int any_of_three() {
@@ -537,7 +541,7 @@ void __fastcall task_failed(Habitant* self, void*, int why) {  // 180d39cf0: the
 }
 
 void __fastcall choose_interrupts(Habitant* self, void*) {  // 180d35d90
-    server_403a4f10(self, nullptr);
+    Loss::interrupts(self, nullptr);
     const auto in = [self](int schedule) { return server_4006fa50(self, nullptr, schedule, false); };
     if (!in(CLIMB_MODE)) {
         if (!in(COCOON_CHANGE)) server_4002ebf0(self, nullptr, COND_COCOON_CHANGE);
@@ -686,6 +690,7 @@ SLOT(40a3a0e0, void, __cdecl, (void)) {
     table.set(RUN_TASK, run_task);
     table.set(TASK_FAILED, task_failed);
     table.set(INTERRUPTS, choose_interrupts);
+    Loss::put(table);
     MindSlots<mind>::put(table);
     capture_table.copy(&data_40bd92ac);
     capture_table.set(SNATCH_EVENT, capture_event);

@@ -61,6 +61,9 @@ O que o 1.69 não tinha e foi implementado como no NA, nas duas DLLs quando pass
 | Invocada que não gira depois de ativa | marca `+0x50a`, lida por `SetAbsAngles` (`18047cb10`) | marca na classe própria, lida em `4010cfe0` |
 | `player_height_checker` (mapas `3_24`, `3_24_ending`): quem cai da arena volta | `CPlayerHeightChecker`, `180702120` a `180702da0` | `height_checker.cpp`, com as mesmas chaves e entradas |
 | Dano na invocada contado para a chefe | `180be13c0`: só de jogador, e entra no registro de combate (`18053deb0`) | igual, pelo registro do 1.69 (`40685bc0`) |
+| Perder o duelo de teclas do Kalok (`COND_HEROES_DUEL_LOSE_DAMAGE`) | condição, agenda e tarefa da classe base (`0x96`, `0xb1`, `0x100`; virtual 922): na hora de escolher vem depois das quebras e antes dos ataques, só um recuo forçado a interrompe, e a Aes Sidhe a testa para esquecer o fim do vácuo | o 1.69 toca a mesma animação com a condição de qualquer atividade forçada (`0x77`, virtual 844). Os três números do NA já são os privados de cada classe no 1.69, então cada chefe nosso tem os seus; a regra é uma só, em `server-native/include/duel_loss.h` |
+
+O duelo perdido vale também para Arcana, Rupacitus, Dullahan, Eochaid e Abominação, os outros chefes nossos cujo modelo tem `ACT_HEROES_DUEL_LOSE_DAMAGE`. Morbus e Death Freeze não têm a animação, e os chefes que já eram do 1.69 seguem com `0x77`. De fora: a lista de entidades avisadas no fim (`+0x5658`, virtual 736), que só a Delia preenche (`1806ec100`), classe que o 1.69 não tem.
 
 Sem efeito também no NA, por isso não portados: `set_target_origin_on_laser_end` (só aparece em linha comentada do roteiro) e `ent_aessidhe_portal` (entidade inerte).
 

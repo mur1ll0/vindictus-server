@@ -4810,3 +4810,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: afeta N95-2a, N95-2d, N95-2f e N95-9c.
 - Commits: ver o commit desta entrada.
 - Pendente / próxima ação: fechamento das etapas 1 a 3; `COND_HEROES_DUEL_LOSE_DAMAGE` fica para depois (não compilado).
+
+## 2026-12-24 — derrota no duelo de teclas (COND_HEROES_DUEL_LOSE_DAMAGE)
+- Feito: condição, agenda e tarefa próprias em Aes Sidhe, Arcana, Rupacitus, Dullahan, Eochaid e Abominação, como no NA (`server-native/include/duel_loss.h`).
+- Verificação: `cycle.py` 20/20, servidor 1326 verificações; 12 mutações detectadas.
+- Cliente: só com um Kalok vencendo o duelo (N95-9b, N95-9c, N95-10h, N95-3s, N95-2d, BB-8). **Ainda não empacotado:** fora da `server.dll` 033444a7cdb5de95; entra no próximo pacote.
+- Commits: ver o commit desta entrada.
+- Pendente / próxima ação: empacotar com a entrega (a) do Ein Lacher.

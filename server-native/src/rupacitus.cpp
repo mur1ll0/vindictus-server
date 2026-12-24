@@ -2,6 +2,7 @@
 // in a rage he only stops with javelins in the marked parts of the body; then he dives and swims (rupacitus_swim.cpp), and he
 // drags the players into his mouth (rupacitus_pull.cpp).
 #include "../include/rupacitus.h"
+#include "../include/duel_loss.h"
 
 namespace {
 using namespace entity;
@@ -62,23 +63,24 @@ constexpr unsigned SPAWN_FLAG = 0x8000000, COLLISION_GROUP = 0x218, HIT_GROUP = 
                    CAN_TURN = 0x70, DAMAGE_ACTION = 0x60, DAMAGE_BY = 0x2c, DAMAGE_AMOUNT = 0x30;
 constexpr int SAVED_PATH = 0x29, SCHEDULE_DONE = 0x24, RUN_ACTIVITY = 0x0b, DUEL_GROUP = 0x1a, FEWEST = 2, DAMAGE_SIZE = 0x140, OWN_INTERRUPTS = 8;
 constexpr int HIT_SOMEONE = 70, CLASS_ID = 58, COLLIDES_WITH = 193, HURT_BY = 347, SNATCH_BEGIN = 437, SNATCH_END = 438, GATHER = 463, MOVES = 603, NOT_CAPTURING = 766,
-              STUCK = 784, DUEL_BEGIN = 840, DUEL_WON = 842, DUEL_LOST = 843, DUEL_DRAW = 844, SNATCH_TAKE = 2;
+              STUCK = 784, DUEL_BEGIN = 840, DUEL_WON = 842, DUEL_LOST = 843, SNATCH_TAKE = 2;
 
 constexpr Named SCHEDULES[] = {
     {"SCHED_RUPACITUS_MOVE_TO_ENTER_WATER_JUMP_POINT", SCHED_JUMP}, {"SCHED_RUPACITUS_ENTER_WATER_GROUND", SCHED_GROUND}, {"SCHED_RUPACITUS_SWIMMING_READY", SCHED_READY},
     {"SCHED_RUPACITUS_SWIMMING_ZONE_PROJECTILE", SCHED_PROJECTILE}, {"SCHED_RUPACITUS_SWIMMING_ZONE_AREA_ATTACK", SCHED_AREA_ATTACK}, {"SCHED_RUPACITUS_ESCAPE_WATER", SCHED_ESCAPE},
     {"SCHED_RUPACITUS_OFF_SWIM_MODE", SCHED_OFF}, {"SCHED_RUPACITUS_SNATCH_SUCCESS", SCHED_SNATCH},
+    {"SCHED_RUPACITUS_DUEL_LOSE_DAMAGE", DUEL_LOSS},
 };
 constexpr Named TASKS[] = {
     {"TASK_RUPACITUS_ACTION", DO_ACTION}, {"TASK_RUPACITUS_MOVE_TO_JUMP_POINT", MOVE_TO_JUMP}, {"TASK_RUPACITUS_JUMP_POINT_FACING", FACE_JUMP},
     {"TASK_RUPACITUS_ENTER_WATER_JUMP", JUMP}, {"TASK_RUPACITUS_ENTER_WATER_GROUND_BEGIN", GROUND_BEGIN}, {"TASK_RUPACITUS_ENTER_WATER_GROUND_END", GROUND_END},
-    {"TASK_RUPACITUS_OFF_SWIM_MODE", SWIM_OFF}, {"TASK_RUPACITUS_FACING_CENTER", FACE_CENTER},
+    {"TASK_RUPACITUS_OFF_SWIM_MODE", SWIM_OFF}, {"TASK_RUPACITUS_FACING_CENTER", FACE_CENTER}, {"TASK_RUPACITUS_DUEL_LOSE_DAMAGE", DO_DUEL_LOSS},
 };
 constexpr Named CONDITIONS[] = {
     {"COND_RUPACITUS_MOVE_TO_ENTER_WATER_JUMP_POINT", COND_JUMP}, {"COND_RUPACITUS_ENTER_WATER_GROUND", COND_GROUND}, {"COND_RUPACITUS_SWIMMING_READY", COND_READY},
     {"COND_RUPACITUS_SWIMMING_ZONE_PROJECTILE", COND_PROJECTILE}, {"COND_RUPACITUS_SWIMMING_ZONE_AREA_ATTACK", COND_AREA_ATTACK}, {"COND_RUPACITUS_ESCAPE_WATER", COND_ESCAPE},
     {"COND_RUPACITUS_ENABLE_BLOCK_RAGE_MODE", COND_BLOCK_RAGE}, {"COND_RUPACITUS_RESERVE_RAGE_MODE", COND_RAGE}, {"COND_RUPACITUS_OFF_SWIM_MODE", COND_OFF},
-    {"COND_RUPACITUS_SNATCH_SUCCESS", COND_SNATCH},
+    {"COND_RUPACITUS_SNATCH_SUCCESS", COND_SNATCH}, {"COND_RUPACITUS_DUEL_LOSE_DAMAGE", COND_DUEL_LOSS},
 };
 int activities[ACTIVITIES_COUNT];
 constexpr Number ACTIVITIES[] = {  // In the order of Activity
@@ -107,8 +109,10 @@ constexpr const char* TEXTS[] = {
     "\n\tSchedule\n\t\tSCHED_RUPACITUS_ENTER_WATER_GROUND\tTasks\t\tTASK_RUPACITUS_ENTER_WATER_GROUND_BEGIN\t\t0\t\tTASK_RUPACITUS_ENTER_WATER_GROUND_END\t\t0\t\n",
     "\n\tSchedule\n\t\tSCHED_RUPACITUS_OFF_SWIM_MODE\tTasks\t\tTASK_RUPACITUS_OFF_SWIM_MODE\t\t0\t\n",
     "\n\tSchedule\n\t\tSCHED_RUPACITUS_SNATCH_SUCCESS\tTasks\t\tTASK_RUPACITUS_FACING_CENTER\t\t0\t\tTASK_SNATCH_SUCCESS\t\t0\tInterrupts\n",
+    "\n\tSchedule\n\t\tSCHED_RUPACITUS_DUEL_LOSE_DAMAGE\tTasks\t\tTASK_RUPACITUS_DUEL_LOSE_DAMAGE\t\t0\tInterrupts\t\tCOND_HEROES_FORCE_FLINCH\n",
 };
 
+using Loss = npc::DuelLoss<COND_DUEL_LOSS, DUEL_LOSS, DO_DUEL_LOSS>;
 Mind mind(CLASS);
 ServerClass network_class;
 SendTable network_table;
@@ -202,7 +206,7 @@ void __fastcall interrupts(Boss* self, void*) {  // 180c2ae10
         if (!server_4006fa50(self, nullptr, SCHED_ESCAPE, true)) server_4002ebf0(self, nullptr, COND_ESCAPE);
         return;
     }
-    server_403a4f10(self, nullptr);
+    Loss::interrupts(self, nullptr);
     server_4002ec50(self, nullptr, COND_ESCAPE);
     if (!server_4006fa50(self, nullptr, SCHED_OFF, true)) server_4002ebf0(self, nullptr, COND_OFF);
 }
@@ -218,7 +222,7 @@ int __fastcall select_schedule(Boss* self, void*) {  // 180c2e850
         if (answer.swims) use(self, answer.condition);
         return answer.schedule;
     }
-    return server_403da840(self, nullptr);
+    return Loss::select(self);
 }
 
 void __fastcall task_failed(Boss* self, void*, int why) {  // 180c2f540: the ways of not finding a path
@@ -384,8 +388,13 @@ void __fastcall duel_begin(Boss* self, void*) {  // 180c2ad80
     leave(self);
 }
 template <int Slot>
-void __fastcall duel_answer(Boss* self, void*) {  // 180c2aee0, 180c2af00 and 180c2af20
+void __fastcall duel_answer(Boss* self, void*) {  // 180c2af20 and 180c2af00
     of_the_base(self, Slot);
+    server_4002e820(self, nullptr, COND_SNATCH);
+}
+
+void __fastcall duel_loss(Boss* self, void*) {  // 180c2aee0
+    Loss::lose(self, nullptr);
     server_4002e820(self, nullptr, COND_SNATCH);
 }
 
@@ -545,7 +554,8 @@ SLOT(40a3a380, void, __cdecl, (void)) {
     table.set(DUEL_BEGIN, duel_begin);
     table.set(DUEL_WON, duel_answer<DUEL_WON>);
     table.set(DUEL_LOST, duel_answer<DUEL_LOST>);
-    table.set(DUEL_DRAW, duel_answer<DUEL_DRAW>);
+    Loss::put(table);
+    table.set(npc::DUEL_LOST_DAMAGE, duel_loss);
     MindSlots<mind>::put(table);
     constexpr int EXACT = 4, WHOLE_FLOAT = 32;  // SPROP_NOSCALE
     constexpr float NO_LIMIT = -121121.125f;

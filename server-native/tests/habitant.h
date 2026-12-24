@@ -128,6 +128,7 @@ static void abomination() {
     *at<int*>(0x40d1f10c) = 1;
     check(at<bool(__cdecl*)()>(0x403cfb70)(), "schedules of the monsters");
     answer(0x40036b20, reinterpret_cast<void*>(nothing_4));
+    duels_lost();
     unsigned char* raw = create("npc_habitant");
     if (!raw) return;
     auto* boss = reinterpret_cast<Habitant*>(raw);

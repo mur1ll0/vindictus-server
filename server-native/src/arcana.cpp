@@ -1,6 +1,7 @@
 // CNPC_Arcana of the NA server (180817050 to 18081b0f0). It guards its front, slows down with each blow that lands, takes a
 // player into itself behind a wall (npc_soul_absorb) and shoots from afar at players who can only kick.
 #include "../include/arcana.h"
+#include "../include/duel_loss.h"
 #include "../../client-native/include/anim_events.h"
 
 namespace {
@@ -69,9 +70,10 @@ constexpr unsigned PLAYBACK_RATE = 0x434, WEAK_POINTS = 0x1e18, PROJECTILES = 0x
 constexpr int NO_SEQUENCE = 0x13, NO_TARGET = 1;  // Why a task fails
 constexpr Vector SHOOTING_PLACE = {-10.0f, 1.8125f, -31.96875f}, SHOOTING_ANGLES = {0, 172, 0}, ABSORB_PLACE = {90, 90, 0};
 
-constexpr Named SCHEDULES[] = {{"SCHED_ARCANA_ABSORB_MODE", ABSORB_MODE}};
-constexpr Named TASKS[] = {{"TASK_ARCANA_ABSORB_BEGIN", ABSORB_BEGIN}, {"TASK_ARCANA_ABSORB_DURING", ABSORB_DURING}, {"TASK_ARCANA_ABSORB_END", ABSORB_END}};
-constexpr Named CONDITIONS[] = {{"COND_ARCANA_ABSORB_MODE", COND_ABSORB_MODE}};
+constexpr Named SCHEDULES[] = {{"SCHED_ARCANA_ABSORB_MODE", ABSORB_MODE}, {"SCHED_ARCANA_DUEL_LOSE_DAMAGE", DUEL_LOSS}};
+constexpr Named TASKS[] = {{"TASK_ARCANA_ABSORB_BEGIN", ABSORB_BEGIN}, {"TASK_ARCANA_ABSORB_DURING", ABSORB_DURING}, {"TASK_ARCANA_ABSORB_END", ABSORB_END},
+                           {"TASK_ARCANA_DUEL_LOSE_DAMAGE", DO_DUEL_LOSS}};
+constexpr Named CONDITIONS[] = {{"COND_ARCANA_ABSORB_MODE", COND_ABSORB_MODE}, {"COND_ARCANA_DUEL_LOSE_DAMAGE", COND_DUEL_LOSS}};
 
 int act_begin, act_during, act_end, act_end_fail, act_weak_broken, act_shooting_clear;
 constexpr Number ACTIVITIES[] = {
@@ -95,8 +97,10 @@ constexpr Number EVENTS[] = {
 
 constexpr const char* TEXTS[] = {
     "\n\tSchedule\n\t\tSCHED_ARCANA_ABSORB_MODE\tTasks\t\tTASK_ARCANA_ABSORB_BEGIN\t\t\t0\t\tTASK_ARCANA_ABSORB_DURING\t\t\t0\t\tTASK_ARCANA_ABSORB_END\t\t\t\t0\tInterrupts\n",
+    "\n\tSchedule\n\t\tSCHED_ARCANA_DUEL_LOSE_DAMAGE\tTasks\t\tTASK_ARCANA_DUEL_LOSE_DAMAGE\t\t0\tInterrupts\t\tCOND_HEROES_FORCE_FLINCH\n",
 };
 
+using Loss = npc::DuelLoss<COND_DUEL_LOSS, DUEL_LOSS, DO_DUEL_LOSS>;
 Mind mind(CLASS);
 Table<SLOTS> table;
 Table<SNATCH_SLOTS> capture_table;
@@ -417,7 +421,7 @@ void __fastcall projectile_event(Arcana* self, void*, void* projectile, void* te
 // --- Behaviour ---
 
 int __fastcall select_schedule(Arcana* self, void*) {  // 18081a920
-    if (!server_4002e740(self, nullptr, COND_ABSORB_MODE)) return server_403da840(self, nullptr);
+    if (!server_4002e740(self, nullptr, COND_ABSORB_MODE)) return Loss::select(self);
     server_4002e820(self, nullptr, COND_ABSORB_MODE);
     return ABSORB_MODE;
 }
@@ -637,6 +641,8 @@ SLOT(40a3a0e4, void, __cdecl, (void)) {
     table.set(TASK_FAILED, task_failed);
     table.set(PLACE_TAKEN, place_taken);
     table.set(WEAK_POINT_BROKEN, weak_point_broken);
+    table.set(INTERRUPTS, Loss::interrupts);
+    Loss::put(table);
     MindSlots<mind>::put(table);
     capture_table.copy(&data_40bd92ac);
     capture_table.set(SNATCH_NAME, capture_name);

@@ -1,6 +1,7 @@
 // CNPC_Eochaid of the NA server (1808a3220 to 1808ab400). Infected, he moves with other activities and a parasite covers his
 // neck: hooks on it, kept tight, tear it off. He also climbs the cliff of the map, with the players who hold on his back.
 #include "../include/eochaid.h"
+#include "../include/duel_loss.h"
 #include "../include/blast.h"
 #include "../include/sky_arrow.h"
 #include "../../client-native/include/anim_events.h"
@@ -117,13 +118,15 @@ constexpr const char *CLASS = "CNPC_Eochaid", *TAIL = "eochaid_attack_tail_snatc
                      *SHOT = "effects/monster/S3_eochaid/shot_during.efx", *SHOT_HITS = "effects/monster/S3_eochaid/shot_hit.efx",
                      *INVINCIBLE = "status_eochaid_invincible";
 
-constexpr Named SCHEDULES[] = {{"SCHED_EOCHAID_CLIFF_HANGING", CLIFF_HANGING}, {"SCHED_EOCHAID_WEAKPOINT_BREAK", WEAKPOINT_BREAK}};
+constexpr Named SCHEDULES[] = {{"SCHED_EOCHAID_CLIFF_HANGING", CLIFF_HANGING}, {"SCHED_EOCHAID_WEAKPOINT_BREAK", WEAKPOINT_BREAK},
+                               {"SCHED_EOCHAID_DUEL_LOSE_DAMAGE", DUEL_LOSS}};
 constexpr Named TASKS[] = {
     {"TASK_EOCHAID_HURRY_TO_JUMP_POINT", HURRY}, {"TASK_EOCHAID_JUMP_POINT_FACING", JUMP_POINT_FACING}, {"TASK_EOCHAID_CLIMB_BEGIN", CLIMB_BEGIN},
     {"TASK_EOCHAID_CLIMB_DURING", CLIMB_DURING}, {"TASK_EOCHAID_CLIMB_ATTACK", CLIMB_ATTACK}, {"TASK_EOCHAID_CLIMB_END_BEGIN", CLIMB_END_BEGIN},
     {"TASK_EOCHAID_CLIMB_END", CLIMB_END}, {"TASK_EOCHAID_CLIMB_LAND", CLIMB_LAND}, {"TASK_EOCHAID_CLIMB_ANGLE_VERIFY", ANGLE_VERIFY},
-    {"TASK_EOCHAID_WEAKPOINT_BREAK_BEGIN", BREAK_BEGIN}, {"TASK_EOCHAID_WEAKPOINT_BREAK_DURING", BREAK_DURING}, {"TASK_EOCHAID_WEAKPOINT_BREAK_END", BREAK_END}};
-constexpr Named CONDITIONS[] = {{"COND_EOCHAID_HANGING_MOVE", COND_HANGING}, {"COND_EOCHAID_WEAKPOINT_BREAK", COND_BREAK}};
+    {"TASK_EOCHAID_WEAKPOINT_BREAK_BEGIN", BREAK_BEGIN}, {"TASK_EOCHAID_WEAKPOINT_BREAK_DURING", BREAK_DURING}, {"TASK_EOCHAID_WEAKPOINT_BREAK_END", BREAK_END},
+    {"TASK_EOCHAID_DUEL_LOSE_DAMAGE", DO_DUEL_LOSS}};
+constexpr Named CONDITIONS[] = {{"COND_EOCHAID_HANGING_MOVE", COND_HANGING}, {"COND_EOCHAID_WEAKPOINT_BREAK", COND_BREAK}, {"COND_EOCHAID_DUEL_LOSE_DAMAGE", COND_DUEL_LOSS}};
 
 // Each activity and the one that takes its place while he is infected.
 int dominated_begin, dominated_during, dominated_end, changed[26];
@@ -167,8 +170,10 @@ constexpr const char* TEXTS[] = {
     "\t\tTASK_EOCHAID_CLIMB_DURING\t0\t\tTASK_EOCHAID_CLIMB_ATTACK\t0\t\tTASK_EOCHAID_CLIMB_END_BEGIN\t0\t\tTASK_EOCHAID_CLIMB_END\t0"
     "\t\tTASK_EOCHAID_CLIMB_LAND\t0\tInterrupts\n",
     "\n\tSchedule\n\t\tSCHED_EOCHAID_WEAKPOINT_BREAK\tTasks\t\tTASK_EOCHAID_WEAKPOINT_BREAK_BEGIN\t0\t\tTASK_EOCHAID_WEAKPOINT_BREAK_DURING\t0"
-    "\t\tTASK_EOCHAID_WEAKPOINT_BREAK_END\t0\tInterrupts\n"};
+    "\t\tTASK_EOCHAID_WEAKPOINT_BREAK_END\t0\tInterrupts\n",
+    "\n\tSchedule\n\t\tSCHED_EOCHAID_DUEL_LOSE_DAMAGE\tTasks\t\tTASK_EOCHAID_DUEL_LOSE_DAMAGE\t\t0\tInterrupts\t\tCOND_HEROES_FORCE_FLINCH\n"};
 
+using Loss = npc::DuelLoss<COND_DUEL_LOSS, DUEL_LOSS, DO_DUEL_LOSS>;
 Mind mind(CLASS);
 Table<SLOTS> table;
 Table<SNATCH_SLOTS> tail_table;
@@ -716,13 +721,13 @@ int __fastcall select_schedule(Eochaid* self, void*) {
         server_4002e820(self, nullptr, COND_BREAK);
         return WEAKPOINT_BREAK;
     }
-    if (!server_4002e740(self, nullptr, COND_HANGING)) return server_403da840(self, nullptr);
+    if (!server_4002e740(self, nullptr, COND_HANGING)) return Loss::select(self);
     server_4002e820(self, nullptr, COND_HANGING);
     return CLIFF_HANGING;
 }
 
 void __fastcall choose_interrupts(Eochaid* self, void*) {
-    server_403a4f10(self, nullptr);
+    Loss::interrupts(self, nullptr);
     if (!server_4006fa50(self, nullptr, WEAKPOINT_BREAK, false)) server_4002ebf0(self, nullptr, COND_BREAK);
 }
 
@@ -898,6 +903,7 @@ SLOT(40a3a344, void, __cdecl, (void)) {
     table.set(POINT_FULL, point_full);
     table.set(POINT_BREAKS, point_breaks);
     table.set(POINT_BROKEN, point_broken);
+    Loss::put(table);
     MindSlots<mind>::put(table);
     take_factory(&factory, "npc_eochaid");
 
