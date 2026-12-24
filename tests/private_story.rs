@@ -1,4 +1,4 @@
-//! Season 3 storylines made from the NA (scripts/content/story_lines.py, BB-4 to BB-10, N95-9d, N95-10): a character
+//! Season 3 storylines made from the NA (scripts/content/story_lines.py, BB-4 to BB-10, N95-9d, N95-10, N95-11): a character
 //! plays them from S3E03 to the end of S3E09 on the private export. Skipped without it.
 use std::collections::{BTreeMap, BTreeSet};
 use vindictus_server::domain::{
@@ -9,7 +9,7 @@ use vindictus_server::domain::{
 };
 use vindictus_server::infrastructure::npc_scripts::Profile;
 
-/// S3E03 to S3E09, main and side lines, and the first three of the arc after it.
+/// S3E03 to S3E09, main and side lines, the rift of Berbhe, and the first three of the arc after them.
 const MADE: [&str; 9] = [
     "S3E03_M",
     "S3E04",
@@ -19,7 +19,7 @@ const MADE: [&str; 9] = [
     "S3E07",
     "S3E08",
     "S3E09",
-    "SuicideSquad_lv2",
+    "SuicideSquad",
 ];
 const FIRST: &str = "S3E03_M01_Intro";
 const LAST: &str = "SuicideSquad_lv2_M03_SecondMoon";
@@ -424,6 +424,8 @@ fn a_character_plays_the_story_from_episode_3_to_the_end_of_episode_9() {
             );
         }
         for (building, npc) in [
+            // the figure at the rift was always there
+            ("berbe.squad", "BERBHE_SQUAD"),
             ("berbe.bs", "BERBHE_BLACKSMITH"),
             ("berbe.inn", "BERBHE_INN"),
             ("berbe.store", "BERBHE_STORE"),
@@ -490,6 +492,7 @@ fn a_character_plays_the_story_from_episode_3_to_the_end_of_episode_9() {
             "quest_s3_ep6_cook_free_battle",
             "quest_s3_ep6_sixeye_free_battle",
             "quest_s3_ep6_furymace_free_battle",
+            "quest_suicidesquad_rock",
             "quest_s3_ex01_training",
             "quest_s3_ex02_spite",
             "quest_s3_ex03_coincidence",
@@ -656,6 +659,79 @@ fn the_login_gives_episode_9_to_who_had_finished_the_extra_episode() {
     assert_eq!(given(&[row(BEFORE, None)]), 1);
     for phase in [Some("B"), None] {
         assert_eq!(given(&[row(BEFORE, None), row(NEXT, phase)]), 0);
+    }
+}
+
+/// Whoever had finished EP6 before the rift of Berbhe was published gets its first storyline at login, once, and at the
+/// end of the third the interlude they may already be in stays as it was.
+#[test]
+#[ignore = "requires the private export .cache/private-content/npc-scripts.json"]
+fn the_login_gives_the_rift_to_who_had_finished_episode_6() {
+    const BEFORE: &str = "S3E06_M11_End";
+    const NEXT: &str = "SuicideSquad_M01_Invisible";
+    const INTERLUDE: &str = "S3EX01_M00_Interlude";
+    let p = profile();
+    let row = |line: &str, phase: Option<&str>| Progress {
+        story_line: line.to_owned(),
+        phase: phase.map(str::to_owned),
+        status: 1,
+    };
+    let given = |progress: &[Progress]| {
+        let opened = p.scripts.login_openings(progress, 95, 1).unwrap();
+        opened.iter().filter(|q| q.story_line == NEXT).count()
+    };
+    assert_eq!(given(&[row(BEFORE, Some("A"))]), 0);
+    assert_eq!(given(&[row(BEFORE, None)]), 1);
+    for phase in [Some("E"), None] {
+        assert_eq!(given(&[row(BEFORE, None), row(NEXT, phase)]), 0);
+    }
+    // everything after EP6 done, Lechaud at the store: the three storylines and their battle, nothing else moves
+    let mut progress = p.scripts.login_openings(&[], 95, 1).unwrap();
+    for q in &mut progress {
+        match q.story_line.as_str() {
+            "S3E06_Goodbye_Berbhe" => q.phase = Some("F".to_owned()),
+            "S3E07_Goodbye_Berbhe_Knights" => q.phase = Some("E".to_owned()),
+            _ => {}
+        }
+    }
+    let hidden: Vec<String> = progress.iter().map(|q| q.story_line.clone()).collect();
+    progress.extend(
+        lines(&p.scripts)
+            .into_iter()
+            .filter(|l| {
+                !hidden.iter().any(|h| h == l)
+                    && (!l.starts_with("SuicideSquad_M0") && *l != INTERLUDE)
+            })
+            .map(|l| row(l, None)),
+    );
+    progress.push(row(INTERLUDE, None));
+    progress.extend(p.scripts.login_openings(&progress, 95, 1).unwrap());
+    let mut hero = Hero {
+        class: 1,
+        bag: BTreeMap::new(),
+        titles: Vec::new(),
+        quests: p.quests.as_ref(),
+    };
+    let mut state = StoryState {
+        progress,
+        ..Default::default()
+    };
+    assert_eq!(
+        play(&p, &mut hero, &mut state, &[]),
+        ["quest_suicidesquad_rock"]
+    );
+    for line in [
+        NEXT,
+        "SuicideSquad_M02_Pollution",
+        "SuicideSquad_M03_Friction",
+        INTERLUDE,
+    ] {
+        let rows: Vec<&Progress> = state
+            .progress
+            .iter()
+            .filter(|q| q.story_line == line)
+            .collect();
+        assert!(rows.len() == 1 && rows[0].phase.is_none(), "{line}");
     }
 }
 

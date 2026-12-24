@@ -4796,3 +4796,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: o risco de queda atingia também a estátua de gelo e a transformação (BB); não testar com `server.dll` anterior a esta.
 - Commits: ver o commit desta entrada.
 - Pendente / próxima ação: a mesma revisão no código de HK1 a HK12 (em curso); Peer into the Rift.
+
+## 2026-12-24 — N95-11 (Peer into the Rift)
+- Feito: conteúdo `s3-ep6-fenda` (`quest_suicidesquad_rock`, setores 16091, 16092 e 16099), histórias `SuicideSquad_M01` a `M03` entre `S3E06_M11_End` e o interlúdio, `Feature` `SuicideSquad` ligada, figura da praça; nome e retrato da Neamhain numa fala do interlúdio. Fora: `SuicideSquad_M04_Pulldown` (pede `quest_suicide_neamhain`).
+- Verificação: leitura de volta da cópia (267 arquivos iguais, 15 mesclados, banco e textos); `audit_monsters` `{}`; Python de conteúdo 186; `private_n95_contents` 8/8 e `private_story` 6/6 em exportação à parte. Logs em `.cache/verification/n95-rift/`.
+- Cliente: N95-11a e N95-11b; nada foi jogado.
+- Commits: ver o commit desta entrada.
+- Pendente / próxima ação: Ein Lacher, entrega (a), pelos passos de `ein-lacher-desenho.md`.

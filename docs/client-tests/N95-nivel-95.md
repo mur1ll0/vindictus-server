@@ -23,6 +23,7 @@ Trilha paralela `docs/future/na-content/01-nivel-95-dullahan.md` (etapas N95-1 a
 8. **N95-9e**, depois **N95-9d** (a história, que passa por **N95-9a**).
 9. **N95-10a e N95-10h (checkpoints):** a primeira batalha livre de Aidan e a raid do Rupacitus; depois **N95-10b a N95-10g**.
 10. **N95-10j** (a história, que passa por **N95-10i**).
+11. **N95-11a**, depois **N95-11b** (a fenda de Berbhe; na ordem da história vem logo depois do EP6, antes do interlúdio da Ceara).
 
 ## Como relatar
 Para cada linha: ID da entrada e número da linha (ex.: `N95-2a-3`), o que apareceu na tela (captura se possível), se o cliente fechou ou travou, o horário aproximado e o nome do relatório de queda. Num checkpoint que falhar, pare e relate.
@@ -357,3 +358,28 @@ Pré-condição: a comum; servidor e perfis publicados juntos.
 
 ### N95-10k — Equipamento do EP9
 Não há o que testar: o NA **não tem** arma, armadura, conjunto, anel, receita nem peça de Combine Craft do Rupacitus ou do EP9. As peças de nível 95 que a raid derruba servem ao equipamento do Dullahan (N95-6b).
+
+### N95-11 — A fenda de Berbhe: Peer into the Rift e a história SuicideSquad (comum às entradas N95-11a e N95-11b)
+Pré-condição: conteúdos `s3-ep6-fenda`, `s3-story` e `lab-berbhe-town` preparados e aplicados na cópia; perfis republicados e `game` reiniciado (setores 16091, 16092 e 16099; `Feature` `SuicideSquad` ligada no banco do cliente e no do servidor); personagem de nível 80 ou mais que terminou `S3E06_M11_End`.
+- **Dado do NA:** nome, texto, nível 80, um jogador só, 60 minutos, objetivo, EXP e AP; Mad Morbus de nível 83, com os atributos do NA já escalados pela regra dos conteúdos importados (HP 430.252 no laboratório; 1.024.000 no NA); as falas; a ordem (EP6 → estas três → interlúdio) e a hora em que a batalha é dada; a figura da praça, o gatilho e a placa, que já estavam no `t04`.
+- **Reconstrução:** os mapas do caminho e os monstros de cada sala (os mesmos da batalha livre "Deep Corruption"); drops (a lista dos chefes do EP6); o botão "Story" da figura; quem fala as linhas sem nome da cena final; o fundo da cena (a sala do chefe).
+Limites conhecidos: a batalha fica sem banner, porque o NA também não tem. A figura **não** mostra "Redeemers Departure" nem "Redeemers Shop": o modo Redeemers não existe no laboratório, mas a placa da praça usa esse nome. A história "Pulldown" (`SuicideSquad_M04`) fica fora, porque pede a raid da Neamhain desse modo.
+
+### N95-11a — A figura da praça e as três histórias
+Pré-condição: a comum.
+- [ ] Personagem que **já tinha terminado** o EP6 antes desta versão → ao entrar, "SuicideSquad_M01" está aberta (pede para falar com Tuathal). Sair e entrar → continua uma só. Quem já estava no interlúdio, em Donegal ou em Aidan mantém a outra história também aberta.
+- [ ] Personagem que não terminou o EP6 → ao entrar, nada disso aparece.
+- [ ] Praça de Berbhe → a figura encapuzada está lá, com a placa; chegar perto abre a conversa com **Tuathal** ("..."), com "Story" e "End Conversation".
+- [ ] 1ª história: Tuathal → Jornin → Romu → Caithleann → Tuathal outra vez, com duas respostas à escolha ("...What are you?" e "Did Cichol send you?"); as duas levam à mesma fala e à história seguinte.
+- [ ] 2ª: Machina → Tuathal → Lechaud (no templo; na loja geral, para quem já passou do EP7) → Machina.
+- [ ] 3ª: Jornin → Caithleann → Machina → Tuathal, que dá a batalha "Peer into the Rift".
+- [ ] Depois da batalha, falar com a Caithleann: "Proceeding with the Main Stream." → a história se completa e o interlúdio da Ceara abre (para quem já o fez, nada muda).
+- Se a figura ou o gatilho não aparecerem, relate e siga com N95-11b só se a história já tiver dado a batalha.
+
+### N95-11b — Peer into the Rift (`quest_suicidesquad_rock`): `3_20e` → `3_20g`
+Pré-condição: a 3ª história na fase da batalha. Antes disso ela **não** aparece no quadro.
+- [ ] Quadro da Temporada 3 → Berbhe → "Peer into the Rift", nível 80, partida para um jogador só; objetivo "Defeat Mad Morbus".
+- [ ] As salas do `3_20e` e do `3_20g` como em "Deep Corruption"; na última, o **Mad Morbus**, com nome, barra de vida e os golpes dele (rolar, pular, dois braços).
+- [ ] Ele morre → fase completa, EXP, drops; a tela escurece e abre na sala do chefe, **dentro da missão**, com a conversa: Voice, "...?", Voice, Neamhain, "And you?", Neamhain. Voltar à cidade no fim.
+- [ ] Sair antes da conversa → a Caithleann, na estalagem, mostra a fala da Neamhain, e a história segue.
+- [ ] Relogar → história e itens preservados; a batalha pode ser repetida pelo quadro.

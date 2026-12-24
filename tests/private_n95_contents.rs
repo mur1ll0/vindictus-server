@@ -159,6 +159,20 @@ fn private_export_has_the_battles_of_episode_9() {
     }
 }
 
+/// Peer into the Rift (N95-11): the battle of the storylines SuicideSquad_M01 to M03, for one player.
+#[test]
+#[ignore = "requires the private export .cache/private-content/npc-scripts.json"]
+fn private_export_has_the_battle_of_the_rift() {
+    const QUEST: &str = "quest_suicidesquad_rock";
+    let p = profile();
+    let mission = p.mission.as_ref().unwrap();
+    assert!(mission.builder(QUEST).is_some());
+    mission.check_supported(QUEST, 1).unwrap();
+    // the HP of the NA (1,024,000) by the ratio every imported monster has
+    let info = mission.monster_info("npc_morbus rock", 1).unwrap();
+    assert_eq!((info.identifier, info.hp1), (905, 430_252));
+}
+
 /// The battles of EP4, EP5 and EP6 whose rooms are ours (stage_additions.json, N95-8a to 8c).
 #[test]
 #[ignore = "requires the private export .cache/private-content/npc-scripts.json"]

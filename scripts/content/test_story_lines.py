@@ -126,6 +126,25 @@ class LineTest(unittest.TestCase):
         self.assertEqual([(e[0], e[2]) for e in event[3]], [('QuestCleared', 'quest_x'), ('goto_phase', 'C')])
         self.assertEqual([e[0] for e in found(tree[3][2], 'Do')[0][3]], ['talk', 'complete_storyline', 'button_set'])
 
+    def test_a_talk_whose_first_line_is_a_button_opens_with_a_line_of_another_phase(self):
+        line = 'SuicideSquad_M01_Invisible'
+        goals = [g for p in 'AE' for g in (goal(line, p, 'PhaseText'), goal(line, p, 'Action', 'talk_to', 'BERBHE_SQUAD'))]
+        k = lambda rest: key(line, rest)
+        tokens = {k('A_GOAL_1'): 'g', k('E_GOAL_1'): 'g', k('A_TALK_BERBHE_SQUAD_1'): '...', k('E_TALK_BERBHE_SQUAD_1_BTN'): 'a',
+                  k('E_TALK_BERBHE_SQUAD_2_BTN'): 'b', k('E_TALK_BERBHE_SQUAD_3'): 'c'}
+        with unittest.mock.patch.dict(sl.SCENES, {line: {**sl.SCENES[line], 'phases': {'E': sl.SCENES[line]['phases']['E']}}}):
+            tree, _, _ = sl.line_tree(line, goals, tokens, set(), {line})
+        do = found(tree[3][1], 'Do')[0][3]
+        self.assertEqual([(e[0], e[2]) for e in do], [('talk', k('A_TALK_BERBHE_SQUAD_1')), ('ButtonSet', '')])
+        self.assertEqual([[e[2] for e in found(b, 'talk')] for b in do[1][3]], [[k('E_TALK_BERBHE_SQUAD_3')]] * 2)
+
+    def test_the_main_story_goes_on_without_the_redeemers_battle(self):
+        self.assertNotIn('SuicideSquad_M04_Pulldown', sl.SCENES)
+        self.assertEqual(sl.goal_key({}, 'SuicideSquad_M03_Friction', 'G'), 'GAMEUI_HEROES_STORY_SUICIDESQUAD_M03_FRICTION_G_ACTION0')
+        ends = [sl.SCENES[line]['ends'][-1] for line in ('S3E06_M11_End', 'SuicideSquad_M01_Invisible', 'SuicideSquad_M02_Pollution',
+                                                         'SuicideSquad_M03_Friction')]
+        self.assertEqual(ends, ['SuicideSquad_M01_Invisible', 'SuicideSquad_M02_Pollution', 'SuicideSquad_M03_Friction', 'S3EX01_M00_Interlude'])
+
     def test_a_staged_scene_is_played_in_its_sector_and_told_in_town_to_who_missed_it(self):
         self.tokens |= {key(self.LINE, 'C_1'): 's', key(self.LINE, 'C_2_ROMU'): 't'}
         staged = {'seq': 'S1 S2', 'sector': 'BRYN', 'stage': (17109, 'BRYN')}
@@ -236,7 +255,7 @@ class StagingTest(unittest.TestCase):
         used = {}
         for line, scene in sl.SCENES.items():
             for spec in scene['phases'].values():
-                if 'stage' in spec and line.startswith(('S3E08', 'S3E09', 'SuicideSquad_lv2')):
+                if 'stage' in spec and line.startswith(('S3E08', 'S3E09', 'SuicideSquad')):
                     sector, there = spec['stage']
                     used[sector] = f'story_sector_talk {there} {line}'
         self.assertEqual(set(used), set(declared))
@@ -267,7 +286,7 @@ class StagingTest(unittest.TestCase):
     def test_lechaud_answers_where_he_moved_to(self):
         moved = [(line, phase) for line, scene in sl.SCENES.items() for phase, spec in scene['phases'].items() if 'moved' in spec]
         self.assertEqual(moved, [('S3E06_S01_W_Expectation', 'A'), ('S3E06_S03_Reshau_Belief', 'C'), ('S3E06_S06_Fury_Gone', 'A'),
-                                 ('S3E06_S06_Fury_Gone', 'B')])
+                                 ('S3E06_S06_Fury_Gone', 'B'), ('SuicideSquad_M02_Pollution', 'C')])
 
 
 if __name__ == '__main__':

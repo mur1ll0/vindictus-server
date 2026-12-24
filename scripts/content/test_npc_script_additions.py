@@ -153,7 +153,7 @@ class BerbheNpcTest(unittest.TestCase):
             ids |= own
             sets |= set(root_sets)
         self.assertEqual({spec['location'] for spec in nsa.BERBHE_NPCS.values()},
-                         {'berbe.bs', 'berbe.inn', 'berbe.store', 'berbe.bell', 'berbe.temple'})
+                         {'berbe.bs', 'berbe.inn', 'berbe.store', 'berbe.bell', 'berbe.temple', 'berbe.squad'})
 
     def test_the_forge_sells_and_repairs_and_the_shops_are_the_chosen_ones(self):
         shops = {npc: [e[2] for e in nsa.walk(nsa.berbhe_npc(npc)) if e[0] == 'open_shop'] for npc in nsa.BERBHE_NPCS}

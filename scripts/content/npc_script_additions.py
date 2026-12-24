@@ -21,8 +21,8 @@ Which line is which is not in the client: it is read from the lines (BERBHE_NPCS
 ours, since the NA's shop scripts were server data: the forge sells and repairs as Malina's (TUREN_SHOP), the
 general store sells as Rocheste's (ARTHYEN_SHOP) and the inn's Traveler's Shop is Malina's adventure shop
 (EMMA_ADV_SHOP). The NA shows Ruderek, Ceara, Meer, Brynn and Ronaun in Berbhe by story progress; here they
-are there from the start, until the Berbhe story exists (BB-4). The Redeemers NPC (BERBHE_SQUAD) stays out:
-the 1.69 has no Redeemers.
+are there from the start, until the Berbhe story exists (BB-4). The Redeemers NPC (BERBHE_SQUAD, N95-11) only tells
+its storylines: the NA's other two buttons, the departure and the shop of the Redeemers, open a mode the 1.69 has not.
 """
 from __future__ import annotations
 import copy
@@ -236,6 +236,10 @@ BERBHE_NPCS = {
                       'chat': (3, 4, 5), 'buttons': (('1_BTN', 'story'), ('2_BTN', 'chat'), ('3_BTN', 'end'))},
     'RESHAU_STORE': {'location': 'berbe.store', 'greeting': (1, 2), 'regreeting': (2,), 'take_fail': (4,), 'give_fail': (3,),
                      'chat': (5, 6, 7, 8), 'buttons': (('1_BTN', 'story'), ('2_BTN', 'chat'), ('3_BTN', 'end'))},
+    # The figure at the rift of the square. The NA's buttons are the Redeemers' departure and shop, and the end; the
+    # story's is ours (stage_na_content.py, `text_as`), and the lines about the items of that mode are left out.
+    'BERBHE_SQUAD': {'location': 'berbe.squad', 'greeting': (5,), 'regreeting': (2, 3), 'take_fail': (5,), 'give_fail': (11,),
+                     'chat': (5,), 'buttons': (('STORY_BTN', 'story'), ('3_BTN', 'end'))},
 }
 
 # The strange eye of Lochlann Plains (EP5): the map 3_16 opens the building `colhen.3_16_sample` where the ground shines

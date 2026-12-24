@@ -12,7 +12,8 @@
   "S3EP9",
   "S3EP9_X1",
   "S3EX1",
-  "Miri"
+  "Miri",
+  "SuicideSquad"
  ],
  "feature_values": {
   "MaxLevel": {
@@ -176,6 +177,16 @@
      }
     }
    }
+  },
+  {
+   "slug": "s3-ep6-fenda",
+   "quests": "^quest_suicidesquad_rock$",
+   "feature": "SuicideSquad",
+   "scale_from": [
+    "npc_lughlamhfada",
+    "general"
+   ],
+   "_doc": "Peer into the Rift (N95-11): the one battle of the storylines SuicideSquad_M01 to M03, given by the third (no line on the board before that), for one player. Its boss is the Rock of the EP6 (MonsterInfo 905). The Redeemers mode (quest_suicide_neamhain, SuicideSquad*Info, SUICIDESQUAD_Shop, the abilities) is another system and stays out."
   },
   {
    "slug": "s3-ep7-donegal-dullahan",
@@ -4814,6 +4825,22 @@
    }
   },
   {
+   "quest": "quest_suicidesquad_rock",
+   "sequence": 1,
+   "sector": 16091,
+   "bsp": "3_20e",
+   "same_as": 16051,
+   "_doc": "N95-11, reconstruction. The NA has more than one map here (QuestInfo.EnterLastSector gives the last one an entry of its own) and does not say which: the ones of the free battle of the same boss, whole."
+  },
+  {
+   "quest": "quest_suicidesquad_rock",
+   "sequence": 2,
+   "sector": 16092,
+   "bsp": "3_20g",
+   "same_as": 16052,
+   "_doc": "N95-11, reconstruction. The NA has more than one map here (QuestInfo.EnterLastSector gives the last one an entry of its own) and does not say which: the ones of the free battle of the same boss, whole; 3_20g has the start and the spot of a story scene in the room of the boss."
+  },
+  {
    "quest": "quest_s3_ep6_habitant",
    "sequence": 1,
    "sector": 16100,
@@ -5839,6 +5866,59 @@
      [
       "OnStartTouch",
       "command,Command,story_sector_talk MARREC S3E08_EX_M01_Eyewitness,0,-1"
+     ]
+    ]
+   ]
+  },
+  {
+   "quest": "quest_suicidesquad_rock",
+   "sequence": -1,
+   "sector": 16099,
+   "bsp": "3_20g",
+   "_doc": "Story sector (Sequence -1), as the 1.69's 60219: the start of the map teleports to the spot of the talk. The names are the BSP's; which scene uses it is ours, from the text.",
+   "entities": [
+    [
+     [
+      "classname",
+      "trigger_multiple"
+     ],
+     [
+      "targetname",
+      "trig_start_story"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OncePerPlayer",
+      "1"
+     ],
+     [
+      "OnStartTouch",
+      "command,Command,scaleform_fade_in 3,3,-1"
+     ],
+     [
+      "OnStartTouch",
+      "teleport_story,Teleport,0,3,-1"
+     ]
+    ],
+    [
+     [
+      "classname",
+      "trigger_once"
+     ],
+     [
+      "targetname",
+      "trigger_npc_talk"
+     ],
+     [
+      "StartDisabled",
+      "0"
+     ],
+     [
+      "OnStartTouch",
+      "command,Command,story_sector_talk VOICE SuicideSquad_M03_Friction,0,-1"
      ]
     ]
    ]
@@ -8877,6 +8957,11 @@
    "Feature": "S3EX1",
    "template": "S3EP4_X1",
    "_doc": "the interlude between EP6 and EP7 (BB-9)"
+  },
+  {
+   "Feature": "SuicideSquad",
+   "template": "S3EP4_X1",
+   "_doc": "Peer into the Rift and its storylines (N95-11); t04.bsp and building_signboards.txt show the figure at the rift, its trigger and its sign with this feature"
   }
  ],
  "_doc_shops": "Ferghus sells the 19 level-95 Dullahan weapons and shields at the 1.69 Price of the Lugh weapons (350000 gold) until Combine Craft (B3 item 5) exists (operator decision of 2026-12-19); after the lab rows of lab_content_additions.json. N95-6b: the Abomination weapons, shields and plate armour at the same price (no raid drops their parts).",

@@ -34,6 +34,10 @@ EP9 has every scene of its battles in a story sector, and two storylines that wa
 story sector is the storyline's, so each has its own). The first three lines of the next arc (SuicideSquad_lv2, which
 the NA counts apart) come with it: only they give quest_s3_ep9_story03. The fourth waits for the raid of Balor.
 
+The rift of Berbhe (SuicideSquad_M01 to M03) stands between the end of EP6 and the interlude, as in the NA's
+StoryLineSkipGroupInfo (group 81). M04_Pulldown, which the third opens beside the main story, waits for the raid of
+Neamhain (quest_suicide_neamhain, the Redeemers mode) and is out; so is what the last talk of M03 says about it.
+
 Berbhe's storylines (EP6 to EP9) come only with the town (npc_script_additions.active).
 """
 from __future__ import annotations
@@ -72,7 +76,8 @@ ALIAS = {'CICHOL': 'SEREUHA_TEMPLE'}
 # also (another NPC who opens the same talk), stage ((story sector, NPC there)), clear (the battle, where the NA's StoryGoalInfo has a talk instead).
 # at (building of the talk, for an NPC with several: BLANK's own is `dev`), starts (hidden lines the talk opens),
 # moved ((NPC, seq of its own lines, seq of the phase's): where the NPC went later).
-# Phase fields: talk (NPC), seq, main (speaker of a line whose key names none), sector (the same for `S` lines),
+# Phase fields: opens ((phase, number): a line of another phase said first, for a talk whose own first line is a button:
+# no talk of the 1.69 opens with one), talk (NPC), seq, main (speaker of a line whose key names none), sector (the same for `S` lines),
 # extra ({NPC: seq}: other NPCs with a line in that phase), item ((class, count, line said without it)), with (the other
 # items the same talk asks for, one of each).
 SCENES: dict[str, dict] = {
@@ -143,7 +148,9 @@ SCENES: dict[str, dict] = {
     'S3EX01_M01_Voice': {'ends': ['S3EX01_M02_Friction'], 'phases': {
         'A': {'seq': '1 2 3@BLANK 4@VOICE 5-22 t1'}, 'C': {'seq': 'S1-S4 S5@VOICE', 'sector': 'MARREC'}}},
     'S3EX01_M02_Friction': {'ends': ['S3EX01_M03_Blockade'], 'phases': {
-        'A': {'seq': '1-28'}, 'B': {'seq': '1-20'}, 'C': {'seq': '1-28'},
+        'A': {'seq': '1-28'}, 'B': {'seq': '1-20'},
+        # the key names Neamhain, whose own block is a hero to hire: the voice of the rift has another
+        'C': {'seq': '1-16 17@NEAMHAIN_BOSS 18-28'},
         'E': {'seq': 'S1@BLANK S2-S19', 'sector': 'BLAWIN'}}},
     'S3EX01_M03_Blockade': {'ends': ['S3EX01_M04_Breakthrough'], 'phases': {
         'C': {'seq': '1-6'}, 'D': {'seq': '1-8'}, 'G': {'seq': 'S1-S13', 'sector': 'MARREC'}}},
@@ -196,7 +203,7 @@ SCENES: dict[str, dict] = {
         'C': {'seq': 'S1-S7 +storyitem_s3e06_perfectshade S8', 'sector': 'GERTRUD'},
         'D': {'seq': '-storyitem_s3e06_perfectshade 1-3 +storyitem_s3e06_lemu_perfect',
               'moves': [('S3E06_Goodbye_Berbhe', 'D')]}}},
-    'S3E06_M11_End': {'ends': ['S3E06_S04_Romu_Request', 'S3E06_S06_Fury_Gone', 'S3E06_S08_Habitant', 'S3EX01_M00_Interlude'],
+    'S3E06_M11_End': {'ends': ['S3E06_S04_Romu_Request', 'S3E06_S06_Fury_Gone', 'S3E06_S08_Habitant', 'SuicideSquad_M01_Invisible'],
                       'phases': {'A': {'seq': '1-3 -storyitem_s3e06_lemu_perfect 4-13'}}},
     'S3E06_S01_W_Expectation': {'ends': [], 'phases': {
         'A': {'moved': ('RESHAU_STORE', None, '1-11')},
@@ -220,6 +227,16 @@ SCENES: dict[str, dict] = {
         'A': {'moved': ('RESHAU_STORE', '1', '3-9')},
         'B': {'talk': 'RESHAU', 'seq': '1-3', 'moved': ('RESHAU_STORE', None, '1-3'), 'visit': ('CAITHLEANN', 'GERTRUD', 'JORNIN', 'MACHINA', 'ROMU'), 'before': '4-6'}}},
     'S3E06_S08_Habitant': {'ends': [], 'phases': {'B': {'seq': '1-11 13'}, 'D': {'seq': '2-10'}}},
+    # the rift in the square of Berbhe; its battle ends in the room of the boss, where the rift is looked into
+    'SuicideSquad_M01_Invisible': {'ends': ['SuicideSquad_M02_Pollution'], 'phases': {
+        'E': {'opens': ('A', 1), 'seq': '( 1 3 | 2 3 )'}}},
+    'SuicideSquad_M02_Pollution': {'ends': ['SuicideSquad_M03_Friction'], 'phases': {
+        'C': {'moved': ('RESHAU_STORE', None, '1')}}},
+    'SuicideSquad_M03_Friction': {'ends': ['S3EX01_M00_Interlude'], 'phases': {
+        'F': {'talk': 'CAITHLEANN', 'seq': 'S1@VOICE S2 S3 S4@NEAMHAIN_BOSS S5 S6@NEAMHAIN_BOSS', 'stage': (16099, 'VOICE'),
+              'missed': '1@NEAMHAIN_BOSS'},
+        # 1, 2 and 4 to 6 are about M04_Pulldown
+        'G': {'seq': '3'}}},
     # EP7, Berbhe and Donegal
     'S3E07_M01_Intro': {'ends': ['S3E07_M02_Inside'], 'phases': {
         # Ceara sleeps at the inn (her own NPC is in Colhen)
@@ -422,6 +439,8 @@ def phase_lines(tokens: dict[str, str], line: str, phase: str) -> dict[str | Non
 
 def goal_key(tokens: dict[str, str], line: str, phase: str) -> str:
     """The phase's goal: the last revision in English, else the client's own phase text."""
+    if (line, phase) in GOAL_AS:
+        return GOAL_AS[line, phase]
     prefix = KEY.format(line=line.upper(), phase=phase) + 'GOAL_'
     numbers = sorted(int(k[len(prefix):]) for k in tokens if k.startswith(prefix) and k[len(prefix):].isdigit()
                      and not HANGUL.search(tokens[k]))
@@ -430,6 +449,8 @@ def goal_key(tokens: dict[str, str], line: str, phase: str) -> str:
     return f'GAMEUI_HEROES_STORY_{line.upper()}_{phase}_PHASETEXT'
 
 
+# goals whose NA text sends the player to a storyline this laboratory does not have (M04_Pulldown): the NA's own shorter one
+GOAL_AS = {('SuicideSquad_M03_Friction', 'G'): 'GAMEUI_HEROES_STORY_SUICIDESQUAD_M03_FRICTION_G_ACTION0'}
 # phases the NA has no goal text for (a hidden line: nobody reads it): the line's first goal
 NO_GOAL = {'S3E05_S01_Bryn_Support': ('B',)}
 
@@ -689,6 +710,9 @@ def line_tree(line: str, goals: list[dict], tokens: dict[str, str], playable: se
         lines = phase_lines(tokens, line, phase)
         main = spec.get('main') or source
         items = resolve(lines, spec.get('seq'), source, main, spec.get('sector'))
+        if 'opens' in spec:
+            before, number = spec['opens']
+            items.insert(0, ('say', main, phase_lines(tokens, line, before)[source][number][0]))
         if not any(i[0] == 'say' for i in flat(items)):
             raise StoryError(f'{line} {phase}: no lines for {source}')
         scenes = any(s[0] == 'line' and s[1] for s in flat(steps(spec['seq']))) if spec.get('seq') else source not in lines
@@ -805,7 +829,8 @@ QUEST_AT_START = {
 
 # An episode published after characters had finished the one before: its first line and the one it goes on from. The end
 # of that one no longer runs for them, so the login opens it (login_openings). One row per episode.
-CONTINUES = {'S3E08_M01_Omen': 'S3E07_M09_End', 'S3E09_M01_Intro': 'S3E08_EX_M04_BehindStage'}
+CONTINUES = {'S3E08_M01_Omen': 'S3E07_M09_End', 'S3E09_M01_Intro': 'S3E08_EX_M04_BehindStage',
+             'SuicideSquad_M01_Invisible': 'S3E06_M11_End'}
 
 
 def presence_tree(phases: dict[str, tuple]) -> list:
@@ -830,7 +855,7 @@ def info_row(na: dict, titles: set[int], feature: str | None = None) -> dict:
 
 
 def is_town_line(line: str) -> bool:
-    return line.startswith(('S3E06', 'S3EX01', 'S3E07', 'S3E08', 'S3E09', 'SuicideSquad_lv2'))
+    return line.startswith(('S3E06', 'S3EX01', 'S3E07', 'S3E08', 'S3E09', 'SuicideSquad'))
 
 
 def generate(na: sqlite3.Connection, tokens: dict[str, str], playable: set[str], titles: set[int], town: bool = True) -> dict:
@@ -845,6 +870,7 @@ def generate(na: sqlite3.Connection, tokens: dict[str, str], playable: set[str],
     lines, goals, stepped = [], [], {}
     for name in names:
         rows = [dict(r) for r in na.execute('SELECT * FROM StoryGoalInfo WHERE StoryLine=? AND Phase<>? ORDER BY rowid', (name, 'skip_phase'))]
+        rows = [{**r, 'Desc': GOAL_AS[name, r['Phase']]} if r['Type'] == 'PhaseText' and (name, r['Phase']) in GOAL_AS else r for r in rows]
         tree, client, skipped = line_tree(name, rows, tokens, playable, present)
         lines.append({'info': info_row(infos[name], titles), 'tree': tree, 'kept': name in KEPT, 'form': infos[name].get('RPStatus') or None,
                       'after': CONTINUES.get(name)})

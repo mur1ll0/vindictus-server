@@ -187,6 +187,8 @@ CONTENTS = {
                          # English of the same thing
                          'text_as': {'HEROES_STATUS_NAME_RUPACITUS_BUBBLE_PRISON_1': 'HEROES_TITLE_NAME_TITLE_RUPACITUS_BUBBLE_PRISON',
                                      'HEROES_STATUS_DESC_RUPACITUS_BUBBLE_PRISON_1': 'HEROES_MESSAGE_RUPACITUS_SWIM_BUBBLE'}},
+    # Peer into the Rift: the maps, the boss and the monsters are the EP6's; the texts of the quest come by its rows
+    's3-ep6-fenda': {'keywords': (), 'maps': (), 'needles': ('morbus_rock',), 'text': ('npc_morbus_rock',)},
 }
 # Laboratory test contents (lab_tests.py): applied only to a client copy that asked for them, never distributed.
 # BB-2: Berbhe as a town of its own. The NA map `t04.bsp`, the town's block of scripts/section_data2.txt (in the
@@ -196,7 +198,7 @@ FERRY_KEY = 'HEROES_STORYLINE_DEFAULT_FERRY_COLHEN_XML_'
 # Berbhe's NPCs (NA scripts/npc_talk_menu.txt, `default_location berbe.*`) with a default script of ours
 # (scripts/content/npc_script_additions.py); Ruderek, Bryn and Ronaun use the names the 1.69 has.
 BERBHE_NPCS = ('teleport_berbe', 'jornin', 'machina', 'caithleann', 'romu', 'remu', 'berbe_bell', 'ruderek_berbe',
-               'ceara_berbe', 'meer_berbe', 'bryn_berbe', 'ronaun_berbe')
+               'ceara_berbe', 'meer_berbe', 'bryn_berbe', 'ronaun_berbe', 'berbhe_squad')
 # portraits (large, list icon, quest client) the NA blocks name and the 1.69 lacks
 BERBHE_PORTRAITS = ('jornin', 'machina', 'machina_gray', 'caithleann', 'romu', 'remu', 'bryn_berbe', 'meer_berbe',
                     'ronaun_berbe', 'ruderek_berbe', 'ceara_berbe', 'berbe_bell', 'teleport_berbe', 'ruderek_gray',
@@ -217,9 +219,10 @@ CONTENTS['lab-berbhe-town'] = {
                                                  ('client_portrait', 'quest_client_', 'tga'))),
     'text': tuple(f'heroes_storyline_default_{npc}_xml_' for npc in BERBHE_NPCS)
             + tuple(f'heroes_npc_{npc}' for npc in BERBHE_NPCS)
-            + ('heroes_npc_berbhe_squad', 'map_message_title_berbe', 'map_message_sub_title_berbe', 'map_message_title_battleship_s3',
+            + ('map_message_title_berbe', 'map_message_title_suicideship', 'map_message_sub_title_berbe', 'map_message_title_battleship_s3',
                'map_message_title_minishop_ship', 'map_message_title_trademinipoppup_ship'),
-    'text_as': {FERRY_KEY + 'BERBE_1': FERRY_KEY + 'TALK_FERRY_COLHEN_15',
+    'text_as': {'HEROES_STORYLINE_DEFAULT_BERBHE_SQUAD_XML_STORY_BTN': 'HEROES_STORYLINE_DEFAULT_JORNIN_XML_6_BTN',
+                FERRY_KEY + 'BERBE_1': FERRY_KEY + 'TALK_FERRY_COLHEN_15',
                 FERRY_KEY + 'BERBE_MALINA_BTN': FERRY_KEY + 'TALK_FERRY_COLHEN_16_BTN',
                 FERRY_KEY + 'BERBE_BERBHE_BTN': FERRY_KEY + 'TALK_FERRY_COLHEN_18_BTN',
                 FERRY_KEY + 'BERBE_CANCEL_BTN': FERRY_KEY + 'TALK_FERRY_COLHEN_15_BTN',
@@ -233,7 +236,8 @@ STORY_NPCS = ('gertrud', 'enok', 'spinos', 'deathfreeze', 'furymace', 'harkish',
               'ice_crystal', 'gremlin_kid', 'berbhe_temple', 'berbhe_blacksmith', 'berbhe_inn', 'berbhe_store', 'blawin_berbe',
               'reshau', '3_16_sample',
               's3ep8_', 'claire', 'templeknight', 'ceara_macha',  # EP8: the blocks S3EP8_*, and their portraits below
-              's3ep9_', 'ss_lv2_')  # EP9 and the first lines of the next arc
+              's3ep9_', 'ss_lv2_',  # EP9 and the first lines of the next arc
+              'neamhain_boss')  # the voice of the rift (SuicideSquad_M03)
 STORY_PORTRAITS = STORY_NPCS + ('common_soldier_gray', 'role_gray', *(f'{name}_gray' for name in (
     'ruderek', 'ronaun', 'gillespie', 'enok', 'meer_human', 'bryn', 'spinos', 'claire')),
                                     'balor', 'balor_oneeye')
@@ -244,7 +248,7 @@ CONTENTS['s3-story'] = {
                    for folder, prefix, ext in (('npc_portrait', '', 'dds'), ('npc_small_portrait', '', 'tga'),
                                                ('client_portrait', 'quest_client_', 'tga'))),
     'text': tuple(f'heroes_npc_{npc}' for npc in STORY_NPCS) + tuple(f'heroes_storyline_default_{npc}_xml_' for npc in STORY_NPCS)
-            + ('storyitem_s3e0', 'questitem_s3e0', 'storyitem_dullahan_01', 'heroes_npc_macha', 'heroes_npc_kiahn', 'heroes_storyline_default_blank_xml_',
+            + ('storyitem_s3e0', 'questitem_s3e0', 'storyitem_dullahan_01', 'heroes_npc_macha', 'heroes_npc_kiahn', 'heroes_npc_neamhain', 'heroes_storyline_default_blank_xml_',
                'gameui_heroes_storylinelist_stage_berbe')}
 # The interlude between EP6 and EP7, lived as Ceara (BB-9). What the transformation needs (HK12, polymorph.cpp of both
 # DLLs): the sheet and the appearances it names, the status effect, the item with its icons, and what the client says.

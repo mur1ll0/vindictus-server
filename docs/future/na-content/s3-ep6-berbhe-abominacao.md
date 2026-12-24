@@ -390,3 +390,27 @@ _Mais 36 pastas menores omitidas (270 arquivos)._
 - Os pesos de drop, a sequência de setores e os spawns são reconstrução, não cópia: o NA não os publica no cliente.
 - `Feature` das linhas do NA usa nomes que o 1.69 não conhece (`S4EP4`, `EqualQuest`…); a conversão precisa escolher a linha da época do conteúdo.
 - Fases de raid dependem do multijogador (B5) para o grupo; solo já funciona pelo caminho do B2.
+
+## 12. A fenda de Berbhe: Peer into the Rift (N95-11, 24/12/2026)
+
+Conteúdo `s3-ep6-fenda` e as histórias `SuicideSquad_M01_Invisible`, `M02_Pollution` e `M03_Friction`; nada foi jogado no cliente. Roteiro: N95-11a e N95-11b.
+
+- **Do NA:** a fase `quest_suicidesquad_rock` (região 35, nível 80, só um jogador, 60 minutos, fadiga 100, `S3_common`), o objetivo 648100 (EXP 1.020.000, AP 20) e o chefe `npc_morbus rock` (`MonsterInfo` 905, já trazido com o EP6, HP 1.024.000 no NA e 430.252 depois da escala dos importados). O NA não tem banner para ela.
+- **Ordem (`StoryLineSkipGroupInfo`, grupo 81, dado do NA):** `S3E06_M11_End` completa e abre `M01`; `M01` → `M02` → `M03`; a batalha é dada quando `M03` entra na fase `E`. O fim de `M03` abre a história principal seguinte, `S3EX01_M00_Interlude` (o texto de `M03` diz "Proceeding with the Main Stream", e o grupo 83 começa ali). Antes, o nosso `S3E06_M11_End` abria o interlúdio direto.
+- **Para quem já passou do EP6:** a entrada no jogo abre `M01` (`CONTINUES`). No fim de `M03`, um interlúdio já aberto ou completo não muda.
+- **Ligação com `SuicideSquad_lv2` (EP9):** não há condição entre as duas. A `lv1` fica entre o EP6 e o interlúdio; a `lv2`, depois de `S3E09_M11_Epilogue` (grupo 95, que segue para o EP10). Nas duas, a quarta história pede uma raid Redeemers: a da Neamhain na `lv1`, a do Balor na `lv2`.
+- **Reconstrução:**
+
+| Setor | Mapa | O que é |
+|---|---|---|
+| 16091 | `3_20e` | igual ao 16051 (batalha livre do mesmo chefe) |
+| 16092 | `3_20g` | igual ao 16052, com o Rock no ponto `mboss` |
+| 16099 | `3_20g` | a conversa do fim de `M03` (`Sequence` -1) |
+
+  O NA diz que há mais de um setor (`EnterLastSector` 81016 dá entrada própria ao último), mas não quais. O `3_20g` tem `trig_start_story`, `teleport_story` e `trigger_npc_talk` na sala do chefe, o que combina com a cena; o `3_20e` é escolha nossa. Também são nossos os monstros de cada sala, os drops (lista 790, como nos chefes do EP6), quem fala as linhas sem nome da cena (Voice e Neamhain) e a escolha de duas respostas em `M01`, fase `E`.
+- **A figura da praça (`BERBHE_SQUAD`, "Tuathal"):** o `t04` já traz o modelo, o gatilho (`enter_building berbe.squad`) e a placa, todos com `feature` `SuicideSquad`; a `Feature` entrou no `FeatureMatrix` com esse nome. O roteiro padrão usa as falas do NA. O botão "Story" é nosso (o NA só tem partida, loja e fim).
+- **Fora, por depender do modo Redeemers:**
+  - `SuicideSquad_M04_Pulldown` (fases `A` a `D`) e o título 421013: a fase `B` pede `quest_suicide_neamhain` (classes `npc_neamhain` e `npc_neit`, mapa `w_boss`; [redeemers-neamhain.md](redeemers-neamhain.md)). A fase `A` sozinha deixaria uma história que não se completa.
+  - Em `M03`, fase `G`, as cinco falas sobre "Pulldown" (o aviso, "Proceed", "No"): fica só a que segue a história.
+  - Na figura: "Redeemers Departure" e "Redeemers Shop". Na cidade: o ícone `berbe_squad` do mapa, que não existe nos filmes do 1.69.
+  - As tabelas `SuicideSquad*Info`, a loja `SUICIDESQUAD_Shop`, as habilidades `ability_suicidesquad_*` e a invocação de personagens. A batalha e as três histórias não usam nada disso.

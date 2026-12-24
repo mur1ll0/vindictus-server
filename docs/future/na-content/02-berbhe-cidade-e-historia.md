@@ -83,7 +83,7 @@ Inventário completo em [s3-ep6-berbhe-abominacao.md](s3-ep6-berbhe-abominacao.m
 ## 6. Limites de fidelidade
 
 - **Não recuperável do cliente:** roteiros de servidor do NA (condições exatas, recompensas, lojas dos NPCs), posições de spawn, pesos de drop. Tudo isso é reconstrução pelo molde do 1.69 e pelos textos.
-- **Sistemas só do NA que ficam fora** (o cliente 1.69 não os lê): esquadrão suicida/Redeemers (`berbe.squad`), pergaminho de teleporte, repetição e pulo de história, caminhada automática até o prédio (`BuildingNodeInfo`), mapa de navegação (`SailingMapDialog`), prévia de cidade. A viagem usa o mecanismo do 1.69 (ícone de balsa no mapa da cidade, como Malina).
+- **Sistemas só do NA que ficam fora** (o cliente 1.69 não os lê): esquadrão suicida/Redeemers (de `berbe.squad` só a figura e as três histórias dela entraram, N95-11), pergaminho de teleporte, repetição e pulo de história, caminhada automática até o prédio (`BuildingNodeInfo`), mapa de navegação (`SailingMapDialog`), prévia de cidade. A viagem usa o mecanismo do 1.69 (ícone de balsa no mapa da cidade, como Malina).
 - **Interface:** a lista de histórias do 1.69 (`StoryLineList.gfx`) só tem as abas Colhen/Rocheste/Malina, e os ícones `berbe_bell`/`berbe_squad` não existem no `MapAreaDialog.gfx`/`Minimap.gfx`. Ou se troca o GFX pelo do NA (**hipótese**: compatível), ou as linhas de Berbhe aparecem numa aba existente e os ícones usam os que o 1.69 tem.
 
 ## 7. Riscos e os testes baratos que decidem
