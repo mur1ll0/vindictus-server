@@ -38,7 +38,7 @@ SERVER_DATA(40cb3740, unsigned char*);  // List of entities
 constexpr const char* CLASS = "CNPC_SoulAbsorb";
 constexpr const char* NAME = "npc_soul_absorb";
 constexpr const char* TRIGGER = "trig_shield_clip";  // Of the map: stops the players at the wall
-constexpr int ID = 58, MODEL_NAME = 7, PRECACHE = 27, SET_MODEL = 28, ACTIVATE = 35, SET_BLOOD = 110, TOGGLE = 248, DEATH_ACTIVITY = 352, CAN_HIT = 390;
+constexpr int ID = 58, MODEL_NAME = 7, PRECACHE = 27, SET_MODEL = 28, ACTIVATE = 35, SET_TEAM = 110, TOGGLE = 248, DEATH_ACTIVITY = 352, CAN_HIT = 390;
 constexpr int CLASS_ID = 0x3c, ABSORB_STARTS = npc::FIRST_CONDITION;
 constexpr unsigned GROUND = 0x202420b;
 
@@ -57,13 +57,13 @@ void learn() {
 }
 
 void __fastcall spawn(Wall* self, void*) {  // 1808161a0
-    constexpr int GROUP = 9, NO_BLOOD = 0, STILL = 0, NO_SHADOW = 0x10;
+    constexpr int GROUP = 9, NO_TEAM = 0, STILL = 0, NO_SHADOW = 0x10;
     constexpr unsigned FLAGS[] = {0x10000, 0x10000000, 4, 0x2000000};
     server_403e1db0(self, nullptr);
     ask(self, 449);
     server_403a6390(self, nullptr, false);
     server_40118370(self, nullptr, GROUP);
-    ask(self, SET_BLOOD, NO_BLOOD);
+    ask(self, SET_TEAM, NO_TEAM);
     server_4010cb60(self, nullptr, STILL, 0);
     server_40117a30(self, nullptr, NO_SHADOW);
     for (unsigned flag : FLAGS) server_400380e0(self, nullptr, flag);

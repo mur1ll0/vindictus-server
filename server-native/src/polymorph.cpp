@@ -359,8 +359,8 @@ REPLACE(405a0730, void, __fastcall, (void* shield, void*)) {
     if (is(player)) set_shield(shield, player);
 }
 
-// The status effect (NA 180ad61c0, 180ad6330).
-static void __fastcall begin(void* effect, void*) {
+// The status effect (NA 180ad61c0, 180ad6330). The beginning and the end receive one word, that nothing here needs.
+static void __fastcall begin(void* effect, void*, int) {
     constexpr unsigned TARGET = 4;
     if (game_is(LEAVING) || game_is(REPLAYING)) {
         if (void* target = field<void*>(effect, TARGET)) server_404f6db0(target, nullptr);
@@ -368,7 +368,7 @@ static void __fastcall begin(void* effect, void*) {
     }
     if (void* player = server_404f5930(effect, nullptr, 1)) polymorph::apply(player, server_404f5c50(effect, nullptr, "typeName", ""), false);
 }
-static void __fastcall end(void* effect, void*) {
+static void __fastcall end(void* effect, void*, int) {
     if (game_is(IN_BATTLE)) return;
     if (void* player = server_404f5930(effect, nullptr, 1)) polymorph::undo(player);
 }

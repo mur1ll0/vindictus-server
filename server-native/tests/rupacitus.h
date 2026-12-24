@@ -207,6 +207,7 @@ static int told_of_change, screen_texts, captures_gone;
 static unsigned char boss_edict[64];
 static void __fastcall field_changed(void* edict, void*, unsigned offset) { told_of_change += edict == boss_edict && offset >= npc::BASE_SIZE && offset < npc::BASE_SIZE + 48; }
 static int __fastcall lines_of_text(void*, void*) { return 4; }
+static int __fastcall not_the_lines(void*, void*) { return 99; }  // The slot before, of another function
 static void __fastcall over_him(void*, void*, int line, const char* what, float seconds, int red, int green, int blue, int alpha) {
     screen_texts += line == 5 && !std::strcmp(what, "Select Path Fail") && seconds == 3 && red == 255 && !green && !blue && alpha == 255;
 }
@@ -301,7 +302,7 @@ static void serpent_of_the_lake() {
     for (void* one : {static_cast<void*>(boss), static_cast<void*>(pit)}) ours(one, 18, reinterpret_cast<void*>(where)), ours(one, 19, reinterpret_cast<void*>(turned)), ours(one, 28, reinterpret_cast<void*>(nothing_4));
     ours(boss, 156, reinterpret_cast<void*>(vectors)), ours(boss, npc::TELEPORT, reinterpret_cast<void*>(serpent::goes)), ours(boss, npc::TASK_COMPLETE, reinterpret_cast<void*>(task_over));
     ours(boss, npc::IS_ACTIVITY_FINISHED, reinterpret_cast<void*>(is_over)), ours(boss, npc::AUTO_MOVEMENT, reinterpret_cast<void*>(nothing_8)), ours(boss, 449, reinterpret_cast<void*>(nothing));
-    ours(boss, 766, reinterpret_cast<void*>(nothing)), ours(boss, 140, reinterpret_cast<void*>(nothing_4)), ours(boss, 40, reinterpret_cast<void*>(lines_of_text));
+    ours(boss, 766, reinterpret_cast<void*>(nothing)), ours(boss, 140, reinterpret_cast<void*>(nothing_4)), ours(boss, 42, reinterpret_cast<void*>(lines_of_text)), ours(boss, 40, reinterpret_cast<void*>(not_the_lines));
     ours(pit, 21, reinterpret_cast<void*>(owned)), ours(pit, 35, reinterpret_cast<void*>(nothing));
     auto* player = static_cast<unsigned char*>(the_player);
     void* const old_answer = (*static_cast<void***>(the_player))[99];

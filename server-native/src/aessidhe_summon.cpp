@@ -9,7 +9,7 @@ using namespace aessidhe;
 
 SERVER(400380e0, void, __fastcall, (void* entity, void*, unsigned flag));          // Adds a spawn flag
 SERVER(40117a30, void, __fastcall, (void* entity, void*, unsigned effects));       // Adds
-SERVER(401178b0, void, __fastcall, (void* entity, void*, unsigned effects));       // Removes
+SERVER(400381a0, void, __fastcall, (void* entity, void*, unsigned effects));       // Removes
 SERVER(401181b0, void, __fastcall, (void* entity, void*, float time, const char* context));  // Next think
 SERVER(40118370, void, __fastcall, (void* entity, void*, int group));              // Collision group
 SERVER(40136190, void, __fastcall, (void* collision, void*, int solid));
@@ -32,7 +32,7 @@ SERVER_DATA(40cefab0, int);             // AE_NPC_SUICIDE
 constexpr const char* CLASS = "CNPC_Aessidhe_Summon";
 constexpr const char* NAME_OF_NPC = "npc_aessidhe_summon";
 constexpr unsigned SPAWN_FLAG = 0x40000, SUMMONED_FLAG = 0x8000000, NO_SHADOW = 0x10, NO_DRAW = 0x20, COLLISION = 0x104, COLLISION_FLAGS = 0x134, SOLID = 0x35, CYCLE = 0x45c,
-                   VARIATION = 0x1764, AMOUNT = 0x30, FACING_KEPT = 0x70;
+                   VARIATION = 0x1764, AMOUNT = 0x30, FACING_STOPS = 0x5c;
 constexpr unsigned short NOT_SOLID = 4;
 constexpr int WAITING = 0x56, ACTING = 0x8d, FIGHTS = 9, CLASS_ID = 58, KILLED = 75, ACTIVATE = 35, TAKE_DAMAGE_ALIVE = 347;
 constexpr unsigned ATTACKER = 0x2c;
@@ -144,7 +144,7 @@ void __fastcall spawn(Summon* self, void*) {  // 180be17f0
     hide(self);
     server_403b9de0(self, nullptr, true);
     server_4010cb60(self, nullptr, 0, 0);
-    if (void* motor = field<void*>(self, MOTOR)) field<bool>(motor, FACING_KEPT) = true;  // Never turns
+    if (void* motor = field<void*>(self, MOTOR)) field<bool>(motor, FACING_STOPS) = true;  // Never turns
 }
 
 void __fastcall activate(Summon* self, void*) {  // 180be0550
@@ -237,7 +237,7 @@ void aessidhe::appear(Summon* self) {
     server_401181b0(self, nullptr, now(), nullptr);
     self->active = true;
     server_40118370(self, nullptr, FIGHTS);
-    server_401178b0(self, nullptr, NO_DRAW);
+    server_400381a0(self, nullptr, NO_DRAW);
     void* collision = collision_of(self);
     server_40136190(collision, nullptr, self->solid);
     server_40135f40(collision, nullptr, static_cast<unsigned short>(field<unsigned short>(self, COLLISION_FLAGS) & ~NOT_SOLID));

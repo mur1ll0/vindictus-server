@@ -86,6 +86,10 @@ static bool __fastcall untouchable(void*, void*, int) { return false; }
 static int schedule_set, group;
 static bool __fastcall set_schedule(void*, void*, int which) { return schedule_set = which, true; }
 static void __fastcall set_group(void*, void*, int which) { group = which; }
+static unsigned effects_on, flags_on;  // Of the last one: what is drawn, and FL_*
+static void __fastcall effects_added(void*, void*, unsigned which) { effects_on |= which; }
+static void __fastcall effects_removed(void*, void*, unsigned which) { effects_on &= ~which; }
+static void __fastcall flags_added(void*, void*, unsigned which) { flags_on |= which; }
 static float next_think = -2;
 static void __fastcall set_think(void*, void*, float when, const char*) { next_think = when; }
 static Vec gone_to;
@@ -173,6 +177,7 @@ static void lady_of_the_void() {
         {0x403e1db0, nothing}, {0x403b8f50, nothing_4}, {0x403b9de0, nothing_4}, {0x403c1040, nothing}, {0x403da840, some_schedule}, {0x403d7a90, nothing_4}, {0x403baae0, nothing},
         {0x403bab10, nothing_4}, {0x40136190, nothing_4}, {0x40135f40, nothing_4}, {0x40029f70, want}, {0x400d3ca0, one_sequence}, {0x400d3cc0, nothing_12}, {0x400fd1b0, itself},
         {0x400d26d0, nothing_c}, {0x40842200, nothing_4}, {0x4001ab40, nothing_4}, {0x4010cb60, nothing_8}, {0x400d44a0, attachment_of},
+        {0x40117a30, effects_added}, {0x400381a0, effects_removed}, {0x401178b0, flags_added},
     };
     for (const auto& a : answers) answer(a.at, a.to);
     for (void* one : {static_cast<void*>(boss), static_cast<void*>(summon)}) {
@@ -212,7 +217,10 @@ static void lady_of_the_void() {
     answer(0x4002aa90, reinterpret_cast<void*>(Set::it));
     ours(boss, 140, reinterpret_cast<void*>(nothing_4)), ours(summon, 140, reinterpret_cast<void*>(nothing_4));
 
+    static unsigned char summon_motor[0x200];
+    *reinterpret_cast<void**>(summon + npc::MOTOR) = summon_motor;
     call(summon, 26);
+    check(effects_on == 0x30 && summon_motor[0x5c] == 1 && !summon_motor[0x70], "not drawn, without a shadow, and it never turns");
     check(called->boss == *reinterpret_cast<unsigned*>(boss + 0x358) && !called->active && called->beams.count == 3 && schedule_set == 0x56 && group == 0, "what she calls waits hidden");
     call(boss, 26);
     check(lady->beams.count == 4 && made == 1 && lady->summons[2] == *reinterpret_cast<unsigned*>(summon + 0x358) && lady->summons[0] == 0xffffffff, "the makers give the monsters");
@@ -223,6 +231,7 @@ static void lady_of_the_void() {
     check(next_think == -1.0f && choose(summon) == 0x56, "hidden, it does nothing");
     event(boss, "AE_AESSIDHE_SUMMON", "2");
     check(called->active && near_to(gone_to.y, -1128) && group == 9 && next_think == 2000 && activity == *at<int*>(0x40e06218) && choose(summon) == 0x8d, "called, it appears where it was");
+    check(effects_on == 0x10 && !flags_on, "it is drawn again, and nothing holds it");
     float damage[32] = {};
     damage[12] = 80;
     answer(0x40685bc0, reinterpret_cast<void*>(record));
@@ -251,7 +260,7 @@ static void lady_of_the_void() {
     who_plays = "CHeroesPlayerArisha";
     *reinterpret_cast<unsigned*>(player + 0x3bd4) = target, player[0x3be8] = 1;
     event(summon, "AE_AESSIDHE_SUMMON_END_SUMMON_ACTION", "0");
-    check(beams_stopped == 1 && !called->active && group == 0, "and it hides again");
+    check(beams_stopped == 1 && !called->active && group == 0 && effects_on == 0x30, "and it hides again");
     check(spears_let_go == 1, "Arisha lets go of who hides");
     *reinterpret_cast<unsigned*>(player + 0x3bd4) = target + 1;
     event(summon, "AE_AESSIDHE_SUMMON_END_SUMMON_ACTION", "0");

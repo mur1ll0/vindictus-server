@@ -110,7 +110,7 @@ static void polymorph_effect() {
     auto stat = [&](int which) { return at<int(__fastcall*)(void*, void*, int)>(0x40532920)(player, nullptr, which); };
     auto* effect = static_cast<unsigned char*>(make());
     *reinterpret_cast<void**>(effect + 4) = target;
-    auto play = [&](int which) { target[0x6c] = 0, method<void(__fastcall*)(void*, void*)>(effect, which)(effect, nullptr); };
+    auto play = [&](int which) { target[0x6c] = 0, run_effect(effect, which); };
 
     check(class_now() == 4 && value_sent("m_polymorphSheet") == 0, "himself before");
     question[20] = 1, play(1), check(target[0x6c] && class_now() == 4, "not while leaving");

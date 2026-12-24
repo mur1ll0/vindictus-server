@@ -32,7 +32,7 @@ SERVER(400e6680, void, __fastcall, (void* words, void*));                       
 SERVER(400ff660, void, __fastcall, (void* entity, void*, int line, const char* text, float seconds, int red, int green, int blue, int alpha));  // Over it
 SERVER(400fbbc0, int, __fastcall, (void* self, void*, int event, void* words, void* target)); // An event for one target
 
-constexpr int VECTORS = 156, TEXT_LINES = 40, UNTOUCHABLE = 387, COND_FLINCH = 0x7e;
+constexpr int VECTORS = 156, TEXT_LINES = 42, UNTOUCHABLE = 387, COND_DUEL = 0x7e;
 constexpr unsigned CLASS_NAME_TEXT = 0x0c, VARIATION = 0x1764, EFFECTS = 0x6c, NO_INTERPOLATION = 8;
 constexpr float LONG_AGO = -999.0f, AWAY_FROM_CENTER = 4200.0f, SURFACE = 95.0f, RISES = 470.0f, OUT_OF_PLACE = 20.0f, SEES = 9999.0f;
 constexpr const char *BONE = "ValveBiped.Bip01", *TIRED = "rupacitus_low_health", *OUT_OF_WATER = "rupacitus_out_of_water_success";
@@ -370,7 +370,7 @@ void rupacitus::leave(Boss* self) {
     if (!group) return;
     set_state(self, ON_GROUND);  // 180c33a00
     tell_all("bubble_gauge_visible %d", 0);
-    if (server_4002e740(self, nullptr, COND_FLINCH) || !group->success) return;
+    if (server_4002e740(self, nullptr, COND_DUEL) || !group->success) return;
     if (void* mode = server_403a5860(self, nullptr)) server_403938c0(mode, nullptr, TIRED, 0);
 }
 

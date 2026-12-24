@@ -480,20 +480,20 @@ static void arcana_battle() {
     auto marked = [&] { const bool was = one[0x20c] != 0; return one[0x20c] = 0, was; };
     check(sent_to(one) == 0, "free to begin with"), marked(), did.clear();
     for (int i = 0; i < 2; ++i) {
-        method<void(__fastcall*)(void*, void*)>(tie, 1)(tie, nullptr);
+        run_effect(tie, 1);
         check(sent_to(one) == 1 && sent_to(two) == 0 && marked() == !i && done(i ? "" : "1<cl_movementkeyclear;1<cl_attack_keyclear;"), "tied: only kicks, said once");
     }
     for (int i = 0; i < 2; ++i) {
-        method<void(__fastcall*)(void*, void*)>(tie, 3)(tie, nullptr);
+        run_effect(tie, 3);
         check(sent_to(one) == 0 && marked() == !i && done(i ? "" : "1<cl_movementkeyclear;1<cl_attack_keyclear;"), "free, said once");
     }
     event("AE_ARCANA_INFIGHTER_INFO", "1 2 3 6 5 10 7 14"), check(boss->first_break == 3 && boss->second_break == 6, "breaks for two players");
-    method<void(__fastcall*)(void*, void*)>(infighter, 1)(infighter, nullptr);
+    run_effect(infighter, 1);
     auto strike = [&](void* target) {
         float damage[40] = {};
         damage[12] = 100, reinterpret_cast<const char**>(damage)[24] = player_action;
         effects[one]["infighter_player"] = 2;
-        method<void(__fastcall*)(void*, void*, float*, void*)>(infighter, 4)(infighter, nullptr, damage, target);
+        run_effect(infighter, 4, damage, target);
         return damage[12];
     };
     attack[0x33] = 1;

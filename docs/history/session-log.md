@@ -4789,3 +4789,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: entradas N95-10 e N95-10a a N95-10k; nada foi jogado.
 - Commits: f0d9b25 (nativo) e o commit desta entrada.
 - Pendente / próxima ação: Peer into the Rift (`quest_suicidesquad_rock`).
+
+## 2026-12-24 — revisão das chamadas às DLLs (HK13 a HK16)
+- Feito: 452 funções conferidas contra a DLL do 1.69. Corrigidos: começo e fim dos efeitos de estado não retiravam o argumento da pilha (`tie_up`, `arcana_infighter`, `bubble_prison` e, de antes, `freeze_player` e `polymorph_csf`); método errado na natação do Rupacitus; invocados da Aes Sidhe que ficariam invisíveis e virando.
+- Verificação: contagem de pilha dos métodos 1 e 3 conferida em 125 classes da própria DLL; `run_effect` nos testes mede a pilha; servidor 1225 verificações, cliente 345 classes, 20/20 contra as DLLs aplicadas (`server.dll` 9c565801b0f07a05).
+- Cliente: o risco de queda atingia também a estátua de gelo e a transformação (BB); não testar com `server.dll` anterior a esta.
+- Commits: ver o commit desta entrada.
+- Pendente / próxima ação: a mesma revisão no código de HK1 a HK12 (em curso); Peer into the Rift.

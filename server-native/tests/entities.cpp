@@ -36,6 +36,33 @@ static void* engine[] = {engine_methods};
 
 template <typename F> static F method(void* object, int slot) { return reinterpret_cast<F>((*static_cast<void***>(object))[slot]); }
 
+// The game calls each method of a status effect with this many words on the stack, and the method takes them off.
+static void run_effect(void* effect, int slot, const void* first = nullptr, const void* second = nullptr) {
+    constexpr int WORDS[] = {1, 1, 0, 1, 2, 2};
+    const int words = WORDS[slot];
+    void* const function = (*static_cast<void***>(effect))[slot];
+    int left = 0;
+    __asm {
+        mov edi, esp
+        cmp words, 2
+        jl one_word
+        push second
+    one_word:
+        cmp words, 1
+        jl no_word
+        push first
+    no_word:
+        mov ecx, effect
+        call function
+        mov eax, edi
+        sub eax, esp
+        mov esp, edi
+        mov left, eax
+    }
+    if (left) std::printf("method %d of the effect leaves %d bytes on the stack\n", slot, left);
+    check(!left, "the method of the effect takes what it receives off the stack");
+}
+
 static Factory* factory(const char* name) {
     void* dictionary = at<void*(__cdecl*)()>(0x402ff040)();
     return method<Factory*(__fastcall*)(void*, void*, const char*)>(dictionary, 3)(dictionary, nullptr, name);

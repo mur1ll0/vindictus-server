@@ -74,7 +74,7 @@ constexpr unsigned WEAK_POINTS = 0x1e18, WIDE_ATTACKS = 0xbf8, OWNER = 0x210, LA
 constexpr int PRECACHE = 27;
 constexpr int HIT_SOMEONE = 70, KILLED = 75, CLASS_ID = 58, BEFORE_CHASE = 293, SET_MODEL = 28, SET_OWNER = 21, ACTIVATE = 35, SET_TEAM = 110, PROP_OFF = 321,
               PROP_ON = 322, TRIGGER_ENABLE = 244, TRIGGER_DISABLE = 245, DUEL_PLACE = 839, DUEL_BEGIN = 840, DUEL_END = 841, WIDE_END = 1;
-constexpr int COND_FLINCH = 0x7e, COND_WEAK_POINT = 0x93, FORCE_FLINCH = 0xde, PLAY_CUSTOM_ACTIVITY = 0xd2;
+constexpr int COND_DUEL = 0x7e, FORCE_FLINCH = 0xde, PLAY_CUSTOM_ACTIVITY = 0xd2;
 constexpr const char* MODELS[] = {
     "models/weapon/_monster/spear/spear_aessidhe_portal.mdl", "models/weapon/_monster/spear/spear_aessidhe_portal_big.mdl",
     "models/weapon/_monster/etc/beam_laser_aessidhe_01.mdl", "models/weapon/_monster/etc/beam_laser_aessidhe_02.mdl",
@@ -364,7 +364,8 @@ int __fastcall select_schedule(Boss* self, void*) {  // 180bde560
     for (int i = 0; i < 2; ++i) {
         if (!server_4002e740(self, nullptr, COND_SUCCESS + i)) continue;
         server_4002e820(self, nullptr, COND_SUCCESS + i);
-        const bool struck = server_40654540(self->base + WEAK_POINTS, nullptr) || server_4002e740(self, nullptr, COND_FLINCH) || server_4002e740(self, nullptr, COND_WEAK_POINT);
+        // The NA also asks COND_HEROES_DUEL_LOSE_DAMAGE, which the 1.69 does not have.
+        const bool struck = server_40654540(self->base + WEAK_POINTS, nullptr) || server_4002e740(self, nullptr, COND_DUEL);
         if (!struck) return VACUUM_SUCCESS + i;
     }
     return server_403da840(self, nullptr);

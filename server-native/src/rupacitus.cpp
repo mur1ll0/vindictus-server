@@ -58,7 +58,7 @@ SERVER_DATA(40cf4d1c, DataMap);                                                 
 constexpr const char *CLASS = "CNPC_Rupacitus", *NAME_OF_NPC = "npc_rupacitus", *JAVELIN = "javelin", *LEFT_TO_BREAK = "GameUI_Heroes_Rupacitus_Rage_Block_RemainCount",
                      *REWARD = "rupacitus_minigame_judge_success", *NO_JUMP = "No Enter Water Jump Point!!", *NO_FACING = "No Jump Facing Point!!";
 constexpr float LOSES = 0.1f, FACES_CENTER = 2.5f, TURN_DELAY = 0.1f, ARRIVES = 10.0f;
-constexpr unsigned SPAWN_FLAG = 0x8000000, COLLISION_GROUP = 0x218, HIT_GROUP = 0x878, SHOWN_DAMAGE = 0x888, CAPTURING = 0x1a8c, INTERRUPTS_OWN = 0xc94, YAW_SPEED = 0x5c,
+constexpr unsigned SPAWN_FLAG = 0x8000000, COLLISION_GROUP = 0x218, HIT_GROUP = 0x878, SHOWN_DAMAGE = 0x888, CAPTURING = 0x1a8c, INTERRUPTS_OWN = 0xc94, FACING_STOPS = 0x5c,
                    CAN_TURN = 0x70, DAMAGE_ACTION = 0x60, DAMAGE_BY = 0x2c, DAMAGE_AMOUNT = 0x30;
 constexpr int SAVED_PATH = 0x29, SCHEDULE_DONE = 0x24, RUN_ACTIVITY = 0x0b, DUEL_GROUP = 0x1a, FEWEST = 2, DAMAGE_SIZE = 0x140, OWN_INTERRUPTS = 8;
 constexpr int HIT_SOMEONE = 70, CLASS_ID = 58, COLLIDES_WITH = 193, HURT_BY = 347, SNATCH_BEGIN = 437, SNATCH_END = 438, GATHER = 463, MOVES = 603, NOT_CAPTURING = 766,
@@ -243,7 +243,7 @@ void __fastcall start_task(Boss* self, void*, const int* task) {  // 180c2f040
             return complete_task(self);
         case FACE_JUMP: {
             if (!self->facing_count) return ask(self, TASK_FAILED, NO_FACING);
-            field<float>(motor_of(self), YAW_SPEED) = 0;
+            field<bool>(motor_of(self), FACING_STOPS) = false;
             field<bool>(motor_of(self), CAN_TURN) = false;
             self->facing = self->facings[any_of(self->facing_count)];
             return;

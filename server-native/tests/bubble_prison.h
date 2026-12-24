@@ -153,7 +153,7 @@ static void bubble_prison() {
     static unsigned char row[0x80];
     static unsigned char kind[0x200];
     *reinterpret_cast<void**>(effect + 4) = row, *reinterpret_cast<void**>(row + 0x48) = kind;
-    const auto play = [&](int slot) { return happened.clear(), method<void(__fastcall*)(void*, void*)>(effect, slot)(effect, nullptr), happened; };
+    const auto play = [&](int slot) { return happened.clear(), run_effect(effect, slot), happened; };
     can_rise = false;
     check(play(1) == "over;" && field(player, 0x35a8) == 1 && player[0xb8d] == 1, "who cannot be taken up is left alone");
     check(play(3).empty(), "and nothing has to be undone");

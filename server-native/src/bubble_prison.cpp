@@ -223,7 +223,8 @@ unsigned wrap(void* player) {
     return rope::handle_of(bubble);
 }
 
-void __fastcall begin(Effect* self, void*) {  // 180ad40e0
+// The beginning and the end receive one word, that nothing here needs.
+void __fastcall begin(Effect* self, void*, int) {  // 180ad40e0
     self->velocity = number(self, "velocity", 50);
     self->max_height = number(self, "max_height", 200);
     self->limit_height = number(self, "limit_height", 500);
@@ -285,7 +286,7 @@ void hold_back(int by) {
     for (void* one = data_40e26a8c; one; one = field<void*>(one, NEXT)) field<int>(one, HELD_BACK) += by;
 }
 
-void __fastcall end(Effect* self, void*) {  // 180ad46b0
+void __fastcall end(Effect* self, void*, int) {  // 180ad46b0
     if (void* bubble = rope::from_handle(self->bubble)) {
         hold_back(1);
         alignas(8) unsigned char damage[DAMAGE_SIZE];

@@ -44,7 +44,7 @@ static void freeze_player() {
 
     auto* effect = static_cast<unsigned char*>(make());
     *reinterpret_cast<void**>(effect + 4) = target;
-    auto play = [&](int slot) { happened.clear(), target[0x6c] = 0, method<void(__fastcall*)(void*, void*)>(effect, slot)(effect, nullptr); };
+    auto play = [&](int slot) { happened.clear(), target[0x6c] = 0, run_effect(effect, slot); };
     play(1);
     check(left == 2 && happened == "keys off;stands;weapon 4;" && was_told("cc_player_look 1 4") && !target[0x6c], "held in ice");
     play(2), check(left == 2, "no key pressed");

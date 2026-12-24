@@ -61,7 +61,8 @@ void finish(void* effect) {
     if (void* target = field<void*>(effect, OWNER)) server_404f6db0(target, nullptr);
 }
 
-void __fastcall begin(void* effect, void*) {
+// The beginning and the end receive one word, that nothing here needs.
+void __fastcall begin(void* effect, void*, int) {
     void* player = server_404f5930(effect, nullptr, 1);
     if (!player) return;
     const int level = number(server_404f5c50(effect, nullptr, "ignore_invincible", ""));
@@ -86,7 +87,7 @@ void __fastcall think(void* effect, void*) {
     server_40533230(player, nullptr, NOT_COUNTING);
 }
 
-void __fastcall end(void* effect, void*) {
+void __fastcall end(void* effect, void*, int) {
     if (void* player = server_404f5930(effect, nullptr, 1)) hold(player, false, 0);
 }
 

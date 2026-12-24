@@ -49,10 +49,11 @@ int number(const char* text) {
 void only_kick(void* effect, bool on) {
     if (void* player = server_404f5930(effect, nullptr, 1)) rope::set_only_kick(player, on);
 }
-void __fastcall tie(void* effect, void*) { only_kick(effect, true); }     // 180816a60
-void __fastcall untie(void* effect, void*) { only_kick(effect, false); }  // 180816a90
+// The beginning and the end receive one word, that nothing here needs.
+void __fastcall tie(void* effect, void*, int) { only_kick(effect, true); }     // 180816a60
+void __fastcall untie(void* effect, void*, int) { only_kick(effect, false); }  // 180816a90
 
-void __fastcall infighter_begin(Infighter* effect, void*) {  // 180816b00
+void __fastcall infighter_begin(Infighter* effect, void*, int) {  // 180816b00
     effect->count = server::whole(static_cast<float>(server_404f6ac0(effect, nullptr, "attack_count", 0.0f)));
     effect->more = static_cast<float>(server_404f6ac0(effect, nullptr, "add_damage", 0.0f));
 }
