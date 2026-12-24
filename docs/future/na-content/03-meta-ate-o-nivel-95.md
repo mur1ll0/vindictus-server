@@ -7,7 +7,29 @@ Decisão do operador em 22/12/2026: **importar agora todas as batalhas do NA at�
 
 A wiki dá só o nome, a região, o nível e a recompensa de cada batalha (as páginas das batalhas de Donegal não trazem mapas nem monstros comuns). A fonte dos dados continua sendo o cliente NA (`00-metodo-e-bloqueios.md`); a wiki serve para conferir se nada ficou de fora.
 
-## 1. O que a lista da wiki tem e o 1.69 não joga (nível ≤ 95)
+## 0. Situação em 23/12/2026 (conferência pedida pelo operador)
+
+Medido de novo no `QuestInfo` do NA contra as vistas do servidor de laboratório: das 100 batalhas da Temporada 3 e do Ein Lacher com nível ≤ 95, **57 estão no laboratório com setores e `Feature` ligada e 43 faltam**. A tabela da seção 1 é a de 22/12 e ficou histórica: Ben Chenner Summit, Lochlann Plains, Downtown Berbhe (com a raid da Abominação), Donegal e a história extra entraram em 22–23/12, com a história do EP3 ao EP7, o interlúdio e as classes próprias dos chefes (`05-recursos-nativos.md`).
+
+| O que falta (nível ≤ 95) | Batalhas | Também pede | Documento |
+|---|---|---|---|
+| EP8: The Price of Failure (raid do Aes Sidhe, 95), Hidden Path (90) | 2 | classe `npc_aessidhe`; história S3E08 (8 linhas) e S3E08_EX (5) | [s3-ep8-aes-sidhe.md](s3-ep8-aes-sidhe.md) |
+| EP8 extra: Iron Fist (raid da Arcana, 95) | 1 | classe `npc_arcana`; região Jardin (37) no quadro | [s3-ep8-arcana.md](s3-ep8-arcana.md) |
+| EP9, Aidan: raid do Rupacitus, 7 batalhas livres, 3 de história (95) | 11 | classe `npc_rupacitus`; região Aidan (38) no quadro; história S3E09 (12 linhas) | [s3-ep9-rupacitus.md](s3-ep9-rupacitus.md) |
+| Peer into the Rift (`quest_suicidesquad_rock`, 80) | 1 | `Feature` `SuicideSquad` e as linhas de história dela | [s3-ep6-berbhe-abominacao.md](s3-ep6-berbhe-abominacao.md) |
+| Ein Lacher: variações `_equal` das batalhas da Temporada 3 (90–95) | 28 | o sistema inteiro (tabelas `EqualQuest*`, regras de grupo e recompensa) | [sistema-ein-lacher.md](sistema-ein-lacher.md) |
+
+Fora da Temporada 3, o NA tem outras 109 batalhas de nível ≤ 95 que o laboratório não tem, todas de sistemas com documento próprio e nenhuma ligada ao teto 95: missões de relacionamento (24), Temporada 2 refeita (28, níveis 65–77), Gathering Dungeon diária (7), raids de nível 30 do conjunto 2100 (6), Sea of Reflection e Dark Side of the Moon (8, nível 90), Hero's Path (3), treino e minijogos (4) e eventos. Entram só se o operador pedir.
+
+Equipamento: para as classes do laboratório não falta item de nível 90–95 dos chefes já importados. Os 160 itens do NA nessa faixa que o laboratório não tem são de tipos de arma de classes que ele não tem (`teide_*`, `battleaxe_*`, `arc_*`…) e de eventos.
+
+O que o fonte das DLLs (`docs/client-source.md`) muda e o que não muda:
+
+- **Muda:** classes de chefe, comandos, eventos e armas saem como no NA, em C++ (`client-native/`, `server-native/`). Não há mais substituto no ar.
+- **Não muda:** `Sectors`, `Entity`, drops e os XML de história ficavam no servidor da Nexon. O `server.dll` do cliente é o servidor de combate local, não esse serviço. Mapa de cada batalha, salas, monstros comuns, prêmios e a faixa de bônus das partes de Combine Craft continuam reconstrução.
+- **Pequenos, agora possíveis:** as 33 linhas de texto puladas por usarem marcadores só do NA (`{0:rarityitem}`); os objetivos de bônus que podem não contar (`armorbroken`, golpe normal); as colunas do `QuestInfo` só do NA (`PrecedingQuest`, `MinMemberCount`…).
+
+## 1. O que a lista da wiki tem e o 1.69 não joga (nível ≤ 95) — levantamento de 22/12, histórico
 
 Medido em 22/12/2026 no `QuestInfo` do NA contra o `heroesContents.db3` do 1.69. "Sem setor" = o 1.69 tem a linha da batalha, mas não tem `Sectors` (não dá para partir).
 

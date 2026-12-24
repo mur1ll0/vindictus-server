@@ -4761,3 +4761,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: BB-4 a BB-10, N95-2d, N95-3s e N95-3t pendentes no operador.
 - Commits: `a31b60c` e este.
 - Pendente / próxima ação: parado no operador (roteiros acima, BB-6 passo 1 primeiro); depois, gerar de novo o rascunho da versão 8 do cliente.
+
+## 2026-12-23 — Conferência do que falta até o nível 95
+- Feito: a pedido do operador (com o fonte das DLLs disponível), medição nova do `QuestInfo` do NA contra as vistas do servidor de laboratório: 57 de 100 batalhas da Temporada 3 e do Ein Lacher com nível ≤ 95 estão no ar; faltam 43: EP8 (Aes Sidhe, Hidden Path, Arcana), EP9 Aidan (11, com o Rupacitus), Peer into the Rift e as 28 variações `_equal` do Ein Lacher. Fora da Temporada 3 há 109 batalhas ≤ 95 de sistemas (relacionamento, Temporada 2 refeita, Gathering Dungeon, conjunto 2100, Sea of Reflection, Hero's Path, treino, eventos). Equipamento 90–95 das classes do laboratório: nada faltando. Seção 0 nova em `docs/future/na-content/03-meta-ate-o-nivel-95.md` (a tabela de 22/12 ficou histórica), com o que o fonte das DLLs muda (classes, comandos, eventos) e o que continua reconstrução (setores, drops, história: dados do servidor da Nexon).
+- Verificação: consultas somente leitura nos dois bancos; nenhum código alterado.
+- Cliente: não necessário.
+- Commits: ver o commit desta entrada.
+- Pendente / próxima ação: decisão do operador sobre a ordem (EP8, EP9, Ein Lacher) e se os sistemas fora da Temporada 3 entram na meta.
