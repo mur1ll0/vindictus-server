@@ -8,7 +8,7 @@ Trilha paralela `docs/future/na-content/01-nivel-95-dullahan.md` (etapas N95-1 a
 0. A camada já está ligada (marcador acima); as vendas do Ferghus vêm de `shops` em `scripts/content/stage_additions.json`.
 1. Jogo fechado. A cópia `.cache/play-client` já está pronta (19/12/2026): `bin/server.dll` com o patch de entidades (`3873faf6…`; desde 21/12 `ac80b5eb…`, com o MI46 da Miri), `sql/heroes.db3` e pacotes com o conteúdo do EP5/EP7 (`scripts/client/apply_lab_content_additions.py --apply`). Para refazer do zero: `py -3.13 scripts/client/stage_na_content.py --content s3-ep7-donegal-dullahan`, depois o `apply` acima.
 2. Servidor: perfis reexportados e `game` reiniciado por `py -3.13 scripts/content/refresh_item_content.py --force` (sem rebuild do Docker: o código do servidor não mudou). `docker compose ps` deve mostrar `game` saudável.
-3. Abrir pelo `.cache/play-client/start-lab.bat` (conta `lab169_a`). Personagens: uma de nível 80+ para o EP5 e o Lugh; uma de nível 90 para o teto; uma de nível 95 para Donegal (painel → Personagens → progressão até o nível; ouro pelo painel para a loja).
+3. Abrir pelo launcher da própria cópia, `.cache/play-client/vindictus-launcher.exe`, com login e senha da conta: o servidor só aceita o ticket do launcher (`typed_login` desligado), então o `start-lab.bat` não loga mais. Não usar "Atualizar" nem "Verificar arquivos" nesta pasta: trocariam o conteúdo de laboratório pelo publicado. Personagens: uma de nível 80+ para o EP5 e o Lugh; uma de nível 90 para o teto; uma de nível 95 para Donegal (painel → Personagens → progressão até o nível; ouro pelo painel para a loja).
 4. Relatórios de queda: `Documents\Vindictus EU GM\Report Error`.
 5. Pelo launcher (outro PC ou pasta instalada): o conteúdo deste roteiro vai na camada 4 do cliente (`docs/future/game-launcher.md` 4.7), publicada como versão nova no painel → Versões do cliente; o roteiro do launcher é o LV14 de `docs/client-tests/L-launcher.md`.
 
@@ -410,7 +410,7 @@ Pré-condição: a comum; nenhum selo na mochila.
 - [ ] Relogar → histórias e título preservados.
 
 ### N95-12c — As 28 batalhas
-Pré-condição: a comum; a batalha **comum** de mesmo nome já vencida pelo personagem; entrar pelo `start-lab.bat` (quem entra pelo launcher ainda recebe a lista vazia). Só um conjunto sorteado aceita entrada gratuita a cada dia, que vira às 7:00 UTC; nas outras, é preciso o "Ein Lacher Special Pass" (N95-12a).
+Pré-condição: a comum; a batalha **comum** de mesmo nome já vencida pelo personagem; entrar pelo launcher da cópia de laboratório (Preparação, passo 3). **Não entrar com um cliente publicado** (versão 7 ou anterior, outra pasta ou outro PC) enquanto a lista estiver ligada: ele não conhece as mensagens do modo e pode fechar. Só um conjunto sorteado aceita entrada gratuita a cada dia, que vira às 7:00 UTC; nas outras, é preciso o "Ein Lacher Special Pass" (N95-12a).
 **Checkpoint, antes de tudo (uma batalha só):**
 - [ ] 1. Menu inicial ou barra de baixo → botão novo "Depart" → a janela abre com "Quest", os barcos e **"Ein Lacher"** aceso. "Quest" ainda abre o mapa de missões, e os botões antigos de missões e barcos continuam iguais.
 - [ ] 2. "Ein Lacher" → a lista com as batalhas, os níveis, as estrelas por classe, as liberadas hoje e as medalhas (vazias).

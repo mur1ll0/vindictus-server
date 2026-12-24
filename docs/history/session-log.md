@@ -4832,3 +4832,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: N95-12c passos 1 a 5 primeiro; depois N95-12a, N95-12b, o resto do N95-12c e N95-13. Nada jogado.
 - Commits: 1dd2943, c984ff6 e o desta entrada.
 - Pendente / próxima ação: pôr a DLL da (b) na cópia com o jogo fechado, reaplicar o conteúdo e ligar `equal_quest_title_messages`; roteiro da (b); depois a (c), a classificação. O rascunho da versão 8 do cliente precisa ser gerado de novo.
+
+## 2026-12-24 — login do laboratório só pelo launcher: lista do Ein Lacher para todos
+- Feito: relato do operador: o `start-lab.bat` não loga mais. Conferido: `typed_login` ausente no perfil privado, então só o ticket do launcher entra; o launcher da cópia (`.cache/play-client/vindictus-launcher.exe`, de 03/11) aponta para a própria cópia. `equal_quest_panel_messages` passou de `typed_login`, que ninguém recebia, para `all`; `game` reiniciado sem ninguém conectado; roteiro corrigido.
+- Verificação: `game` e `server` saudáveis, sem WARN ou ERROR; `/api/launcher/login` responde (422 a um corpo vazio). Login pelo launcher não exercitado nesta sessão.
+- Cliente: N95-12c, passos 1 a 5, pelo launcher da cópia.
+- Commits: o desta entrada.
+- Pendente / próxima ação: a `client.dll` nova se anunciar ao servidor, para um cliente publicado até a versão 7 não receber mensagens que não conhece; junto do pacote da entrega (b).
