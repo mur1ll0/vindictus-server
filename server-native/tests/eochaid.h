@@ -97,6 +97,24 @@ static int __fastcall no_change(void*, void*, int) { return 0; }
 static bool __fastcall no_sir(void*, void*) { return false; }
 static int __fastcall one_attachment(void*, void*, const char*) { return 1; }
 static void* __fastcall the_owner(void*, void*) { return the_player; }
+// The floor of the arena: higher under the sides of his box than under its middle.
+static Vec box_least = {-170, -170, 0}, box_most = {170, 170, 170}, traced_from;
+static const Vec* __fastcall least_of_box(void*, void*) { return &box_least; }
+static const Vec* __fastcall most_of_box(void*, void*) { return &box_most; }
+static float floor_middle, floor_side;
+static bool in_the_rock;
+static void* walker;
+static unsigned traced_mask;
+static void* __fastcall walking_filter(void* self, void*, void* who, bool, void* ignored, int) { return walker = who == ignored ? who : nullptr, self; }
+static void __fastcall trace_box(void*, void*, const float* ray, unsigned mask, void*, float* trace) {
+    const float bottom = ray[2] - ray[11], down = ray[5];
+    const float floor = ray[9] == 170 && ray[10] == 170 && ray[11] == 85 ? floor_side : floor_middle;
+    traced_mask = mask, traced_from = {ray[0] + ray[6], ray[1] + ray[7], ray[2] + ray[8]};
+    float part = down < 0 && floor < bottom ? (floor - bottom) / down : 1.0f;
+    if (part > 1) part = 1;
+    if (in_the_rock) part = 0, reinterpret_cast<unsigned char*>(trace)[0x37] = 1;
+    trace[3] = traced_from.x, trace[4] = traced_from.y, trace[5] = traced_from.z + down * part, trace[11] = part;
+}
 static std::string mission;
 static void __cdecl tell_mission(int, const char* what) { mission += what; }
 static std::string effects;
@@ -121,6 +139,25 @@ static int left_on_the_fpu() {  // Values nobody took out of the registers of th
     return left;
 }
 static bool __fastcall any_schedule(void*, void*, int, bool) { return false; }
+
+// The chests with hooks on the floor of the map (chain_chests.cpp): the triggers have the table of the DLL.
+static unsigned char chests[2][0x700], beams[2][0x400];
+static bool chests_there;
+static void* __fastcall in_the_map(void*, void*, void* after, const char* name, void*, void*, void*, void*) {
+    if (!chests_there || after) return nullptr;
+    if (!std::strcmp(name, "trigger_givehook1")) return chests[0];
+    if (!std::strcmp(name, "trigger_givehook2")) return chests[1];
+    if (!std::strcmp(name, "effect_stickybomb1")) return beams[0];
+    return !std::strcmp(name, "effect_stickybomb2") ? beams[1] : nullptr;
+}
+static std::string of_chests;
+static const char* number_of(void* chest) { return chest == chests[0] || chest == beams[0] ? "1" : chest == chests[1] || chest == beams[1] ? "2" : "?"; }
+static void __fastcall open_chest(unsigned char* chest, void*) { chest[0x4a0] = 0, of_chests += std::string("open ") + number_of(chest) + ";"; }
+static void __fastcall close_chest(unsigned char* chest, void*) { chest[0x4a0] = 1, of_chests += std::string("close ") + number_of(chest) + ";"; }
+static void __fastcall forget_outputs(void*, void*, void* chest) { of_chests += std::string("forget ") + number_of(chest) + ";"; }
+static void __fastcall light_chest(void*, void*, void* beam, const char* input, float, void*, void*, int) { of_chests += std::string(input) + " " + number_of(beam) + ";"; }
+static bool __fastcall lets_in(void*, void*, void*) { return true; }
+static void* __cdecl a_player(void* who) { return who; }
 }  // namespace dragon
 
 static void dragon_of_the_cliff() {
@@ -165,7 +202,7 @@ static void dragon_of_the_cliff() {
         {0x402f9b60, reinterpret_cast<void*>(remove_entity)}, {0x40865bb0, reinterpret_cast<void*>(hold)}, {0x4086c040, reinterpret_cast<void*>(hold_kind)},
         {0x40114940, reinterpret_cast<void*>(precache)}, {0x40115000, reinterpret_cast<void*>(nothing_much)}, {0x40275f20, reinterpret_cast<void*>(two_floats)},
         {0x40118100, reinterpret_cast<void*>(three)}, {0x401181b0, reinterpret_cast<void*>(later)}, {0x400e2440, reinterpret_cast<void*>(show_part)},
-        {0x400d26d0, reinterpret_cast<void*>(play_effect)}, {0x40027ec0, reinterpret_cast<void*>(trace_from)}, {0x400d8850, reinterpret_cast<void*>(pose)},
+        {0x400d26d0, reinterpret_cast<void*>(play_effect)}, {0x400c87b0, reinterpret_cast<void*>(walking_filter)}, {0x400d8850, reinterpret_cast<void*>(pose)},
         {0x400cfef0, reinterpret_cast<void*>(nothing)}, {0x40088d00, reinterpret_cast<void*>(nothing_4)}, {0x4035faa0, reinterpret_cast<void*>(tell_mission)},
         {0x4065c440, reinterpret_cast<void*>(is_snatch)}, {0x4065d740, reinterpret_cast<void*>(let_go)}, {0x4081f020, reinterpret_cast<void*>(nothing)},
         {0x400fd2b0, reinterpret_cast<void*>(weapon_at)}, {0x400fd220, reinterpret_cast<void*>(ammunition_of)}, {0x400fd1e0, reinterpret_cast<void*>(set_ammunition)},
@@ -213,6 +250,31 @@ static void dragon_of_the_cliff() {
     *reinterpret_cast<int*>(player + 0xe98) = 0x4aa;
     auto hit = [&](int rope) { method<void(__fastcall*)(void*, void*, void*, void*, int)>(raw, 429)(raw, nullptr, the_player, trace, rope); };
     hit(1), check(!boss->normal.count, "not before the infection");
+
+    // The chests on the floor are open while he is infected (a rule of ours).
+    void** const chest_table = at<void**>(0x40af652c);
+    VirtualProtect(chest_table, 258 * sizeof(void*), PAGE_READWRITE, &old);
+    void* const chest_before[] = {chest_table[244], chest_table[245], chest_table[257]};  // Put back at the end
+    chest_table[244] = reinterpret_cast<void*>(open_chest), chest_table[245] = reinterpret_cast<void*>(close_chest), chest_table[257] = reinterpret_cast<void*>(lets_in);
+    for (auto& chest : chests) *reinterpret_cast<void***>(chest) = chest_table, chest[0x4a0] = 1, *reinterpret_cast<const char**>(chest + 0x610) = "hookshot_eochaid_normal", *reinterpret_cast<int*>(chest + 0x60c) = 3;
+    answer(0x401523e0, reinterpret_cast<void*>(in_the_map)), answer(0x40130520, reinterpret_cast<void*>(light_chest)), answer(0x40130ac0, reinterpret_cast<void*>(forget_outputs));
+    answer(0x402e6430, reinterpret_cast<void*>(nothing_4)), answer(0x402e6a20, reinterpret_cast<void*>(nothing_4)), answer(0x400cec80, reinterpret_cast<void*>(a_player));
+    event("AE_SET_ACTIVITY_CHANGE_SET", "1"), event("AE_SET_ACTIVITY_CHANGE_SET", "0"), check(of_chests.empty(), "a map without the chests");
+    chests_there = true;
+    event("AE_SET_ACTIVITY_CHANGE_SET", "0"), check(of_chests.empty(), "closed before the infection");
+    event("AE_SET_ACTIVITY_CHANGE_SET", "1"), check(of_chests == "open 1;TurnOn 1;open 2;TurnOn 2;", "the infection opens the two chests");
+    of_chests.clear(), event("AE_SET_ACTIVITY_CHANGE_SET", "1"), check(of_chests.empty(), "only once");
+    lent.clear(), ammunition = 0, player[0x21e6] = 0;
+    method<void(__fastcall*)(void*, void*, void*)>(chests[1], npc::TOUCH)(chests[1], nullptr, the_player);
+    check(lent == "hookshot_eochaid" && ammunition == 3 && player[0x21e6] == 1, "three hooks of the kind that one player pulls alone");
+    chests[0][0x4a0] = 1;  // Touched a moment ago
+    event("AE_SET_ACTIVITY_CHANGE_SET", "0"), check(of_chests == "forget 1;TurnOff 1;forget 2;close 2;TurnOff 2;", "himself again: closed, and none opens later");
+    of_chests.clear(), *reinterpret_cast<void**>(chests[0]) = chest_table + 1;
+    event("AE_SET_ACTIVITY_CHANGE_SET", "1"), check(of_chests == "open 2;TurnOn 2;", "nothing of another class is touched");
+    *reinterpret_cast<void***>(chests[0]) = chest_table, of_chests.clear();
+    method<void(__fastcall*)(void*, void*, void*)>(raw, 75)(raw, nullptr, trace), check(of_chests == "forget 1;TurnOff 1;forget 2;close 2;TurnOff 2;", "his death closes them");
+    event("AE_SET_ACTIVITY_CHANGE_SET", "0"), chests_there = false;
+    chest_table[244] = chest_before[0], chest_table[245] = chest_before[1], chest_table[257] = chest_before[2];
     event("AE_SET_ACTIVITY_CHANGE_SET", "1");
     check(moves_as(1) == id_of(0x40002fb0, "ACT_IDLE_CHANGE_01") && moves_as(0x555) == id_of(0x40002fb0, "ACT_HEROES_DOWN_BACK_IDLE_CHANGE_01") && moves_as(0x99) == 0, "moves as infected");
     trace[20] = 3, hit(1), check(!boss->normal.count, "only in the parasite"), trace[20] = 12;
@@ -281,8 +343,19 @@ static void dragon_of_the_cliff() {
     start(ANGLE_VERIFY), check(tasks_done == 1 && sent_boss.y == -700 && sent_boss.z == -1392, "the place to jump from");
     run(ANGLE_VERIFY), check(tasks_done == 1, "not yet"), now += 1, run(ANGLE_VERIFY), check(tasks_done == 2, "in half a second");
     start(CLIMB_BEGIN), check(wanted == id_of(0x40002fb0, "ACT_EOCHAID_CLIMB_BEGIN"), "jumps");
-    has_floor = true, floor_height = 420, over = true;
-    run(CLIMB_DURING), check(tasks_done == 3 && sent_boss.x == 10 && sent_boss.z == 420, "arrives where his body is");
+    static void* tracer_methods[8];
+    static void* tracer[] = {tracer_methods};
+    static void* box_methods[8];
+    tracer_methods[4] = reinterpret_cast<void*>(trace_box), box_methods[1] = reinterpret_cast<void*>(least_of_box), box_methods[2] = reinterpret_cast<void*>(most_of_box);
+    void *const tracer_before = *at<void**>(0x40d6ee78), *const box_before = *reinterpret_cast<void**>(raw + 0x104);
+    *at<void**>(0x40d6ee78) = tracer, *reinterpret_cast<void**>(raw + 0x104) = box_methods;
+    floor_middle = 406, floor_side = 420, over = true;
+    run(CLIMB_DURING), check(tasks_done == 3 && sent_boss.x == 10 && sent_boss.z == 420, "arrives where his body is, his whole box above the floor");
+    check(traced_from.z == 500 && traced_mask == 0x202440b && walker == raw, "looks for the ground he can walk on, from the pelvis");
+    sent_boss = {}, run(CLIMB_END), check(tasks_done == 4 && sent_boss.z == 420, "comes down on the floor, not into it");
+    floor_middle = floor_side = 100, run(CLIMB_END), check(sent_boss.z == 500, "too high above the ground: stays, and falls");
+    in_the_rock = true, run(CLIMB_END), check(sent_boss.z == 500, "inside something: stays"), in_the_rock = false;
+    *at<void**>(0x40d6ee78) = tracer_before, *reinterpret_cast<void**>(raw + 0x104) = box_before;
 
     // Players on his back
     strcpy_s(reinterpret_cast<char*>(raw + 0x1764), 16, "general");
@@ -341,4 +414,13 @@ static void dragon_of_the_cliff() {
     answer(0x4076c430, reinterpret_cast<void*>(any_action));
     now += 170, frame(), check(ammunition == 1, "still there");
     now += 11, frame(), check(ammunition == 0, "and taken back");
+    run_command("cc_set_sub_weapon_time"), ammunition = 3;
+    now += 200, frame(), check(ammunition == 3, "what another chest gave since is not taken back");
+    strcpy_s(reinterpret_cast<char*>(player + 0x21a6), 32, "hookshot_eochaid"), lent.clear();
+    run_command("cc_set_sub_weapon_time"), check(lent.empty() && ammunition == 3, "three hooks are not changed for one");
+    now += 200, frame(), check(ammunition == 3, "nor become a loan");
+    ammunition = 1, run_command("cc_set_sub_weapon_time"), check(lent == "hookshot_eochaid" && ammunition == 1, "one is lent again");
+    strcpy_s(reinterpret_cast<char*>(player + 0x21a6), 32, "javelin"), ammunition = 5, lent.clear();
+    run_command("cc_set_sub_weapon_time"), check(lent == "hookshot_eochaid" && ammunition == 1, "another weapon gives its place");
+    player[0x21a6] = 0;
 }

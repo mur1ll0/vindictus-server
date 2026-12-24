@@ -21,7 +21,7 @@ CLIENT_DATA(38ba0544, void*);                                                   
 CLIENT_DATA(38ba0504, void*);
 CLIENT_DATA(38df7b40, void*);                                                              // Client mode
 CLIENT_DATA(38cd2f5c, void*);                                                              // Keys
-CLIENT_DATA(38c99d40, void*);                                                              // Global variables
+CLIENT_DATA(38c8f09c, void*);                                                              // Global variables
 CLIENT_DATA(38e67310, void*);                                                              // Draw the panels of the game
 
 namespace {
@@ -48,7 +48,7 @@ network::Table<188> panel_table;
 network::Table<15> element_table;
 Panel* the_panel;
 
-float now() { return field<float>(data_38c99d40, 0x0c); }
+float now() { return field<float>(data_38c8f09c, 0x0c); }
 float faded(float part) {
     const float value = part * 0.3f;
     return (value < 0.01f ? 0.01f : value) * 2 + 0.4f;
@@ -149,6 +149,12 @@ void* __cdecl create() {
     return element;
 }
 
+void hide(Panel* self) {
+    self->vanished = now();
+    self->vanishing = true;
+    self->appearing = false;
+}
+
 void __cdecl command() {
     Panel* self = the_panel;
     if (engine::argument_count() < 2 || !self) return;
@@ -156,9 +162,7 @@ void __cdecl command() {
     if (!player || method<bool(__fastcall*)(void*, void*)>(player, DEATH)(player, nullptr)) {
         self->visible = false;
     } else if (!engine::number(1)) {
-        self->vanished = now();
-        self->vanishing = true;
-        self->appearing = false;
+        hide(self);
     } else {
         self->appeared = self->turned = now();
         self->appearing = self->visible = true;
@@ -174,6 +178,13 @@ unsigned char helper[0x0c];
 }  // namespace
 
 Panel* minigame::panel() { return the_panel; }
+
+// TownBaseState, on entering the town (18101efe0): who left a battle with the key on the screen does not keep it.
+ORIGINAL(38528690, void, __fastcall, (void* self, void*));
+REPLACE(38528690, void, __fastcall, (void* self, void*)) {
+    original_38528690(self, nullptr);
+    if (the_panel) hide(the_panel);
+}
 
 // Entry of the global constructors that adds the panel of the last blows.
 CLIENT(38aae740, void, __cdecl, (void));

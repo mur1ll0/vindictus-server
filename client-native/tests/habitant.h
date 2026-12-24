@@ -147,7 +147,8 @@ static int habitant(unsigned char* dll) {
     *reinterpret_cast<void**>(dll + 0xdf7b40) = &mode, *reinterpret_cast<void**>(dll + 0xcd2f5c) = &keys;
     answer(0x381eb0b0, reinterpret_cast<void*>(button_command));
     static unsigned char globals[0x40], draw_panels[0x40];
-    *reinterpret_cast<void**>(dll + 0xc99d40) = globals, *reinterpret_cast<void**>(dll + 0xe67310) = draw_panels, draw_panels[0x2c] = 1;
+    void* const clock_before = *reinterpret_cast<void**>(dll + 0xc8f09c);
+    *reinterpret_cast<void**>(dll + 0xc8f09c) = globals, *reinterpret_cast<void**>(dll + 0xe67310) = draw_panels, draw_panels[0x2c] = 1;
     float& now = *reinterpret_cast<float*>(globals + 0x0c);
     for (int address : {0x983510, 0x988370, 0x9883c0, 0x988350, 0x985730, 0x985660}) answer(0x38000000 + address, reinterpret_cast<void*>(nothing_1));
 
@@ -171,7 +172,11 @@ static int habitant(unsigned char* dll) {
     run_with({"cc_pestis_minigame_ui", "1", "0"}), paint(), check(drawn == L"EClick", "hint to press it once");
     run_with({"cc_pestis_minigame_ui", "0"}), now = 10.4f, think(), check(shown(), "still going away");
     now = 10.6f, think(), check(!shown(), "gone");
+    // The clock is the one the game itself moves: CHeroesClient::Init keeps in it the global variables the engine gives.
+    now = 20, run_with({"cc_pestis_minigame_ui", "1", "0"}), check(panel->appeared == 20, "the hint has the time of the game");
+    run_with({"cc_pestis_minigame_ui", "0"}), now = 20.3f, think(), check(!shown() && !panel->vanishing, "goes away by the time of the game");
     dead = true, run_with({"cc_pestis_minigame_ui", "1"}), check(!shown(), "not for who is dead");
+    *reinterpret_cast<void**>(dll + 0xc8f09c) = clock_before;
     std::printf("abomination: %d calls to the gauge, camera %d, hint \"%ls\"\n", int(windows_said.size()), camera_kind, drawn.c_str());
     return wrong;
 }

@@ -76,18 +76,20 @@ _ORIGINAL = {'stdshader_dx9.dll': 'd3c49a2e315f7be2', 'datacache.dll': 'ccbc68af
 _NATIVE = {'stdshader_dx9.dll': '5bcce325d01c4d45', 'datacache.dll': 'd419197e4c4db540'}  # patch_native.py, with the Miri
 DLL_RESULTS = {
     1: {'client.dll': '57ea793688bcf97f', 'server.dll': 'd7727e182f6cdec1', 'engine.dll': '60c3f4aaf3da6b0a', **_ORIGINAL},
-    2: {'client.dll': 'bb6852295cff9642', 'server.dll': '651527214e9356a1', 'engine.dll': 'c4e97a77bd8b2c28', **_ORIGINAL},
-    3: {'client.dll': '59b60e7a1fd5cc74', 'server.dll': 'c5b976ab8efa490b', 'engine.dll': 'df6c70d2d66f52ed', **_NATIVE},
-    4: {'client.dll': '0fdb330b0ab32f8f', 'server.dll': '09b02b5e82cd42fe', 'engine.dll': '3c230b3151905e4f', **_NATIVE},
+    2: {'client.dll': 'bb6852295cff9642', 'server.dll': '539dbfe5f6ffc23e', 'engine.dll': 'c4e97a77bd8b2c28', **_ORIGINAL},
+    3: {'client.dll': '59b60e7a1fd5cc74', 'server.dll': '38fb28d9df80d211', 'engine.dll': 'df6c70d2d66f52ed', **_NATIVE},
+    4: {'client.dll': 'a33a02badbf7ed67', 'server.dll': 'b73dbe6ef54e381b', 'engine.dll': '3c230b3151905e4f', **_NATIVE},
 }
 # Stage results of before a step was added at the end of a chain, or of before patch_npc_entities.py got another
 # entity (it patches again from its own backup): only the missing step runs over them.
+# The server.dll of the stages before 24/12 came from the class routing without the bound of 0x40608e0e: a tree that still has
+# one of them is rebuilt from the backups of before the routing, so they are not accepted as inputs here.
 STAGE_INPUTS = ({**DLL_RESULTS[4], 'client.dll': '2e524d6df1ae82c4'},  # before patch_trail_slots.py (22/12/2026)
-                {**DLL_RESULTS[4], 'server.dll': 'ac80b5eb7c5d8051'},  # before npc_worm (22/12/2026)
-                {**DLL_RESULTS[4], 'client.dll': '60147208b92b9753', 'server.dll': '8fc201fce4cf1001'},  # before region 35 and patch_na_map_commands.py (23/12/2026)
-                {**DLL_RESULTS[4], 'client.dll': '06998a3c488c4265', 'server.dll': '01113fb1e46fb79a'},  # before our C++, patch_native.py (23/12/2026)
-                {**DLL_RESULTS[4], 'client.dll': 'dda1d514347af9a3', 'server.dll': '3f840101d936a303'},  # before region 37 and the classes of EP8 and EP9 (24/12/2026)
-                {**DLL_RESULTS[4], 'client.dll': '7d7654a4a5be79d3', 'server.dll': '80ea245872553358'})  # before region 38 and HK16 (24/12/2026)
+                {**DLL_RESULTS[4], 'server.dll': 'd5efe39e9ade6b6a'},  # before npc_worm (22/12/2026; with the class bound of 24/12)
+                {**DLL_RESULTS[4], 'client.dll': '60147208b92b9753'},  # before region 35 and patch_na_map_commands.py (23/12/2026)
+                {**DLL_RESULTS[4], 'client.dll': '06998a3c488c4265'},  # before our C++, patch_native.py (23/12/2026)
+                {**DLL_RESULTS[4], 'client.dll': 'dda1d514347af9a3'},  # before region 37 and the classes of EP8 and EP9 (24/12/2026)
+                {**DLL_RESULTS[4], 'client.dll': '7d7654a4a5be79d3'})  # before region 38 and HK16 (24/12/2026)
 
 
 def matches(path: str, globs: tuple[str, ...]) -> bool:

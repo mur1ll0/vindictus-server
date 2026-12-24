@@ -1,6 +1,7 @@
 // CNPC_Eochaid of the NA server (1808a3220 to 1808ab400). Infected, he moves with other activities and a parasite covers his
 // neck: hooks on it, kept tight, tear it off. He also climbs the cliff of the map, with the players who hold on his back.
 #include "../include/eochaid.h"
+#include "../include/chain_chests.h"
 #include "../include/duel_loss.h"
 #include "../include/blast.h"
 #include "../include/sky_arrow.h"
@@ -38,7 +39,9 @@ SERVER(400d3ca0, int, __fastcall, (void* self, void*, const char* bone));
 SERVER(400d3cc0, void, __fastcall, (void* self, void*, int bone, Vector* at, Vector* angles));
 SERVER(400d3430, int, __fastcall, (void* self, void*, const char* sequence));
 SERVER(400e2440, void, __fastcall, (void* self, void*, int group, int value));       // Shows a part of the model
-SERVER(40027ec0, void, __cdecl, (const Vector* from, const Vector* to, unsigned mask, void* ignored, int group, void* trace));
+SERVER(40027c80, void, __fastcall, (void* ray, void*, const Vector* from, const Vector* to, const Vector* least, const Vector* most));
+SERVER(400c87b0, void*, __fastcall, (void* filter, void*, void* walker, bool only_the_map, void* ignored, int group));  // CTraceFilterNav: constructor
+SERVER_DATA(40d6ee78, void*);                                                        // Traces of the engine
 SERVER(403a5860, void*, __fastcall, (void* self, void*));                            // Mode now
 SERVER(403cebc0, void*, __fastcall, (void* self, void*, const char* mode));
 SERVER(401ff0e0, void, __fastcall, (void* mode, void*, int condition));
@@ -669,7 +672,10 @@ void __fastcall on_event(Eochaid* self, void*, const anim_event::Event* event) {
     } else if (id == on_lose) {
         if (count) self->lose_sequence = server_400d3430(self, nullptr, words.text(0));
     } else if (id == on_change_set) {
-        if (count == 1 && (words.integer(0) == 0 || words.integer(0) == 1)) self->change_set = words.integer(0);
+        if (count != 1 || (words.integer(0) != 0 && words.integer(0) != 1) || words.integer(0) == self->change_set) return;
+        self->change_set = words.integer(0);
+        if (self->change_set) chain_chests::open();  // Ours, not of the NA
+        else chain_chests::close();
     } else if (id == on_cam) {
         if (count == 2) set_cam(self, words);
     } else if (id == on_mounting) {
@@ -775,22 +781,38 @@ void __fastcall start_task(Eochaid* self, void*, const int* task) {
     server_403cc780(self, nullptr, task);
 }
 
+// The place on the ground under him for the whole of his box (1808a6560), or the same one if there is no ground. The floor
+// of the arena is a thin sheet with slopes: put on it by its middle alone, the sides of the box pass below it and he falls.
+Vector ground_under(void* self, const Vector& from) {
+    constexpr int LEAST = 1, MOST = 2, TRACE_RAY = 4;
+    constexpr float DEEP = 200.0f;
+    alignas(16) unsigned char ray[64];
+    unsigned char filter[32];
+    struct {
+        Vector start, end;
+        unsigned char plane[20];
+        float part;
+        int contents;
+        unsigned short flags;
+        bool all_solid, starts_solid;
+        unsigned char rest[0x60];
+    } trace{};
+    static_assert(__builtin_offsetof(decltype(trace), part) == 0x2c && __builtin_offsetof(decltype(trace), all_solid) == 0x36);
+    const Vector to = from - Vector{0, 0, DEEP};
+    server_400c87b0(filter, nullptr, self, false, self, field<int>(self, GROUP));
+    server_40027c80(ray, nullptr, &from, &to, ask<const Vector*>(collision(self), LEAST), ask<const Vector*>(collision(self), MOST));
+    ask(data_40d6ee78, TRACE_RAY, static_cast<void*>(ray), GROUND, static_cast<void*>(filter), static_cast<void*>(&trace));
+    return trace.part < 1.0f || trace.all_solid || trace.starts_solid ? trace.end : from;
+}
+
 // The animation leaves the entity behind: puts it on the ground under the body.
 void follow_body(void* self) {
     set_solid_flag(self, false);
     const int pelvis = server_400d3ca0(self, nullptr, "ValveBiped.Bip01_Pelvis");
     if (pelvis == -1) return;
-    Vector at, angles;
-    server_400d3cc0(self, nullptr, pelvis, &at, &angles);
-    struct {
-        Vector from, to;
-        unsigned char plane[20];
-        float part;
-        unsigned char rest[0x60];
-    } trace{};
-    const Vector low = at - Vector{0, 0, 200};
-    server_40027ec0(&at, &low, GROUND, self, field<int>(self, GROUP), &trace);
-    if (trace.part < 1.0f) at = trace.to;
+    Vector body, angles;
+    server_400d3cc0(self, nullptr, pelvis, &body, &angles);
+    const Vector at = ground_under(self, body);
     ask(self, TELEPORT, &at, &FROM_CLIFF, &data_40f85c68);
 }
 
@@ -826,6 +848,7 @@ void __fastcall killed(Eochaid* self, void*, void* damage) {  // 1808a6280
     self->mounting = self->dismounting = self->riding_cam = false;
     hide_hints(self);
     dismount_all(self);
+    chain_chests::close();
     sky::rain(SKY, false, false);
     sky::rain(HARD_SKY, false, false);
     server_403e0680(self, nullptr, damage);

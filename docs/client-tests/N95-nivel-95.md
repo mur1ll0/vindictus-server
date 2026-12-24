@@ -13,7 +13,7 @@ Trilha paralela `docs/future/na-content/01-nivel-95-dullahan.md` (etapas N95-1 a
 5. Pelo launcher (outro PC ou pasta instalada): o conteúdo deste roteiro vai na camada 4 do cliente (`docs/future/game-launcher.md` 4.7), publicada como versão nova no painel → Versões do cliente; o roteiro do launcher é o LV14 de `docs/client-tests/L-launcher.md`.
 
 ## Ordem de jogo (uma sessão)
-0. **N95-17 (checkpoint das DLLs de 24/12, terceira correção):** Eochaid até ele invocar os vermes, e o Tab da Miri. O N95-15 passo 1 e o N95-16 passo 1 passaram em 24/12.
+0. **N95-18 e N95-19 (checkpoint das DLLs de 24/12, quarta correção):** no Eochaid, os baús do chão durante a infecção, a tecla E depois de montar e o pouso do chefe. O N95-17 passo 1 (vermes) passou em 24/12; os passos 3 a 6 dele seguem abertos.
 1. **N95-2a (checkpoint):** raid do Eochaid. Se o cliente fechar quando o chefe nascer, pare aqui e relate: tudo o mais usa a mesma classe substituta.
 2. **N95-2b:** raid do Lugh e drops.
 3. **N95-5a:** personagem de nível 90 → missão qualquer → nível 91.
@@ -230,7 +230,7 @@ Limites conhecidos: a raid da Abominação não existe no laboratório (classe n
 Pré-condição: DLLs da cópia com as classes `npc_aessidhe`, `npc_aessidhe_summon` e `npc_arcana`, e o `client.dll` com a região 37 na lista (`patch_quest_districts.py`); os conteúdos `s3-ep8-aes-sidhe`, `s3-ep8-arcana`, `s3-ep7-donegal-dullahan` (o quadro), `s3-linkrope` (o chute da Fiona) e `s3-story` preparados **depois** dessas DLLs (o preparador retira dos roteiros os eventos que as DLLs não conhecem) e aplicados na cópia; perfis republicados e `game` reiniciado (setores 18011–18209 e os de história 16039, 17059, 17069, 17109); personagem de nível 95 (painel → progressão).
 - **Dado do NA:** nome, nível, objetivos e EXP das fases; atributos dos chefes (HP escalado pela proporção do Lugh, 0,42: 5.462.185 para os dois); pontos de nascimento dos chefes e das invocações; cenas de abertura; itens que caem; falas da história.
 - **Reconstrução (comparar com o que o operador lembra do NA):** os pesos dos drops (os do Dullahan); as raids para 8 jogadores e já reveladas no quadro (como a do Dullahan; o NA diz 4); os mapas e as salas de Hidden Path; em qual mapa cada conversa da história acontece; em cada par de portais, qual Braha é o jovem e qual é o velho; o lugar e o desenho de Jardin no quadro.
-- **Classes nativas (HK13 e HK14), diferenças conhecidas em relação ao NA:** nenhuma que se espere ver nesta batalha; o que ficou de fora por não existir no 1.69 está em `05-recursos-nativos.md`, seções 3c e 3d, para o operador decidir. DLLs da cópia: `client.dll` `41a7d1d8dda8823c`, `server.dll` `09b02b5e82cd42fe` (a `3eac8d85…` fechava o jogo quando um monstro do NA procurava inimigo; as de 24/12 com `80ea2458…` tinham um defeito que podia derrubar a batalha, as `63603dec…`/`106ea83d…` fechavam o jogo ao entrar na cidade com Delia ou Miri, e as `71cd3568…`/`0715aa0e…` deixavam a Miri andando só para a frente: não testar com elas).
+- **Classes nativas (HK13 e HK14), diferenças conhecidas em relação ao NA:** nenhuma que se espere ver nesta batalha; o que ficou de fora por não existir no 1.69 está em `05-recursos-nativos.md`, seções 3c e 3d, para o operador decidir. DLLs da cópia: `client.dll` `d957abbbab0f9437`, `server.dll` `b73dbe6ef54e381b` (a `3eac8d85…` fechava o jogo quando um monstro do NA procurava inimigo; as de 24/12 com `80ea2458…` tinham um defeito que podia derrubar a batalha, as `63603dec…`/`106ea83d…` fechavam o jogo ao entrar na cidade com Delia ou Miri, e as `71cd3568…`/`0715aa0e…` deixavam a Miri andando só para a frente: não testar com elas).
 - **Pare e relate** se o cliente fechar ao carregar um mapa ou quando um dos chefes nascer, com o mapa e o momento.
 Limites conhecidos: as variantes `_equal` (Ein Lacher) ficam fora; os pergaminhos `underseal` e `truth` também (o `EnchantInfo` do NA tem outro formato), e a caixa do modo herói.
 
@@ -520,10 +520,29 @@ Pré-condição: jogo fechado e aberto de novo pelo `vindictus-launcher.exe` da 
 ### N95-17 — Eochaid invoca os vermes, Tab da Miri, capas das regiões e stamina (relato de 24/12)
 Relato: (a) o jogo fechou (`server.dll` `0x400f366e`) quando o Eochaid invocou os monstros que explodem; (b) o Tab da Miri não esquivava; (c) Aidan, Jardin e Donegal mostravam a mesma capa no quadro; (d) a stamina da Miri acabava rápido mesmo com Battle Respiration no máximo.
 Causas: (a) os monstros do NA respondem números de classe de IA de 108 a 126 e a tabela de relações do 1.69 só tinha 108 classes; (b) a tela Opções > Teclas, ao aplicar, apaga todas as teclas e religa só as da lista dela, e a linha do Tab da Miri estava estragada e sem a variável que a escolhe (o arquivo `config_miri_ex.cfg` foi regravado às 14:55 sem cinco teclas); (c) Jardin e Aidan usavam de propósito a arte de Donegal; (d) Battle Respiration está valendo (rank 13, recuperação no teto de 32/s), mas o Spineslash (`skill_miri_dragon_mark`), que no NA devolve stamina ao aparar, não tinha sido portado. Os custos dela são os do NA (12 por smash, 15 na esquiva), maiores que os das classes antigas no ExtremeMode (5 a 8): baixar é decisão do operador.
-Pré-condição: jogo aberto pelo `vindictus-launcher.exe` da cópia, com `client.dll` `41a7d1d8…` e `server.dll` `09b02b5e…`, conteúdo aplicado em 24/12 e `config_miri_ex.cfg` restaurado (2.883 bytes).
-- [ ] 1. Eochaid (`s3_ep7` de Berbhe) até ele invocar os vermes → eles nascem, correm para o jogador e explodem; o jogo não fecha. **Relate** se os vermes ficarem parados ou atacarem o Eochaid.
+Pré-condição: jogo aberto pelo `vindictus-launcher.exe` da cópia, com `client.dll` `d957abbb…` e `server.dll` `b73dbe6e…`, conteúdo aplicado em 24/12 e `config_miri_ex.cfg` restaurado (2.883 bytes).
+- [x] 1. Eochaid até ele invocar os vermes → eles nascem, correm para o jogador e explodem; o jogo não fecha (operador, 24/12: combate funcionando). **Relate** se os vermes ficarem parados ou atacarem o Eochaid.
 - [ ] 2. As batalhas com Morbus, Deathfreeze, Aes Sidhe, Arcana e Rupacitus, quando chegar nelas → os monstros atacam o jogador e não uns aos outros.
 - [ ] 3. Tab com a Miri (com nível de Flamebreath acima de zero) → Fiery Evasion.
 - [ ] 4. Teclas: roteiro MI48 em `docs/client-tests/C4-miri.md` (aplicar Opções > Teclas com a Miri e conferir que Tab, Enter, `\` e T continuam).
 - [ ] 5. Quadro de batalhas da Temporada 3, passar o mouse em Donegal, Jardin e Aidan → cada região com a sua capa (Dullahan; a mulher de cabelo roxo; o gigante de coroa) e o seu ícone (floresta nevada; portão na montanha; fortaleza de gelo). **Relate** capa ou ícone desalinhado ou em branco.
 - [ ] 6. Spineslash: roteiro MI47 em `docs/client-tests/C4-miri.md` (golpes Fiery marcam até 3; aparar solta as marcas em explosões e devolve stamina).
+
+### N95-18 — Eochaid: baús de corrente do chão reabertos (relato e decisão de 24/12)
+Relato: só o baú da plataforma de cima deu corrente. Causa: os arquivos do NA atual (HK10) deixam os dois baús do chão sempre fechados. Decisão do operador em 24/12: reabrir. É regra nossa, diferente do NA (`server-native/src/chain_chests.cpp`).
+Pré-condição: `server.dll` da cópia religada com `chain_chests.cpp`. O conteúdo não muda.
+- [ ] 1. Antes da infecção (vida acima de 70 %) → os dois baús do chão não dão nada.
+- [ ] 2. Quando ele se infecta → os dois baús do chão acendem; encostar em um → **3 correntes** (`hookshot_eochaid`), sem prazo. O baú apaga e reabre em 10 s; o outro continua aberto.
+- [ ] 3. Lançar no parasita → cada lançamento gasta uma, acertando ou não; dá para lançar três vezes. Uma só corrente com a corda esticada arranca o parasita. **Relate** se sumirem todas no primeiro lançamento.
+- [ ] 4. Com correntes sobrando, encostar de novo num baú do chão → volta a 3 (não soma).
+- [ ] 5. O baú de cima continua como era: 1 corrente por 120 s, só com ele pendurado. Com 2 ou 3 correntes na mão, encostar nele não muda nada.
+- [ ] 6. Quando ele volta ao normal (abaixo de 20 % de vida) ou morre → os baús do chão fecham e não reabrem.
+- [ ] 7. **Relate** se ficou fácil demais (derrubar o chefe várias vezes seguidas) ou se a luz do baú não acompanhar o abrir e fechar.
+
+### N95-19 — Eochaid: a tecla E que não sumia e o chefe afundando ao descer (relato de 24/12)
+Pré-condição: `client.dll` e `server.dll` da cópia religadas com a correção (`minigame_panel.cpp` e `eochaid.cpp`). O conteúdo não muda.
+- [ ] 1. Com o chefe na escalada, chegar às costas dele → a mão com "EClick" aparece e os dois desenhos se alternam; apertar E → some em 0,2 s.
+- [ ] 2. Nas costas, a tecla volta a aparecer; apertar E → solta e a tecla some. Em outra subida, não apertar → some sozinha antes de ele sacudir, e não volta depois de cair na plataforma.
+- [ ] 3. Chegar perto e se afastar sem apertar → some. Sair da batalha com a tecla na tela → a cidade abre sem ela.
+- [ ] 4. Depois das pedras, ele salta da plataforma → cai sobre o chão da arena e fica nele. **Relate** se ainda afundar: onde ele caiu e por quantos segundos.
+- [ ] 5. A mesma tecla some também na Abominação, no Morbus e na Arcana, quando chegar nelas.
