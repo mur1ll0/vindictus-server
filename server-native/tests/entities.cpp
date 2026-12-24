@@ -80,6 +80,24 @@ static bool key(void* self, const char* name, const char* value) {
 }
 
 // The part of the animation state of a player that keeps its conditions, through its interface at +0x94.
+// The classes of the AI of the NA monsters are past the 108 of the 1.69: the table of how each one sees the others holds them.
+static void ai_classes() {
+    struct Relationship { unsigned entity; int kind, disposition, priority; };
+    const auto fill = at<void(__fastcall*)(void*, void*)>(0x4068fb10), clean = at<void(__fastcall*)(void*, void*)>(0x400ef960);
+    fill(nullptr, nullptr);
+    Relationship**& table = *at<Relationship***>(0x40d21114);
+    auto sees = [&](int kind, int other) { return table[kind][other].disposition; };
+    check(sees(1, 2) == 3 && sees(9, 1) == 1 && sees(9, 4) == 1 && sees(9, 10) == 4 && sees(9, 9) == 3 && sees(1, 9) == 1 && sees(4, 9) == 1, "players and monsters of the 1.69");
+    check(sees(0, 1) == 4 && sees(8, 9) == 4 && sees(1, 0) == 4 && sees(1, 8) == 4 && sees(0x46, 1) == 3 && sees(1, 0x46) == 3 && sees(9, 0x46) == 4 && sees(0x46, 9) == 1 && sees(3, 9) == 1 && sees(9, 3) == 4, "the other sides of the 1.69");
+    for (int kind : {0x6c, 0x6f, 0x75, 0x77, 0x78, 0x79, 0x7e, 0xb1})
+        check(sees(kind, 1) == 1 && sees(1, kind) == 1 && sees(kind, kind) == 3 && sees(kind, 9) == 4 && sees(9, kind) == 4 && table[kind][0xb1].entity == 0xffffffff && !table[kind][1].priority, "a class of the NA is a monster");
+    check(sees(0x7a, 1) == 3 && sees(1, 0x82) == 3 && sees(0x6f, 0x7a) == 4 && sees(0x82, 0x6f) == 1, "the two the NA puts beside the players");
+    clean(nullptr, nullptr);
+    check(!table, "the table goes with the map");
+    fill(nullptr, nullptr);
+    check(table && sees(0x6f, 1) == 1, "and comes back with the next one");
+}
+
 static void conditions() {
     constexpr int SET = 11, TEST = 12, COUNT = 0x4a;
     auto* state = static_cast<unsigned char*>(std::calloc(1, 0x1b00));
@@ -398,6 +416,7 @@ int main(int argc, char** argv) {
     }
     std::fflush(stdout);
     conditions();
+    ai_classes();
     count += 4, wrong += anim_events::check(dll - 0x40000000, 0x40168440, 0x40d6c1fc, 0x40868520, 0x72c / 4);
     std::fflush(stdout);
     rope_weapon();

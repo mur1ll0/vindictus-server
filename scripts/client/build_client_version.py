@@ -78,7 +78,7 @@ DLL_RESULTS = {
     1: {'client.dll': '57ea793688bcf97f', 'server.dll': 'd7727e182f6cdec1', 'engine.dll': '60c3f4aaf3da6b0a', **_ORIGINAL},
     2: {'client.dll': 'bb6852295cff9642', 'server.dll': '651527214e9356a1', 'engine.dll': 'c4e97a77bd8b2c28', **_ORIGINAL},
     3: {'client.dll': '59b60e7a1fd5cc74', 'server.dll': 'c5b976ab8efa490b', 'engine.dll': 'df6c70d2d66f52ed', **_NATIVE},
-    4: {'client.dll': '69481f55c9b08221', 'server.dll': '3eac8d853e9c5c1b', 'engine.dll': '3c230b3151905e4f', **_NATIVE},
+    4: {'client.dll': '69481f55c9b08221', 'server.dll': 'd145886d07013674', 'engine.dll': '3c230b3151905e4f', **_NATIVE},
 }
 # Stage results of before a step was added at the end of a chain, or of before patch_npc_entities.py got another
 # entity (it patches again from its own backup): only the missing step runs over them.
