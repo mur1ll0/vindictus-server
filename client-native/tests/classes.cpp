@@ -14,7 +14,10 @@ struct Table { unsigned char* props; int count; void* decoder; const char* name;
 struct Class { void* create; void* create_event; const char* name; Table* table; Class* next; int id; };
 
 static LONG WINAPI report(EXCEPTION_POINTERS* e) {
-    std::printf("exception %08lx at %p\n", e->ExceptionRecord->ExceptionCode, e->ExceptionRecord->ExceptionAddress);
+    HMODULE module = nullptr;  // The address as the generated source writes it, when it is of the client
+    GetModuleHandleExA(6, static_cast<const char*>(e->ExceptionRecord->ExceptionAddress), &module);
+    std::printf("exception %08lx at %p (%08x)\n", e->ExceptionRecord->ExceptionCode, e->ExceptionRecord->ExceptionAddress,
+                unsigned(static_cast<char*>(e->ExceptionRecord->ExceptionAddress) - reinterpret_cast<char*>(module)) + 0x38000000);
     std::fflush(stdout);
     return EXCEPTION_EXECUTE_HANDLER;
 }
@@ -198,6 +201,7 @@ static int rope(unsigned char* dll, const Class* found) {
 #include "polymorph.h"
 #include "raze_hull.h"
 #include "rupacitus.h"
+#include "equal_quest.h"
 
 int main(int argc, char** argv) {
     if (argc != 3) return 2;
@@ -229,6 +233,7 @@ int main(int argc, char** argv) {
     wrong += polymorph_player(dll);
     wrong += raze_hull(dll);
     wrong += rupacitus(dll);
+    wrong += equal_quest(dll);
     std::printf("%d network classes, %d wrong\n", classes, wrong);
     return wrong != 0;
 }

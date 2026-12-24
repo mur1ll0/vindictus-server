@@ -1,0 +1,338 @@
+// Ein Lacher in the client (NA client.dll): the two messages of the server (180fa35e0, 180fa4880), the panel with the battles of the
+// day (1812b56e0, filled by 1812b7cb0) and cc_quest_ui, which opens it while the quest set of the mode is chosen.
+//
+// Without the messages the tables stay empty and the list opens without battles; nothing else of the client changes.
+#include "../include/engine169.h"
+#include "../include/equal_quest.h"
+#include "../include/equal_quest_data.h"
+#include "../include/quests.h"
+#include "../include/scaleform.h"
+
+CLIENT(3895de5d, void, __fastcall, (void* self, void*, const void* guid, void* handler));  // Handler of a message by its GUID (3895dacf jumps here)
+CLIENT(3823d620, int, __fastcall, (void* self, void*, const void* name));                  // How many of an item the character has
+CLIENT(386f1b70, int, __fastcall, (void* self, void*));                                    // Class of a player
+CLIENT(388e6ac0, const char*, __cdecl, (int id));                                          // Its name
+CLIENT(385cc6a0, void*, __cdecl, (void));                                                  // HeroesGFxUpdateManager
+CLIENT(387761a0, bool, __cdecl, (void));                                                   // cc_quest_ui does nothing while it is true
+CLIENT(38593010, void, __cdecl, (void));                                                   // cc_quest_ui
+CLIENT(38aab510, void, __cdecl, (void));                                                   // Registers it
+CLIENT_DATA(38e67f7c, unsigned char);                                                      // Its ConCommand
+CLIENT_DATA(38e67e78, void*);                                                              // Console variable: the panels of the game
+
+namespace {
+using client::field;
+using client::method;
+using namespace scaleform;
+using namespace equal_quest;
+
+constexpr const char *CREATE_PANEL = "CreateShipDialog", *DETAIL_PANEL = "MyQuestDetailDialog";
+constexpr int PLAYS_OF_THE_DAY = 10;  // EqualQuest_PlayCountLimit of the NA (EN-US); the 1.69 has no such setting
+constexpr const char* TICKET = "ticket_equalquest";
+
+// --- What the server said ---
+
+struct Medal {
+    int battle, medal;
+    bool no_potion;
+};
+struct Day {
+    int battle;
+    bool unknown, today;
+};
+constexpr int MOST = 256;
+Medal medals[MOST];
+Day days[MOST];  // By number, as the map of the NA
+int medal_count, day_count;
+
+// Reader of a message. It never goes past the end: a message that is not whole is thrown away.
+struct Reader {
+    const unsigned char *at, *end;
+    bool whole;
+
+    int byte() {
+        if (at >= end) return whole = false, 0;
+        return *at++;
+    }
+    int number() {
+        unsigned value = 0;
+        for (int i = 0; i < 4; ++i) value = value << 8 | static_cast<unsigned>(byte());
+        return static_cast<int>(value);
+    }
+    // The numbers without sign of the protocol are written as UTF-8 writes a letter, up to six bytes (38224ea0).
+    unsigned count() {
+        const unsigned first = static_cast<unsigned>(byte());
+        if (first < 0x80) return first;
+        int more = 0;
+        while (more < 6 && first & 0x40u >> more) ++more;
+        if (!more || more > 5) return whole = false, 0;
+        unsigned value = first & (0x3fu >> more);
+        for (int i = 0; i < more; ++i) {
+            const unsigned next = static_cast<unsigned>(byte());
+            if ((next & 0xc0) != 0x80) return whole = false, 0;
+            value = value << 6 | (next & 0x3f);
+        }
+        return value;
+    }
+};
+
+// Goes to the first field of the object: 8 bytes of header, category (0), length, GUID, and the byte that says the object is there.
+bool open(Reader& reader, void* packet) {
+    constexpr int HEADER = 8, GUID = 16;
+    const unsigned char* const* bytes = *static_cast<const unsigned char* const**>(packet);
+    reader = {bytes[0], bytes[1], true};
+    if (reader.end - reader.at < HEADER) return false;
+    reader.at += HEADER;
+    if (reader.count() != 0) return false;
+    reader.count();
+    if (!reader.whole || reader.end - reader.at < GUID) return false;
+    reader.at += GUID;
+    return reader.byte() == 1;
+}
+
+const Medal* medal_of(int battle) {
+    for (int i = 0; i < medal_count; ++i)
+        if (medals[i].battle == battle) return &medals[i];
+    return nullptr;
+}
+
+void fill();
+
+// A list of rows {EqualQuestID, medal, without potion}. The NA only adds to what it had, so the medals of a character would stay on the
+// screen of the next one; our server always sends all of them, so here the list replaces the one before.
+void __cdecl on_medals(void* packet, void*) {
+    static Medal read[MOST];
+    Reader reader;
+    if (!open(reader, packet)) return;
+    const unsigned rows = reader.count();
+    int kept = 0;
+    if (!reader.whole || rows > MOST) return;
+    for (unsigned i = 1; i < rows; ++i) {
+        if (!reader.byte()) continue;
+        Medal& row = read[kept++];
+        row.battle = reader.number(), row.medal = reader.number(), row.no_potion = reader.byte() != 0;
+    }
+    if (!reader.whole) return;
+    for (int i = 0; i < kept; ++i) medals[i] = read[i];
+    medal_count = kept;
+    if (shown(LIST_PANEL)) fill();
+}
+
+// A dictionary EqualQuestID -> {unknown, one of the day}: it replaces the whole of the one before.
+void __cdecl on_days(void* packet, void*) {
+    static Day read[MOST];
+    Reader reader;
+    if (!open(reader, packet)) return;
+    const unsigned rows = reader.count();
+    int kept = 0;
+    if (!reader.whole || rows > MOST) return;
+    for (unsigned i = 1; i < rows; ++i) {
+        Day row = {reader.number(), false, false};
+        if (reader.byte()) row.unknown = reader.byte() != 0, row.today = reader.byte() != 0;
+        int place = kept++;
+        for (; place > 0 && read[place - 1].battle > row.battle; --place) read[place] = read[place - 1];
+        read[place] = row;
+    }
+    if (!reader.whole) return;
+    for (int i = 0; i < kept; ++i) days[i] = read[i];
+    day_count = kept;
+    if (shown(LIST_PANEL)) fill();
+}
+
+// Data1, Data2 and Data3 as the processor keeps them; on the wire they go from the highest byte.
+struct Guid {
+    unsigned a;
+    unsigned short b, c;
+    unsigned char d[8];
+};
+constexpr Guid MEDALS = {0x6bbc5cd3, 0x776e, 0x3776, {0xa1, 0x9d, 0x86, 0xd7, 0x74, 0xdc, 0x0d, 0xfb}};
+constexpr Guid DAYS = {0x078e7ee3, 0x914f, 0x3f88, {0x8c, 0xd6, 0x8a, 0x81, 0x86, 0xe7, 0x2c, 0xdf}};
+
+// --- The list ---
+
+const Battle* battle_of(int id) {
+    for (const Battle& battle : BATTLES)
+        if (battle.id == id) return &battle;
+    return nullptr;
+}
+
+bool is_battle(const char* quest) {
+    for (const Battle& battle : BATTLES)
+        if (same(battle.quest, quest)) return true;
+    return false;
+}
+
+struct Fighter {
+    const char* name = "";
+    bool two_weapons = false, second = false;
+    int place = -1;  // In the stars of a battle
+};
+Fighter fighter() {
+    constexpr unsigned WEAPON = 0x4b68;  // m_weaponType: 1 first, 2 second
+    constexpr int TWO = sizeof(CLASSES_WITH_TWO) / sizeof(CLASSES_WITH_TWO[0]), ONE = sizeof(CLASSES_WITH_ONE) / sizeof(CLASSES_WITH_ONE[0]);
+    Fighter found;
+    void* player = client_38063690();
+    if (!player) return found;
+    if (const char* name = client_388e6ac0(client_386f1b70(player, nullptr))) found.name = name;
+    found.second = field<int>(player, WEAPON) == 2;
+    for (int i = 0; i < TWO; ++i)
+        if (same(found.name, CLASSES_WITH_TWO[i])) found.two_weapons = true, found.place = i * 2 + found.second;
+    for (int i = 0; i < ONE; ++i)
+        if (same(found.name, CLASSES_WITH_ONE[i])) found.place = TWO * 2 + i;
+    return found;
+}
+
+void show_name() {  // 1812b8890: the class, and the weapon when it has two
+    const Fighter who = fighter();
+    char of_class[256], of_weapon[256];
+    Line line;
+    line.add(localized(Line().add("#GameUI_").add(who.name).text, of_class, sizeof(of_class)));
+    if (who.two_weapons) {
+        const Line key = Line().add(who.second ? "#GameUI_Heroes_Weapon_2nd_" : "#GameUI_Heroes_Weapon_1st_").add(who.name);
+        const char* weapon = localized(key.text, of_weapon, sizeof(of_weapon));
+        if (weapon != key.text) line.add(" (").add(weapon).add(")");
+    }
+    call("EqualQuestDialog_List.SetDisplayName", words(line.text));
+}
+
+bool has_ticket() {
+    void* facade = client_38224cd0();
+    void* items = method<void*(__fastcall*)(void*, void*)>(facade, 6)(facade, nullptr);
+    const Text name = as_text(TICKET);
+    return client_3823d620(items, nullptr, &name) > 0;
+}
+
+void* record_of(const quests::Records* records, const char* quest) {
+    for (int i = 0; records && i < records->count; ++i)
+        if (same(read(static_cast<unsigned char*>(records->items[i]) + quests::ID), quest)) return records->items[i];
+    return nullptr;
+}
+
+void fill() {  // 1812b7cb0
+    call("EqualQuestDialog_List.ClearEqualQuestList");
+    if (day_count && client_38063690()) {
+        const quests::Records* records = quests::records();
+        const int place = fighter().place;
+        const bool ticket = has_ticket();
+        for (int i = 0; i < day_count; ++i) {
+            const Battle* battle = battle_of(days[i].battle);
+            void* quest = battle ? quests::find(battle->quest) : nullptr;
+            void* record = quest ? record_of(records, battle->quest) : nullptr;
+            if (!record) continue;
+            const int played = field<int>(record, quests::PLAYED), limit = field<int>(record, quests::LIMIT);
+            const Medal* medal = medal_of(battle->id);
+            char name[256];
+            const Value row[] = {
+                number(quests::first_level(quest)),
+                words(battle->quest),
+                words(localized(read(static_cast<unsigned char*>(quest) + quests::NAME), name, sizeof(name))),
+                boolean(days[i].today && (ticket || played < PLAYS_OF_THE_DAY)),
+                number(medal ? medal->medal : 0),
+                boolean(medal && medal->no_potion),
+                boolean(played < limit || played == -1 || limit == -1),
+                boolean(false),  // "Rank down": of the season points, which are not there yet
+                number(place < 0 ? 0 : battle->stars[place] - '0'),
+            };
+            call("EqualQuestDialog_List.AddEqualQuestList", row, sizeof(row) / sizeof(row[0]));
+        }
+    }
+    call("EqualQuestDialog_List.RefreshScrollPane");
+}
+
+// --- One battle: the 1.69 has no SailingMapDialog_Single, so its own panel to make a ship opens with the battle chosen ---
+
+void* create_dialog;
+char chosen[256];     // Battle that waits for the panel
+bool showing, ready;  // We are showing it; its OnShow has come
+
+void choose_battle() {
+    const Line command = Line().add("SelectQuest.").add(chosen);
+    chosen[0] = 0;
+    method<Receive>(create_dialog, 1)(create_dialog, nullptr, nullptr, CREATE_PANEL, command.text);
+}
+void create_ship(const char* quest) {
+    if (quests::chosen_set() != QUEST_SET || !is_battle(quest)) return;
+    const Line copy = Line().add(quest);
+    for (int i = 0; i <= copy.used; ++i) field<volatile char>(chosen, i) = copy.text[i];
+    ready = create_dialog && shown(CREATE_PANEL);
+    if (!ready) showing = true, show(CREATE_PANEL, true), showing = false;
+    if (ready) choose_battle();  // Otherwise its film is still loading: when it comes
+}
+
+void show_detail(const char* quest) {
+    if (!quests::find(quest)) return;
+    if (!shown(DETAIL_PANEL)) show(DETAIL_PANEL, true);
+    void* manager = client_385cc6a0();
+    // The QuestList of the 1.69 sends difficulty 0; the 999 of the NA is of its own panel.
+    method<void(__fastcall*)(void*, void*, const char*, int)>(manager, 31)(manager, nullptr, quest, 0);
+}
+
+void __fastcall on_list(void*, void*, void*, const char*, const char* command) {
+    if (same(command, "OnShow")) {
+        constexpr const char* OTHERS[] = {"QuestDistrictSelection", "ShipListDialog", CREATE_PANEL, "QuestList", DETAIL_PANEL, "AchievementDialog"};
+        for (const char* other : OTHERS) show(other, false);
+        call("EqualQuestDialog_List.InitShipLaunchState", boolean(quests::state_is(quests::IN_GAME)));
+        show_name();
+        fill();
+    } else if (same(command, "OnHide")) {
+        show(CREATE_PANEL, false), show(DETAIL_PANEL, false);
+    } else if (same(command, "ResetFilter")) {
+        fill();
+    } else if (const char* quest = after(command, "ShowCreateSingle.")) {
+        create_ship(quest);
+    } else if (const char* detail = after(command, "ShowQuestDetail.")) {
+        show_detail(detail);
+    }
+}
+
+Dialog list_dialog;
+
+void __cdecl quest_ui() {
+    if (!field<int>(data_38e67e78, 0x2c) || client_387761a0() || quests::chosen_set() != QUEST_SET) return client_38593010();
+    show(LIST_PANEL, !shown(LIST_PANEL));
+}
+}  // namespace
+
+void equal_quest::open_list() {
+    quests::choose_set(QUEST_SET);
+    show(LIST_PANEL, true);
+}
+void equal_quest::add_list(void* dialogs) { list_dialog.add(dialogs, LIST_PANEL, on_list); }
+
+// HeroesGFxCreateShipDialog: what its film sends.
+ORIGINAL(38278400, void, __fastcall, (void* self, void*, void* movie, const char* panel, const char* command));
+REPLACE(38278400, void, __fastcall, (void* self, void*, void* movie, const char* panel, const char* command)) {
+    const bool opened = same(command, "OnShow");
+    original_38278400(self, nullptr, movie, panel, command);
+    if (same(command, "OnHide")) chosen[0] = 0;
+    if (!opened) return;
+    create_dialog = self, ready = true;
+    if (!showing && chosen[0]) choose_battle();
+}
+
+// HeroesGFxCommandHandler: its constructor makes the map of the panels.
+ORIGINAL(3858b630, void*, __fastcall, (void* self, void*, int complete));
+REPLACE(3858b630, void*, __fastcall, (void* self, void*, int complete)) {
+    void* made = original_3858b630(self, nullptr, complete);
+    void* dialogs = static_cast<unsigned char*>(self) + 4;
+    equal_quest::add_list(dialogs);
+    sailing_menu::add_menu(dialogs);
+    return made;
+}
+
+// HeroesCharacterFacade: its constructor is where the client says which messages it takes, before the character is chosen. The engine
+// throws on a GUID without handler, so ours are said here and not when the panel first opens.
+ORIGINAL(383aaae0, void*, __fastcall, (void* self, void*, void* network));
+REPLACE(383aaae0, void*, __fastcall, (void* self, void*, void* network)) {
+    void* made = original_383aaae0(self, nullptr, network);
+    void* handlers = *static_cast<void**>(method<void*(__fastcall*)(void*, void*)>(network, 19)(network, nullptr));
+    client_3895de5d(handlers, nullptr, &MEDALS, reinterpret_cast<void*>(on_medals));
+    client_3895de5d(handlers, nullptr, &DAYS, reinterpret_cast<void*>(on_days));
+    return made;
+}
+
+// Entry of the global constructors that registers cc_quest_ui.
+SLOT(38add560, void, __cdecl, (void)) {
+    client_38aab510();
+    field<void*>(&data_38e67f7c, 0x18) = reinterpret_cast<void*>(quest_ui);
+    sailing_menu::add_command();
+}
