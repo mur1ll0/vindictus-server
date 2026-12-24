@@ -213,6 +213,19 @@ class LabCopyTest(unittest.TestCase):
         va = routing.COSTUME_GATE['server.dll']
         self.assertEqual(bytes(image.data[image.offset(va):image.offset(va) + 3]), bytes((0x83, 0xF8, routing.LAST)))
 
+    def test_a_change_of_extreme_mode_reaches_the_extra_classes(self):
+        va, bound = 0x40608E0E, bytes((0x83, 0xF8, routing.LAST))
+        image, _ = self.plan('server.dll')
+        original = Image(source('server.dll'))
+        old, new = (bytes(i.data[i.offset(0x40608D80):i.offset(0x40609074)]) for i in (original, image))
+        at = va - 0x40608D80
+        self.assertEqual(old[at:at + 3], bytes.fromhex('83f809'))
+        self.assertEqual(new, old[:at] + bound + old[at + 3:])  # nothing else in the callback
+        self.assertEqual(list(self.md.disasm(new[at + 3:at + 9], va + 3))[0].op_str, '0x40609000')  # jg: the next player
+        # The two that build her action states and outfit there take the same classes.
+        for limit in (0x407EFDBD, routing.COSTUME_GATE['server.dll']):
+            self.assertEqual(bytes(image.data[image.offset(limit):image.offset(limit) + 3]), bound)
+
     def test_class_name_lookup_knows_delia(self):
         for name in ('client.dll', 'server.dll'):
             image, report = self.plan(name)

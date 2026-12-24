@@ -94,7 +94,7 @@ class OriginalDllTest(unittest.TestCase):
 
     def test_every_class_layer_is_the_output_of_before(self):
         for name, data, expected in (('client.dll', self.shop, 'c0b5d4164cc122a3'),
-                                     ('server.dll', self.server, 'c5b976ab8efa490b')):
+                                     ('server.dll', self.server, '38fb28d9df80d211')):
             source = self.hcls(name, data, class_layers.LAYERS)
             self.assertEqual(sha16(source), routing.EXPECTED[name])
             with routing.class_layer():
@@ -127,6 +127,10 @@ class OriginalDllTest(unittest.TestCase):
             for miri in (b'miri', b'Miri', routing.DRAGON_KNIGHT_TYPE.encode()):
                 self.assertFalse(miri in texts, f'{name}: {miri!r} in .hrte')
             self.assertIn(b'delia', texts)
+            if name == 'server.dll':
+                self.assertEqual(sha16(image), '539dbfe5f6ffc23e')
+                at = Image(image).offset(0x40608E0E)  # each bound is the last class of the layer
+                self.assertEqual(bytes(image[at:at + 3]), bytes.fromhex('83f80a'))
         # Back to every class outside the layer.
         self.assertEqual(routing.LAST, 11)
         self.assertEqual(routing.GUARD_CLASSES, (10, 11))

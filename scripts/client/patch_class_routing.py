@@ -163,10 +163,16 @@ TABLES = {
 CLASS_STRING_BOUNDS = {'client.dll': (0x388E6AC4, 0x388E6AE4)}
 # Server class bounds: (VA, original bytes, replacement from LAST). The spawn's key loop
 # (`cmp esi, 0xa`) and CHeroesPlayer::SetClass (0x4055a190: `cmp eax, 9` ... `mov ebx, 9`, the cap).
+# A change of the ExtremeMode feature (0x40608d80, called back by the FeatureMatrix) gives each player the
+# default outfit and action states again and has the client reload its tables and run the class's key file;
+# `cmp eax, 9; jg` skipped the classes above. What it calls takes them already: the outfit is the sequence of
+# the spawn (0x40558c60; COSTUME, EVENT_FILE, COSTUME_GATE), the states 0x407efcb0 and the client's 0x387ed670
+# (SWITCHES), the file name 0x40755b40 (the .hcls table).
 SERVER_CLASS_BOUNDS = {'server.dll': (
     (0x4055A336, '83fe0a', lambda last: bytes((0x83, 0xFE, last + 1))),
     (0x4055A194, '83f809', lambda last: bytes((0x83, 0xF8, last))),
     (0x4055A19E, 'bb09000000', lambda last: b'\xbb' + struct.pack('<I', last)),
+    (0x40608E0E, '83f809', lambda last: bytes((0x83, 0xF8, last))),
 )}
 # The client entity every extra class gets (the server falls back to "player", CHeroesPlayer)
 # and the methods its own class entity overrides in the NA:
