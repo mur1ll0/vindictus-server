@@ -4754,3 +4754,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: BB-10 (novo) em `docs/client-tests/BB-berbhe.md`; nada disto foi visto no cliente real.
 - Commits: este.
 - Pendente / próxima ação: publicar HK12 e BB-10 juntos no laboratório; depois, BB-4 a BB-10, N95-2d, N95-3s e N95-3t no operador.
+
+## 2026-12-23 — HK12 e BB-10 publicados no laboratório
+- Feito: Docker reconstruído, conteúdo atualizado e aplicado na cópia de laboratório (`hk3/publish.sh`), com a transformação na Ceara e o interlúdio.
+- Verificação: todos os passos em 0 (`.cache/verification/ep46/publish.status`); `game` e `server` saudáveis; `npc-scripts.json` com a forma `CEARA`, 9 histórias e 9 batalhas do interlúdio; `sql/heroes.db3` da cópia com as 9 batalhas, as 9 histórias, o item e os títulos; `server.dll` da cópia `3f840101d936a303` (igual à receita), `client.dll` da cópia `fa632c95cdbbf58c`. clippy sem avisos.
+- Cliente: BB-4 a BB-10, N95-2d, N95-3s e N95-3t pendentes no operador.
+- Commits: `a31b60c` e este.
+- Pendente / próxima ação: parado no operador (roteiros acima, BB-6 passo 1 primeiro); depois, gerar de novo o rascunho da versão 8 do cliente.
