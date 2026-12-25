@@ -1,4 +1,5 @@
 import io
+import math
 import struct
 import unittest
 from pathlib import Path
@@ -433,6 +434,112 @@ class SailingButtonTest(unittest.TestCase):
             g.with_sailing_menu_button(source.replace(b'Button_Quest\0', b'Button_Quast\0'))
         with self.assertRaises(g.GfxError):  # another order in the bar's list
             g.with_sailing_bar_button(original(BAR_FILM).replace(b'Button_Community\0', b'Button_Cammunity\0'))
+
+
+WHEEL_FILM, CHAT_FILM = CLIENT / 'hfs_extracted/scaleform/NPCTalkDialog.gfx', CLIENT / 'scaleform/ChatPanel_V2.gfx'
+
+
+@unittest.skipUnless(WHEEL_FILM.is_file(), 'needs the 1.69 film of the laboratory client')
+class StoryWheelTest(unittest.TestCase):
+    """The mouse wheel and the dots in the real wheel of stories of an NPC."""
+
+    def film(self, movie, stories):
+        listeners = []
+        mouse = avm1.Obj({'addListener': lambda this, who: listeners.append(who)})
+        film = avm1.Movie(movie, {'Mouse': mouse, '_parent': avm1.Obj(), 'Hidepanel': lambda this: None})
+        film.globals['Math'].update({'floor': lambda this, v: math.floor(v), 'abs': lambda this, v: abs(v), 'min': lambda this, *v: min(v),
+                                     'max': lambda this, *v: max(v), 'sin': lambda this, v: math.sin(v), 'cos': lambda this, v: math.cos(v), 'PI': math.pi})
+        root = film.root
+        for k in range(stories):
+            root['AddStory'](root, f's{k}', f'Story {k}', 'None', 0, False)
+        root['showDialog'](root, True)  # hidden until the conversation starts
+        root['OpenPanel'](root)
+        film.wheel = [w['onMouseWheel'] for w in listeners if '_hc_AddStory' in root]
+        return film
+
+    def shown(self, film):
+        """The stories in the wheel once it stops turning."""
+        for _ in range(200):
+            step = film.root.get('onEnterFrame')
+            if not step:
+                break
+            step(film.root)
+        return [k for k, line in enumerate(avm1.items(film.root['storyLines'])) if line['_visible'] and line['_alpha'] > 0]
+
+    def test_the_wheel_turns_one_story_per_notch_and_stops_at_the_ends(self):
+        out = g.with_story_wheel(WHEEL_FILM.read_bytes())
+        self.assertEqual(struct.unpack_from('<I', out, 4)[0], len(out))
+        self.assertIsNone(g.with_story_wheel(out))
+        film = self.film(out, 11)
+        turn, panel = film.wheel[-1], film.root['storyPanelMC']
+        self.assertEqual(self.shown(film), list(range(8)))
+        self.assertEqual((panel['Prev']['_visible'], panel['Next']['_visible']), (True, False))
+        turn(None, -3)
+        self.assertEqual(self.shown(film), list(range(1, 9)))
+        self.assertEqual((panel['Prev']['_visible'], panel['Next']['_visible']), (True, True))
+        for _ in range(5):
+            turn(None, -3)
+        self.assertEqual(self.shown(film), list(range(3, 11)))
+        self.assertFalse(panel['Prev']['_visible'])
+        for _ in range(5):
+            turn(None, 3)
+        self.assertEqual(self.shown(film), list(range(8)))
+
+    def test_the_wheel_only_turns_when_open_and_over_eight(self):
+        out = g.with_story_wheel(WHEEL_FILM.read_bytes())
+        few = self.film(out, 8)
+        few.wheel[-1](None, -3)
+        self.assertEqual((self.shown(few), few.root['dest_offset']), (list(range(8)), 0))
+        for clip in (('storyPanelMC',), ('storyPanelMC', 'Button_Close')):
+            film = self.film(out, 11)
+            part = film.root
+            for name in clip:
+                part = part[name]
+            part['_visible'] = False
+            film.wheel[-1](None, -3)
+            self.assertEqual(film.root['dest_offset'], 0)
+
+    def test_a_dot_brings_its_story_by_the_shortest_way(self):
+        film = self.film(g.with_story_wheel(WHEEL_FILM.read_bytes()), 20)
+        dots = [line['dot'] for line in avm1.items(film.root['storyLines'])]
+        for story, first in ((5, 0), (8, 1), (19, 12), (15, 12), (4, 4), (0, 0)):
+            dots[story]['onRelease'](dots[story])
+            self.assertEqual(self.shown(film), list(range(first, first + 8)), story)
+        # another NPC: the stories go and come, each with its dot
+        film.root['ClearStory'](film.root)
+        film.root['AddStory'](film.root, 'n', 'New', 'None', 0, False)
+        self.assertEqual(avm1.items(film.root['storyLines'])[0]['dot']['_hc_story'], 0)
+
+
+@unittest.skipUnless(CHAT_FILM.is_file(), 'needs the 1.69 film of the laboratory client')
+class ChatHideTest(unittest.TestCase):
+    """Enter with no text hides the chat; Enter again brings it back (the film's own functions, stubbed around)."""
+
+    def film(self, text, in_client=True):
+        original = (lambda p: p if p.is_file() else CHAT_FILM)(CHAT_FILM.with_name(CHAT_FILM.name + '.pre-ein-lacher.bak'))
+        out = g.with_chat_hide(original.read_bytes())
+        self.assertIsNone(g.with_chat_hide(out))
+        data, _, first = g._open(out)
+        code = next(data[b:b + n] for c, _, b, n in g._tags(data, first, len(data)) if c == g.DO_ACTION and b'keyListenerFunction\0' in data[b:b + n])
+        self.assertTrue(code.endswith(g.chat_hide_actions() + b'\0'))
+        sent = []
+        root = avm1.Obj({'panel': avm1.Obj({'_visible': True}), 'inputText': avm1.Obj({'text': text})})
+        def send(this):
+            sent.append(root['inputText']['text'])
+            root['inputText']['text'] = ''
+        root['sendChatMessage'] = send
+        vm = avm1.Movie.__new__(avm1.Movie)
+        vm.globals = avm1.Obj({'isInGameClient': in_client})
+        vm.globals['_global'], vm.player, vm.root = vm.globals, avm1.Obj(), root
+        vm.run(g.chat_hide_actions() + b'\0', [vm.globals, root], [None] * 256, [], root)
+        root['sendChatMessage'](root)
+        self.assertEqual(sent, [text])
+        return root['panel']['_visible']
+
+    def test_only_enter_without_text_hides_the_chat_of_the_game(self):
+        self.assertFalse(self.film(''))
+        self.assertTrue(self.film('hello'))
+        self.assertTrue(self.film('', in_client=False))
 
 
 class SailingPictureTest(unittest.TestCase):

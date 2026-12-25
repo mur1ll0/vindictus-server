@@ -677,11 +677,14 @@ MIRI_FIXES = {UI_ELEMENTS: lambda data, read: ui_elements_with_classes(data),
               key_list.PATH: lambda data, read: key_list.with_class_rows(data)}
 ORIGINAL_FIXES = {**DELIA_FIXES, **MIRI_FIXES}
 STORY_LIST = 'scaleform/storylinelist.gfx'
+STORY_WHEEL = 'scaleform/npctalkdialog.gfx'
 # 1.69 files the NA stage content needs changed (stage layer, class_layers.STAGE_VERSIONS, and the lab copy
 # with the stage marker).
 STAGE_FIXES = {UI_ELEMENTS: lambda data, read: ui_elements_with_classes(data, STAGE_UI_ELEMENTS),
                # Berbhe among the places of the story list, as in the NA's movie
-               STORY_LIST: lambda data, read: gfx_patch.with_story_stage(data, 'Berbe', 'Morvan')}
+               STORY_LIST: lambda data, read: gfx_patch.with_story_stage(data, 'Berbe', 'Morvan'),
+               # with the new stories an NPC has more than the eight its wheel shows
+               STORY_WHEEL: lambda data, read: gfx_patch.with_story_wheel(data)}
 # The departure button of Ein Lacher (N95-12): the start menu is in a pack, the bottom bar a loose file. Only with the
 # button's picture staged, which comes with the content `ein-lacher` (stage_na_content.py, gfx_patch.sailing_button_dds).
 START_MENU, BOTTOM_BAR = 'scaleform/startmenupanel_v2.gfx', 'scaleform/BottomPanel_V2.gfx'
@@ -720,6 +723,16 @@ def apply_bottom_bar(client_copy: Path, button: bool, apply_changes: bool) -> st
                             apply_changes):
         return 'no file'
     return ('with' if button else 'without') + ' the departure button'
+
+
+CHAT_FILM = 'scaleform/ChatPanel_V2.gfx'
+
+
+def apply_chat(client_copy: Path, hides: bool, apply_changes: bool) -> str:
+    """The loose chat film whose panel Enter with no text hides (gfx_patch.with_chat_hide), or the 1.69's."""
+    if not apply_loose_film(client_copy, CHAT_FILM, lambda film: gfx_patch.with_chat_hide(film) if hides else None, apply_changes):
+        return 'no file'
+    return 'hides with Enter' if hides else '1.69'
 
 
 # The list of the titles of Ein Lacher. The 1.69 has an unfinished loose film of that name: its client.dll never names
@@ -1173,6 +1186,7 @@ def apply(client_copy: Path, apply_changes: bool = False, additions: Path = ADDI
     # the button's picture goes in a pack: no bar with it where the packs stay as they are
     staged = content_asset_files(ASSETS, lab_tests.enabled(client_copy)) if stage and keystream.is_file() else []
     plan['bottom_bar'] = apply_bottom_bar(client_copy, has_sailing_button(staged), apply_changes)
+    plan['chat'] = apply_chat(client_copy, stage, apply_changes)
     plan['titles_film'] = apply_titles_film(client_copy, staged, apply_changes)
     plan.update(apply_hfs(client_copy, items, keystream, apply_changes, overrides=overrides,
                           collab_texts=collabs.texts() if collab_texts is None else collab_texts,

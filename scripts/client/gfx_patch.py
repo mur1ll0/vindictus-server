@@ -803,6 +803,87 @@ def class_alias_actions(index: int, donor: int, functions=CLASS_SLIDER_FUNCTIONS
     return a.assemble()
 
 
+# The wheel of stories of an NPC (scaleform/NPCTalkDialog.gfx) shows eight; the others are only dots on the ring. The
+# 1.69 and the NA both go through them with four small arrows inside the ring (OnPrev/OnPrevPage towards the last
+# story, OnNext/OnNextPage back) and with nothing else. The mouse wheel and a click on a dot are ours, over the same
+# functions of the film.
+STORY_WHEEL_ANCHOR = 'storyPanelMC'
+GREATER, SUBTRACT, INCREMENT, INIT_OBJECT = 0x67, 0x0B, 0x50, 0x43
+
+
+def story_wheel_actions() -> bytes:
+    """AS2: a listener that turns the open wheel one story per notch (down = towards the last), and each story's dot
+    bringing its story into the wheel, by the shortest way."""
+    a = As2()
+    turn = As2()
+    turn.path('storyPanelMC', '_visible').if_not('end')  # the conversation is on the screen
+    turn.path('storyPanelMC', 'Button_Close', '_visible').if_not('end')  # and its wheel is open
+    turn.path('count').path('size').op(GREATER).if_not('end')
+    turn.push(0, Reg(1)).op(GREATER).if_not('up')
+    turn.call('OnPrev')
+    turn.label('up')
+    turn.push(Reg(1), 0).op(GREATER).if_not('end')
+    turn.call('OnNext')
+    turn.label('end')
+    a.push('_hc_wheel', 0).op(INIT_OBJECT).op(As2.SET_VARIABLE)
+    a.path('_hc_wheel').push('onMouseWheel').function(('delta',), turn).op(As2.SET_MEMBER)
+    a.path('_hc_wheel').push(1).path('Mouse').push('addListener').op(As2.CALL_METHOD).op(As2.POP)
+
+    go = As2()  # r1 the story
+    go.path('count').path('size').op(GREATER).if_not('end')
+    go.path('dest_offset').push(Reg(1)).op(GREATER).if_not('after')
+    go.push(Reg(1), 1, 'SetDestinationOffset').op(As2.CALL_FUNCTION).op(As2.POP)
+    go.label('after')
+    go.push(Reg(1)).op(INCREMENT).path('size').op(SUBTRACT).store(1).path('dest_offset').op(GREATER).if_not('arrows')
+    go.push(Reg(1), 1, 'SetDestinationOffset').op(As2.CALL_FUNCTION).op(As2.POP)
+    go.label('arrows')
+    go.call('ArrangeButton')
+    go.label('end')
+    a.push('_hc_GoStory').function(('story',), go).op(As2.SET_VARIABLE)
+    click = As2()
+    click.push(Reg(1), '_hc_story').op(As2.GET_MEMBER).push(1, '_hc_GoStory').op(As2.CALL_FUNCTION).op(As2.POP)
+
+    add = As2()  # the film's AddStory, then the dot of the story it put last
+    add.push(*(Reg(k) for k in range(5, 0, -1)), 5, '_hc_AddStory').op(As2.CALL_FUNCTION).op(As2.POP)
+    add.path('storyLines').path('storyLines', 'length').push(1).op(SUBTRACT).store(6)
+    add.op(As2.GET_MEMBER).push('dot').op(As2.GET_MEMBER).store(7).op(As2.POP)
+    add.push(Reg(7), '_hc_story', Reg(6)).op(As2.SET_MEMBER)
+    add.push(Reg(7), 'onRelease').function((), click, this=True).op(As2.SET_MEMBER)
+    a.push('_hc_AddStory').path('AddStory').op(As2.SET_VARIABLE)
+    a.push('AddStory').function(('name', 'desc', 'result', 'category', 'active'), add, registers=2).op(As2.SET_VARIABLE)
+    return a.assemble()
+
+
+def with_story_wheel(movie: bytes) -> bytes | None:
+    return with_root_actions(movie, STORY_WHEEL_ANCHOR, story_wheel_actions())
+
+
+# The chat (scaleform/ChatPanel_V2.gfx). `cc_chatdialog_toggle` (numpad +) hides and shows it in the 1.69 as in the NA;
+# Enter only leaves the text. Here Enter with no text also hides it. Enter brings it back: with nothing focused the film
+# asks the client for the input (OnEnterAtNullFocus), whose showInputArea(true) shows the panel. The chat of its own
+# window (isInGameClient false) stays.
+CHAT_ANCHOR = 'keyListenerFunction'
+
+
+def chat_hide_actions() -> bytes:
+    """AS2 wrapping sendChatMessage, which the film calls for Enter in the text and for nothing else."""
+    body = As2()  # the text is read before the film's function, which clears it
+    body.path('inputText', 'text', 'length').store(1).op(As2.POP)
+    body.call('_hc_sendChatMessage')
+    body.path('_global', 'isInGameClient').if_not('end')
+    body.push(Reg(1), 0).op(As2.STRICT_EQUALS).if_not('end')
+    body.path('panel').push('_visible', False).op(As2.SET_MEMBER)
+    body.label('end')
+    a = As2()
+    a.push('_hc_sendChatMessage').path('sendChatMessage').op(As2.SET_VARIABLE)
+    a.push('sendChatMessage').function((), body, registers=1).op(As2.SET_VARIABLE)
+    return a.assemble()
+
+
+def with_chat_hide(movie: bytes) -> bytes | None:
+    return with_root_actions(movie, CHAT_ANCHOR, chat_hide_actions())
+
+
 # The departure menu of the NA (SailingMenuDialog, opened by `cc_sailingmenu_ui`: client-native/src/sailing_menu.cpp)
 # has a button of its own in the NA's start menu and in its bottom bar, beside the one of the quest list, which stays.
 # In the start menu it heads the second column; the others of the column go one row down. The 1.69's background has

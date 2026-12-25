@@ -232,7 +232,8 @@ class Movie:
                 args, found = many(), self.lookup(scope, name)
                 if not callable(found):
                     raise RuntimeError(f'The film calls {name}, which is not a function.')
-                stack.append(found(this, *args))
+                # called by name: `this` is the clip that has the function, whoever calls it
+                stack.append(found(self.root if self.root.get(name) is found else this, *args))
             elif op == 0x52:
                 name, owner = pop(), pop()
                 stack.append(self.method(owner, text(name), many()))

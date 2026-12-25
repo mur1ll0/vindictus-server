@@ -344,7 +344,7 @@ class ApplyLabHfsTest(unittest.TestCase):
         self.assertEqual(set(lab.layer_fixes(('delia', 'miri'), ['file'])), set(lab.ORIGINAL_FIXES))
         self.assertEqual(list(lab.ORIGINAL_FIXES)[0], 'models/player/_anim/female/delia/pc_delia_town_motion.mdl')
         # these change with the stage content only
-        self.assertEqual(set(lab.STAGE_FIXES), {'scaleform/storylinelist.gfx', lab.UI_ELEMENTS})
+        self.assertEqual(set(lab.STAGE_FIXES), {'scaleform/storylinelist.gfx', 'scaleform/npctalkdialog.gfx', lab.UI_ELEMENTS})
         self.assertEqual(set(lab.layer_fixes(('delia', 'miri'), ['file'], stage=True)),
                          set(lab.ORIGINAL_FIXES) | set(lab.STAGE_FIXES))
         self.assertEqual(set(lab.layer_fixes(None, [], stage=True)), set(lab.STAGE_FIXES))
