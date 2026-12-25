@@ -74,6 +74,21 @@ class PatchNativeTest(unittest.TestCase):
                 self.assertEqual([(copy / 'bin' / d).read_bytes() for d in native.STAGE_DLLS], [AFTER] * 3)
         self.assertEqual(seen, [[BEFORE] * 3] * 2)
 
+    def test_the_class_layer_with_the_miri_has_its_two_dlls_only(self):
+        import build_client_version as recipe
+        self.assertEqual(native.CLASS_SOURCES, {'client.dll': ('market_items.cpp',), 'engine.dll': ('dyeable_parts.cpp',)})
+        for dll, sources in native.CLASS_SOURCES.items():
+            for name in sources:
+                self.assertTrue((native.ROOT / f'{Path(dll).stem}-native/src' / name).is_file(), name)
+            native.pack(dll, BEFORE, AFTER, self.packed)
+        copy = self.tmp / 'copy'
+        with mock.patch.object(native.patch, '__defaults__', (False, self.packed)), mock.patch.object(native.without, '__defaults__', (self.packed,)):
+            for version in 1, 2, 4:  # The stage layer has a step of its own.
+                self.assertEqual(recipe.class_native_steps(copy, version), [])
+            self.assertEqual([s[:2] for s in recipe.class_native_steps(copy, 3)], [(d, 'patch_native.py') for d in ('client.dll', 'engine.dll')])
+            self.assertTrue(all(s[2]['already_patched'] for s in recipe.class_native_steps(copy, 3)))
+        self.assertEqual([(copy / 'bin' / d).read_bytes() for d in native.STAGE_DLLS], [AFTER, BEFORE, AFTER])
+
     def test_a_newer_code_replaces_an_older_one(self):
         native.pack('client.dll', BEFORE, AFTER, self.packed)
         native.patch(self.tmp / 'copy', 'client.dll', True, self.packed)

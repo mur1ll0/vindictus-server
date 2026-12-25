@@ -2,6 +2,8 @@
 """Our C++ (<dll>-native/) on the DLLs of a client copy: client.dll, server.dll and engine.dll, the last step of the three
 chains of a stage layer, and stdshader_dx9.dll (the PBS shaders of the NA) and datacache.dll (models of version 45), the only step
 of theirs, in every layer with the materials and models that need them (build_client_version.shared_native_steps).
+The class layer with the Miri (v3) has two of our sources and no more (CLASS_SOURCES): what keeps the table of the
+dyeable parts, five times bigger with hers, from being copied into every item. The rest goes with the NA stages.
 
 Linking needs the C++ compiler and the generated source of the 1.69 DLL (docs/client-source.md), which the
 container that builds the versions does not have. So `--pack` links it on the development machine, over the DLL the
@@ -10,7 +12,7 @@ carries pieces of the original DLL): <dll>.<sha16 of the input>.json.gz and, for
 <dll>.undo.<sha16 of the result>.json.gz. `patch` writes the first over the same DLL; `undo` gives back the DLL of
 before, so the other steps never see the added section.
 
-  patch_native.py --client-copy .cache/play-client --pack      link again, over it and over the distributed DLLs
+  patch_native.py --client-copy .cache/play-client --pack      link again, over it and over the distributed DLLs (v3, v4)
   patch_native.py --client-copy .cache/play-client [--apply]
 """
 from __future__ import annotations
@@ -30,6 +32,9 @@ PACKED = ROOT / '.cache/private-assets/native'
 STAGE_DLLS = ('client.dll', 'server.dll', 'engine.dll')
 SHARED_DLLS = ('stdshader_dx9.dll', 'datacache.dll')  # Patched straight over the original.
 DLLS = STAGE_DLLS + SHARED_DLLS
+# Sources of the class layer with the Miri, over its chain (build_client_version.CLASS_CHAIN). The input of a pack tells the
+# layers apart: a stage layer has other patches below, and all of the sources.
+CLASS_SOURCES = {'client.dll': ('market_items.cpp',), 'engine.dll': ('dyeable_parts.cpp',)}
 GAP = 16  # Equal bytes that do not split a run.
 
 
@@ -129,34 +134,39 @@ def patch(client_copy: Path, dll: str, apply: bool = False, packed: Path = PACKE
             'already_patched': after == data}
 
 
-def link(dll: str, before: bytes) -> bytes:
-    """Our C++ linked over `before`; each module of the generated source needs a process of its own."""
+def link(dll: str, before: bytes, sources: tuple[str, ...] = ()) -> bytes:
+    """Our C++ (`sources` of <dll>-native/src, or all of them) linked over `before`; each module of the generated source needs a process of its own."""
     import subprocess
     import tempfile
     with tempfile.TemporaryDirectory(prefix='native-pack-') as tmp:
         source, out = Path(tmp) / 'in.dll', Path(tmp) / 'out.dll'
         source.write_bytes(before)
         command = [sys.executable, str(ROOT / 'scripts/reverse/client_source/native.py'), '--module', Path(dll).stem,
-                   '--in', str(source), '--out', str(out)]
+                   '--in', str(source), '--out', str(out), *(str(ROOT / f'{Path(dll).stem}-native/src' / name) for name in sources)]
         run = subprocess.run(command, capture_output=True, text=True, timeout=300)
         if run.returncode:
             raise NativePatchError(run.stderr.strip()[-500:])
         return out.read_bytes()
 
 
+def class_backups(lab: Path) -> dict[str, Path]:
+    """The DLLs of the class layer with the Miri before this step, which the laboratory copy keeps as backups."""
+    import build_client_version as recipe
+    chain = recipe.CLASS_CHAIN[3]
+    return {dll: lab / 'bin' / f'{dll}.{chain[dll]}.{kind}.bak'
+            for dll, kind in (('client.dll', 'pre-districts'), ('server.dll', 'pre-npc'), ('engine.dll', 'pre-hunksize'))}
+
+
 def chain_dlls(lab: Path) -> dict[str, bytes]:
-    """The DLLs of the distributed stage layer before this step: its patches over the class layer below, which the
-    laboratory copy keeps as backups (its own client.dll has other steps before them)."""
+    """The DLLs of the distributed stage layer before this step: its patches over the class layer below (the
+    laboratory copy's own client.dll has other steps before them)."""
     import shutil
     import tempfile
     import build_client_version as recipe
-    below = recipe.DLL_RESULTS[3]
-    sources = {'client.dll': f"client.dll.{below['client.dll']}.pre-districts.bak", 'server.dll': f"server.dll.{below['server.dll']}.pre-npc.bak",
-               'engine.dll': f"engine.dll.{below['engine.dll']}.pre-hunksize.bak"}
     with tempfile.TemporaryDirectory(prefix='native-chain-', dir=ROOT / '.cache') as tmp:
         (Path(tmp) / 'bin').mkdir()
-        for name, source in sources.items():
-            shutil.copyfile(lab / 'bin' / source, Path(tmp) / 'bin' / name)
+        for name, source in class_backups(lab).items():
+            shutil.copyfile(source, Path(tmp) / 'bin' / name)
         recipe.stage_dll_patches(Path(tmp))
         return {dll: (Path(tmp) / 'bin' / dll).read_bytes() for dll in STAGE_DLLS}
 
@@ -176,6 +186,10 @@ def main() -> int:
                 for before in {own, chain.get(dll, own)}:
                     after = link(dll, before)
                     out.append({'packed': pack(dll, before, after).name, 'after_sha256': digest(after)})
+                if dll in CLASS_SOURCES:
+                    before = class_backups(args.client_copy)[dll].read_bytes()
+                    after = link(dll, before, CLASS_SOURCES[dll])
+                    out.append({'packed': pack(dll, before, after).name, 'after_sha256': digest(after), 'sources': CLASS_SOURCES[dll]})
             out.append(patch(args.client_copy, dll, args.apply))
         print(json.dumps(out, indent=1))
     except (NativePatchError, PreparationError, OSError) as error:

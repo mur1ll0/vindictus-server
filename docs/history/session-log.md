@@ -4944,3 +4944,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: N95-22 (passos da memória de uma sessão nova, tooltips, loja, craft, tinta e saída limpa).
 - Commits: ver o commit "fix(native): one list of the dyeable parts for every item in the engine".
 - Pendente / próxima ação: operador joga o N95-22; a camada 3 do cliente (Miri sem o nível 95) não tem a correção; a versão publicada precisa do pacote novo `engine.dll.3c230b3151905e4f.json.gz` junto com este código; rascunho da versão 8 a gerar de novo.
+
+## 2026-12-25 — N95-22 (parte 3): as correções de memória na camada 3 do cliente
+- Feito (subagente Opus, revisado aqui): `scripts/client/patch_native.py` ganha `CLASS_SOURCES` (para a camada 3 só `market_items.cpp` no `client.dll` e `dyeable_parts.cpp` na `engine.dll`; a camada 4 segue com todas as fontes) e `--pack` passa a ligar também as DLLs da camada 3, lendo os backups da cópia; `build_client_version.py` ganha `CLASS_CHAIN[3]` (hashes de antes do nosso C++, usados nos nomes de backup, na construção da camada 4 e na atualização da 3) e o passo `class_native_steps`; ao subir uma árvore da v3 para a v4 o desfazer do início do passo de estágio tira o código da camada 3. Camada 3: `client.dll` `59b60e7a…` → `d25ec2ed76bc84b3`, `engine.dll` `df6c70d2…` → `e916e56f873e4b9e`, `server.dll` igual. Camada 4 idêntica byte a byte.
+- Verificação: `test_patch_native` + `test_build_client_version` + `test_class_layers` 26 OK, nenhum pulado (árvore v3 antiga → nova, v3 → v4 nos hashes de hoje, v4 → v3; a seção de código das DLLs da v3 só difere nas quatro funções trocadas); `ItemsTest` com a `engine.dll` da camada 3 OK; checagem do marketplace sobre o `client.dll` da camada 3: 0 erros, 1.985 bytes por item. DLLs da cópia sem mudança. Registros em `.cache/verification/layer3-memory/`. Ninguém jogou a camada 3.
+- Cliente: não necessário (a mesma correção é conferida na camada 4 pelo N95-22).
+- Commits: ver o commit "feat(recipe): client layer 3 gets the two memory fixes and nothing else of our C++".
+- Pendente / próxima ação: reconstruir a imagem `client-builder` e gerar de novo o rascunho da versão 8.

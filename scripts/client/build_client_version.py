@@ -74,10 +74,13 @@ PRESERVE_GLOBS = ('SAVE/*', 'cfg/config.cfg', 'cfg/config_env.cfg', 'cfg/config_
 # SHA-256 (first 16 hex digits) of each DLL after its chain, per version (docs/client-dll-patches.md).
 _ORIGINAL = {'stdshader_dx9.dll': 'd3c49a2e315f7be2', 'datacache.dll': 'ccbc68af256431ce'}
 _NATIVE = {'stdshader_dx9.dll': '5bcce325d01c4d45', 'datacache.dll': 'd419197e4c4db540'}  # patch_native.py, with the Miri
+# The class layer with the Miri before our C++ (class_native_steps): what a stage layer is built over, the names of the
+# backups its patches leave, and the DLLs of the trees and published versions of before 25/12/2026.
+CLASS_CHAIN = {3: {'client.dll': '59b60e7a1fd5cc74', 'server.dll': '38fb28d9df80d211', 'engine.dll': 'df6c70d2d66f52ed'}}
 DLL_RESULTS = {
     1: {'client.dll': '57ea793688bcf97f', 'server.dll': 'd7727e182f6cdec1', 'engine.dll': '60c3f4aaf3da6b0a', **_ORIGINAL},
     2: {'client.dll': 'bb6852295cff9642', 'server.dll': '539dbfe5f6ffc23e', 'engine.dll': 'c4e97a77bd8b2c28', **_ORIGINAL},
-    3: {'client.dll': '59b60e7a1fd5cc74', 'server.dll': '38fb28d9df80d211', 'engine.dll': 'df6c70d2d66f52ed', **_NATIVE},
+    3: {'client.dll': 'd25ec2ed76bc84b3', 'server.dll': '38fb28d9df80d211', 'engine.dll': 'e916e56f873e4b9e', **_NATIVE},
     4: {'client.dll': '3754c2296fb4f283', 'server.dll': '26daab4f55d3da14', 'engine.dll': 'ab6fd9192f329456', **_NATIVE},
 }
 # Stage results of before a step was added at the end of a chain, or of before patch_npc_entities.py got another
@@ -194,7 +197,7 @@ def patch_dlls(out: Path, version: int, classes: tuple[str, ...]) -> dict:
     if classes:
         step('engine.dll', 'patch_engine_class_flags.py', patch_engine_class_flags.patch(out, True, classes))
     step('engine.dll', 'patch_engine_iocp_sign.py', patch_engine_iocp_sign.patch(out, True))
-    for dll, name, result in shared_native_steps(out, classes):
+    for dll, name, result in shared_native_steps(out, classes) + class_native_steps(out, version):
         step(dll, name, result)
     if version in class_layers.STAGE_VERSIONS:
         for dll, name, result in stage_dll_steps(out):
@@ -212,6 +215,19 @@ def shared_native_steps(out: Path, classes: tuple[str, ...]) -> list[tuple[str, 
             patch_native.undo(out, dlls=patch_native.SHARED_DLLS)
             return []
         return [(dll, 'patch_native.py', patch_native.patch(out, dll, True)) for dll in patch_native.SHARED_DLLS]
+    except patch_native.NativePatchError as error:
+        raise PreparationError(str(error)) from error
+
+
+def class_native_steps(out: Path, version: int) -> list[tuple[str, str, dict]]:
+    """The part of our C++ that the class layer with the Miri has (v3): client.dll and engine.dll without a copy of her
+    dyeable parts in every item (patch_native.CLASS_SOURCES). A stage layer takes it off and puts all of it on
+    (stage_dll_steps)."""
+    import patch_native
+    if version not in CLASS_CHAIN:
+        return []
+    try:
+        return [(dll, 'patch_native.py', patch_native.patch(out, dll, True)) for dll in patch_native.CLASS_SOURCES]
     except patch_native.NativePatchError as error:
         raise PreparationError(str(error)) from error
 
@@ -293,6 +309,7 @@ def refresh_dlls(out: Path, version: int) -> dict:
         accepted += STAGE_INPUTS
         accepted += [DLL_RESULTS[v] for v in DLL_RESULTS
                      if v not in class_layers.STAGE_VERSIONS and class_layers.VERSIONS[v] == classes]
+    accepted += [CLASS_CHAIN[v] for v in CLASS_CHAIN if class_layers.VERSIONS[v] == classes]
     if classes and any(not any(dll_sha(out, dll).startswith(known[dll]) for known in accepted)
                        for dll in ('client.dll', 'server.dll')):
         steps = rebuild_class_chains(out, classes)
@@ -305,14 +322,18 @@ def refresh_dlls(out: Path, version: int) -> dict:
                                                                 if k in ('before_sha256', 'after_sha256', 'already_patched')}})
     else:
         # The tree back at a class layer: engine.dll of before the stage step, from the step's own backup.
-        expected = DLL_RESULTS[version]['engine.dll']
+        result = DLL_RESULTS[version]['engine.dll']
+        expected = CLASS_CHAIN.get(version, DLL_RESULTS[version])['engine.dll']
         engine = out / 'bin' / 'engine.dll'
         backup = engine.with_name(f'engine.dll.{expected}.pre-hunksize.bak')
-        if not dll_sha(out, 'engine.dll').startswith(expected) and backup.is_file() and sha256_file(backup).startswith(expected):
+        if not dll_sha(out, 'engine.dll').startswith((expected, result)) and backup.is_file() and sha256_file(backup).startswith(expected):
             partial = engine.with_name('engine.dll.partial')
             shutil.copyfile(backup, partial)
             os.replace(partial, engine)
             steps.setdefault('engine.dll', []).append({'script': 'patch_engine_hunk_size.py (undone)'})
+        for dll, name, result in class_native_steps(out, version):
+            steps.setdefault(dll, []).append({'script': name, **{k: v for k, v in result.items()
+                                                                if k in ('before_sha256', 'after_sha256', 'already_patched')}})
     check_dlls(out, version, steps)
     return steps
 

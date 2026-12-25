@@ -71,14 +71,12 @@ class RulesTest(unittest.TestCase):
         # Over the real v3 DLLs (the lab copy's backups of before the two N95 patches): a tree synced back to
         # a published v3 gets the v4 DLLs again, and a second refresh leaves them alone.
         lab = recipe.ROOT / '.cache/play-client/bin'
+        import patch_native
         v3 = recipe.DLL_RESULTS[3]
-        sources = {'client.dll': lab / f"client.dll.{v3['client.dll']}.pre-districts.bak",
-                   'server.dll': lab / f"server.dll.{v3['server.dll']}.pre-npc.bak",
-                   'engine.dll': lab / f"engine.dll.{v3['engine.dll']}.pre-hunksize.bak",
+        sources = {**patch_native.class_backups(lab.parent),
                    **{f'{name}.dll': recipe.ROOT / f'.cache/{name}-source/v169/{name}.dll' for name in ('stdshader_dx9', 'datacache')}}
         if not all(p.is_file() for p in sources.values()):
             self.skipTest('no laboratory copy with the v3 DLL backups')
-        import patch_native
         if not all(any(patch_native.PACKED.glob(f'{dll}.[0-9a-f]*.json.gz')) for dll in patch_native.DLLS):
             self.skipTest('no linked C++ of every DLL (patch_native.py --pack)')
         with tempfile.TemporaryDirectory(dir=recipe.ROOT / '.cache') as tmp:
@@ -87,6 +85,19 @@ class RulesTest(unittest.TestCase):
             for name, source in sources.items():
                 shutil.copyfile(source, tree / 'bin' / name)
             self.assertEqual({dll: steps[-1]['result_sha256'][:16] for dll, steps in recipe.refresh_dlls(tree, 3).items()}, v3)
+            # Of our C++, v3 has the two sources of the dyeable parts: these functions change and nothing else of its chain does.
+            from patch_class_table import Image
+            for dll, functions in {'client.dll': {0x384e4490, 0x38323fe0}, 'engine.dll': {0x42296810, 0x4229c110}}.items():
+                chain, ours = sources[dll].read_bytes(), (tree / 'bin' / dll).read_bytes()
+                sections = [s for s in Image(chain).sections() if s[0].rstrip(b'\0') == b'.text']
+                (_, _, rva, size, raw), = sections
+                changed = [raw + i for i in range(size) if chain[raw + i] != ours[raw + i]] if chain[raw:raw + size] != ours[raw:raw + size] else []
+                base = Image(chain).base
+                starts = {next((f for f in functions if f <= base + rva + at - raw < f + 5), base + rva + at - raw) for at in changed}
+                self.assertEqual(starts, functions, dll)
+            self.assertEqual((tree / 'bin/server.dll').read_bytes(), sources['server.dll'].read_bytes())
+            again = recipe.refresh_dlls(tree, 3)
+            self.assertEqual([again[dll][0]['already_patched'] for dll in ('client.dll', 'engine.dll')], [True, True])
             first = recipe.refresh_dlls(tree, 4)
             self.assertEqual({dll: steps[-1]['result_sha256'][:16] for dll, steps in first.items()}, recipe.DLL_RESULTS[4])
             self.assertEqual([first[dll][0]['already_patched'] for dll in ('client.dll', 'server.dll', 'engine.dll')],
@@ -130,7 +141,13 @@ class RulesTest(unittest.TestCase):
                               'patch_trail_slots.py', 'patch_na_map_commands.py', 'patch_native.py'])
             self.assertEqual([s['script'] for s in rebuilt['server.dll'][:-1]], ['patch_class_routing.py', 'patch_na_map_commands.py', 'patch_npc_entities.py', 'patch_native.py'])
             # The tree back at the class layer: the stage DLLs are not its input, so they are rebuilt too.
-            self.assertEqual({dll: steps[-1]['result_sha256'][:16] for dll, steps in recipe.refresh_dlls(tree, 3).items()}, v3)
+            back = recipe.refresh_dlls(tree, 3)
+            self.assertEqual({dll: steps[-1]['result_sha256'][:16] for dll, steps in back.items()}, v3)
+            self.assertEqual([s['script'] for s in back['engine.dll'][:-1]], ['patch_engine_hunk_size.py (undone)', 'patch_native.py'])
+            # And at a version published before v3 had our C++, on a tree raised after that.
+            for name, source in patch_native.class_backups(lab.parent).items():
+                shutil.copyfile(source, tree / 'bin' / name)
+            self.assertEqual({dll: steps[-1]['result_sha256'][:16] for dll, steps in recipe.refresh_dlls(tree, 4).items()}, recipe.DLL_RESULTS[4])
 
     def test_only_a_new_folder_is_built(self):
         with tempfile.TemporaryDirectory() as tmp:

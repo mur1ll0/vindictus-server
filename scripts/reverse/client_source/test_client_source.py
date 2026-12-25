@@ -266,8 +266,13 @@ class ItemsTest(unittest.TestCase):
             original, laboratory = DLLS["v169"].read_bytes(), LAB.read_bytes()
             if Image(laboratory).sections[-1].name != ".hsrc":
                 laboratory = native.apply(laboratory, sources)[0]
+            cases = [("original", original, ["original"]), ("ours", native.apply(original, sources)[0], []), ("laboratory", laboratory, [])]
+            for layer3 in LAB.parent.glob("engine.dll.*.pre-hunksize.bak"):  # The layer with the Miri and no NA stages: this source alone
+                data, replaced = native.apply(layer3.read_bytes(), [ROOT / "engine-native/src/dyeable_parts.cpp"])
+                self.assertEqual(sorted(replaced), ["42296810", "4229c110"])
+                cases.append(("layer 3", data, []))
             said = {}
-            for name, data, more in ("original", original, ["original"]), ("ours", native.apply(original, sources)[0], []), ("laboratory", laboratory, []):
+            for name, data, more in cases:
                 dll = tmp / f"{name}.dll"
                 dll.write_bytes(data)
                 run = subprocess.run([str(program), str(dll), f"{LAB.parent};{LAB.parents[1]}", str(tmp), *more], capture_output=True, text=True, timeout=120)
@@ -276,7 +281,7 @@ class ItemsTest(unittest.TestCase):
                 line = re.search(r"(\d+ items) .*, (\d+ rows), (-?\d+) MB, digest (\w+)\s+(\d+ blocks left)", run.stdout)
                 said[name] = line.group(1, 2, 4, 5), int(line[3])
             self.assertEqual({what for what, _ in said.values()}, {said["original"][0]})
-            for name in "ours", "laboratory":
+            for name in list(said)[1:]:
                 self.assertLess(said[name][1], said["original"][1] / 4, said)
 
 
