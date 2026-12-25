@@ -4965,3 +4965,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: roteiros BB-* de `docs/client-tests/BB-berbhe.md` valem como estão; a cidade ainda não foi jogada de um cliente distribuído.
 - Commits: ver o commit "feat(recipe): the town of Berbhe is content of client version 4".
 - Pendente / próxima ação: aplicar na cópia com `--no-lab-tests` (jogo fechado), reconstruir a imagem `client-builder`, gerar o rascunho 8 de novo e comparar com a cópia.
+
+## 2026-12-25 — rascunho da versão 8 do cliente com Berbhe (tarefa 16)
+- Feito: conteúdo aplicado na cópia de laboratório com `--no-lab-tests` (jogo fechado): 0 pacotes mudados, `lab-backup/lab-tests.json` removido, a cidade segue na cópia como conteúdo `s3-berbhe-town`; imagem `vindictus-client-builder:local` reconstruída do commit `3bceded` e construtor recriado; tarefa `content` 16 enfileirada direto em `client_build_jobs` (sem auditoria do painel), a pedido do operador.
+- Verificação: tarefa 16 `done` em 1.102 s: 391 arquivos novos ou alterados e 11 removidos no rascunho 8 sobre a versão 7; árvore contra a cópia de laboratório (`compare_client_version.compare_reference`): 3.895 idênticos, 0 sem explicação, nada só na árvore; diferem só os itens de teste do editor (índice, pacote de scripts, dois de texto, linhas do `sql/heroes.db3` e 2 pacotes só da cópia); `client.dll` `9ef4b3f06a5f4729`, `server.dll` `26daab4f55d3da14` e `engine.dll` `ab6fd9192f329456` iguais dos dois lados. Registros em `.cache/verification/draft8b/` e `.cache/verification/berbhe-promote/`. **Não publicado.**
+- Cliente: não necessário.
+- Commits: ver o commit "docs: the draft of client version 8 has Berbhe (job 16)".
+- Pendente / próxima ação: operador testa (N95-17 a N95-22) e publica a versão 8 no painel quando quiser; a pasta preparada antiga `.cache/private-assets/content/lab-berbhe-town` (92 MB) pode ser apagada.
