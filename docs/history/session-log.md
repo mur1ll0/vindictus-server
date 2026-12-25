@@ -4951,3 +4951,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: não necessário (a mesma correção é conferida na camada 4 pelo N95-22).
 - Commits: ver o commit "feat(recipe): client layer 3 gets the two memory fixes and nothing else of our C++".
 - Pendente / próxima ação: reconstruir a imagem `client-builder` e gerar de novo o rascunho da versão 8.
+
+## 2026-12-25 — rascunho da versão 8 do cliente gerado de novo (tarefa 15)
+- Feito: imagem `vindictus-client-builder:local` reconstruída a partir do commit `cb08952` (receita com a `engine.dll` no passo do C++ e a camada 3 com as correções de memória) e construtor recriado; tarefa `content` 15 enfileirada direto em `client_build_jobs` (sem auditoria do painel), a pedido do operador. Imagens `server` não tocadas (eram de 25/12 15:38, de outra sessão, em dia com o código).
+- Verificação: tarefa 15 `done` em 1.358 s: 386 arquivos novos ou alterados e 11 removidos no rascunho 8 (aberto, base 7, 397 itens); DLLs da árvore: `client.dll` `3754c2296fb4f283`, `server.dll` `26daab4f55d3da14`, `engine.dll` `ab6fd9192f329456`, como em `DLL_RESULTS[4]`; árvore contra a cópia de laboratório (`compare_client_version.compare_reference`): 3.877 idênticos, nada só na árvore gerada; diferem o `bin/client.dll` (desvio de cidade, só na cópia) e 16 pacotes com entradas ou linhas só da cópia (105 entradas, 778 linhas) mais 6 pacotes só da cópia, o padrão do teste `lab-berbhe-town` e dos itens de teste, não conferido linha a linha. Registros em `.cache/verification/draft8/`. **Não publicado.**
+- Cliente: não necessário.
+- Commits: ver o commit "docs: the draft of client version 8 was generated again (job 15)".
+- Pendente / próxima ação: operador testa (N95-17 a N95-22) e decide quando publicar a versão 8 no painel; Berbhe segue fora da versão distribuída até decisão.
