@@ -110,7 +110,7 @@ class RulesTest(unittest.TestCase):
             (tree / 'bin/client.dll').write_bytes(districts.plan(sources['client.dll'].read_bytes(), districts.OLDER[0])[0])
             self.assertTrue(recipe.dll_sha(tree, 'client.dll').startswith(recipe.STAGE_INPUTS[0]['client.dll']))
             raised = recipe.refresh_dlls(tree, 4)
-            self.assertEqual([s.get('already_patched') for s in raised['client.dll'][:-1]], [False] * 4)
+            self.assertEqual([s.get('already_patched') for s in raised['client.dll'][:-1]], [False] * 5)
             self.assertTrue(raised['client.dll'][-1]['result_sha256'].startswith(recipe.DLL_RESULTS[4]['client.dll']))
             # A tree of before npc_worm: the command goes under the entities, which are put again over it.
             import patch_npc_entities as npc
@@ -138,8 +138,17 @@ class RulesTest(unittest.TestCase):
             self.assertEqual({dll: steps[-1]['result_sha256'][:16] for dll, steps in rebuilt.items()}, recipe.DLL_RESULTS[4])
             self.assertEqual([s['script'] for s in rebuilt['client.dll'][:-1]],
                              ['patch_class_routing.py', 'patch_client_launcher_login.py', 'patch_quest_districts.py',
-                              'patch_trail_slots.py', 'patch_na_map_commands.py', 'patch_native.py'])
+                              'patch_town_routing.py', 'patch_trail_slots.py', 'patch_na_map_commands.py', 'patch_native.py'])
             self.assertEqual([s['script'] for s in rebuilt['server.dll'][:-1]], ['patch_class_routing.py', 'patch_na_map_commands.py', 'patch_npc_entities.py', 'patch_native.py'])
+            # A tree of before Berbhe was distributed (25/12/2026), with the map commands where the town goes: rebuilt, not refused.
+            import patch_na_map_commands as commands
+            import patch_town_routing as towns
+            import patch_trail_slots as trails
+            without_town = commands.plan(trails.plan(districts.plan(sources['client.dll'].read_bytes())[0])[0], 'client.dll')[0]
+            self.assertNotIn(towns.SECTION, [s[0] for s in Image(without_town).sections()])
+            (tree / 'bin/client.dll').write_bytes(without_town)
+            self.assertEqual({dll: steps[-1]['result_sha256'][:16] for dll, steps in recipe.refresh_dlls(tree, 4).items()}, recipe.DLL_RESULTS[4])
+            self.assertIn(towns.SECTION, [s[0] for s in Image((tree / 'bin/client.dll').read_bytes()).sections()])
             # The tree back at the class layer: the stage DLLs are not its input, so they are rebuilt too.
             back = recipe.refresh_dlls(tree, 3)
             self.assertEqual({dll: steps[-1]['result_sha256'][:16] for dll, steps in back.items()}, v3)
@@ -148,6 +157,15 @@ class RulesTest(unittest.TestCase):
             for name, source in patch_native.class_backups(lab.parent).items():
                 shutil.copyfile(source, tree / 'bin' / name)
             self.assertEqual({dll: steps[-1]['result_sha256'][:16] for dll, steps in recipe.refresh_dlls(tree, 4).items()}, recipe.DLL_RESULTS[4])
+
+    def test_the_laboratory_copy_has_the_dlls_of_the_stage_layer(self):
+        """Berbhe was the last patch the copy had and the distributed versions did not: one pack of our C++ serves both."""
+        import patch_native
+        lab = recipe.ROOT / '.cache/play-client'
+        if not all(p.is_file() for p in patch_native.class_backups(lab).values()):
+            self.skipTest('no laboratory copy with the v3 DLL backups')
+        for dll, chain in patch_native.chain_dlls(lab).items():
+            self.assertEqual(patch_native.digest(patch_native.without(dll, (lab / 'bin' / dll).read_bytes())), patch_native.digest(chain), dll)
 
     def test_only_a_new_folder_is_built(self):
         with tempfile.TemporaryDirectory() as tmp:

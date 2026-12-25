@@ -226,8 +226,7 @@ CONTENTS = {
                        'HEROES_STORYLINE_DEFAULT_STAMPSHOP_XML_TALK_STAMPSHOP_32',
                        'HEROES_STORYLINE_DEFAULT_MINISHOP_XML_TALK_MINISHOP_26')}},
 }
-# Laboratory test contents (lab_tests.py): applied only to a client copy that asked for them, never distributed.
-# BB-2: Berbhe as a town of its own. The NA map `t04.bsp`, the town's block of scripts/section_data2.txt (in the
+# BB-2: Berbhe as a town of its own, a laboratory test (lab_tests.py) until the operator's decision of 25/12/2026. The NA map `t04.bsp`, the town's block of scripts/section_data2.txt (in the
 # 1.69 layout, town_maps_as_169) and the ferryman's new lines under keys of our own (the NA renumbered the
 # ferryman's keys, so its own names would replace the 1.69 lines the script still uses).
 FERRY_KEY = 'HEROES_STORYLINE_DEFAULT_FERRY_COLHEN_XML_'
@@ -239,7 +238,7 @@ BERBHE_NPCS = ('teleport_berbe', 'jornin', 'machina', 'caithleann', 'romu', 'rem
 BERBHE_PORTRAITS = ('jornin', 'machina', 'machina_gray', 'caithleann', 'romu', 'remu', 'bryn_berbe', 'meer_berbe',
                     'ronaun_berbe', 'ruderek_berbe', 'ceara_berbe', 'berbe_bell', 'teleport_berbe', 'ruderek_gray',
                     'ronaun_gray', 'meer_human_gray', 'bryn_gray')
-CONTENTS['lab-berbhe-town'] = {
+CONTENTS['s3-berbhe-town'] = {
     'keywords': (), 'maps': ('t04',), 'needles': ('berbe',), 'shared': False,
     # the town's block; its building signs, page menus and town map; the NPC blocks of the town
     'scripts': ('scripts/section_data2.txt', 'scripts/building_signboards.txt', 'scripts/page_menu.txt',

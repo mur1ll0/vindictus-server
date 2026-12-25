@@ -4958,3 +4958,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: não necessário.
 - Commits: ver o commit "docs: the draft of client version 8 was generated again (job 15)".
 - Pendente / próxima ação: operador testa (N95-17 a N95-22) e decide quando publicar a versão 8 no painel; Berbhe segue fora da versão distribuída até decisão.
+
+## 2026-12-25 — Berbhe entra na versão distribuída (decisão do operador)
+- Feito (subagente Opus, revisado aqui): o conteúdo `lab-berbhe-town` vira `s3-berbhe-town` em `scripts/client/stage_na_content.py` (210 arquivos preparados, iguais aos da pasta antiga) e deixa de ser teste de laboratório; o mecanismo de testes (`lab_tests.py`) fica, sem teste definido. `patch_town_routing.py` entra em `stage_dll_patches` do `client.dll`, depois dos distritos do quadro e antes dos rastros e dos comandos de mapa: o `client.dll` da versão 4 antes do C++ passa a `0aa6f59c4fb282e9` e o final a `9ef4b3f06a5f4729`, os mesmos da cópia de laboratório (um pacote só). `STAGE_INPUTS` deixa de aceitar os `client.dll` que já tinham os comandos de mapa sem a cidade: essas árvores são refeitas dos backups `*.pre-routing.bak`. `server.dll`, `engine.dll` e a camada 3 iguais. Docs: `client-dll-patches.md`, `00-metodo-e-bloqueios.md`, `02-berbhe-cidade-e-historia.md`, guia, nota no topo do `BB-berbhe.md`.
+- Verificação: oito suítes de `scripts/client` 110 OK (subagente) e `test_lab_tests` + `test_patch_native` + `test_build_client_version` + `test_class_layers` 31 OK aqui, nenhum pulado; simulação na cópia depois da troca: 0 pacotes mudados. Registros em `.cache/verification/berbhe-promote/`.
+- Cliente: roteiros BB-* de `docs/client-tests/BB-berbhe.md` valem como estão; a cidade ainda não foi jogada de um cliente distribuído.
+- Commits: ver o commit "feat(recipe): the town of Berbhe is content of client version 4".
+- Pendente / próxima ação: aplicar na cópia com `--no-lab-tests` (jogo fechado), reconstruir a imagem `client-builder`, gerar o rascunho 8 de novo e comparar com a cópia.

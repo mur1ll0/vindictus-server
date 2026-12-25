@@ -158,8 +158,9 @@ def class_backups(lab: Path) -> dict[str, Path]:
 
 
 def chain_dlls(lab: Path) -> dict[str, bytes]:
-    """The DLLs of the distributed stage layer before this step: its patches over the class layer below (the
-    laboratory copy's own client.dll has other steps before them)."""
+    """The DLLs of the distributed stage layer before this step: its patches over the class layer below. The laboratory
+    copy has the same ones (its client.dll too, since the town of Berbhe is in the chain): one pack for both, and a
+    second one only while the copy tries a patch the chain does not have."""
     import shutil
     import tempfile
     import build_client_version as recipe

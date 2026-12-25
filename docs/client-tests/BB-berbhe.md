@@ -3,6 +3,7 @@
 Trilha do estudo `docs/future/na-content/02-berbhe-cidade-e-historia.md` (etapas BB-1 a BB-7). Tudo aqui é **hipótese** até o operador confirmar no cliente.
 
 > Os testes desta trilha que ainda não são conteúdo do jogo entram na cópia de laboratório como **teste de laboratório** (`scripts/client/lab_tests.py`): conteúdo preparado numa pasta `lab-<nome>`, aplicado só na cópia que o pediu (`lab-backup/lab-tests.json`). A árvore do cliente do servidor nunca o aplica, então ele não entra em versão distribuída. O desvio do `client.dll` desta trilha (`scripts/client/patch_town_routing.py`) também está só na cópia de laboratório.
+> **Desde 25/12/2026** Berbhe deixou de ser teste de laboratório por decisão do operador: é o conteúdo `s3-berbhe-town` da versão 4 do cliente, com o `patch_town_routing.py` na cadeia do `client.dll`, e entra no rascunho da versão distribuída. Onde este roteiro diz `lab-berbhe-town` ou "só na cópia de laboratório", leia o conteúdo novo; a opção `--no-lab-tests` não desliga mais a cidade.
 
 ## BB-1 — O mapa de Berbhe carrega no motor 1.69
 

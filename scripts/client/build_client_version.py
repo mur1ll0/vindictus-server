@@ -81,18 +81,17 @@ DLL_RESULTS = {
     1: {'client.dll': '57ea793688bcf97f', 'server.dll': 'd7727e182f6cdec1', 'engine.dll': '60c3f4aaf3da6b0a', **_ORIGINAL},
     2: {'client.dll': 'bb6852295cff9642', 'server.dll': '539dbfe5f6ffc23e', 'engine.dll': 'c4e97a77bd8b2c28', **_ORIGINAL},
     3: {'client.dll': 'd25ec2ed76bc84b3', 'server.dll': '38fb28d9df80d211', 'engine.dll': 'e916e56f873e4b9e', **_NATIVE},
-    4: {'client.dll': '3754c2296fb4f283', 'server.dll': '26daab4f55d3da14', 'engine.dll': 'ab6fd9192f329456', **_NATIVE},
+    4: {'client.dll': '9ef4b3f06a5f4729', 'server.dll': '26daab4f55d3da14', 'engine.dll': 'ab6fd9192f329456', **_NATIVE},
 }
 # Stage results of before a step was added at the end of a chain, or of before patch_npc_entities.py got another
 # entity (it patches again from its own backup): only the missing step runs over them.
 # The server.dll of the stages before 24/12 came from the class routing without the bound of 0x40608e0e: a tree that still has
-# one of them is rebuilt from the backups of before the routing, so they are not accepted as inputs here.
+# one of them is rebuilt from the backups of before the routing, so they are not accepted as inputs here. Neither is a
+# client.dll with the map commands and without the town of Berbhe (every one from 23/12 to 25/12/2026: 3754c2296fb4f283,
+# 7d7654a4a5be79d3, dda1d514347af9a3 and 06998a3c488c4265): the town goes below the commands, which end the last section.
 STAGE_INPUTS = ({**DLL_RESULTS[4], 'client.dll': '2e524d6df1ae82c4'},  # before patch_trail_slots.py (22/12/2026)
                 {**DLL_RESULTS[4], 'server.dll': 'd5efe39e9ade6b6a'},  # before npc_worm (22/12/2026; with the class bound of 24/12)
-                {**DLL_RESULTS[4], 'client.dll': '60147208b92b9753'},  # before region 35 and patch_na_map_commands.py (23/12/2026)
-                {**DLL_RESULTS[4], 'client.dll': '06998a3c488c4265'},  # before our C++, patch_native.py (23/12/2026)
-                {**DLL_RESULTS[4], 'client.dll': 'dda1d514347af9a3'},  # before region 37 and the classes of EP8 and EP9 (24/12/2026)
-                {**DLL_RESULTS[4], 'client.dll': '7d7654a4a5be79d3'})  # before region 38 and HK16 (24/12/2026)
+                {**DLL_RESULTS[4], 'client.dll': '60147208b92b9753'})  # before region 35 and patch_na_map_commands.py (23/12/2026)
 
 
 def matches(path: str, globs: tuple[str, ...]) -> bool:
@@ -244,16 +243,18 @@ def stage_dll_steps(out: Path) -> list[tuple[str, str, dict]]:
 
 
 def stage_dll_patches(out: Path) -> list[tuple[str, str, dict]]:
-    """The patches of a stage layer, at the end of the three chains: the Season 3 regions of the board, the
-    18 weapon-trail slots of the NA's monster weapons, the commands the NA maps run (client.dll and server.dll,
+    """The patches of a stage layer, at the end of the three chains: the Season 3 regions of the board, the town of
+    Berbhe (its section is the last whose header fits: the map commands go at the end of it, so after it), the 18 weapon-trail slots of the NA's monster weapons, the commands the NA maps run (client.dll and server.dll,
     there before the entities, whose own backup must give the DLL again), the NA entities on a substitute class and the engine's map
     memory (the NA map 3_23 does not fit the 1.69's 48 MB). Each leaves a patched DLL as it is."""
     import patch_engine_hunk_size
     import patch_na_map_commands
     import patch_npc_entities
     import patch_quest_districts
+    import patch_town_routing
     import patch_trail_slots
     return [('client.dll', 'patch_quest_districts.py', patch_quest_districts.patch(out, True)),
+            ('client.dll', 'patch_town_routing.py', patch_town_routing.patch(out, True)),
             ('client.dll', 'patch_trail_slots.py', patch_trail_slots.patch(out, True)),
             ('client.dll', 'patch_na_map_commands.py', patch_na_map_commands.patch(out, 'client.dll', True)),
             ('server.dll', 'patch_na_map_commands.py', patch_na_map_commands.patch(out, 'server.dll', True)),

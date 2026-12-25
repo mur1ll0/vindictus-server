@@ -5,10 +5,9 @@ content: apply_lab_content_additions.py leaves it out unless the client copy lis
 lab-backup/lab-tests.json. The server client tree never lists one, so a test cannot reach a distributed
 version; removing the entry and applying again takes the test out of the copy.
 
-  lab-berbhe-town (BB-2, docs/future/na-content/02-berbhe-cidade-e-historia.md): Berbhe as a fourth town. The
-  NA map `t04.bsp` with its static-prop lump in the 1.69 layout, the town's block of scripts/section_data2.txt
-  and the ferryman's lines; the way in is `cc_enter_berbe_from_colhen` (patch_town_routing.py on the copy's
-  client.dll) and the Colhen ferryman's script (scripts/content/npc_script_additions.py). Malina stays as it is.
+There is no test today. A test that the operator takes into the game is staged again under a common name: the town of
+Berbhe was `lab-berbhe-town` until 25/12/2026 and is `s3-berbhe-town` in stage_na_content.py since, its place in the
+order of the contents giving the same packs.
 """
 from __future__ import annotations
 import json
@@ -18,7 +17,6 @@ from pathlib import Path
 OPT_IN = 'lab-tests.json'
 PREFIX = 'lab-'
 SLUG = re.compile(r'lab-[a-z0-9][a-z0-9-]{0,60}')
-TOWN_TEST = 'lab-berbhe-town'
 
 
 class LabTestError(ValueError):
