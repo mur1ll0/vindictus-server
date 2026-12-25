@@ -549,6 +549,18 @@ Pré-condição: `client.dll` e `server.dll` da cópia religadas com a correçã
 
 ### N95-20 — Arcana: o jogo fechava no golpe forte do "infighter" (relato de 25/12)
 Relato: na Arcana, depois de tirar uma barra, ela criou um efeito azul e o jogo fechou (`server.dll` `0x404f806f`). Causa: o efeito de estado `arcana_infighter` se retira quando o golpe forte do jogador acerta a Arcana (é o que dispara o efeito azul), de dentro da própria chamada; o laço do 1.69 que avisa os efeitos de um grupo relia o grupo já liberado. No NA o mesmo código passa porque o laço de lá guarda o fim antes. Os três laços desse formato agora param quando o grupo some.
-Pré-condição: `server.dll` `74f1e8f6…` na cópia, jogo aberto pelo `vindictus-launcher.exe`.
+Pré-condição: `server.dll` `26daab4f…` na cópia, jogo aberto pelo `vindictus-launcher.exe`.
 - [ ] 1. Arcana (`s3_ep8_arcana`) até a fase em que o jogador recebe o "infighter": acertar o golpe forte nela → o efeito azul aparece, ela leva a quebra e o jogo continua.
 - [ ] 2. Repetir até a segunda quebra ("arcana_broken_success") → a luta segue até o fim. **Relate** se o efeito de "infighter" ficar no jogador depois do golpe.
+
+### N95-21 — Roda de missões, chat e scrolls novas (relatos de 25/12)
+Pré-condição: conteúdo aplicado na cópia com o jogo fechado, `server.dll` `26daab4f…`, jogo aberto pelo `vindictus-launcher.exe`.
+Nem o 1.69 nem o NA rolam a roda ou clicam nos pontos: os dois só trocam de página pelas setas pequenas do anel. A rolagem, os pontos clicáveis e o Enter que esconde o chat são nossos.
+- [ ] 1. Shayla com a MiriLab, mais de 8 missões → girar a roda do mouse sobre a roda de missões passa de página; clicar num ponto abre a página dele; as setas do anel continuam.
+- [ ] 2. Com 8 ou menos → a roda fica como era.
+- [ ] 3. Na cidade, Enter e Enter de novo sem escrever → o chat some da tela. Enter outra vez → ele volta com a caixa aberta.
+- [ ] 4. Escrever e mandar uma mensagem → o chat continua na tela. Com ele escondido, a mensagem que chega só aparece ao reabrir. **Relate** se o Enter deixar de abrir o chat ou se ele não voltar.
+- [ ] 5. `+` do teclado numérico (tecla do chat nas Opções) → também esconde e mostra, como no original.
+- [ ] 6. Pelo painel, pôr uma scroll nova numa arma (ex.: `chaos`, rank 6) → no jogo o item mostra nome, rank 6, efeitos em inglês e ATT maior.
+- [ ] 7. Pôr uma scroll de efeito (ex.: `winds_coat_100`) e entrar numa batalha → o ícone do efeito aparece ao atacar. Antes deste passo **nenhum** efeito de scroll chegava à batalha. **Relate** o jogo fechar ao entrar na batalha.
+- [ ] 8. Pôr uma scroll de artefato (ex.: `amplified`) no artefato, entrar na batalha e usar o artefato → o efeito dura 20 s. **Relate** se nada aparecer.

@@ -199,6 +199,46 @@ class WrittenTest(unittest.TestCase):
             self.assertEqual(si.converted(db, na, 'StatusEffectGroupInfo', 'S3EP7', set())[1],
                              [('burn', 2, 5, 'poison'), ('other', 1, 9, None)])  # the 1.69's own row stays
 
+    def test_the_scrolls_the_169_lacks_come_with_their_effects(self):
+        with closing(sqlite3.connect(':memory:')) as na, closing(sqlite3.connect(':memory:')) as db:
+            na.executescript("""CREATE TABLE EnchantInfo (ID INT, EnchantClass TEXT, EnchantGroup TEXT, ItemConstraint TEXT, ItemConstraintDesc TEXT,
+                    MinLevel INT, MinSuccessRatio INT, MaxSuccessRatio INT, DestructionRatio INT, MiniGameSize INT, Duration INT, IgnoreMaxArmor TEXT);
+                CREATE TABLE EnchantGroupInfo (EnchantGroup TEXT, IsPrefix TEXT, EnchantType TEXT, EnchantLevel INT, MinArgValue INT, MaxArgValue INT);
+                CREATE TABLE EnchantStatInfo (EnchantGroup TEXT, [Order] INT, Condition TEXT, Stat TEXT);
+                CREATE TABLE StatusEffectGroupInfo (Type TEXT, Level INT, Effect1 TEXT, Effect1_Arg1 TEXT);
+                INSERT INTO EnchantGroupInfo VALUES ('chaos', 'True', 'TEMP', 10, 0, 0), ('dash', 'True', 'TEMP', 11, 0, 0), ('coat', 'False', 'TEMP', 7, 0, 0),
+                    ('time', 'True', 'TEMP', 9, 0, 0);
+                INSERT INTO EnchantInfo VALUES (1, 'time', 'time', 'WEAPON', 'c', NULL, 1, 2, 0, 100, 0, 'False'), (2, 'time_100', 'time', 'WEAPON', 'c', NULL, 1, 2, 0, 100, 0, 'False'),
+                    (3, 'winds_coat_100', 'coat', 'WEAPON', 'c', NULL, 1, 2, 0, 100, 0, 'False'), (7, 'chaos', 'chaos', 'RHOD, WEAPON', 'c', 110, 25, 40, 40, 100, 0, 'False'),
+                    (8, 'chaos_maxbind_100', 'chaos', 'WEAPON', 'c', 110, 100, 100, 0, 100, 0, 'False'), (9, 'dash', 'dash', 'RHOD', 'c', 110, 25, 40, 40, 100, 0, 'False'),
+                    (10, 'chaos_tuto', 'chaos', 'WEAPON', 'c', 110, 25, 40, 40, 100, 0, 'False');
+                INSERT INTO EnchantStatInfo VALUES ('chaos', 1, NULL, 'ATK+10'), ('chaos', 2, NULL, '@enchant_hp+1'), ('dash', 1, NULL, 'ATK+1'),
+                    ('coat', 1, NULL, '@enchant_balance+1'), ('time', 1, NULL, 'DEX+1');
+                INSERT INTO StatusEffectGroupInfo VALUES ('enchant_buff_hp', 1, 'health_adder', '1'), ('enchant_hp', 1, 'take_damage_invoker', 'enchant_buff_hp'),
+                    ('enchant_balance', 1, 'x', '0'), ('other', 1, 'x', '0');""")
+            db.executescript("""CREATE TABLE EnchantInfo (ID INT, EnchantClass TEXT, IsPrefix TEXT, EnchantLevel INT, ItemConstraint TEXT, Feature TEXT);
+                CREATE TABLE EnchantStatInfo (EnchantClass TEXT, [Order] INT, Condition TEXT, ConditionDesc TEXT, Stat TEXT, StatDesc TEXT);
+                CREATE TABLE ItemClassInfo (ItemClass TEXT, Category TEXT); CREATE TABLE StatusEffectGroupInfo (Type TEXT, Level INT, Effect1 TEXT);
+                INSERT INTO EnchantInfo VALUES (5, 'time', 'True', 9, 'WEAPON', NULL), (6, 'time_100', 'True', 9, 'WEAPON', NULL), (7, 'winds_coat_100', 'False', 7, 'WEAPON', NULL);
+                INSERT INTO EnchantStatInfo VALUES ('time', 1, 'level>=(3)', 'd', 'STR+1', 's');
+                INSERT INTO StatusEffectGroupInfo VALUES ('enchant_balance', 1, 'x');""")
+            info, stats, effects = si.enchant_rows(na, db, {'skip': '_tuto$'})
+            self.assertEqual([r[1:5] for r in info[1]], [('chaos', 'True', 'TEMP', 10)])  # not the Rhod's, the bound one, the tutorial's
+            self.assertEqual([(r[0], r[1], r[2], r[4]) for r in stats[1]],
+                             [('time_100', 1, 'level>=(3)', 'STR+1'), ('winds_coat_100', 1, None, '@enchant_balance+1'),
+                              ('chaos', 1, None, 'ATK+10'), ('chaos', 2, None, '@enchant_hp+1')])
+            self.assertEqual([r[0] for r in effects[1]], ['enchant_buff_hp', 'enchant_hp'])  # and the one it gives
+            na.executescript('DROP TABLE EnchantInfo; CREATE TABLE _meta (key TEXT, value TEXT)')
+            for name, (cols, rows) in (('EnchantInfo', info), ('EnchantStat', stats)):
+                na.execute(f'CREATE TABLE {name} ({",".join(f"[{c}]" for c in cols)})')
+                na.executemany(f'INSERT INTO {name} VALUES ({",".join("?" * len(cols))})', rows)
+            self.assertEqual(si.converted(db, na, 'EnchantInfo', 'S3EP5', set())[1], [(8, 'chaos', 'True', 10, 'RHOD, WEAPON', None)])
+            na.execute("DELETE FROM StatusEffectGroupInfo WHERE Type='enchant_hp'")
+            na.executescript('DROP TABLE EnchantInfo; CREATE TABLE EnchantInfo (ID INT, EnchantClass TEXT, EnchantGroup TEXT, ItemConstraint TEXT, ItemConstraintDesc TEXT, MinSuccessRatio INT, MaxSuccessRatio INT, DestructionRatio INT, MiniGameSize INT, Duration INT, IgnoreMaxArmor TEXT);'
+                             "INSERT INTO EnchantInfo VALUES (7, 'chaos', 'chaos', 'WEAPON', 'c', 25, 40, 40, 100, 0, 'False')")
+            with self.assertRaisesRegex(si.StageImportError, 'no status effect enchant_hp'):
+                si.enchant_rows(na, db, {})
+
     def test_sectors_entities_features_and_drops(self):
         db = base_db()
         rows = si.written_rows(db, SPEC)

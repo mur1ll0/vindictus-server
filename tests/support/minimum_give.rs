@@ -4335,7 +4335,8 @@ fn processor_profile_with(
         "enchant_stats":[
             {"source_index":0,"enchant_utf16":key("keen"),"order":1,"condition":null,"stat":key("ATK+5")},
             {"source_index":1,"enchant_utf16":key("keen"),"order":2,"condition":key("level>=(99)"),"stat":key("DEF+3")},
-            {"source_index":2,"enchant_utf16":key("doom"),"order":1,"condition":null,"stat":key("STR+1")}],
+            {"source_index":2,"enchant_utf16":key("doom"),"order":1,"condition":null,"stat":key("STR+1")},
+            {"source_index":3,"enchant_utf16":key("keen"),"order":3,"condition":null,"stat":key("@enchant_def+1")}],
         "enchant_dice":[],
         "manufacture":[
             {"source_index":0,"manufacture_utf16":key("metal_weapon"),"grade":0,"min":0,"max":99},
@@ -4886,7 +4887,39 @@ async fn minimum_enchant_session_applies_a_prefix_and_destroys_into_restore() {
         .flatten()
         .find(|s| s.id == bag)
         .unwrap();
-    assert_eq!(slot.prefix.0, Some(vec![(1, true), (2, false)]));
+    assert_eq!(slot.prefix.0, Some(vec![(1, true), (2, false), (3, true)]));
+    // Equipped, the status effect of the scroll reaches the mission (Gear.ToStatusEffectDict).
+    for (part, expected) in [
+        (None, vec![]),
+        (Some(1), vec![("enchant_def".to_owned(), 1)]),
+        (None, vec![]),
+    ] {
+        sqlx::query("UPDATE game_equippables SET part=$2 WHERE id=$1")
+            .bind(bag)
+            .bind(part)
+            .execute(&p)
+            .await
+            .unwrap();
+        let member = vindictus_server::infrastructure::minimum_mission::member_info(
+            &p,
+            &owner,
+            &assets,
+            1,
+            0,
+            12345,
+            None,
+            &[],
+            QueryConfig {
+                max_free: 5,
+                care_clock: None,
+            },
+            Arithmetic::FrameworkX64,
+        )
+        .await
+        .unwrap()
+        .join;
+        assert_eq!(member.status_effect_dict.0, Some(expected));
+    }
     // A SUFFIX doom session at ratio 0 with DestructionRatio 100: the item goes to the
     // RestoreStorage (Enhance 0..15 anti-bind AP 100).
     let packets = minimum_enchant::enchant(

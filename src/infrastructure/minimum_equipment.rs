@@ -11,6 +11,8 @@ use std::collections::BTreeMap;
 pub struct Loaded {
     pub projection: Projection,
     pub bonus: SetBonus,
+    /// Gear.ToStatusEffectDict: the "@effect+N" bonuses of the equipped items (enchants).
+    pub effects: Vec<(String, i32)>,
 }
 #[derive(sqlx::FromRow)]
 struct Row {
@@ -137,6 +139,7 @@ pub(super) async fn load(
                 stats: Stats::default(),
                 skills: BTreeMap::new(),
             },
+            effects: Vec::new(),
         });
     }
     let profile = assets.equipment.as_ref().ok_or_else(fail)?;
@@ -151,6 +154,7 @@ pub(super) async fn load(
         .collect();
     let mut items = Vec::new();
     let mut metadata = Vec::new();
+    let mut effects: Vec<(String, i32)> = Vec::new();
     let bags = super::minimum_inventory::bags(tx, cid).await?;
     let story_tab = assets
         .catalog
@@ -216,6 +220,16 @@ pub(super) async fn load(
         let disabled = (d.has_durability() && d.maximum() >= 0 && d.current() == 0)
             || expired(row.expire_ticks)?
             || free_pass_unset(&class, &look);
+        // Gear.ToStatusEffectDict: items with a BadStatus give nothing; the highest value wins.
+        if !disabled {
+            for entry in item.stat.status_entries() {
+                let name = String::from_utf16(entry.name).map_err(|_| fail())?;
+                match effects.iter_mut().find(|(n, _)| *n == name) {
+                    Some((_, value)) => *value = entry.value.max(*value),
+                    None => effects.push((name, entry.value)),
+                }
+            }
+        }
         items.push(equipped_gear::Item {
             id: row.id,
             part: u8::try_from(row.part).map_err(|_| fail())?,
@@ -247,7 +261,11 @@ pub(super) async fn load(
     }
     let bonus = profile.bonus(&items, &metadata)?;
     let projection = Projection::load(&parts, &items).map_err(|_| fail())?;
-    Ok(Loaded { projection, bonus })
+    Ok(Loaded {
+        projection,
+        bonus,
+        effects,
+    })
 }
 
 /// Gear.ToEquippedItemInfos' reading of an avatar piece's ExtraData: CostumeKey/DecorationKey names

@@ -83,6 +83,8 @@ KEYS = {
     'StatusEffectGroupInfo': ('Type', 'Level'),  # what the blows of its monsters give (content `status_effects`)
     'FoodInfo': ('ItemClass',),  # the status effect an item gives to who uses it (the transformation of S3EX01)
     'PatternInfo': ('ItemClass',),  # the number of an emblem
+    'EnchantInfo': ('EnchantClass',),  # the scrolls the 1.69 lacks (content `enchants`)
+    'EnchantStatInfo': ('EnchantClass', 'Order'),
 }
 ITEM_TABLES = ('ItemClassInfo', 'EquipItemInfo')
 # Craft rows of a content's items (N95-6b): Combine Craft (the item and its parts), the craft-shop recipes
@@ -115,7 +117,7 @@ LAYERED_TABLES = ITEM_TABLES + tuple(CRAFT_KEYS) + tuple(SET_KEYS) + ('VariableS
 # 1.69 column -> NA column, where the two name the same value differently.
 RENAMED = {'CombineCraftInfo': {f'PartsGroupIcon{i}': f'PartsBaseItemClass{i}' for i in range(1, 6)}}
 # Columns numbered by the target at conversion (the NA numbers collide with the 1.69's).
-NUMBERED = {'CombineCraftPartsInfo': 'ID', 'TitleStatInfo': 'ID'}
+NUMBERED = {'CombineCraftPartsInfo': 'ID', 'TitleStatInfo': 'ID', 'EnchantInfo': 'ID'}
 # NA ClassRestriction words -> laboratory class bits (the 10 classes of the 1.69, Delia 10, Miri 11).
 LAB_CLASSES = ('lethita', 'fiona', 'evy', 'kalok', 'kay', 'vella', 'hurk', 'lynn', 'arisha', 'hagie', 'delia', 'miri')
 CLASS_WORDS = {name: 1 << i for i, name in enumerate(LAB_CLASSES)}
@@ -399,6 +401,10 @@ def select(na: sqlite3.Connection, base: sqlite3.Connection, content: dict, era_
         out['StatusEffectGroupInfo'] = (cols, cursor.fetchall())
         if lost := set(names) - {r[cols.index('Type')] for r in out['StatusEffectGroupInfo'][1]}:
             raise StageImportError(f'{content["slug"]}: the NA has no status effect {sorted(lost)}')
+    if content.get('enchants'):
+        out['EnchantInfo'], out['EnchantStatInfo'], effects = enchant_rows(na, base, content['enchants'])
+        if effects:
+            out['StatusEffectGroupInfo'] = effects
     if content.get('items'):
         # Items of the content the laboratory classes can use, in a category the 1.69 knows (or one the content
         # maps to a 1.69 category, `category_map`).
@@ -424,6 +430,73 @@ def select(na: sqlite3.Connection, base: sqlite3.Connection, content: dict, era_
             uses = re.compile(content.get('uses', '(?!)'))
             out.update(craft_rows(na, base, chosen, era, {r[0] for r in na.execute('SELECT ItemClass FROM ItemClassInfo') if uses.search(r[0] or '')}))
     return out
+
+
+ENCHANT_COLUMNS = ['ID', 'EnchantClass', 'IsPrefix', 'EnchantType', 'EnchantLevel', 'MinArgValue', 'MaxArgValue', 'ItemConstraint',
+                   'ItemConstraintDesc', 'MinSuccessRatio', 'MaxSuccessRatio', 'DestructionRatio', 'MiniGameSize', 'Duration',
+                   'IgnoreMaxArmor', 'Feature']
+ENCHANT_STAT_COLUMNS = ['EnchantClass', 'Order', 'Condition', 'ConditionDesc', 'Stat', 'StatDesc']
+
+
+def enchant_rows(na: sqlite3.Connection, base: sqlite3.Connection, options: dict) -> tuple:
+    """(EnchantInfo, EnchantStatInfo, StatusEffectGroupInfo or None), each (columns, rows) in the 1.69 layout: the NA
+    scrolls the 1.69 lacks and can put on something (`skip`: regular expression of the ones left out). The NA keeps
+    prefix, level and effects by EnchantGroup, which a scroll, its sure version (`_100`) and the one that binds the item
+    for good (`_maxbind`) share; the last is the same scroll here and stays out. The NA's MinLevel has no 1.69 column.
+
+    A 1.69 scroll without any effect (the 21 `winds_*_100`, `protection_100`, `undead_100`) gets the ones of the 1.69
+    scroll it copies or, without one, the NA's. The status effects the 1.69 lacks come along, with those they give."""
+    def split(text):
+        return {t.strip() for t in str(text or '').split(',')}
+    groups = {r[0]: r[1:] for r in na.execute(
+        'SELECT EnchantGroup, IsPrefix, EnchantType, EnchantLevel, MinArgValue, MaxArgValue FROM EnchantGroupInfo')}
+    stats = collections.defaultdict(list)
+    for group, order, condition, stat in na.execute('SELECT EnchantGroup, [Order], Condition, Stat FROM EnchantStatInfo ORDER BY EnchantGroup, [Order]'):
+        stats[group].append((order, condition, stat))
+    have = {r[0] for r in base.execute('SELECT EnchantClass FROM EnchantInfo')}
+    own_stats = collections.defaultdict(list)
+    for name, *row in base.execute('SELECT EnchantClass, [Order], Condition, Stat FROM EnchantStatInfo ORDER BY EnchantClass, [Order]'):
+        own_stats[name].append(tuple(row))
+    fits = set().union(*(split(r[0]) for r in base.execute('SELECT ItemConstraint FROM EnchantInfo')),
+                       {r[0] for r in base.execute('SELECT DISTINCT Category FROM ItemClassInfo')})
+    skip = re.compile(options.get('skip', '(?!)'))
+    scrolls = na.execute('SELECT EnchantClass, EnchantGroup, ItemConstraint, ItemConstraintDesc, MinSuccessRatio, MaxSuccessRatio, '
+                         'DestructionRatio, MiniGameSize, Duration, IgnoreMaxArmor FROM EnchantInfo ORDER BY ID').fetchall()
+    plain = {r[1] for r in scrolls if '_maxbind' not in r[0]}
+    info, effects = [], []
+    for name, group, constraint, desc, low, high, destroys, game, duration, armor in scrolls:
+        if group not in groups:
+            raise StageImportError(f'{name}: the NA has no group {group}')
+        if name in have:
+            if not own_stats.get(name):
+                effects += [(name, *row) for row in own_stats.get(re.sub(r'_100$', '', name)) or stats[group]]
+            continue
+        if skip.search(name) or not split(constraint) & fits or '_maxbind' in name and group in plain:
+            continue
+        if not stats[group]:
+            raise StageImportError(f'{name}: a scroll without effects')
+        prefix, kind, level, least, most = groups[group]
+        info.append((len(info) + 1, name, prefix, kind, level, least, most, constraint, desc, low, high, destroys, game, duration, armor, None))
+        effects += [(name, *row) for row in stats[group]]
+    rows = [(name, order, condition, f'GameUI_Heroes_EnchantCondition_{name}_{order}', stat, f'GameUI_Heroes_EnchantStat_{name}_{order}')
+            for name, order, condition, stat in effects]
+    known = {tuple(r) for r in base.execute('SELECT Type, Level FROM StatusEffectGroupInfo')} if columns(base, 'StatusEffectGroupInfo') else set()
+    types = {r[0] for r in known}
+    wanted = [m.group(1) for r in rows if (m := re.match(r'@(\w+)\+', r[4]))]
+    found: dict[str, list[tuple]] = {}
+    cols = columns(na, 'StatusEffectGroupInfo')
+    arguments = [i for i, c in enumerate(cols) if re.fullmatch(r'(Server)?Effect\d_Arg1', c)]
+    every = {r[0] for r in na.execute('SELECT DISTINCT Type FROM StatusEffectGroupInfo')} if cols else set()
+    while wanted:
+        kind = wanted.pop()
+        if kind in types or kind in found:
+            continue
+        if kind not in every:
+            raise StageImportError(f'The NA has no status effect {kind}')
+        found[kind] = na.execute('SELECT * FROM StatusEffectGroupInfo WHERE Type=? ORDER BY Level', (kind,)).fetchall()
+        wanted += [r[i] for r in found[kind] for i in arguments if r[i] in every]
+    return ((ENCHANT_COLUMNS, info), (ENCHANT_STAT_COLUMNS, rows),
+            (cols, [r for kind in sorted(found) for r in found[kind]]) if found else None)
 
 
 def difficulty_rows(slug: str, cols: list[str], rows: list[tuple], difficulty: int, monsters: set[tuple], era: set[str]) -> list[tuple]:

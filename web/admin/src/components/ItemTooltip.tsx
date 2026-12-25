@@ -2,6 +2,7 @@ import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { CharacterItem } from '@/api/characters';
 import { ItemIcon } from '@/components/ItemIcon';
+import { rankLabel } from '@/lib/rank';
 import { cn } from '@/lib/utils';
 
 /** Rarity text colors of the tooltip (panel approximation of ItemToolTip.gfx). */
@@ -143,7 +144,7 @@ export function ItemTooltipBox({ item }: { item: CharacterItem }) {
             <div key={e.prefix ? 'p' : 's'}>
               <p className="text-[#ffe788]">
                 {e.prefix ? 'Prefix' : 'Suffix'}: {e.name}
-                {e.rank != null && <span className="text-[#acacac]"> (Rank {e.rank})</span>}
+                {e.rank != null && <span className="text-[#acacac]"> (Rank {rankLabel(e.rank)})</span>}
               </p>
               {e.lines.map((l) => (
                 <p key={l.text} className={cn('pl-3', l.ok ? 'text-[#aaed7d]' : 'text-[#777]')}>

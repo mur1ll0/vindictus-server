@@ -404,14 +404,8 @@ pub(super) fn build(
         let lines = orders
             .into_iter()
             .filter_map(|(order, ok)| {
-                let stat = names.text(&format!("GAMEUI_HEROES_ENCHANTSTAT_{class}_{order}"))?;
-                let condition =
-                    names.text(&format!("GAMEUI_HEROES_ENCHANTCONDITION_{class}_{order}"));
                 Some(TooltipLine {
-                    text: match condition.filter(|c| !c.is_empty()) {
-                        Some(c) => format!("{} ({})", format(&stat, &[]), format(&c, &[])),
-                        None => format(&stat, &[]),
-                    },
+                    text: enchant_line(names, &class, order, Some(a.arg.to_string()))?,
                     ok,
                 })
             })
@@ -529,7 +523,6 @@ pub(super) fn build(
     tip
 }
 
-/// The set of a class, for the equipped-piece count.
 /// The client's name of an enchant and its stat lines (each with its condition), for the
 /// panel's enchant choice; the lines are not judged against an owner.
 pub(super) fn enchant_text(
@@ -540,26 +533,22 @@ pub(super) fn enchant_text(
 ) -> (String, Vec<String>) {
     let class = enchant.to_ascii_uppercase();
     let slot = if prefix { "PREFIX" } else { "SUFFIX" };
+    // The value a scroll of a range gives is chosen with it: the line shows the range.
+    let args = assets
+        .enhance
+        .as_ref()
+        .and_then(|c| c.enchant(enchant))
+        .map(|e| match (e.min_arg, e.max_arg) {
+            (min, max) if min == max => min.to_string(),
+            (min, max) => format!("{min}–{max}"),
+        });
     let lines = assets
         .enhance
         .as_ref()
         .and_then(|c| c.enchant_stats(enchant))
         .map(|rows| {
             rows.iter()
-                .filter_map(|r| {
-                    let stat =
-                        names.text(&format!("GAMEUI_HEROES_ENCHANTSTAT_{class}_{}", r.order))?;
-                    let condition = names
-                        .text(&format!(
-                            "GAMEUI_HEROES_ENCHANTCONDITION_{class}_{}",
-                            r.order
-                        ))
-                        .filter(|c| !c.is_empty());
-                    Some(match condition {
-                        Some(c) => format!("{} ({})", format(&stat, &[]), format(&c, &[])),
-                        None => format(&stat, &[]),
-                    })
-                })
+                .filter_map(|r| enchant_line(names, &class, r.order, args.clone()))
                 .collect()
         })
         .unwrap_or_default();
@@ -569,6 +558,32 @@ pub(super) fn enchant_text(
     (name, lines)
 }
 
+/// "Stat (condition)" of one effect of an enchant; `arg` is what the client writes in "{0}".
+fn enchant_line(
+    names: &EnglishNames,
+    class: &str,
+    order: i32,
+    arg: Option<String>,
+) -> Option<String> {
+    let stat = names.text(&format!("GAMEUI_HEROES_ENCHANTSTAT_{class}_{order}"))?;
+    let condition = names.text(&format!("GAMEUI_HEROES_ENCHANTCONDITION_{class}_{order}"));
+    Some(with_condition(&stat, condition.as_deref(), arg.as_deref()))
+}
+
+/// The client writes a blank condition (" ") for an effect without one.
+fn with_condition(stat: &str, condition: Option<&str>, arg: Option<&str>) -> String {
+    let args: Vec<&str> = arg.into_iter().collect();
+    let stat = format(stat, &args);
+    match condition
+        .map(|c| format(c, &args))
+        .filter(|c| !c.is_empty())
+    {
+        Some(condition) => format!("{stat} ({condition})"),
+        None => stat,
+    }
+}
+
+/// The set of a class, for the equipped-piece count.
 pub(super) fn set_of(names: &EnglishNames, class: &str) -> Option<String> {
     names
         .item_info(class)
@@ -593,7 +608,18 @@ pub(super) fn mark_set(tip: &mut ItemTooltip, equipped: usize) {
 
 #[cfg(test)]
 mod tests {
-    use super::format;
+    use super::{format, with_condition};
+
+    #[test]
+    fn an_effect_without_a_condition_has_no_parentheses() {
+        assert_eq!(with_condition("ATT -15", Some(" "), None), "ATT -15");
+        assert_eq!(with_condition("ATT -15", None, None), "ATT -15");
+        assert_eq!(
+            with_condition("DEF +118", Some("Requires Level 40 or above."), None),
+            "DEF +118 (Requires Level 40 or above.)"
+        );
+        assert_eq!(with_condition("ATT +{0}", None, Some("1–50")), "ATT +1–50");
+    }
 
     #[test]
     fn client_format_strings_become_plain_text() {

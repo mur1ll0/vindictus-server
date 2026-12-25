@@ -22,7 +22,7 @@ SERVER(40531530, void*, __fastcall, (void* player, void*));                     
 SERVER(4053a1d0, void*, __fastcall, (void* player, void*));                                 // Secondary weapon
 SERVER(40746370, void, __fastcall, (void* binding, void*, int look));                       // Look of a weapon, networked
 SERVER(402f9b80, void*, __cdecl, (int index));                                              // Player by number, from 1
-using Methods = void*[6];
+using Methods = void*[7];
 SERVER_DATA(40b94394, Methods);  // Methods of the effect "statue"
 SERVER_DATA(40d6ee48, unsigned char*);
 SERVER_DATA(40d6ee50, void*);    // Engine
@@ -33,7 +33,7 @@ constexpr unsigned MOVE_KEY = 0x40, WEAPON_LOOK = 0x7d4, WEAPON_COLOURS = 0x810,
 constexpr int BEGIN = 1, THINK = 2, END = 3, INVINCIBLE = 387, CAN_MOVE = 442, CLIENT_COMMAND_ALL = 41, NOT_COUNTING = -1;
 constexpr int STONE = 3, ICE = 4;  // As the 1.69 numbers the looks; the NA has another one before them
 
-void* methods[6];
+void* methods[7];
 
 int number(const char* text) {
     int value = 0;
@@ -104,7 +104,7 @@ void* __cdecl make() {
 SERVER(40a08880, void, __cdecl, (void));
 SLOT(40a3a9d0, void, __cdecl, (void)) {
     server_40a08880();
-    for (int i = 0; i < 6; ++i) methods[i] = data_40b94394[i];
+    for (int i = 0; i < 7; ++i) methods[i] = data_40b94394[i];
     methods[BEGIN] = reinterpret_cast<void*>(begin), methods[THINK] = reinterpret_cast<void*>(think), methods[END] = reinterpret_cast<void*>(end);
     static unsigned char memory[4];
     server_404fd6d0(memory, nullptr, "freeze_player", make);

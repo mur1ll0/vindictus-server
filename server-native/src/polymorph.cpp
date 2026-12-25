@@ -57,7 +57,7 @@ SERVER(404f5c50, const char*, __fastcall, (void* effect, void*, const char* name
 SERVER(404f6db0, void, __fastcall, (void* target, void*));
 SERVER(404fd6d0, void*, __fastcall, (void* memory, void*, const char* name, void*(__cdecl* make)()));
 SERVER(401d3890, void*, __cdecl, (unsigned bytes));
-using EffectMethods = void*[6];
+using EffectMethods = void*[7];
 SERVER_DATA(40b94394, EffectMethods);  // Methods of the effect "statue"
 SERVER_DATA(40d6ee50, void*);          // Engine
 SERVER_DATA(40d6ee5c, unsigned char*); // Files
@@ -377,7 +377,7 @@ static void __fastcall end(void* effect, void*, int) {
     if (void* player = server_404f5930(effect, nullptr, 1)) polymorph::undo(player);
 }
 
-static void* methods[6];
+static void* methods[7];
 static void* __cdecl make() {
     constexpr unsigned BYTES = 0x98;
     void* effect = server_401d3890(BYTES);
@@ -390,7 +390,7 @@ static void* __cdecl make() {
 SERVER(40a04fd0, void, __cdecl, (void));
 SLOT(40a3a360, void, __cdecl, (void)) {
     server_40a04fd0();
-    for (int i = 0; i < 6; ++i) methods[i] = data_40b94394[i];
+    for (int i = 0; i < 7; ++i) methods[i] = data_40b94394[i];
     methods[1] = reinterpret_cast<void*>(begin), methods[3] = reinterpret_cast<void*>(end);
     static unsigned char memory[4];
     server_404fd6d0(memory, nullptr, "polymorph_csf", make);

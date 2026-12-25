@@ -288,5 +288,13 @@ Pré-condições: `game` reconstruído com este passo; personagem offline com pu
 - [ ] Personagem online → recusado (personagem em jogo).
 Limites conhecidos: a remoção por classe (DestroyItem por classe, usada pelo ouro) continua recusando classes com itens de atributos, como o servidor ainda não porta a ordem do `DestroyComparer`.
 
+### SC1 — Bônus dos conjuntos e scrolls no painel (relato de 25/12)
+Causa: o texto do 1.69 não tem o bônus de 120 dos 267 conjuntos (a Regina entre eles) e contradiz o servidor em outros 89; 47 scrolls não têm nome em inglês, 25 não têm a linha do efeito, e a condição em branco virava `()`. O painel agora escreve o bônus a partir do que o servidor dá e completa as linhas que faltam.
+Pré-condição: `server` e `game` reconstruídos com este passo e conteúdo atualizado.
+- [ ] 1. Inventário → item da Regina → a janela mostra "Regina Set" e os bônus de 3, 4, 5 e 6 peças (3 peças: DEF +165, STR +60, INT +81, HP +120, Stamina +5).
+- [ ] 2. Um item de outro conjunto (Lughlamh, Dullahan) → os bônus continuam lá.
+- [ ] 3. Refino/scroll de uma peça → a lista não tem `()` nem nomes como `winds_coat_100` ("Wind Dominance (100%) — Chance: BAL +30…"). **Relate** qualquer scroll sem descrição.
+- [ ] 4. A lista vai até o rank 3 e tem as scrolls novas do NA (rank 6: Chaotic, Heartless, Conviction; rank 3: Tragic, Bountiful, Executing). Aplicar uma com a personagem offline → a janela do item mostra a scroll, o rank e os efeitos.
+
 ## Como relatar
 Para cada linha marcada: ID da entrada e número da linha (ex.: `B4.2-4`), o que foi feito, o que apareceu na tela (texto do diálogo/mensagem; captura se possível) e o horário aproximado (hh:mm), para comparar com `docker compose logs game` e a tela Auditoria do painel. Linhas não testadas ficam desmarcadas com o motivo.

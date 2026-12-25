@@ -300,6 +300,23 @@ CONTENTS['s3-interlude'] = {
              'gameui_heroes_inventory_dialog_use_item_statustoggle', 'gameui_heroes_cannot_launch_ship_during_polymorph',
              'heroes_npc_ceara', 'heroes_npc_swordwind', 'heroes_npc_believer', 'heroes_npc_twomacha',
              'heroes_npc_voice', 'heroes_npc_soldieres')}
+# The NA's scrolls (enchants): no files of their own but the icons of their status effects; the lines of every scroll and
+# set the 1.69 text lacks, written from what the server gives (scripts/content/tooltip_texts.py).
+CONTENTS['na-scrolls'] = {
+    'keywords': (), 'maps': (), 'needles': (), 'shared': False, 'tooltip_texts': True, 'korean': False,
+    # what the artifact scrolls give (server-native/src/artifact_effects.cpp)
+    'scripts': ('scripts/status_effect.txt',),
+    'script_needles': {'scripts/status_effect.txt': ('"use_artifact_item_invoker"', '"stat_percent_adder"', '"vampiric_sp_aura"',
+                                                    '"total_damage_by_health_modify"')},
+    'own_text': {'HEROES_STATUS_NAME_ENCHANT_ATK_SPEED_EVENT_1': 'Attack Speed Boost',
+                 'HEROES_STATUS_DESC_ENCHANT_ATK_SPEED_EVENT_1': 'Chance to increase your Attack Speed when hit.',
+                 'HEROES_STATUS_NAME_ENCHANT_BUFF_ATK_SPEED_EVENT_1': 'Attack Speed Boost',
+                 'HEROES_STATUS_DESC_ENCHANT_BUFF_ATK_SPEED_EVENT_1': 'Your Attack Speed is increased.',
+                 # '0' and '0 SP' in the NA
+                 'HEROES_STATUS_DESC_ENCHANT_BUFF_SP_RECOVERY_1': 'Restores 125 SP immediately.',
+                 **{f'HEROES_STATUS_DESC_ENCHANT_{name}_1': 'Takes effect when you use an Artifact.'
+                    for name in ('AMPLIFIED', 'CYCLICAL', 'DESTRUCTIVE', 'DEVOURING', 'ESCALATING', 'EXECUTING', 'FADING',
+                                 'IMPALING', 'INDOMITABLE', 'PETRIFIED')}}}
 # Regular content without files: the 1.69 lines left in Korean, in the NA English (stage_text_repair).
 TEXT_REPAIR = 'na-text-repair'
 CONTENTS[TEXT_REPAIR] = {'keywords': (), 'maps': (), 'needles': ()}
@@ -757,6 +774,23 @@ def content_rows(slug: str, na_db: Path, base_db: Path) -> tuple[set[str], set[s
     return row_keys(rows for _, rows in tables.values()), quest_files(quests) | status_files(dict(zip(cols, r)) for r in rows)
 
 
+def tooltip_tokens(na_root: Path) -> dict[str, str]:
+    """The scroll and set lines the 1.69 text lacks, for the server's content with every stage import."""
+    import sqlite3  # noqa: PLC0415
+    from contextlib import closing  # noqa: PLC0415
+    import content_additions  # noqa: PLC0415
+    import tooltip_texts  # noqa: PLC0415
+    from export_cash_shop import LOCALIZED  # noqa: PLC0415
+    old = tooltip_texts.lines(LOCALIZED.read_bytes().decode('utf-16'))
+    na = tooltip_texts.lines((na_root / TEXT_SOURCE).read_bytes().decode('utf-16'))
+    with closing(content_additions.connect(content_additions.SERVER_DATABASE)) as db, \
+            closing(sqlite3.connect(f'file:{stage_imports.NA_DATABASE}?mode=ro', uri=True)) as na_db:
+        sets = tooltip_texts.set_tokens(db, old, na)
+        # a set line of the 1.69 stays as it is in the client; the panel's catalog takes the server's numbers
+        return ({k: v for k, v in sets.items() if v and tooltip_texts.english(old, k) is None}
+                | tooltip_texts.scroll_tokens(db, old, na, tooltip_texts.na_effects(na_db, na)))
+
+
 def quest_files(quests) -> set[str]:
     """NA files of (quest id, client) pairs: the Battle Info banner of the quest's target and the client's portrait."""
     out = set()
@@ -854,7 +888,7 @@ def map_files(na: dict[str, Path], patterns: tuple[str, ...]) -> dict[str, str]:
 
 def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | None = None, bins: list[Path] | None = None,
           maps: bool = True, text_keys: set[str] | None = None,
-          quest_files: set[str] | None = None) -> dict:
+          quest_files: set[str] | None = None, tooltip_text: dict[str, str] | None = None) -> dict:
     if slug not in CONTENTS:
         raise StageError(f'Unknown content {slug}; known: {sorted(CONTENTS)}')
     spec = CONTENTS[slug]
@@ -1055,6 +1089,7 @@ def stage(slug: str, na_root: Path, lab_root: Path, out: Path, monsters: dict | 
             tokens[key] = every[source_key.upper()]
     if not spec.get('korean', True):  # the word finds events of other regions, never translated
         tokens = {key: value for key, value in tokens.items() if not na_text.untranslated(value)}
+    tokens.update(tooltip_text or {})
     tokens = {key: na_text.as_169(value) for key, value in tokens.items()}
     tokens.update(spec.get('own_text', {}))  # lines the NA has in Korean only, in our translation
     if lost := na_text.lost_markers(tokens):
@@ -1140,7 +1175,8 @@ def main() -> int:
         monsters = content_monsters(args.content, stage_imports.NA_DATABASE, content_additions.SERVER_DATABASE)
         text_keys, files = content_rows(args.content, stage_imports.NA_DATABASE, content_additions.SERVER_DATABASE)
         manifest = stage(args.content, args.na_root, args.lab_root, args.out or STAGING / args.content, monsters,
-                         maps=not args.no_maps, text_keys=text_keys, quest_files=files)
+                         maps=not args.no_maps, text_keys=text_keys, quest_files=files,
+                         tooltip_text=tooltip_tokens(args.na_root) if CONTENTS[args.content].get('tooltip_texts') else None)
     except (StageError, OSError, kv_merge.MergeError) as error:
         print(json.dumps({'staged': False, 'error': str(error)}))
         return 2

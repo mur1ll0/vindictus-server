@@ -17,7 +17,7 @@ SERVER(405380a0, void*, __fastcall, (void* player, void*));                     
 SERVER(407ec1d0, int, __fastcall, (void* state, void*, const char* action));
 SERVER(40187800, void*, __cdecl, (void));                                                    // Player who sent the command
 SERVER(408bc430, void*, __fastcall, (void* self, void*, const char* name, void* run, const char* help, int flags, void* complete));
-using Methods = void*[6];
+using Methods = void*[7];
 SERVER_DATA(40b94394, Methods);  // Methods of the effect "statue"
 SERVER(407f4800, int, __fastcall, (void* map, void*, const rope::ByName* entry));            // As_Cond_*: number of a name
 SERVER(407f4870, int, __fastcall, (void* map, void*, const rope::ById* entry));              // As_Cond_*: name of a number
@@ -35,7 +35,7 @@ struct Infighter {
     float more;
 };
 
-void *tie_methods[6], *infighter_methods[6];
+void *tie_methods[7], *infighter_methods[7];
 
 int number(const char* text) {
     const bool negative = text && *text == '-';
@@ -144,7 +144,7 @@ void arcana::remove_status(void* player, const char* name, int level) {
 }
 
 void arcana::register_effects() {
-    for (int i = 0; i < 6; ++i) tie_methods[i] = infighter_methods[i] = data_40b94394[i];
+    for (int i = 0; i < 7; ++i) tie_methods[i] = infighter_methods[i] = data_40b94394[i];
     tie_methods[BEGIN] = reinterpret_cast<void*>(tie), tie_methods[END] = reinterpret_cast<void*>(untie);
     infighter_methods[BEGIN] = reinterpret_cast<void*>(infighter_begin), infighter_methods[GIVES_DAMAGE] = reinterpret_cast<void*>(infighter_hits);
     static unsigned char tie_memory[4], infighter_memory[4];

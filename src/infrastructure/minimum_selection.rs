@@ -329,6 +329,8 @@ pub(super) struct View {
     /// Stored rows and rows after LoadItemCostumes, when projected.
     pub costumes: Option<(CostumeSet, CostumeSet)>,
     pub equipment: Vec<(i32, i64)>,
+    /// QueryPlayerInfo.StatusEffectDict: the status effects of the equipped enchants.
+    pub item_effects: Vec<(String, i32)>,
     /// WhoIs(Stat|Equipment) values for GameJoinMemberInfo.
     pub member: MemberBase,
     /// CharacterSummary.Pet: PetManager.CurrentPetStatusInfo.
@@ -597,6 +599,7 @@ pub(super) async fn view(
         costume: summary.costume,
         costumes,
         equipment: gear.projection.equipment,
+        item_effects: gear.effects,
         member,
     })
 }

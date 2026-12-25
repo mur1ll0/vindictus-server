@@ -11,6 +11,7 @@ import { errorText } from '@/components/forms';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { rankLabel } from '@/lib/rank';
 import { cn } from '@/lib/utils';
 
 type Tuning = components['schemas']['TuningView'];
@@ -536,7 +537,7 @@ function items(t: Tuning): Record<Exclude<Tab, 'market' | 'events' | 'schedule'>
       })),
     enchant: t.enchants.map((e) => ({
       key: `enchant_ratio|${e.class}`,
-      title: `${e.name ?? e.class} (${e.prefix ? 'prefixo' : 'sufixo'}, rank ${e.rank})`,
+      title: `${e.name ?? e.class} (${e.prefix ? 'prefixo' : 'sufixo'}, rank ${rankLabel(e.rank)})`,
       detail: e.class,
       unit: '%',
       labels: ['Mínima', 'Máxima'],

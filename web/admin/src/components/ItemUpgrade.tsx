@@ -7,17 +7,11 @@ import { ActionForm, errorText } from '@/components/forms';
 import { ItemTooltipBox, RARITY_COLOR } from '@/components/ItemTooltip';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { rankLabel } from '@/lib/rank';
 
 type Options = components['schemas']['UpgradeOptions'];
 type EnchantOption = components['schemas']['EnchantOption'];
 type Values = components['schemas']['UpgradeValues'];
-
-/** EnchantLevel → the rank the client shows (GAMEUI_HEROES_SKILL_RANK_1…9). */
-const RANK = ['', 'F', 'E', 'D', 'C', 'B', 'A', '9', '8', '7'];
-
-export function rankLabel(level: number) {
-  return RANK[level] ?? String(level);
-}
 
 async function upgradeOptions(cid: string, item: string): Promise<Options> {
   const { data, error, response } = await api.GET('/api/characters/{cid}/items/{item}/upgrade', { params: { path: { cid, item } } });
@@ -85,7 +79,8 @@ function EnchantField({
                 .filter((o) => o.rank === rank)
                 .map((o) => (
                   <option key={o.class} value={o.class}>
-                    {o.name} — {o.lines.join('; ') || o.class}
+                    {o.name}
+                    {o.class.endsWith('_100') ? ' (100%)' : ''} — {o.lines.join('; ') || o.class}
                   </option>
                 ))}
             </optgroup>

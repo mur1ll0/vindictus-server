@@ -12,7 +12,8 @@ names, and the icon of each item class, for the shop and inventory screens. Read
 - Tooltip (B4.4e): the static fields the client's ItemToolTip.gfx shows (setBaseInfo, setStats,
   addConstraint, setItemTrade, setCondition, setSetInfo) from ItemClassInfo, EquipItemInfo and
   SetItemInfo, and the client's own texts for them (GameUI_Heroes_ItemToolTip*, ItemStat,
-  EnchantStat, EnchantCondition, Attribute prefix/suffix names, ItemConstraint, set names).
+  EnchantStat, EnchantCondition, Attribute prefix/suffix names, ItemConstraint, set names); what those
+  lack comes from the server's own values (tooltip_texts.py).
 - Item editor (docs/future/item-editor.md, cut 2): the editable columns of every item
   (content_additions.EDITABLE, first row), its origin (base, added, or base edited by the panel),
   whether the panel hid it, and the definition of added items, for the panel's item form.
@@ -28,6 +29,7 @@ import argparse, contextlib, json, pathlib, re, sqlite3
 import class_imports
 import collabs
 import content_additions
+import tooltip_texts
 import xml.etree.ElementTree as ET
 from export_cash_shop import LOCALIZED, UNTRANSLATED
 from export_item_catalog import digest
@@ -107,6 +109,7 @@ def read_package(xml_root=SERVER / 'Data/XML', database=SERVER / 'Bin/heroesCont
         # and their sets' name and bonus text (class_imports.set_tokens), which the tooltip's set block reads
         tooltip_text = {**{k.upper(): v.replace('\\n', '\n') for k, v in imported.items()
                            if k.upper().startswith(('HEROES_ITEM_SETITEM_NAME_', 'HEROES_SET_ITEM_DESC_'))}, **tooltip_text}
+        tooltip_text = {**staged_tooltip_text(), **{k: v for k, v in tooltip_text.items() if v.strip()}}
     if pathlib.Path(localized).resolve() == pathlib.Path(LOCALIZED).resolve():
         # Collab texts (collabs.py): NPC and item names where the EU text has no English line.
         for key, value in collabs.texts().items():
@@ -126,6 +129,7 @@ def read_package(xml_root=SERVER / 'Data/XML', database=SERVER / 'Bin/heroesCont
             if item and icon and ICON.match(icon) and ICON.match(item):
                 icons.setdefault(item.upper(), icon.lower())
         info = item_info(db)
+        tooltip_text = complete_tooltip_text(db, tooltip_text)
         if panel is None:
             server = pathlib.Path(database).resolve() == content_additions.SERVER_DATABASE.resolve()
             panel = (content_additions.load(), content_additions.panel_edits()) if server else ([], None)
@@ -151,6 +155,24 @@ def read_package(xml_root=SERVER / 'Data/XML', database=SERVER / 'Bin/heroesCont
                 item_aliases=dict(sorted(aliases.items())), item_edit=dict(sorted(editor.items())),
                 tooltip_text=dict(sorted(tooltip_text.items())), trade_categories=trade,
                 quest_titles=dict(sorted(quest_titles.items())))
+
+
+def complete_tooltip_text(db, texts):
+    """The client's texts, with the bonus of every set as SetEffectInfo has it (the text files lack or contradict 200 of
+    them) and without a condition on the scroll effects that have none."""
+    if {'SetID', 'SetCount', 'EffectTarget', 'Amount'} <= columns(db, 'SetEffectInfo') and columns(db, 'SetItemInfo'):
+        texts = {**texts, **{k: v.replace('\\n', '\n') for k, v in tooltip_texts.set_tokens(db, texts).items()}}
+    if {'EnchantClass', 'Order', 'Condition'} <= columns(db, 'EnchantStatInfo'):
+        texts = {**texts, **tooltip_texts.idle_conditions(db, texts)}
+    return {k: v for k, v in texts.items() if v.strip()}
+
+
+def staged_tooltip_text(folder=ROOT / '.cache/private-assets/content/na-scrolls'):
+    """Lines of the scrolls the 1.69 text lacks, as the client copy gets them (scripts/client/stage_na_content.py)."""
+    path = folder / 'content-text.json'
+    data = json.loads(path.read_text(encoding='utf-8')) if path.is_file() else {}
+    return {k.upper(): v.replace('\\n', '\n') for k, v in data.items()
+            if k.upper().startswith(('GAMEUI_HEROES_ENCHANT', 'GAMEUI_HEROES_ATTRIBUTE_', 'GAMEUI_HEROES_ITEMCONSTRAINT_')) and len(v) <= 1024}
 
 
 def columns(db, table):

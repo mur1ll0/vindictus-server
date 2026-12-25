@@ -412,7 +412,7 @@ pub async fn member_info(
         armor_hp_map: Dict(Some(m.armor_hp.into_iter().collect())),
         equipped_items: Dict(Some(equipped)),
         ability_list: Some(ability_list),
-        status_effect_dict: StrDict(Some(Vec::new())),
+        status_effect_dict: StrDict(Some(view.item_effects.clone())),
         status_effects: Some(status_effects),
         destroyed_def: m.destroyed_def,
         is_teacher: false,

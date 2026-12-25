@@ -612,6 +612,15 @@
    ]
   },
   {
+   "slug": "na-scrolls",
+   "feature": "S3EP5",
+   "quests": "(?!)",
+   "enchants": {
+    "skip": "_tuto$"
+   },
+   "_doc": "Scrolls (enchants) the NA has and the 1.69 lacks (25/12/2026): ranks 6 to 3, the sure (_100) versions and the ones for artifacts and charms. Out by rule: those only for the Rhod (raid weapons of level 110 the 1.69 lacks), the tutorial's, and the copies that bind the item for good. The NA's minimum level (110 for ranks 4 and 3) has no 1.69 column: they work at any level."
+  },
+  {
    "slug": "ein-lacher",
    "quests": "^quest_s3_ep[1-9]_\\w+_equal$",
    "feature": "EqualQuest",
@@ -9548,7 +9557,7 @@
   },
   {
    "monster": 976,
-   "_doc": "Dullahan: the NA list (MonsterDropKeyItemInfo, 33 items) on the Regina weights; underseal and truth stay out (no 1.69 EnchantInfo). The etc_dullahan_ect_* materials are NA burn items (BURNITEM, a category the 1.69 lacks).",
+   "_doc": "Dullahan: the NA list (MonsterDropKeyItemInfo, 33 items) on the Regina weights; underseal and truth came with na-scrolls. The etc_dullahan_ect_* materials are NA burn items (BURNITEM, a category the 1.69 lacks).",
    "template": 781,
    "replace": [
     [
@@ -9640,12 +9649,20 @@
     [
      "enchant_scroll[SUFFIX:convict]",
      110
+    ],
+    [
+     "enchant_scroll[PREFIX:underseal]",
+     110
+    ],
+    [
+     "enchant_scroll[SUFFIX:truth]",
+     110
     ]
    ]
   },
   {
    "monster": 1040,
-   "_doc": "Aes Sidhe: the NA list (MonsterDropKeyItemInfo, 23 items) without his own combine parts, which do not exist; weights of the Dullahan's. underseal and truth stay out as there.",
+   "_doc": "Aes Sidhe: the NA list (MonsterDropKeyItemInfo, 23 items) without his own combine parts, which do not exist; weights of the Dullahan's.",
    "template": 781,
    "extra": [
     [
@@ -9730,6 +9747,14 @@
     ],
     [
      "enchant_scroll[SUFFIX:convict]",
+     110
+    ],
+    [
+     "enchant_scroll[PREFIX:underseal]",
+     110
+    ],
+    [
+     "enchant_scroll[SUFFIX:truth]",
      110
     ]
    ]
@@ -9817,6 +9842,14 @@
     ],
     [
      "enchant_scroll[SUFFIX:convict]",
+     110
+    ],
+    [
+     "enchant_scroll[PREFIX:underseal]",
+     110
+    ],
+    [
+     "enchant_scroll[SUFFIX:truth]",
      110
     ]
    ]
@@ -10022,6 +10055,14 @@
     ],
     [
      "enchant_scroll[SUFFIX:convict]",
+     110
+    ],
+    [
+     "enchant_scroll[PREFIX:underseal]",
+     110
+    ],
+    [
+     "enchant_scroll[SUFFIX:truth]",
      110
     ],
     [

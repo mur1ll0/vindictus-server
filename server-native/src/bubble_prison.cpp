@@ -60,7 +60,7 @@ SERVER(40281d50, void, __fastcall, (void* self, void*));                        
 SERVER(402823a0, void, __fastcall, (void* self, void*));                                     // CPhysicsProp: files
 SERVER(4027cad0, int, __fastcall, (void* self, void*, void* damage));                        // CPhysicsProp: takes a blow
 SERVER(40283950, void, __fastcall, (void* self, void*, void* breaker, void* damage));        // CBreakableProp: breaks
-using Methods = void*[6];
+using Methods = void*[7];
 SERVER_DATA(40b94394, Methods);        // Methods of the effect "statue"
 SERVER_DATA(40acfeb4, void*);          // Virtual table of CPhysicsPropMultiplayer
 SERVER_DATA(40e26a8c, void*);          // Prediction systems: what they hold back while a counter is not zero
@@ -190,7 +190,7 @@ struct Effect {
 };
 static_assert(__builtin_offsetof(Effect, player) == 0x98);
 
-void* methods[6];
+void* methods[7];
 
 float number(Effect* self, const char* name, float other) { return static_cast<float>(server_404f6ac0(self, nullptr, name, other)); }
 void finish(Effect* self) {
@@ -345,7 +345,7 @@ SERVER(40a088a0, void, __cdecl, (void));
 SLOT(40a3a9d4, void, __cdecl, (void)) {
     constexpr int BEGIN = 1, THINK = 2, END = 3;
     server_40a088a0();
-    for (int i = 0; i < 6; ++i) methods[i] = data_40b94394[i];
+    for (int i = 0; i < 7; ++i) methods[i] = data_40b94394[i];
     methods[BEGIN] = reinterpret_cast<void*>(begin), methods[THINK] = reinterpret_cast<void*>(think), methods[END] = reinterpret_cast<void*>(end);
     static unsigned char memory[4];
     server_404fd6d0(memory, nullptr, "bubble_prison", make);

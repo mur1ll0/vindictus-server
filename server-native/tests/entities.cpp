@@ -39,7 +39,7 @@ template <typename F> static F method(void* object, int slot) { return reinterpr
 
 // The game calls each method of a status effect with this many words on the stack, and the method takes them off.
 static void run_effect(void* effect, int slot, const void* first = nullptr, const void* second = nullptr) {
-    constexpr int WORDS[] = {1, 1, 0, 1, 2, 2};
+    constexpr int WORDS[] = {1, 1, 0, 1, 2, 2, 2};
     const int words = WORDS[slot];
     void* const function = (*static_cast<void***>(effect))[slot];
     int left = 0;
@@ -402,6 +402,7 @@ static void journey() {
 #include "collision_box.h"
 #include "equal_quest.h"
 #include "miri_dragon_trace.h"
+#include "artifact_effects.h"
 
 int main(int argc, char** argv) {
     if (argc != 3) return 2;
@@ -493,6 +494,8 @@ int main(int argc, char** argv) {
     equalized_mode();
     std::fflush(stdout);
     miri_dragon_trace();
+    std::fflush(stdout);
+    artifact_effects();
     std::fflush(stdout);
     random_enemy();  // Last: the tests before it count on the order of the random numbers
     std::printf("%d checks, %d wrong\n", count, wrong);
