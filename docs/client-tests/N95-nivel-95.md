@@ -573,3 +573,9 @@ Pré-condição: `client.dll` da cópia religada com `market_items.cpp`, jogo ab
 - [ ] 3. Fechar, abrir de novo e buscar outra vez → a memória não sobe de novo e a janela funciona.
 - [ ] 4. Entrar numa batalha, voltar à cidade e entrar em outra → sem "Engine Error". **Relate** a memória antes de abrir o marketplace, depois de abrir e dentro da batalha.
 - [ ] 5. No tingimento, conferir um `inner` da Miri → continua tingível.
+
+Segunda parte, `engine.dll`: o banco de itens também punha a tabela inteira em cada item, em toda sessão, com ou sem marketplace (medido fora do jogo: 1.005 MB para ler os itens, 80 MB com a correção).
+Pré-condição: `engine.dll` `ab6fd919…` na cópia. Antes de trocar a DLL, anotar a memória de uma sessão nova parada na cidade.
+- [ ] 6. Abrir o jogo com a mesma personagem e ir à cidade → perto de 900 MB a menos do que a anotação. **Relate** os dois números.
+- [ ] 7. Inventário, dicas dos itens, loja, criação e tingimento → iguais a antes.
+- [ ] 8. Batalha, voltar à cidade, marketplace, outra batalha e fechar o jogo → sem erro, inclusive ao fechar.

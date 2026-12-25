@@ -54,10 +54,25 @@ class PatchNativeTest(unittest.TestCase):
         with mock.patch.object(native.patch, '__defaults__', (False, self.packed)), \
                 mock.patch.object(native.undo, '__defaults__', (self.packed, native.DLLS)):
             self.assertEqual([s[0] for s in recipe.shared_native_steps(copy, ('delia', 'miri'))], list(native.SHARED_DLLS))
-            self.assertEqual([(copy / 'bin' / d).read_bytes() for d in native.DLLS], [BEFORE, BEFORE, AFTER, AFTER])
+            self.assertEqual([(copy / 'bin' / d).read_bytes() for d in native.DLLS], [BEFORE, BEFORE, BEFORE, AFTER, AFTER])
             with mock.patch.object(native.without, '__defaults__', (self.packed,)):
                 self.assertEqual(recipe.shared_native_steps(copy, ('delia',)), [])
-        self.assertEqual([(copy / 'bin' / d).read_bytes() for d in native.DLLS], [BEFORE] * 4)
+        self.assertEqual([(copy / 'bin' / d).read_bytes() for d in native.DLLS], [BEFORE] * 5)
+
+    def test_a_stage_layer_puts_our_code_on_the_three_dlls_of_the_chains(self):
+        import build_client_version as recipe
+        self.assertEqual(native.STAGE_DLLS, ('client.dll', 'server.dll', 'engine.dll'))
+        for name in native.STAGE_DLLS:
+            native.pack(name, BEFORE, AFTER, self.packed)
+        copy, seen = self.tmp / 'copy', []
+        with mock.patch.object(native.patch, '__defaults__', (False, self.packed)), \
+                mock.patch.object(native.undo, '__defaults__', (self.packed, native.DLLS)), \
+                mock.patch.object(native.without, '__defaults__', (self.packed,)), \
+                mock.patch.object(recipe, 'stage_dll_patches', lambda out: seen.append([(out / 'bin' / d).read_bytes() for d in native.STAGE_DLLS]) or []):
+            for _ in range(2):  # The second time over DLLs that have it: the patches see those of before.
+                self.assertEqual([s[:2] for s in recipe.stage_dll_steps(copy)], [(d, 'patch_native.py') for d in native.STAGE_DLLS])
+                self.assertEqual([(copy / 'bin' / d).read_bytes() for d in native.STAGE_DLLS], [AFTER] * 3)
+        self.assertEqual(seen, [[BEFORE] * 3] * 2)
 
     def test_a_newer_code_replaces_an_older_one(self):
         native.pack('client.dll', BEFORE, AFTER, self.packed)

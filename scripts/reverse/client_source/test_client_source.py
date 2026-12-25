@@ -4,6 +4,7 @@ client.dll and, with SOURCE_MODULE=<name> in the environment, on another DLL of 
 The parts that need the proprietary DLLs or their generated source skip without them; a skip is not evidence.
 """
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -249,6 +250,34 @@ class ReleaseTest(unittest.TestCase):
                 run = subprocess.run([str(program), str(dll), f"{LAB.parent};{LAB.parents[1]}"], capture_output=True, text=True, timeout=60)
                 self.assertEqual(run.returncode, 0, name + run.stdout + run.stderr)
                 self.assertRegex(run.stdout, r"\b\d{3,} (network classes|checks), 0 wrong")
+
+
+@unittest.skipUnless(MODULE == "engine" and SOURCE.exists() and DLLS["v169"].exists() and LAB.exists(), "needs the generated 1.69 source and the laboratory copy")
+class ItemsTest(unittest.TestCase):
+    """The sources of engine-native/src: the real engine.dll, loaded with its dependencies, reads the item database of the laboratory."""
+
+    def test_the_items_say_the_same_and_share_the_dyeable_parts(self):
+        with tempfile.TemporaryDirectory(prefix="native-items-", ignore_cleanup_errors=True) as tmp:
+            tmp = Path(tmp)
+            (tmp / "sql").mkdir()
+            (tmp / "sql/heroes.db3").write_bytes((LAB.parents[1] / "sql/heroes.db3").read_bytes())  # A copy: SQLite opens it for writing
+            program = build(ROOT / "engine-native/tests/items.cpp", tmp)
+            sources = sorted((ROOT / "engine-native/src").glob("*.cpp"))
+            original, laboratory = DLLS["v169"].read_bytes(), LAB.read_bytes()
+            if Image(laboratory).sections[-1].name != ".hsrc":
+                laboratory = native.apply(laboratory, sources)[0]
+            said = {}
+            for name, data, more in ("original", original, ["original"]), ("ours", native.apply(original, sources)[0], []), ("laboratory", laboratory, []):
+                dll = tmp / f"{name}.dll"
+                dll.write_bytes(data)
+                run = subprocess.run([str(program), str(dll), f"{LAB.parent};{LAB.parents[1]}", str(tmp), *more], capture_output=True, text=True, timeout=120)
+                self.assertEqual(run.returncode, 0, name + run.stdout + run.stderr)
+                self.assertRegex(run.stdout, r"\b\d{5,} checks, 0 wrong")
+                line = re.search(r"(\d+ items) .*, (\d+ rows), (-?\d+) MB, digest (\w+)\s+(\d+ blocks left)", run.stdout)
+                said[name] = line.group(1, 2, 4, 5), int(line[3])
+            self.assertEqual({what for what, _ in said.values()}, {said["original"][0]})
+            for name in "ours", "laboratory":
+                self.assertLess(said[name][1], said["original"][1] / 4, said)
 
 
 NA_BIN = DLLS["na"].parent

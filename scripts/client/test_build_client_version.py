@@ -78,8 +78,9 @@ class RulesTest(unittest.TestCase):
                    **{f'{name}.dll': recipe.ROOT / f'.cache/{name}-source/v169/{name}.dll' for name in ('stdshader_dx9', 'datacache')}}
         if not all(p.is_file() for p in sources.values()):
             self.skipTest('no laboratory copy with the v3 DLL backups')
-        if not (recipe.ROOT / '.cache/private-assets/native').is_dir():
-            self.skipTest('no linked C++ (patch_native.py --pack)')
+        import patch_native
+        if not all(any(patch_native.PACKED.glob(f'{dll}.[0-9a-f]*.json.gz')) for dll in patch_native.DLLS):
+            self.skipTest('no linked C++ of every DLL (patch_native.py --pack)')
         with tempfile.TemporaryDirectory(dir=recipe.ROOT / '.cache') as tmp:
             tree = Path(tmp)
             (tree / 'bin').mkdir()
@@ -91,7 +92,8 @@ class RulesTest(unittest.TestCase):
             self.assertEqual([first[dll][0]['already_patched'] for dll in ('client.dll', 'server.dll', 'engine.dll')],
                              [False, False, False])
             again = recipe.refresh_dlls(tree, 4)
-            self.assertEqual([again[dll][0]['already_patched'] for dll in ('client.dll', 'server.dll')], [True, True])
+            self.assertEqual([again[dll][0]['already_patched'] for dll in ('client.dll', 'server.dll', 'engine.dll')], [True, True, True])
+            self.assertEqual([s['script'] for s in again['engine.dll'][:-1]], ['patch_engine_hunk_size.py', 'patch_native.py'])
             # A tree of before the trail slots, whose board list had no region 35.
             import patch_quest_districts as districts
             (tree / 'bin/client.dll').write_bytes(districts.plan(sources['client.dll'].read_bytes(), districts.OLDER[0])[0])

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Our C++ (<dll>-native/) on the DLLs of a client copy: client.dll and server.dll, the last step of both chains of a
-stage layer, and stdshader_dx9.dll (the PBS shaders of the NA) and datacache.dll (models of version 45), the only step
+"""Our C++ (<dll>-native/) on the DLLs of a client copy: client.dll, server.dll and engine.dll, the last step of the three
+chains of a stage layer, and stdshader_dx9.dll (the PBS shaders of the NA) and datacache.dll (models of version 45), the only step
 of theirs, in every layer with the materials and models that need them (build_client_version.shared_native_steps).
 
 Linking needs the C++ compiler and the generated source of the 1.69 DLL (docs/client-source.md), which the
@@ -27,7 +27,7 @@ from prepare_lab_client import PreparationError, reject_original  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKED = ROOT / '.cache/private-assets/native'
-STAGE_DLLS = ('client.dll', 'server.dll')
+STAGE_DLLS = ('client.dll', 'server.dll', 'engine.dll')
 SHARED_DLLS = ('stdshader_dx9.dll', 'datacache.dll')  # Patched straight over the original.
 DLLS = STAGE_DLLS + SHARED_DLLS
 GAP = 16  # Equal bytes that do not split a run.
