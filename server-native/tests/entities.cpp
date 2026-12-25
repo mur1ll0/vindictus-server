@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <initializer_list>
+#include <vector>
 #include "../../client-native/tests/anim_events.h"
 
 static unsigned char* dll;
@@ -96,6 +97,36 @@ static void ai_classes() {
     check(!table, "the table goes with the map");
     fill(nullptr, nullptr);
     check(table && sees(0x6f, 1) == 1, "and comes back with the next one");
+}
+
+// A status effect that takes its own group away while the game walks the effects of that group (arcana_infighter does): the
+// walk stops there instead of reading the group again.
+static unsigned char walked_group[0x100];
+static std::vector<int> walked;
+static void __fastcall walked_stays(void* effect, void*, void*, void*) { walked.push_back(*(static_cast<int*>(effect) + 1)); }
+static void __fastcall walked_ends(void* effect, void*, void*, void*) {
+    walked.push_back(*(static_cast<int*>(effect) + 1));
+    *reinterpret_cast<int*>(walked_group + 0x64) = 0, *reinterpret_cast<void**>(walked_group + 0x58) = nullptr;  // What its end expects to find
+    at<void(__fastcall*)(void*, void*)>(0x404f9700)(walked_group, nullptr);
+    *reinterpret_cast<int*>(walked_group + 0x64) = 1000, *reinterpret_cast<unsigned*>(walked_group + 0x58) = 0x10;  // The memory is another's now
+}
+static void status_effect_walk() {
+    static void *stays[8], *ends[8];
+    for (int slot = 4; slot <= 6; ++slot) stays[slot] = reinterpret_cast<void*>(walked_stays), ends[slot] = reinterpret_cast<void*>(walked_ends);
+    struct Effect { void** methods; int number; } effects[3] = {{stays, 1}, {ends, 2}, {stays, 3}};
+    void* list[3] = {&effects[0], &effects[1], &effects[2]};
+    const unsigned walks[] = {0x404f8050, 0x404f80d0, 0x404f8090};
+    for (unsigned walk : walks) {
+        std::memset(walked_group, 0, sizeof(walked_group)), walked.clear();
+        *reinterpret_cast<int*>(walked_group + 0x28) = -1;  // No memory of its own to give back
+        *reinterpret_cast<void**>(walked_group + 0x58) = list, *reinterpret_cast<int*>(walked_group + 0x64) = 3;
+        effects[1].methods = stays;
+        at<void(__fastcall*)(void*, void*, void*, void*)>(walk)(walked_group, nullptr, nullptr, nullptr);
+        check(walked == std::vector<int>{1, 2, 3}, "every effect of a group hears of it");
+        walked.clear(), effects[1].methods = ends;
+        at<void(__fastcall*)(void*, void*, void*, void*)>(walk)(walked_group, nullptr, nullptr, nullptr);
+        check(walked == std::vector<int>{1, 2}, "the walk stops when the group goes away");
+    }
 }
 
 static void conditions() {
@@ -418,6 +449,7 @@ int main(int argc, char** argv) {
     std::fflush(stdout);
     conditions();
     ai_classes();
+    status_effect_walk();
     count += 4, wrong += anim_events::check(dll - 0x40000000, 0x40168440, 0x40d6c1fc, 0x40868520, 0x72c / 4);
     std::fflush(stdout);
     rope_weapon();
