@@ -632,8 +632,12 @@ pub const BIND: std::net::SocketAddr =
     std::net::SocketAddr::new(std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST), 47611);
 /// Concurrent messenger connections.
 const MAX_CONNECTIONS: usize = 256;
-/// A connection without a frame for this long is closed.
-const IDLE: Duration = Duration::from_secs(600);
+/// A connection without a frame for this long is closed. The client sends nothing while the
+/// player does nothing in the messenger, and it shows "Connection to Nexon Messenger lost" when
+/// the server closes it (ten minutes did, in the middle of a battle): longer than a play session.
+const IDLE: Duration = Duration::from_secs(12 * 60 * 60);
+/// Once a frame has begun, the rest of it arrives within this.
+const FRAME: Duration = Duration::from_secs(30);
 
 /// Accepts tunnel connections: each frame of kind Call gets its Reply, then its events.
 pub async fn serve(listener: tokio::net::TcpListener, service: std::sync::Arc<Service>) {
@@ -778,7 +782,9 @@ async fn read_frames(
                 return Err(std::io::ErrorKind::InvalidData.into());
             }
             let mut payload = vec![0u8; len];
-            read.read_exact(&mut payload).await?;
+            tokio::time::timeout(FRAME, read.read_exact(&mut payload))
+                .await
+                .map_err(|_| std::io::ErrorKind::TimedOut)??;
             Frame::decode(&payload).ok_or_else(|| std::io::ErrorKind::InvalidData.into())
         }
         .await;
