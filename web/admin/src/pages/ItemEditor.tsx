@@ -282,8 +282,8 @@ function ItemForm({ mode, onDone, onCancel }: { mode: Mode; onDone: (itemClass: 
                     <ItemPickerModal
                       title="Item-modelo"
                       onPick={(item) => {
-                        setTemplate(item.class);
-                        loadTemplate.mutate(item.class);
+                        setTemplate(item.class.toLowerCase());
+                        loadTemplate.mutate(item.class.toLowerCase());
                       }}
                       onClose={() => setPickTemplate(false)}
                     />
@@ -630,7 +630,7 @@ export function ItemEditorPage() {
             </Button>
           </div>
           {browsing && (
-            <ItemPickerModal title="Escolher item para editar" includeHidden onPick={(item) => setPicked(item.class)} onClose={() => setBrowsing(false)} />
+            <ItemPickerModal title="Escolher item para editar" includeHidden onPick={(item) => setPicked(item.class.toLowerCase())} onClose={() => setBrowsing(false)} />
           )}
           <div className="flex flex-wrap gap-1">
             {FILTERS.map(([key, label]) => (

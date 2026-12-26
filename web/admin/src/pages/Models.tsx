@@ -72,7 +72,7 @@ export function ModelsPage() {
             </Button>
             {picked && <p className="truncate font-mono text-xs text-muted">{picked.item_class}</p>}
           </div>
-          {picking && <ItemPickerModal title="Item do modelo" onPick={(item) => pick.mutate(item.class)} onClose={() => setPicking(false)} />}
+          {picking && <ItemPickerModal title="Item do modelo" onPick={(item) => pick.mutate(item.class.toLowerCase())} onClose={() => setPicking(false)} />}
           {picked && !picked.model && (
             <p className="mt-2 text-sm text-muted">
               {picked.item_class}: sem modelo resolvível ({picked.category ?? 'sem categoria'}). Roupas, armaduras, armas e escudos são resolvidos; cabelos e acessórios não;

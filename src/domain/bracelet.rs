@@ -325,17 +325,10 @@ fn with_deltas(gem: &Gemstone, deltas: &[(&'static str, i32)]) -> Vec<(&'static 
         .collect()
 }
 
-/// VariableStatExtraction: for each entry of the gemstone's VariableStatInfo whose stat the
-/// gemstone sets, a value drawn inside the entry's bounds (two NextDouble each) and stored
-/// as its delta; `None` (CombinationError_StatExtraction) without a spec, without an
-/// indexed entry or on an unreadable entry (the source's catch).
-pub fn extract(
-    gem: &Gemstone,
-    spec: Option<&str>,
-    next: &mut dyn FnMut() -> f64,
-) -> Option<String> {
-    let spec = spec.filter(|s| !s.is_empty())?;
-    let mut text = Vec::new();
+/// The bounds of each entry of a gemstone's VariableStatInfo whose stat the gemstone sets:
+/// (stat, the gemstone's own value, minimum, maximum). `None` on an unreadable entry.
+fn bounds<'a>(gem: &Gemstone, spec: &'a str) -> Option<Vec<(&'a str, i32, i32, i32)>> {
+    let mut out = Vec::new();
     for entry in spec.split(':') {
         if entry.is_empty() {
             continue;
@@ -364,6 +357,40 @@ pub fn extract(
                 max = bound;
             }
         }
+        out.push((name, value, min, max));
+    }
+    Some(out)
+}
+
+/// Every non-zero stat of a gemstone with the lowest and the highest value `extract` can
+/// give it, in PART_STATS order (both are the gemstone's own value without an entry).
+pub fn stat_ranges(gem: &Gemstone, spec: Option<&str>) -> Vec<(&'static str, i32, i32)> {
+    let bounds = spec.and_then(|s| bounds(gem, s)).unwrap_or_default();
+    PART_STATS
+        .iter()
+        .zip(gem.stats)
+        .filter(|(_, base)| *base != 0)
+        .map(|(name, base)| {
+            bounds
+                .iter()
+                .find(|(n, ..)| n == name)
+                .map_or((*name, base, base), |(_, _, min, max)| (*name, *min, *max))
+        })
+        .collect()
+}
+
+/// VariableStatExtraction: for each entry of the gemstone's VariableStatInfo whose stat the
+/// gemstone sets, a value drawn inside the entry's bounds (two NextDouble each) and stored
+/// as its delta; `None` (CombinationError_StatExtraction) without a spec, without an
+/// indexed entry or on an unreadable entry (the source's catch).
+pub fn extract(
+    gem: &Gemstone,
+    spec: Option<&str>,
+    next: &mut dyn FnMut() -> f64,
+) -> Option<String> {
+    let spec = spec.filter(|s| !s.is_empty())?;
+    let mut text = Vec::new();
+    for (name, value, min, max) in bounds(gem, spec)? {
         let (d, e) = (next(), next());
         let rolled = combine_craft::draw(min, max, d, e);
         if let Some(index) = combine_craft::stat_index(name) {
@@ -642,6 +669,22 @@ mod tests {
             },
         )
         .unwrap()
+    }
+
+    #[test]
+    fn the_catalog_reads_a_gemstones_stat_ranges() {
+        let c = contents();
+        let diamond = c.gemstone(1).unwrap();
+        assert_eq!(
+            stat_ranges(diamond, Some("ATK(300):MATK(-10%|50):STR(9)")),
+            [
+                ("HP", 25, 25),
+                ("ATK", 250, 550),
+                ("DEF", 25, 25),
+                ("MATK", 23, 75)
+            ]
+        );
+        assert_eq!(stat_ranges(diamond, None)[1], ("ATK", 250, 250));
     }
 
     #[test]

@@ -4986,3 +4986,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: N95-23.
 - Commits: ver o commit "docs: the server has the messenger idle window and the draft was generated again (job 17)".
 - Pendente / próxima ação: operador joga o N95-23 e os roteiros abertos e publica a versão 8 quando quiser; conferir a convenção das outras funções nossas postas em tabelas copiadas do 1.69.
+
+## 2026-12-26 — IT1: status dos itens no catálogo do painel
+- Feito: relato do operador (Crescent Moonlight Ring sem status em "Item a dar"). `EnglishNames::pick_items` montava a janela com `equippable: None`, e `admin_tooltip::build` só calcula `Item.Stat` com ele. Novo `admin_tooltip::catalog`: item novo da classe, com status e durabilidade; peça de Combine Craft soma a parte de maior raridade de cada grupo (`combine_craft::highest_parts`; no empate, o menor ID, porque as partes do mesmo tier têm os mesmos status); partes e gemas com a faixa do `VariableStatInfo` (`stat_ranges` em `combine_craft` e `bracelet`), escrita como o cliente faz em `GAMEUI_HEROES_ITEMSTAT_FORMAT_COMBINATION` ("valor (mín~máx)"). Segundo defeito: 371 classes têm maiúsculas no conteúdo e o catálogo devolvia minúsculas, então a busca exata falhava (94 sem status; dar o item também falharia); a página devolve a classe como o conteúdo escreve (`StatsIndex::mixed_case`); o editor de itens e o de modelos seguem em minúsculas.
+- Verificação: `tests/private_item_tooltips.rs` (novo, `--ignored`, conteúdo privado): 20.331 itens listados, 8.690 com status; combinados 153/153, partes 386/386, gemas 21/21, equipamento 8.130 de 8.717 (570 só de outras regiões, 17 sem categoria do marketplace); `combine_craft` 8, `bracelet` 7, `admin_` 5 e o contrato OpenAPI 1 OK; clippy sem avisos; `tsc` OK. Registros em `.cache/verification/item-tooltips/`. Suíte PostgreSQL não rodada.
+- Cliente: IT1 em `docs/client-tests/B4-painel.md` (só painel).
+- Commits: ver o commit "fix(admin): the item catalog shows the stats of every item".
+- Pendente / próxima ação: operador confere o IT1.

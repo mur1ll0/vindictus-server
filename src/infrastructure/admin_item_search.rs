@@ -29,7 +29,7 @@ pub struct TradeSubCategory {
 /// One item as the picker lists it.
 #[derive(Clone, Debug, Serialize, utoipa::ToSchema)]
 pub struct PickerItem {
-    /// Item class as the game writes it (lower case).
+    /// Item class (lower case in the index, as the content writes it in a page).
     pub class: String,
     pub name: Option<String>,
     pub icon: Option<String>,
@@ -41,7 +41,7 @@ pub struct PickerItem {
     /// ItemClassInfo.ClassRestriction bit mask (bit = character class; missing = none).
     pub class_restriction: Option<i32>,
     /// Filled for the returned page: the English description, the icon background and the
-    /// game's tooltip of the plain class (no attributes, no owner).
+    /// game's tooltip of a new item of the class (`admin_tooltip::catalog`, no owner).
     pub description: Option<String>,
     pub icon_bg: Option<String>,
     pub tooltip: Option<super::admin_tooltip::ItemTooltip>,

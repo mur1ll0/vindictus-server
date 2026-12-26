@@ -82,11 +82,19 @@ export function ItemTooltipBox({ item }: { item: CharacterItem }) {
       </div>
       {t.stats.length > 0 && (
         <Section>
-          <div className="grid grid-cols-2 gap-x-4">
+          <div className={cn('grid gap-x-4', t.stats.every((s) => s.min == null) && 'grid-cols-2')}>
             {t.stats.map((s) => (
               <p key={s.key} className="flex justify-between">
                 <span className="text-[#acacac]">{s.label}</span>
-                <span className="font-semibold text-white">{s.value.toLocaleString('pt-BR')}</span>
+                <span className="font-semibold text-white">
+                  {s.value.toLocaleString('pt-BR')}
+                  {s.min != null && (
+                    <span className="font-normal text-[#888888]">
+                      {' '}
+                      ({s.min.toLocaleString('pt-BR')}~{s.value.toLocaleString('pt-BR')})
+                    </span>
+                  )}
+                </span>
               </p>
             ))}
           </div>

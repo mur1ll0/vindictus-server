@@ -212,7 +212,7 @@ impl StatsCatalog<'_> {
     /// Owned lookup index with the same `get` semantics, for process-lifetime assets:
     /// binding rebuilds the effective catalog and every equipment stat.
     pub fn to_index(&self) -> StatsIndex {
-        let items = self
+        let items: BTreeMap<Vec<u8>, IndexedItem> = self
             .catalog
             .items()
             .map(|(key, item)| {
@@ -229,8 +229,23 @@ impl StatsCatalog<'_> {
                 )
             })
             .collect();
+        let mixed_case = items
+            .keys()
+            .filter_map(|key| {
+                let units: Vec<u16> = key
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|b| u16::from_le_bytes(*b))
+                    .collect();
+                let class = String::from_utf16(&units).ok()?;
+                let lower = class.to_ascii_lowercase();
+                (lower != class).then_some((lower, class))
+            })
+            .collect();
         StatsIndex {
             items,
+            mixed_case,
             empty: self.empty.clone(),
         }
     }
@@ -238,6 +253,8 @@ impl StatsCatalog<'_> {
 #[derive(Default)]
 pub struct StatsIndex {
     items: BTreeMap<Vec<u8>, IndexedItem>,
+    /// Lower-case class → the class as the content writes it, where they differ.
+    mixed_case: BTreeMap<String, String>,
     empty: ItemStat,
 }
 struct IndexedItem {
@@ -258,6 +275,11 @@ pub struct IndexedClass {
     pub source_index: usize,
 }
 impl StatsIndex {
+    /// The class as the content writes it (lookups are case-sensitive), from its
+    /// lower-case form; `None` when the content writes it in lower case.
+    pub fn mixed_case(&self, lower: &str) -> Option<&str> {
+        self.mixed_case.get(lower).map(String::as_str)
+    }
     /// ItemClassInfo.Bind feature expression of the effective class.
     pub fn bind(&self, key: &[u8]) -> Option<Option<&str>> {
         self.items.get(key).map(|i| i.bind.as_deref())

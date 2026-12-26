@@ -8,6 +8,7 @@ use super::{
     minimum_assets::Assets,
     minimum_item_stat::ItemContext,
 };
+use crate::domain::combine_craft;
 use serde::Serialize;
 
 /// ItemStatInfo order (the client lists the stats in it).
@@ -106,6 +107,9 @@ pub struct TooltipStat {
     pub key: String,
     pub label: String,
     pub value: i32,
+    /// The lowest value when the game draws the stat (Combine Craft parts and gemstones in
+    /// the catalog); `value` is then the highest.
+    pub min: Option<i32>,
 }
 
 #[derive(Clone, Debug, Serialize, utoipa::ToSchema)]
@@ -163,6 +167,92 @@ fn format(template: &str, args: &[&str]) -> String {
         }
     }
     out.trim().to_owned()
+}
+
+/// The client's label of an Item.Stat key.
+fn stat_label(names: &EnglishNames, key: &str) -> String {
+    names
+        .text(&format!(
+            "GAMEUI_HEROES_ITEMSTAT_{}",
+            key.to_ascii_uppercase()
+        ))
+        .unwrap_or_else(|| key.to_owned())
+}
+
+/// The tooltip of a class in the item catalog, as a new item of it: its fixed stats and
+/// full durability. A Combine Craft item has no stats of its own, so it shows the highest
+/// part of each group; the stats the game draws (parts and gemstones) come with their range.
+pub(super) fn catalog(names: &EnglishNames, assets: Option<&Assets>, class: &str) -> ItemTooltip {
+    let contents = assets.and_then(|a| a.enhance.as_ref());
+    let parts = contents.and_then(|c| {
+        let combine = c.combine();
+        combine_craft::highest_parts(combine, combine.craft(class)?)
+    });
+    let attributes: Vec<ItemAttribute> = parts
+        .iter()
+        .map(|parts| ItemAttribute {
+            name: combine_craft::COMBINATION.to_owned(),
+            value: parts
+                .iter()
+                .enumerate()
+                .map(|(k, p)| format!("{k};{}", p.id))
+                .collect::<Vec<_>>()
+                .join(";"),
+            arg: 0,
+            arg2: 0,
+        })
+        .collect();
+    let mut tip = build(
+        names,
+        assets,
+        None,
+        &Input {
+            class,
+            attributes: &attributes,
+            tradable: true,
+            equippable: Some((0, 0, [0; 3])),
+        },
+    );
+    // The colors are drawn when the item is made.
+    tip.colors = None;
+    let Some(contents) = contents else {
+        return tip;
+    };
+    let combine = contents.combine();
+    let mut drawn: Vec<(&'static str, i32, i32)> = parts
+        .unwrap_or_default()
+        .into_iter()
+        .chain(combine.part_of_class(class))
+        .flat_map(|p| combine_craft::stat_ranges(p, combine.variable_stat(&p.item_class)))
+        .collect();
+    if let Some(gemstone) = contents.bracelet().gemstone_of_class(class) {
+        drawn.extend(crate::domain::bracelet::stat_ranges(
+            gemstone,
+            combine.variable_stat(class),
+        ));
+    }
+    if drawn.is_empty() {
+        return tip;
+    }
+    let own = std::mem::take(&mut tip.stats);
+    for key in STAT_ORDER {
+        let fixed = own.iter().find(|s| s.key == key).map_or(0, |s| s.value);
+        let (min, max) = drawn
+            .iter()
+            .filter(|(name, ..)| *name == key)
+            .fold((fixed, fixed), |(min, max), d| {
+                (min.saturating_add(d.1), max.saturating_add(d.2))
+            });
+        if min != 0 || max != 0 {
+            tip.stats.push(TooltipStat {
+                key: key.to_owned(),
+                label: stat_label(names, key),
+                value: max,
+                min: (min != max).then_some(min),
+            });
+        }
+    }
+    tip
 }
 
 fn utf16_name(name: &[u16]) -> String {
@@ -227,7 +317,7 @@ pub(super) fn build(
     tip.enhance_level = attribute("ENHANCE").map_or(0, |a| a.arg.max(a.value.parse().unwrap_or(0)));
     tip.quality = attribute("QUALITY").map(|a| a.arg);
     if let (Some(combination), Some(contents)) = (
-        attribute(crate::domain::combine_craft::COMBINATION),
+        attribute(combine_craft::COMBINATION),
         assets.and_then(|a| a.enhance.as_ref()),
     ) {
         let tokens: Vec<&str> = combination.value.split(';').collect();
@@ -239,7 +329,7 @@ pub(super) fn build(
             .filter_map(|(k, pair)| Some((k, pair[1].trim().parse::<i32>().ok()?)))
             .filter_map(|(k, id)| Some((k, contents.combine().part(id)?)))
             .map(|(k, part)| {
-                let ability = attribute(&crate::domain::combine_craft::parts_stat_name(k))
+                let ability = attribute(&combine_craft::parts_stat_name(k))
                     .and_then(|a| contents.combine().ability_class(a.arg2))
                     .map(str::to_owned);
                 let rarity = names
@@ -265,20 +355,14 @@ pub(super) fn build(
         assets.and_then(|a| a.enhance.as_ref()),
     ) && let Some(part) = contents.combine().part_of_class(input.class)
     {
-        if let Ok(Some(lines)) =
-            crate::domain::combine_craft::variable_stat_entity(part, &variable.value)
-        {
+        if let Ok(Some(lines)) = combine_craft::variable_stat_entity(part, &variable.value) {
             for key in STAT_ORDER {
                 if let Some((_, value)) = lines.iter().find(|(n, v)| *n == key && *v != 0) {
                     tip.stats.push(TooltipStat {
                         key: key.to_owned(),
-                        label: names
-                            .text(&format!(
-                                "GAMEUI_HEROES_ITEMSTAT_{}",
-                                key.to_ascii_uppercase()
-                            ))
-                            .unwrap_or_else(|| key.to_owned()),
+                        label: stat_label(names, key),
                         value: *value,
+                        min: None,
                     });
                 }
             }
@@ -358,13 +442,9 @@ pub(super) fn build(
                 if let Some((_, value)) = entries.iter().find(|(n, v)| n == key && *v != 0) {
                     tip.stats.push(TooltipStat {
                         key: key.to_owned(),
-                        label: names
-                            .text(&format!(
-                                "GAMEUI_HEROES_ITEMSTAT_{}",
-                                key.to_ascii_uppercase()
-                            ))
-                            .unwrap_or_else(|| key.to_owned()),
+                        label: stat_label(names, key),
                         value: *value,
+                        min: None,
                     });
                 }
             }

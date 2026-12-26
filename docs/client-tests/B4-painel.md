@@ -296,5 +296,15 @@ Pré-condição: `server` e `game` reconstruídos com este passo e conteúdo atu
 - [ ] 3. Refino/scroll de uma peça → a lista não tem `()` nem nomes como `winds_coat_100` ("Wind Dominance (100%) — Chance: BAL +30…"). **Relate** qualquer scroll sem descrição.
 - [ ] 4. A lista vai até o rank 3 e tem as scrolls novas do NA (rank 6: Chaotic, Heartless, Conviction; rank 3: Tragic, Bountiful, Executing). Aplicar uma com a personagem offline → a janela do item mostra a scroll, o rank e os efeitos.
 
+### IT1 — Status dos itens no catálogo (relato de 25/12)
+Causa: o catálogo ("Item a dar" e os outros campos com o botão Catálogo) montava a janela do item sem calcular os status. Itens com partes (Regina, Braha, Lugh, Dullahan…) não têm status próprios: eles vêm das partes.
+Pré-condição: `game` reconstruído com este passo. Não precisa do jogo aberto.
+- [ ] 1. Catálogo → Accessory → Ring → passar o mouse no "Crescent Moonlight Ring" → STR 60, AGI 60, INT 120, WIL 60 e a durabilidade.
+- [ ] 2. Buscar `longsword_regina` → a janela mostra as cinco partes laranja e a soma delas, com a faixa que o jogo sorteia em cinza: ATT 11.800 (10.974~11.800).
+- [ ] 3. Uma parte (`combine_wpart1_lv90_regina_5_1`) e uma gema (`gemstone_diamond_rank3`) → os status delas com a faixa.
+- [ ] 4. Comparar um item qualquer com a janela do jogo. **Relate** a classe do item se algum valor for diferente ou se um item com status aparecer sem nada.
+- [ ] 5. Escolher `2010_Worldcup_lower` no catálogo (a classe vem com a maiúscula do conteúdo) e dar a uma personagem offline → o item é entregue (antes a classe ia em minúsculas e não era encontrada; 371 itens).
+Limites conhecidos: 570 itens só de outras regiões (Coreia, China, Taiwan) seguem sem status, porque o conteúdo do servidor os desliga. A habilidade das partes não aparece no catálogo, porque o jogo a sorteia.
+
 ## Como relatar
 Para cada linha marcada: ID da entrada e número da linha (ex.: `B4.2-4`), o que foi feito, o que apareceu na tela (texto do diálogo/mensagem; captura se possível) e o horário aproximado (hh:mm), para comparar com `docker compose logs game` e a tela Auditoria do painel. Linhas não testadas ficam desmarcadas com o motivo.

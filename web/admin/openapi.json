@@ -7746,7 +7746,7 @@
           },
           "class": {
             "type": "string",
-            "description": "Item class as the game writes it (lower case)."
+            "description": "Item class (lower case in the index, as the content writes it in a page)."
           },
           "class_restriction": {
             "type": [
@@ -7761,7 +7761,7 @@
               "string",
               "null"
             ],
-            "description": "Filled for the returned page: the English description, the icon background and the\ngame's tooltip of the plain class (no attributes, no owner)."
+            "description": "Filled for the returned page: the English description, the icon background and the\ngame's tooltip of a new item of the class (`admin_tooltip::catalog`, no owner)."
           },
           "icon": {
             "type": [
@@ -9013,6 +9013,14 @@
           },
           "label": {
             "type": "string"
+          },
+          "min": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The lowest value when the game draws the stat (Combine Craft parts and gemstones in\nthe catalog); `value` is then the highest."
           },
           "value": {
             "type": "integer",

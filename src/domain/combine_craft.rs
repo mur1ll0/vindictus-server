@@ -406,6 +406,38 @@ pub fn ranges(part: &Part, spec: &str) -> Result<Vec<Range>, CombineError> {
         .collect())
 }
 
+/// Every stat a part gives with the lowest and the highest value AddVariableStat can draw,
+/// in PART_STATS order (both are the part's own stat without a spec entry for it).
+pub fn stat_ranges(part: &Part, spec: Option<&str>) -> Vec<(&'static str, i32, i32)> {
+    let ranges = spec.and_then(|s| ranges(part, s).ok()).unwrap_or_default();
+    PART_STATS
+        .iter()
+        .zip(part.stats)
+        .map(|(name, base)| {
+            ranges
+                .iter()
+                .find(|r| r.stat == *name)
+                .map_or((*name, base, base), |r| (*name, r.min, r.max))
+        })
+        .filter(|(_, min, max)| *min != 0 || *max != 0)
+        .collect()
+}
+
+/// The highest part of each group of a combined class, in PartsList order: the greatest
+/// Rarity, the lowest ID among equals (the parts of one tier differ only in their icon and
+/// abilities). `None` when a group has no part.
+pub fn highest_parts<'a>(contents: &'a Contents, craft: &'a Craft) -> Option<Vec<&'a Part>> {
+    craft
+        .groups
+        .iter()
+        .map(|group| {
+            contents
+                .parts_of_group(group)
+                .max_by_key(|p| (p.rarity, std::cmp::Reverse(p.id)))
+        })
+        .collect()
+}
+
 /// Every entry of the spec with its bounds (name, min, max) and, when the stat has a Stats
 /// index, its Range; AddVariableStat rolls every entry, writes only the indexed ones.
 /// One spec entry: its (min, max) and its Range when the stat has a Stats index.
@@ -1055,6 +1087,40 @@ mod tests {
             ],
         )
         .unwrap()
+    }
+
+    #[test]
+    fn the_catalog_reads_the_highest_part_of_each_group_with_its_ranges() {
+        let c = contents();
+        let craft = c.craft("upper_regina_female").unwrap();
+        let parts = highest_parts(&c, craft).unwrap();
+        assert_eq!(parts.iter().map(|p| p.id).collect::<Vec<_>>(), [11, 19]);
+        // Rarity decides, not the ID.
+        let mut lower = part(11, "g", "a", 1, "", 0);
+        lower.rarity = Some(4);
+        let c2 = Contents::new(
+            vec![],
+            vec![
+                lower,
+                part(12, "g", "b", 2, "", 0),
+                part(13, "g", "c", 2, "", 0),
+            ],
+            vec![],
+            vec![],
+            vec![],
+        )
+        .unwrap();
+        let mut craft = craft.clone();
+        craft.groups = vec!["g".into()];
+        assert_eq!(highest_parts(&c2, &craft).unwrap()[0].id, 12);
+        craft.groups.push("unknown".into());
+        assert_eq!(highest_parts(&c2, &craft), None);
+        // Res_Critical is drawn from 0; a part without a spec keeps its own stat.
+        assert_eq!(
+            stat_ranges(parts[0], c.variable_stat("upper_5_1")),
+            [("DEF", 793, 932), ("Res_Critical", 0, 1)]
+        );
+        assert_eq!(stat_ranges(parts[0], None), [("DEF", 793, 793)]);
     }
 
     #[test]

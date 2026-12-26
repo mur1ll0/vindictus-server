@@ -151,7 +151,7 @@ impl EnglishNames {
         }))
     }
     /// The item picker's page (see `admin_item_search::ItemIndex::search`), each item with
-    /// its description, icon background and the tooltip of the plain class.
+    /// its description, icon background and the tooltip of a new item of the class.
     pub fn pick_items(
         &self,
         filter: &super::admin_item_search::Filter<'_>,
@@ -159,19 +159,13 @@ impl EnglishNames {
     ) -> Result<super::admin_item_search::Page, super::admin_item_search::InvalidFilter> {
         let mut page = self.picker.search(filter)?;
         for item in &mut page.items {
+            // The game's lookups are case-sensitive: the class as the content writes it.
+            if let Some(exact) = assets.and_then(|a| a.stats_index.mixed_case(&item.class)) {
+                item.class = exact.to_owned();
+            }
             item.description = self.item(&item.class).1;
             item.icon_bg = self.item_icon_bg(&item.class);
-            item.tooltip = Some(super::admin_tooltip::build(
-                self,
-                assets,
-                None,
-                &super::admin_tooltip::Input {
-                    class: &item.class,
-                    attributes: &[],
-                    tradable: true,
-                    equippable: None,
-                },
-            ));
+            item.tooltip = Some(super::admin_tooltip::catalog(self, assets, &item.class));
         }
         Ok(page)
     }

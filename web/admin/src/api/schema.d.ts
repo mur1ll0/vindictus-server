@@ -2484,7 +2484,7 @@ export interface components {
         /** @description One item as the picker lists it. */
         PickerItem: {
             category?: string | null;
-            /** @description Item class as the game writes it (lower case). */
+            /** @description Item class (lower case in the index, as the content writes it in a page). */
             class: string;
             /**
              * Format: int32
@@ -2493,7 +2493,7 @@ export interface components {
             class_restriction?: number | null;
             /**
              * @description Filled for the returned page: the English description, the icon background and the
-             *     game's tooltip of the plain class (no attributes, no owner).
+             *     game's tooltip of a new item of the class (`admin_tooltip::catalog`, no owner).
              */
             description?: string | null;
             icon?: string | null;
@@ -2887,6 +2887,12 @@ export interface components {
         TooltipStat: {
             key: string;
             label: string;
+            /**
+             * Format: int32
+             * @description The lowest value when the game draws the stat (Combine Craft parts and gemstones in
+             *     the catalog); `value` is then the highest.
+             */
+            min?: number | null;
             /** Format: int32 */
             value: number;
         };
