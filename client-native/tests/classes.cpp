@@ -1,4 +1,4 @@
-// classes <patched client.dll> <folders with its dependencies, separated by ;>: loads the DLL for real (its global constructors run) and
+// classes <patched client.dll> <folders with its dependencies, separated by ;> [file for its image at the end]: loads the DLL for real (its global constructors run) and
 // checks the list of network classes the engine will compare with the one of the server.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 #include "anim_events.h"
+#include "dump.h"
 
 struct Table { unsigned char* props; int count; void* decoder; const char* name; };
 struct Class { void* create; void* create_event; const char* name; Table* table; Class* next; int id; };
@@ -229,11 +230,13 @@ static int rope(unsigned char* dll, const Class* found) {
 #include "market_items.h"
 
 int main(int argc, char** argv) {
-    if (argc != 3) return 2;
+    if (argc != 3 && argc != 4) return 2;
     SetUnhandledExceptionFilter(report);
     SetEnvironmentVariableA("PATH", argv[2]);
     auto* dll = reinterpret_cast<unsigned char*>(LoadLibraryA(argv[1]));
     if (!dll) return std::printf("load failed: %lu\n", GetLastError()), 3;
+    static const char* image_file;
+    image_file = argv[3];  // Null when nobody asks for the image
     int classes = 0, wrong = 0;
     Class *found = nullptr, *weapon = nullptr;
     for (Class* c = *reinterpret_cast<Class**>(dll + 0xcd3710); c; c = c->next) {
@@ -262,5 +265,6 @@ int main(int argc, char** argv) {
     wrong += key_options(dll);
     wrong += market_items(dll);
     std::printf("%d network classes, %d wrong\n", classes, wrong);
+    if (image_file && !dump(image_file, dll)) return 4;
     return wrong != 0;
 }

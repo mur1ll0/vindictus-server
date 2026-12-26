@@ -1,4 +1,4 @@
-// entities <patched server.dll> <folders with its dependencies, separated by ;>: loads the DLL for real (its global constructors run),
+// entities <patched server.dll> <folders with its dependencies, separated by ;> [file for its image at the end]: loads the DLL for real (its global constructors run),
 // looks the new network classes and factories up and creates one entity of each with a stand-in for the engine.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -9,6 +9,7 @@
 #include <initializer_list>
 #include <vector>
 #include "../../client-native/tests/anim_events.h"
+#include "../../client-native/tests/dump.h"
 
 static unsigned char* dll;
 template <typename T> static T at(unsigned address) { return reinterpret_cast<T>(dll + address - 0x40000000); }
@@ -405,11 +406,13 @@ static void journey() {
 #include "artifact_effects.h"
 
 int main(int argc, char** argv) {
-    if (argc != 3) return 2;
+    if (argc != 3 && argc != 4) return 2;
     SetUnhandledExceptionFilter(report);
     SetEnvironmentVariableA("PATH", argv[2]);
     dll = reinterpret_cast<unsigned char*>(LoadLibraryA(argv[1]));
     if (!dll) return std::printf("load failed: %lu\n", GetLastError()), 3;
+    static const char* image_file;
+    image_file = argv[3];  // Null when nobody asks for the image
     int classes = 0;
     Class *found = nullptr;
     for (Class* c = *at<Class**>(0x40d86d38); c; c = c->next) {
@@ -500,5 +503,6 @@ int main(int argc, char** argv) {
     random_enemy();  // Last: the tests before it count on the order of the random numbers
     std::printf("%d checks, %d wrong\n", count, wrong);
     std::fflush(stdout);
+    if (image_file && !dump(image_file, dll)) return 4;
     return wrong != 0;
 }

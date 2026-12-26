@@ -3,7 +3,10 @@ client.dll and, with SOURCE_MODULE=<name> in the environment, on another DLL of 
 
 The parts that need the proprietary DLLs or their generated source skip without them; a skip is not evidence.
 """
+import bisect
 import collections
+import ctypes
+import functools
 import os
 import re
 import struct
@@ -286,42 +289,299 @@ class ItemsTest(unittest.TestCase):
                 self.assertLess(said[name][1], said["original"][1] / 4, said)
 
 
+class Callbacks:
+    """Every function of ours whose address the linked code keeps, against the function of the 1.69 that stands in the same
+    place: its slot in the table ours is a copy of, or what the 1.69 itself hands to the function that receives it."""
+
+    # {our function, with its file when others have the name: function of the 1.69 that is called from the same place, or by the
+    # same kind of caller}, where neither the table nor the receiver tells.
+    LIKE = {
+        "client": {
+            "is_back": 0x38593010,  # End of a camera transition: 3854fd72 calls it with nothing
+            "linkrope make": 0x38016BE0,  # Factory of an entity by the name of its class (380a30d0, method 1)
+            "quest_ui": 0x38593010,  # cc_quest_ui, whose place it takes
+            "weapon_proxy": 0x38017610,  # Proxy of a property the server sends
+            "on_buttons": 0x385069D0,  # Listener of the keys (381ee2a0)
+            "arcana create": 0x3890C9F0,  # Creator of a network class
+        },
+        "server": {
+            "start_task": 0x403CC780, "run_task": 0x403D43C0,  # DuelLoss::put takes them off the table and calls them itself
+            "lose": 0x403BABB0,  # DuelLoss::lose, which rupacitus calls from the one it puts there
+            "no_entity": 0x402FFEE0, "hits_nothing": 0x402FFEE0, "everything": 0x400C87F0, "only_entities": 0x400C87F0,  # CTraceFilterSimple, 40afa2bc
+            "changed": 0x406B8C40,  # A console variable has another value: 408b9c1d
+            "spawn_spear": 0x402807F0, "spare_owner": 0x402137A0,  # The originals end in a method of another object: these are of its base
+        },
+    }.get(MODULE, {})
+    # Members of the lists the compiler builds: its type fixes their convention, and this is how the 1.69 calls one.
+    TYPES = {"client": {"UCommand@engine": 0x38041880, "UClientClass@network": 0x3890C9F0},
+             "server": {"COMMANDS": 0x40078150, "UField@entity": 0x400BF620}}.get(MODULE, {})
+
+    def __init__(self, before, sources, images):
+        """`images` answers the DLL in memory, once or more times: the later ones show the tables made on demand."""
+        self.old = Image(DLLS["v169"].read_bytes())
+        after, self.replaced = native.apply(before, sources)
+        self.new = Image(after)
+        self.linked = native.apply.linked
+        self.start = min([*self.linked.functions, *(d[0] for d in self.linked.data)], default=0)
+        self.text = self.old.section(".text")
+        self.measured, self.wrong, self.checked, self.used = {}, [], collections.Counter(), set()
+        self.pointers = collections.defaultdict(list)  # {function of the 1.69: places that hold its address}
+        for site in self.old.relocations():
+            if self.old.section_at(site) != self.text:
+                self.pointers[self.old.pointer(site) - native.BASE].append(site)
+        self.images = images(self.new.data) if self.linked.taken else []
+
+    def ends(self, ours, rva):
+        if (ours, rva) not in self.measured:
+            self.measured[ours, rva] = native.ends(self.new if ours else self.old, rva)
+        return self.measured[ours, rva]
+
+    def name(self, rva):
+        return re.sub(r"@\?A0x\w+@", "@", self.linked.functions[rva])
+
+    def fail(self, function, file, what):
+        self.wrong.append(f"{file[:-4]}.cpp {self.name(function)}: {what}")
+
+    def compare(self, kind, function, file, where, originals, method):
+        """`originals`: how each function of the 1.69 in the same place ends. All of them must agree, and ours with them."""
+        ours, popped = self.ends(True, function), {e.pops for e in originals} - {None}
+        self.checked[kind] += 1
+        if ours.pops is None:
+            ours = ours._replace(pops=self.declared(function))
+        if ours.pops is None or len(popped) != 1:
+            return self.fail(function, file, f"{where}: ours takes {ours.pops} bytes off and the 1.69 {sorted(popped) or 'an unknown number'}: tell which in LIKE")
+        if popped != {ours.pops}:
+            return self.fail(function, file, f"{where}: takes {ours.pops} bytes off the stack and the original {popped.pop()}")
+        if method and ours.reads > ours.pops:
+            self.fail(function, file, f"{where}: reads {ours.reads} bytes of arguments and receives {ours.pops}")
+        if ours.edx or ours.this and not method and not any(e.this for e in originals):
+            self.fail(function, file, f"{where}: reads a register the caller does not fill")
+
+    def declared(self, function):
+        """What a function of ours that ends in a jump through a pointer takes off, by its type: the compiler only jumps when both take the same."""
+        text = ctypes.create_string_buffer(4096)
+        ctypes.WinDLL("dbghelp").UnDecorateSymbolName(self.linked.functions[function].encode(), text, len(text), 0)
+        found = re.search(r" (__cdecl|__fastcall) .*\((.*)\)$", text.value.decode())
+        if not found or re.search(r"(struct|class|union) [^*&,]*(,|$)|[(<]|double|__int64", found[2]):
+            return None  # Not only words.
+        return 0 if found[1] == "__cdecl" else 4 * max(len(found[2].split(",")) - 2, 0)
+
+    def variable(self, rva):
+        at = bisect.bisect_right(self.linked.data, (rva, float("inf"))) - 1
+        found = self.linked.data[at] if at >= 0 else None
+        return found if found and rva < found[1] else None
+
+    def origin(self, image, rva):
+        """(tables of the 1.69 the one around this place was copied from, where the functions it still has are in the same order: how far
+        they are; where ours ends)."""
+        base, memory = image
+        first, end, name, _ = self.variable(rva)
+        if rows := re.search(r"Y\d([A-P]+)@(?:PAX|QAX)", name):  # An array of tables: only the row.
+            row = 4 * functools.reduce(lambda n, c: 16 * n + ord(c) - 65, rows[1], 0)
+            first += (rva - first) // row * row
+            end = min(end, first + row)
+        votes = collections.Counter()
+        for step in -4, 4:
+            at = rva
+            while first <= at < end:
+                value = struct.unpack_from("<I", memory, at)[0] - base
+                if self.text.rva <= value < self.text.end:
+                    votes.update(site - at for site in self.pointers[value])
+                elif value not in self.linked.functions and (value == -base or 0 <= value < len(memory)):
+                    break  # Not a function of the DLL nor one a check has put there: the table ends.
+                at += step
+        most = max(votes.values(), default=0)
+        return [moved for moved, count in votes.items() if count == most], at
+
+    def slot(self, image, rva, function, file):
+        """Whether the place is a slot of a table with functions of the 1.69."""
+        origins, end = self.origin(image, rva)
+        originals = []
+        for moved in origins:
+            target = self.old.pointer(rva + moved) - native.BASE
+            if not self.text.rva <= target < self.text.end:
+                continue
+            how = self.ends(False, target)
+            if how.slot is not None:  # Ends in another method of the object, in the same table.
+                table = rva + moved
+                while self.text.rva <= self.old.pointer(table - 4) - native.BASE < self.text.end:
+                    table -= 4
+                target = self.old.pointer(table + how.slot) - native.BASE
+                if self.text.rva <= target < self.text.end:
+                    how = self.ends(False, target)
+            originals.append(how)
+        if not originals:
+            return False
+        if all(e.pops is None for e in originals) and (example := self.example(function, file)):
+            originals = [self.ends(False, example - native.BASE)]
+        if all(self.text.rva <= self.old.pointer(end + moved) - native.BASE < self.text.end for moved in origins):
+            self.fail(function, file, f"slot {native.BASE + rva + origins[0]:08x}: the copy has fewer slots than the table, which goes on at {native.BASE + end + origins[0]:08x}")
+        self.compare("slots of tables", function, file, f"slot {native.BASE + rva + origins[0]:08x}", originals, True)
+        return True
+
+    def example(self, function, file):
+        name = re.search(r"\w+", self.name(function))[0]
+        found = next((key for key in (f"{file[:-4]} {name}", name) if key in self.LIKE), None)
+        self.used.add(found)
+        return self.LIKE.get(found)
+
+    def like(self, function, file, where, type_name=""):
+        example = next((e for t, e in self.TYPES.items() if t in type_name), None) or self.example(function, file)
+        if example is None:
+            return self.fail(function, file, f"{where}: nothing of the 1.69 to compare with; tell what it stands for in LIKE")
+        self.compare("others", function, file, where, [self.ends(False, example - native.BASE)], False)
+
+    def receiver(self, site):
+        """(function that receives what this instruction pushes, arguments pushed after it), or nothing."""
+        after = 0
+        for insn in masm.decoder(False).disasm(self.new.read(site + 4, 400), site + 4):
+            if insn.mnemonic == "call":
+                target = masm.branch_target(insn)
+                return target and (target, after)
+            after += insn.mnemonic == "push"
+            if insn.mnemonic.startswith(("j", "ret")):
+                return None
+
+    def handed(self, wanted):
+        """{(receiver, position): functions the 1.69 itself hands it there}."""
+        code, found = self.old.read(self.text.rva, self.text.vsize), collections.defaultdict(set)
+        names = collections.defaultdict(set)  # {function called or jumped to: receivers it means}
+        for receiver, _ in wanted:
+            names[receiver].add(receiver)
+        calls = {}
+        for opcode in b"\xE9", b"\xE8":  # A receiver reached by a jump has the callers of what jumps to it.
+            for m in re.finditer(re.escape(opcode), code[:-5]):
+                at = self.text.rva + m.start()
+                target = at + 5 + struct.unpack_from("<i", code, m.start() + 1)[0]
+                if target in names:
+                    if opcode == b"\xE8":
+                        calls[at] = names[target]
+                    else:
+                        for back in range(0, 8):
+                            names[at - back] |= names[target]
+        for call, receivers in calls.items():
+            for back in range(5, 60):
+                at = call - back
+                value = struct.unpack_from("<I", code, at - self.text.rva + 1)[0] - native.BASE
+                if code[at - self.text.rva] != 0x68 or not self.text.rva <= value < self.text.end:
+                    continue
+                insns = list(masm.decoder(False).disasm(self.old.read(at + 5, call - at - 5), at + 5))
+                if sum(i.size for i in insns) == call - at - 5 and not any(i.mnemonic.startswith(("call", "j", "ret")) for i in insns):
+                    for receiver in receivers:
+                        found[receiver, sum(i.mnemonic == "push" for i in insns)].add(value)
+        return found
+
+    def run(self):
+        for place, ours in self.replaced.items():  # What the linker could not measure, too: functions that end in a jump.
+            rva, ours = int(place, 16) - native.BASE, int(ours, 16) - native.BASE
+            original = self.ends(False, rva if self.old.section_at(rva) == self.text else self.old.pointer(rva) - native.BASE)
+            self.checked["replaced" if None not in (original.pops, self.ends(True, ours).pops) else "replaced, not measured"] += 1
+            if None not in (original.pops, self.ends(True, ours).pops) and original.pops != self.ends(True, ours).pops:
+                self.wrong.append(f"{place}: takes {self.ends(True, ours).pops} bytes off the stack and the original {original.pops}")
+        reached, stored, pushed = set(), [], []
+        for image in self.images:  # What the tables hold, however it got there.
+            base, memory = image
+            for first, end, name, file in self.linked.data:
+                for rva in range(-(-first // 4) * 4, end - 3, 4):
+                    function = struct.unpack_from("<I", memory, rva)[0] - base
+                    if function in self.linked.functions and (rva, function) not in reached:
+                        if self.slot(image, rva, function, file):
+                            reached |= {(rva, function), function}
+        for site, function, code, file in self.linked.taken:
+            opcode = self.new.read(site - 6, 6) if code else b""
+            if not code:
+                if (site, function) not in reached:
+                    stored.append((site, function, file, self.variable(site)[2]))
+            elif opcode[-1:] == b"\x68":
+                pushed.append((self.receiver(site), function, file))
+            elif opcode[:2] == b"\xC7\x05":  # mov DWORD PTR [variable], function: the place may hold another one now.
+                place = struct.unpack("<I", opcode[2:])[0] - native.BASE
+                if (place, function) in reached:
+                    continue
+                variable = self.variable(place)
+                if not variable or not any(self.slot(image, place, function, file) for image in self.images):
+                    stored.append((place, function, file, variable[2] if variable else ""))
+            elif function not in reached:
+                stored.append((site, function, file, ""))
+        for site, function, file, name in dict.fromkeys(stored):
+            self.like(function, file, f"{native.BASE + site:08x}", name)
+        handed = self.handed({r for r, *_ in pushed if r and r[0] not in self.linked.functions})
+        for receiver, function, file in dict.fromkeys(pushed):
+            if receiver and receiver[0] in self.linked.functions:
+                self.checked["to functions of ours"] += 1  # Typed by the compiler.
+            elif receiver and handed[receiver]:
+                self.compare("callbacks", function, file, f"given to {native.BASE + receiver[0]:08x}", [self.ends(False, f) for f in handed[receiver]], False)
+            else:
+                self.like(function, file, f"given to {native.BASE + receiver[0]:08x}" if receiver else "given")
+        return self
+
+
 NA_BIN = DLLS["na"].parent
 
 
-@unittest.skipUnless(MODULE == "stdshader_dx9" and SOURCE.exists() and DLLS["v169"].exists(), "needs the 1.69 DLL and its generated source")
-class ShaderClassTest(unittest.TestCase):
-    """Our shader classes live in a copy of the table of Heroes_Armor_DX9 (100a554c): the material system calls each slot the
-    way it calls the original, so each of our functions must take off the stack what the one of its slot does. The fallback
-    took nothing and the original takes the values: the first material of the shader left the stack 4 bytes off and the game
-    closed in materialsystem.dll (Aes Sidhe, 25/12/2026)."""
+@unittest.skipUnless(SOURCE.exists() and DLLS["v169"].exists() and LAB.exists(), "needs the generated 1.69 source and the laboratory copy")
+class CallbackTest(unittest.TestCase):
+    """The linker measures what REPLACE and SLOT declare; a function we put in a table while the game runs, or hand to one of the
+    1.69, it cannot see. The fallback of heroes_pbs took nothing off the stack in a slot whose original takes the values: the first
+    material of that shader closed the game in materialsystem.dll (Aes Sidhe, 25/12/2026)."""
 
-    SLOTS = {"name": 0, "fallback": 1, "size": 2, "parameter": 6, "help": 7, "kind": 8, "initial": 9, "flags": 14,
-             "shader_flags": 15, "init": 16, "init_instance": 17, "elements": 18}
+    # A source alone, what is changed in it and what the check must say: the defects it exists for.
+    BROKEN = {
+        "client": ("hook_anchor.cpp", [
+            ("const char* __cdecl class_name()", "const char* __fastcall class_name(void*, void*, int)", r"class_name.*takes 4 bytes off the stack and the original 0"),
+            ("Table<273> entity_table", "Table<270> entity_table", r"the copy has fewer slots than the table")]),
+        "server": ("move_shuttle.cpp", [
+            ("void __fastcall come_back(void* self, void*)", "void __fastcall come_back(void* self, void*, int)", r"come_back.*given to 40118100: takes 4 bytes off the stack and the original 0"),
+            ("Table<244> table", "Table<240> table", r"the copy has fewer slots than the table")]),
+        "stdshader_dx9": ("heroes_pbs.cpp", [
+            ("fallback(void*, void*, Variable**)", "fallback(void*)", r"fallback.*slot [0-9a-f]{8}: takes 0 bytes off the stack and the original 4")]),
+    }
 
-    def popped(self, code, at, what):
-        for insn in native.masm.decoder(False).disasm(code, at):
-            if insn.mnemonic == "ret":
-                return insn.operands[0].imm if insn.operands else 0
-        return None  # Ends in a jump to another function, which takes off what it takes.
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory(prefix="native-callbacks-", ignore_cleanup_errors=True)
+        cls.addClassCleanup(cls.tmp.cleanup)
+        cls.dir = Path(cls.tmp.name)
+        cls.programs = {}
 
-    def test_each_function_pops_what_the_original_of_its_slot_pops(self):
-        image = Image(DLLS["v169"].read_bytes())
-        table = struct.unpack("<19I", image.read(0x100A554C - native.BASE, 76))
-        with tempfile.TemporaryDirectory(prefix="native-shader-", ignore_cleanup_errors=True) as tmp:
-            obj = native.compile_sources([ROOT / "stdshader_dx9-native" / "src" / "heroes_pbs.cpp"], Path(tmp))[0]
-            _, sections, symbols = native.coff.read(obj.read_bytes())
-        seen = collections.Counter()
-        for symbol in symbols:
-            found = symbol and re.match(r"\?(\w+)@\?\$Shader@", symbol.name)
-            if not found or found[1] not in self.SLOTS or symbol.section < 1:
-                continue
-            original = table[self.SLOTS[found[1]]]
-            ours = self.popped(sections[symbol.section - 1].data[symbol.value:], 0, symbol.name)
-            seen[found[1]] += 1
-            if ours is not None:
-                self.assertEqual(ours, self.popped(image.read(original - native.BASE, 0x400), original, found[1]), symbol.name)
-        self.assertEqual(set(seen), set(self.SLOTS))
+    def image(self, data, *programs):
+        """The DLL in memory when it is loaded and, with the program of the ReleaseTest, after its checks have made what is made on demand."""
+        found, dll = [], self.dir / f"{MODULE}.dll"
+        dll.write_bytes(data)
+        for source in ROOT / "client-native" / "tests" / "image.cpp", *programs:
+            if source not in self.programs:
+                self.programs[source] = build(source, self.dir)
+            file = self.dir / "image.bin"
+            run = subprocess.run([str(self.programs[source]), str(dll), f"{LAB.parent};{LAB.parents[1]}", str(file)], capture_output=True, text=True, timeout=120)
+            self.assertEqual(run.returncode, 0, run.stdout[-2000:] + run.stderr)
+            raw = file.read_bytes()
+            found.append((struct.unpack_from("<I", raw)[0], raw[4:]))
+        return found
+
+    def test_each_function_pops_what_the_one_in_its_place_pops(self):
+        checks = {"client": ["classes.cpp"], "server": ["entities.cpp"]}.get(MODULE, [])
+        programs = [ROOT / f"{MODULE}-native" / "tests" / name for name in checks]
+        sources = sorted((ROOT / f"{MODULE}-native" / "src").glob("*.cpp"))
+        if not sources:
+            self.skipTest("no C++ of ours in this DLL")
+        done = Callbacks(DLLS["v169"].read_bytes(), sources, lambda data: self.image(data, *programs)).run()
+        self.assertEqual(list(dict.fromkeys(done.wrong)), [])
+        self.assertEqual(set(done.LIKE) - done.used, set(), "nothing needs these lines of LIKE any more")
+        self.assertEqual(done.checked["replaced, not measured"], 0)
+        print(f"\n{MODULE}: {len(done.linked.taken)} places that hold a function of ours, {dict(done.checked)}", file=sys.stderr)
+
+    @unittest.skipUnless(MODULE in BROKEN, "no table of ours")
+    def test_the_defects_it_exists_for_are_seen(self):
+        name, changes = self.BROKEN[MODULE]
+        source = (ROOT / f"{MODULE}-native" / "src" / name).read_text("utf-8")
+        for number, (before, after, says) in enumerate(changes):
+            with self.subTest(before):
+                self.assertIn(before, source)
+                changed = self.dir / str(number) / name
+                changed.parent.mkdir()
+                changed.write_bytes(source.replace(before, after).encode())
+                done = Callbacks(DLLS["v169"].read_bytes(), [changed], self.image).run()
+                self.assertRegex("\n".join(done.wrong), says)
 
 
 @unittest.skipUnless(MODULE in ("stdshader_dx9", "datacache") and SOURCE.exists() and all(p.exists() for p in DLLS.values()), "needs both DLLs and the generated 1.69 source")

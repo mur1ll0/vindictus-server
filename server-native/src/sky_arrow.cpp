@@ -39,7 +39,7 @@ SERVER_DATA(40c9a0e0, unsigned char);                                           
 SERVER_DATA(40e360f8, unsigned char*);                                                             // cc_env_ballista_manager_launch_delay
 
 // Of the arrow
-constexpr int SLOTS = 350, MODEL = 7, HIT_BY = 333, FLIES = 335, LANDS = 340, STOPS = 343, LAUNCH_SOUND = 345, LANDING_SOUND = 346, HOW_SOLID = 12, IMMUNE = 238,
+constexpr int SLOTS = 353, MODEL = 7, HIT_BY = 333, FLIES = 335, LANDS = 340, STOPS = 343, LAUNCH_SOUND = 345, LANDING_SOUND = 346, HOW_SOLID = 12, IMMUNE = 238,
               LAUNCH_SLOTS = 4, LAUNCHED = 1, INDEX = 20, ARGUMENT_COUNT = 52, ARGUMENT = 53;
 constexpr unsigned LAUNCHABLE = 0x990, COLLISION = 0x104, EDICT = 0x178, SURFACE = 0x42, TRACE_END = 0x0c, SKY = 4, NOT_SOLID = 8;
 constexpr int NO_FRIENDS = 8;

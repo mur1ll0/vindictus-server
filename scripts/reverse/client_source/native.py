@@ -20,6 +20,7 @@ import subprocess
 import tempfile
 from collections import defaultdict
 from pathlib import Path
+from typing import NamedTuple
 
 import coff
 import masm
@@ -36,6 +37,77 @@ BASE = MODULES[MODULE]
 
 class NativeError(RuntimeError):
     pass
+
+
+class Taken(NamedTuple):
+    """A place of our objects that holds the address of a function of ours: what somebody will call without the linker knowing how."""
+    site: int
+    function: int
+    code: bool  # An instruction; otherwise a word of a table built by the compiler.
+    file: str
+
+
+class Linked(NamedTuple):
+    functions: dict  # {rva: name} of our functions.
+    data: list       # (rva, end, name, file) of our variables, sorted.
+    taken: list
+
+
+class Ends(NamedTuple):
+    """How a function leaves the stack and what it takes from its caller."""
+    pops: int | None   # None: it ends in a jump whose target is not known here.
+    slot: int | None   # Offset in a virtual table of the method it ends in, when it ends in one.
+    reads: int         # Bytes of the arguments read through a frame.
+    this: bool         # Reads ECX, or EDX, as the caller left them.
+    edx: bool
+
+
+def ends(image, rva):
+    """Follows the function to its ends, jumps to other functions included: they take off what the caller of this one pushed."""
+    md, todo, seen, rets = masm.decoder(False), [(rva, frozenset(("ecx", "edx")), False)], set(), {}
+    slot, reads, alive, loaded = None, 0, set(), {}
+    while todo and len(seen) < 20000:
+        at, live, frame = todo.pop()
+        while (at, live, frame) not in seen:
+            seen.add((at, live, frame))
+            insn = next(md.disasm(image.read(at, 16), at), None)
+            if insn is None or insn.mnemonic == "int3":
+                break
+            name, ops = insn.mnemonic, insn.operands
+            if live:
+                read, written = ({FULL.get(md.reg_name(r), "") for r in group} for group in insn.regs_access())
+                same = name in ("xor", "sub", "sbb") and len(ops) == 2 and ops[0].type == ops[1].type == 1 and ops[0].reg == ops[1].reg
+                if name != "push" and not same:  # A push of either keeps it or makes room.
+                    alive |= live & read
+                live = frozenset() if name == "call" else live - written
+            if name == "mov" and insn.op_str == "ebp, esp":
+                frame = True
+            for op in ops:
+                if op.type == 3 and md.reg_name(op.mem.base or 0) not in ("esp", None) and not op.mem.index:
+                    if md.reg_name(op.mem.base) == "ebp" and frame and op.mem.disp >= 8 and name != "lea":
+                        reads = max(reads, op.mem.disp // 4 * 4 - 4)
+                    elif name == "mov" and op is ops[1] and ops[0].type == 1:
+                        loaded[md.reg_name(ops[0].reg)] = op.mem.disp
+            if name == "ret":
+                rets[at] = ops[0].imm if ops else 0
+                break
+            target = masm.branch_target(insn)
+            if name == "jmp":
+                if target is None and ops[0].type == 1:
+                    slot = loaded.get(md.reg_name(ops[0].reg))
+                elif target is None and ops[0].mem.base and not ops[0].mem.index:
+                    slot = ops[0].mem.disp
+                if target is None:
+                    break
+                at = target
+                continue
+            if name[0] == "j" and target is not None:
+                todo.append((target, live, frame))
+            at += insn.size
+    return Ends(rets[min(rets, key=lambda a: (a < rva, a))] if rets else None, None if rets else slot, reads, "ecx" in alive, "edx" in alive)
+
+
+FULL = {part: full for full in ("ecx", "edx") for part in (full, full[1:], full[1] + "l", full[1] + "h")}
 
 
 def compile_sources(sources, out):
@@ -92,6 +164,7 @@ class Builder:
         self.body = bytearray()
         self.relocs, self.replaced, self.slots, self.pieces = [], {}, {}, []
         self.copies, self.library, self.sites, self.detours, self.moved_sites, self.starts = {}, None, None, [], None, None
+        self.ours = 0  # Pieces of our objects: they come first, the copies of originals after them.
 
     def add(self, data, size, align=16):
         self.body += bytes(-len(self.body) % align)
@@ -123,6 +196,7 @@ class Builder:
                         raise NativeError(f"{m[2]} replaced twice")
                     taken[rva] = public[sym.name]
         self.pieces.append((Path(path).name, sections, symbols, place))
+        self.ours += 1
         return public
 
     @staticmethod
@@ -284,6 +358,29 @@ class Builder:
                         raise NativeError(f"{label}: relocation type {r.kind} not supported")
                     struct.pack_into("<I", self.body, where, value & 0xFFFFFFFF)
 
+    def listing(self, public):
+        """What of ours the linked section holds, for the check of the functions whose address somebody keeps."""
+        functions, data, taken = {}, [], []
+        for label, sections, symbols, place in self.pieces[:self.ours]:
+            starts = {}
+            for sym in symbols:
+                if sym and sym.section in place and sym.name[0] in "?@_":
+                    if sections[sym.section - 1].flags & 0x20:
+                        functions.setdefault(place[sym.section] + sym.value, sym.name)
+                    else:
+                        starts.setdefault(sym.section, {})[sym.value] = sym.name
+            for i, names in starts.items():
+                bounds = [*sorted(names), sections[i - 1].size]
+                data += [(place[i] + a, place[i] + b, names[a], label) for a, b in zip(bounds, bounds[1:])]
+        for label, sections, symbols, place in self.pieces[:self.ours]:
+            for i in place:
+                for r in sections[i - 1].relocs:
+                    sym = symbols[r.symbol]
+                    target = place[sym.section] + sym.value if sym.section in place else public.get(sym.name)
+                    if r.kind == 6 and target in functions:
+                        taken.append(Taken(place[i] + r.at, target, bool(sections[i - 1].flags & 0x20), label))
+        return Linked(functions, sorted(data), taken)
+
     def finish(self):
         image = self.image
         sites = set(image.relocations())
@@ -331,6 +428,7 @@ def apply(target, sources):
             raise NativeError("no source defines a REPLACE or a SLOT")
         builder.link(public)
     apply.detours = [f"{BASE + a:08x}" for a in sorted(builder.detours)]  # Of the last call: originals kept in place.
+    apply.linked = builder.listing(public)
     return builder.finish(), {f"{BASE + a:08x}": f"{BASE + b:08x}" for a, b in sorted((builder.replaced | builder.slots).items())}
 
 

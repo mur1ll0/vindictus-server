@@ -120,3 +120,4 @@ Ordem, em `scripts/reverse/client_source/`, para cada DLL (`na`, `v169`):
 4. `gen_asm.py <dll>`, `link.py <dll> --verify`, `split_c.py <dll>` nas duas; `compare.py --report`.
 
 Testes: `py -3.13 -m unittest discover -s scripts/reverse/client_source`. Com `SOURCE_MODULE=server` no ambiente, os mesmos testes valem para o `server.dll`. Os de C++ carregam as DLLs num processo de 32 bits sem executar a inicialização delas e comparam o resultado das funções.
+`CallbackTest` (nos cinco módulos com C++ nosso) cobre o que o `native.py` não vê: carrega a DLL de verdade, acha todo lugar que guarda o endereço de uma função nossa (slot de tabela virtual copiada, função entregue a outra do 1.69, listas) e exige que ela tire da pilha o mesmo que a do 1.69 no mesmo lugar, e que a cópia da tabela não seja menor que a original; função sem par conhecido reprova até ganhar uma linha em `Callbacks.LIKE`.

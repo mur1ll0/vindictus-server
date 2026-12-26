@@ -169,7 +169,7 @@ static void lady_of_the_void() {
 
     const struct { unsigned at; void* to; } answers[] = {
         {0x401523e0, in_the_map}, {0x40151b20, by_class}, {0x401d87e0, make_npc}, {0x403a5860, mode_now}, {0x403cebc0, mode_named}, {0x403cee00, enter_mode}, {0x4035faa0, tell_mission},
-        {0x403c6680, enemy_set}, {0x40654540, is_breaking}, {0x406a5920, create_one}, {0x402fac60, one_argument}, {0x400d3430, sequence_named}, {0x40275c80, nothing_4},
+        {0x403c6680, enemy_set}, {0x40654540, is_breaking}, {0x406a5920, create_one}, {0x402fac60, nothing_c}, {0x400d3430, sequence_named}, {0x40275c80, nothing_4},
         {0x4010d170, nothing_4}, {0x4010d210, nothing_4}, {0x40114940, nothing_c}, {0x402b2730, make_beam}, {0x402b2690, fire_beam}, {0x402b26e0, stop_beam}, {0x402b3210, trace_beam},
         {0x402b2030, beam_word}, {0x402b2050, beam_word}, {0x402b2060, beam_word}, {0x405380a0, itself}, {0x407e3330, itself}, {0x407e3240, action_name}, {0x407ef540, force},
         {0x405511d0, lock}, {0x40116850, push}, {0x407214a0, nothing_4}, {0x4004a000, set_schedule}, {0x40118370, set_group}, {0x401181b0, set_think}, {0x403deb40, suffer},
