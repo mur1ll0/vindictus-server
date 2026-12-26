@@ -4979,3 +4979,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: N95-23 em `docs/client-tests/N95-nivel-95.md`.
 - Commits: ver os commits "fix(native): the fallback of the heroes_pbs shader takes the values off the stack" e "fix(messenger): an idle connection is kept for a play session".
 - Pendente / próxima ação: reconstruir as imagens `server` e `client-builder`, subir, gerar o rascunho 8 de novo (a `stdshader_dx9.dll` mudou); operador joga o N95-23; as outras funções nossas postas em tabelas copiadas do 1.69 (classes de monstros, efeitos, câmeras) não têm conferência de convenção.
+
+## 2026-12-25 — servidor com o prazo novo do Messenger e rascunho da versão 8 de novo (tarefa 17)
+- Feito: `COMPOSE_PARALLEL_LIMIT=1 docker compose build` e `docker compose up -d --wait` do commit `94c7212`, com o jogo fechado e ninguém conectado; tarefa `content` 17 enfileirada direto em `client_build_jobs` (sem auditoria do painel), porque a `stdshader_dx9.dll` mudou.
+- Verificação: build 0, up 0, `game`, `server` e `updates` saudáveis, 0 WARN/ERROR no `game`; tarefa 17 `done` em 1.109 s: 391 arquivos novos ou alterados e 11 removidos no rascunho 8; árvore contra a cópia de laboratório: 3.895 idênticos, 0 sem explicação, nada só na árvore (diferem só os itens de teste do editor); `stdshader_dx9.dll` `381fadbdb4b3110d` dos dois lados. Registros em `.cache/verification/draft8c/`. **Não publicado.**
+- Cliente: N95-23.
+- Commits: ver o commit "docs: the server has the messenger idle window and the draft was generated again (job 17)".
+- Pendente / próxima ação: operador joga o N95-23 e os roteiros abertos e publica a versão 8 quando quiser; conferir a convenção das outras funções nossas postas em tabelas copiadas do 1.69.
