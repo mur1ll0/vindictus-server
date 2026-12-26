@@ -5000,3 +5000,10 @@ Pets no Depot (30/10/2026, pedido do operador: "Sim, organizar").
 - Cliente: não necessário.
 - Commits: ver o commit "test(native): every function of ours in a table or a callback pops what the 1.69 expects".
 - Pendente / próxima ação: rascunho da versão 8 de novo (a `server.dll` mudou); auditoria das chamadas no outro sentido, se o operador quiser.
+
+## 2026-12-26 — rascunho da versão 8 do cliente de novo (tarefa 18)
+- Feito: imagem `client-builder` reconstruída do commit `d116597` e tarefa `content` 18 enfileirada direto em `client_build_jobs` (sem auditoria do painel), porque a `server.dll` mudou na auditoria de tabelas.
+- Verificação: tarefa 18 `done`: 391 arquivos novos ou alterados e 11 removidos no rascunho 8; árvore contra a cópia de laboratório: 3.895 idênticos, 0 sem explicação, nada só na árvore; `server.dll` `7ffd0e95ea0de55e` dos dois lados. Registros em `.cache/verification/draft8d/`. **Não publicado.**
+- Cliente: não necessário.
+- Commits: ver o commit "docs: the draft of client version 8 after the table audit (job 18)".
+- Pendente / próxima ação: operador joga os roteiros abertos (N95-17 a N95-23) e publica a versão 8 quando quiser.
