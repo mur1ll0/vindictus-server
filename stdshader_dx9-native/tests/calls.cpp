@@ -191,7 +191,9 @@ int main(int argc, char** argv) {
             values[i].integer = 0;
             for (int bit = 0; bit < 29; ++bit) values[i].integer |= (below(5) == 0) << bit;
         }
-        const char* second = call<const char*>(found, 1);
+        // The material system passes the values, and in the 1.69 the callee takes them off the stack: a call without them left
+        // this program as wrong as the shader was, and both agreed.
+        const char* second = call<const char*>(found, 1, reinterpret_cast<void**>(list));
         say("== %d fallback %s\n", round, second ? second : "none");
         void** all = reinterpret_cast<void**>(list);
         call(found, 3, all, "material");

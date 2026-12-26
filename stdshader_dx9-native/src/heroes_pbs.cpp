@@ -253,7 +253,7 @@ struct Shader {
         if (Draws) return Blends ? "Heroes_PBS_Texture_Transition_DX9" : "Heroes_PBS_DX9";
         return Blends ? "Heroes_PBS_Texture_Transition" : "Heroes_PBS";
     }
-    static const char* __fastcall fallback(void*) {
+    static const char* __fastcall fallback(void*, void*, Variable**) {  // The values are passed, and it is the callee that takes them off
         if (!Draws) return Shader<Blends, true>::name(nullptr);
         const int level = hardware->level();
         if (level < 70) return "VertexLitGeneric_DX6";

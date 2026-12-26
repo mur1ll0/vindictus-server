@@ -3,6 +3,7 @@ client.dll and, with SOURCE_MODULE=<name> in the environment, on another DLL of 
 
 The parts that need the proprietary DLLs or their generated source skip without them; a skip is not evidence.
 """
+import collections
 import os
 import re
 import struct
@@ -286,6 +287,41 @@ class ItemsTest(unittest.TestCase):
 
 
 NA_BIN = DLLS["na"].parent
+
+
+@unittest.skipUnless(MODULE == "stdshader_dx9" and SOURCE.exists() and DLLS["v169"].exists(), "needs the 1.69 DLL and its generated source")
+class ShaderClassTest(unittest.TestCase):
+    """Our shader classes live in a copy of the table of Heroes_Armor_DX9 (100a554c): the material system calls each slot the
+    way it calls the original, so each of our functions must take off the stack what the one of its slot does. The fallback
+    took nothing and the original takes the values: the first material of the shader left the stack 4 bytes off and the game
+    closed in materialsystem.dll (Aes Sidhe, 25/12/2026)."""
+
+    SLOTS = {"name": 0, "fallback": 1, "size": 2, "parameter": 6, "help": 7, "kind": 8, "initial": 9, "flags": 14,
+             "shader_flags": 15, "init": 16, "init_instance": 17, "elements": 18}
+
+    def popped(self, code, at, what):
+        for insn in native.masm.decoder(False).disasm(code, at):
+            if insn.mnemonic == "ret":
+                return insn.operands[0].imm if insn.operands else 0
+        return None  # Ends in a jump to another function, which takes off what it takes.
+
+    def test_each_function_pops_what_the_original_of_its_slot_pops(self):
+        image = Image(DLLS["v169"].read_bytes())
+        table = struct.unpack("<19I", image.read(0x100A554C - native.BASE, 76))
+        with tempfile.TemporaryDirectory(prefix="native-shader-", ignore_cleanup_errors=True) as tmp:
+            obj = native.compile_sources([ROOT / "stdshader_dx9-native" / "src" / "heroes_pbs.cpp"], Path(tmp))[0]
+            _, sections, symbols = native.coff.read(obj.read_bytes())
+        seen = collections.Counter()
+        for symbol in symbols:
+            found = symbol and re.match(r"\?(\w+)@\?\$Shader@", symbol.name)
+            if not found or found[1] not in self.SLOTS or symbol.section < 1:
+                continue
+            original = table[self.SLOTS[found[1]]]
+            ours = self.popped(sections[symbol.section - 1].data[symbol.value:], 0, symbol.name)
+            seen[found[1]] += 1
+            if ours is not None:
+                self.assertEqual(ours, self.popped(image.read(original - native.BASE, 0x400), original, found[1]), symbol.name)
+        self.assertEqual(set(seen), set(self.SLOTS))
 
 
 @unittest.skipUnless(MODULE in ("stdshader_dx9", "datacache") and SOURCE.exists() and all(p.exists() for p in DLLS.values()), "needs both DLLs and the generated 1.69 source")

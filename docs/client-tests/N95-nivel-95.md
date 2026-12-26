@@ -489,7 +489,7 @@ Pré-condição: conteúdos aplicados de novo na cópia depois de 2026-12-24. Po
 - [ ] `3_20a`, `3_20h` e `3_26i` (vários andares) → o desenho muda ao trocar de andar.
 
 ### N95-14 — Materiais de metal do NA e modelos de nome longo (CS4)
-Pré-condição: cópia de laboratório aplicada em 2026-12-24 (`stdshader_dx9.dll` `5bcce325…`, `datacache.dll` `d419197e…`), jogo aberto pelo `vindictus-launcher.exe` da cópia. Faça o passo 1 antes de qualquer outra entrada: as duas DLLs valem para o jogo inteiro.
+Pré-condição: cópia de laboratório aplicada em 2026-12-25 (`stdshader_dx9.dll` `381fadbd…`; a `5bcce325…` de 24/12 fechava o jogo no primeiro material `heroes_pbs`, `datacache.dll` `d419197e…`), jogo aberto pelo `vindictus-launcher.exe` da cópia. Faça o passo 1 antes de qualquer outra entrada: as duas DLLs valem para o jogo inteiro.
 - [ ] 1. Entrar com uma personagem antiga e andar pela cidade → tudo igual a antes. **Pare e relate** se o cliente fechar ao abrir, ou se algo aparecer branco em linhas (*wireframe*), preto ou em xadrez roxo.
 - [ ] 2. Vestir a armadura e uma arma do Dullahan (pelo painel) e girar a personagem sob a luz → o metal reflete o ambiente e muda com o ângulo; antes era mais fosco. Mandar uma captura.
 - [ ] 3. Miri: transformar em Dragon Knight → a armadura aparece direto no aspecto final, com brilho de metal. A Draker também.
@@ -579,3 +579,11 @@ Pré-condição: `engine.dll` `ab6fd919…` na cópia. Antes de trocar a DLL, an
 - [ ] 6. Abrir o jogo com a mesma personagem e ir à cidade → perto de 900 MB a menos do que a anotação. **Relate** os dois números.
 - [ ] 7. Inventário, dicas dos itens, loja, criação e tingimento → iguais a antes.
 - [ ] 8. Batalha, voltar à cidade, marketplace, outra batalha e fechar o jogo → sem erro, inclusive ao fechar.
+
+### N95-23 — Aes Sidhe: o jogo fechava ao carregar a fase; aviso do Messenger (relato de 25/12)
+Relato: (a) ao entrar na fase do Aes Sidhe, erro em `materialsystem` (`0x39a5795`); (b) de vez em quando aparece "Connection to Nexon Messenger lost. Disconnected by server." e o jogo segue normal depois do OK.
+Causas: (a) no shader `heroes_pbs` do NA, a função que diz para qual shader trocar não tirava da pilha o argumento que o motor passa; o primeiro material desse shader deixava a pilha 4 bytes fora do lugar. O Aes Sidhe foi a primeira fase com materiais desse shader desde que ele entrou (24/12); Dullahan, Arcana e Rupacitus também os têm. (b) o servidor fechava a conexão do Messenger depois de 10 minutos sem mensagem, e o cliente não manda nada enquanto o jogador não mexe no Messenger; o prazo passou a 12 horas. O servidor estava saudável e com memória de sobra.
+Pré-condição: `stdshader_dx9.dll` `381fadbd…` na cópia; imagem do servidor de 25/12 com o prazo novo do Messenger; jogo aberto pelo `vindictus-launcher.exe`.
+- [ ] 1. Entrar na fase do Aes Sidhe (`s3_ep8`) → carrega e a chefe aparece com as partes de metal com brilho. **Relate** metal branco, preto ou sem textura.
+- [ ] 2. As fases do Dullahan, da Arcana e do Rupacitus carregam do mesmo jeito (é também o passo 4 do N95-14).
+- [ ] 3. Jogar mais de 10 minutos seguidos sem abrir o Messenger → o aviso "Connection to Nexon Messenger lost" não aparece.

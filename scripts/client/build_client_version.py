@@ -73,7 +73,7 @@ PRESERVE_GLOBS = ('SAVE/*', 'cfg/config.cfg', 'cfg/config_env.cfg', 'cfg/config_
 
 # SHA-256 (first 16 hex digits) of each DLL after its chain, per version (docs/client-dll-patches.md).
 _ORIGINAL = {'stdshader_dx9.dll': 'd3c49a2e315f7be2', 'datacache.dll': 'ccbc68af256431ce'}
-_NATIVE = {'stdshader_dx9.dll': '5bcce325d01c4d45', 'datacache.dll': 'd419197e4c4db540'}  # patch_native.py, with the Miri
+_NATIVE = {'stdshader_dx9.dll': '381fadbdb4b3110d', 'datacache.dll': 'd419197e4c4db540'}  # patch_native.py, with the Miri
 # The class layer with the Miri before our C++ (class_native_steps): what a stage layer is built over, the names of the
 # backups its patches leave, and the DLLs of the trees and published versions of before 25/12/2026.
 CLASS_CHAIN = {3: {'client.dll': '59b60e7a1fd5cc74', 'server.dll': '38fb28d9df80d211', 'engine.dll': 'df6c70d2d66f52ed'}}
